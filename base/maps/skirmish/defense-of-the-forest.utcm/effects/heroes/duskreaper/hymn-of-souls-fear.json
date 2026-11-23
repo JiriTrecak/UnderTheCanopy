@@ -1,0 +1,216 @@
+{
+  "id": "effect.lanes.duskreaper.hymn-of-souls-fear",
+  "name": "Terror",
+  "description": "",
+  "durationTicks": 40,
+  "loop": true,
+  "layers": [],
+  "graphs": [
+    {
+      "id": "wisps",
+      "name": "Dread wisps",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 14,
+              "duration": 0,
+              "ends": "effect",
+              "fade": 0.3,
+              "life": [
+                0.5,
+                0.8
+              ]
+            }
+          },
+          {
+            "id": "shape2",
+            "kind": "shape",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "shape": "ring",
+              "radius": 1.0,
+              "offset": [
+                0,
+                4.6,
+                0
+              ],
+              "follow": "emitter"
+            }
+          },
+          {
+            "id": "orbit3",
+            "kind": "orbit",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "speed": [
+                -300,
+                300
+              ]
+            }
+          },
+          {
+            "id": "launch4",
+            "kind": "launch",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                0.5,
+                2.0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife5",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "size": [
+                1.6,
+                2.4
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.3
+                    ]
+                  },
+                  {
+                    "t": 0.3,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.4
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife6",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.2,
+                    "v": [
+                      1.7,
+                      0.9,
+                      2.4,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      0.65,
+                      0.18,
+                      1.2,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.18,
+                      0.02,
+                      0.4,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.5,
+                3.0
+              ],
+              "shift": [
+                0,
+                0.25,
+                2.5
+              ]
+            }
+          },
+          {
+            "id": "billboard7",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              1050.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-tight"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape2.in"
+          },
+          {
+            "from": "shape2.out",
+            "to": "orbit3.in"
+          },
+          {
+            "from": "orbit3.out",
+            "to": "launch4.in"
+          },
+          {
+            "from": "launch4.out",
+            "to": "sizeOverLife5.in"
+          },
+          {
+            "from": "sizeOverLife5.out",
+            "to": "colourOverLife6.in"
+          },
+          {
+            "from": "colourOverLife6.out",
+            "to": "billboard7.in"
+          }
+        ]
+      }
+    }
+  ]
+}

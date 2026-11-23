@@ -53,6 +53,8 @@ pub struct CasterView {
     /// Abilities with a running persistent instance (toggles on).
     pub active: Vec<AbilityId>,
     pub weapon_order: Option<(AbilityId, EntityId)>,
+    /// The ability each of the definition's bindings casts now (its upgrade's, if any).
+    pub abilities: Vec<AbilityId>,
 }
 
 /// Owner-only item state.
@@ -92,6 +94,8 @@ pub struct MagicView {
     pub returning: Option<(AbilityId, u32)>,
     /// The map's own stats a script set for it (D206), by id: value and bonus part.
     pub stats: Vec<(String, i32, i32)>,
+    /// Its enemies' minimaps leave it out (a `minimapHidden` status, D215).
+    pub minimap_hidden: bool,
 }
 
 impl MagicView {
@@ -132,6 +136,11 @@ impl MagicView {
                     .map(|i| i.ability)
                     .collect(),
                 weapon_order: c.weapon_order.as_ref().map(|o| (o.ability, o.target)),
+                abilities: super::bound::all(catalog, e)
+                    .iter()
+                    .filter(|b| b.slot.is_none())
+                    .map(|b| b.decl.ability)
+                    .collect(),
             }
         });
         Some(Self {
@@ -165,6 +174,7 @@ impl MagicView {
                     .collect()
             }),
             opacity,
+            minimap_hidden: statuses::minimap_hidden(catalog, e, tick),
             form: form.map(|(asset, scale, _)| (asset, scale)),
             flight: super::forms::flight_cm(catalog, e),
             summoned: actor::summoned(e),
@@ -188,7 +198,26 @@ impl MagicView {
                 .filter(|q| !q.slots.is_empty())
                 .map(|q| InventoryView {
                     slots: q.slots.clone(),
-                    runtime: q.runtime.clone(),
+                    // Every charged item shows its charges, a new one its first (D213).
+                    runtime: (0..q.slots.len())
+                        .map(|i| {
+                            let charges = crate::items::effects::charges(catalog, e, i);
+                            let kept = q.runtime.get(i).cloned().flatten();
+                            match (kept, charges) {
+                                (Some(mut r), Some(c)) => {
+                                    r.charges.get_or_insert(c);
+                                    Some(r)
+                                }
+                                (None, Some(c)) => Some(ItemRuntime {
+                                    ready_tick: 0,
+                                    hits: 0,
+                                    charges: Some(c),
+                                    regain_at: 0,
+                                }),
+                                (kept, None) => kept,
+                            }
+                        })
+                        .collect(),
                 }),
             summon_origin: e
                 .links

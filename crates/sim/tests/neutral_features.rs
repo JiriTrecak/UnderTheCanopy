@@ -484,3 +484,223 @@ fn taverns_hire_heroes_for_a_unit_near_and_recipes_combine() {
     run(&mut world, 2);
     assert_eq!(slots(&world, "h"), ["item.band"]);
 }
+
+#[test]
+fn an_item_with_a_recipe_is_bought_whole_for_what_the_hero_lacks() {
+    // The crown is the band (sword and ring) and a scroll that is sold alone nowhere.
+    let mut spec = spec();
+    spec.definitions.extend([
+        item("item.scroll", json!({"type": "consumable", "heal": 0})),
+        with(
+            item(
+                "item.crown",
+                json!({"type": "equipment", "damage": 9, "armor": 3, "maxHp": 0}),
+            ),
+            json!({"recipe": ["item.band", "item.scroll"]}),
+        ),
+    ]);
+    let ware = |item: &str, gold: u32| json!({"item": item, "price": [{"item": "item.gold", "amount": gold}], "stock": 9, "restockTicks": 50});
+    let mut world = world(
+        "neutral-whole",
+        &spec,
+        vec![
+            initial(
+                placed("s", "building.shop", 141.5, 103.5, 0),
+                json!({"wares": [ware("item.sword", 10), ware("item.ring", 20), ware("item.scroll", 5),
+                    ware("item.crown", 35), ware("item.band", 30)]}),
+            ),
+            placed("h", "unit.hero", 136.0, 103.0, 1),
+            placed("ring", "item.ring", 136.0, 104.0, 0),
+        ],
+    );
+    let gold = canopy_content::Id::new("item.gold").unwrap();
+    world
+        .state_mut()
+        .wallets
+        .entry(player(1))
+        .or_default()
+        .insert(gold.clone(), 100);
+    let shop = id(&world, "s");
+    let ring = id(&world, "ring");
+    let hero = id(&world, "h");
+    command(
+        &mut world,
+        1,
+        json!({"type": "pickup", "actor": hero, "target": ring, "append": false}),
+    );
+    run(&mut world, 40);
+    assert_eq!(slots(&world, "h"), ["item.ring"]);
+    // Holding the ring, the crown costs the sword and the scroll.
+    command(&mut world, 1, buy(shop, "item.crown"));
+    run(&mut world, 2);
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+    assert_eq!(slots(&world, "h"), ["item.crown"]);
+    assert_eq!(world.state().wallets[&player(1)][&gold], 85);
+}
+
+/// A shop with a stash (D214), and a courier that fetches it.
+fn stash_spec() -> Spec {
+    let mut spec = spec();
+    spec.abilities.push(spell(
+        "ability.test.deliver",
+        "self",
+        &["ally"],
+        0,
+        0,
+        0,
+        0,
+        2,
+        json!([{"op": "courier", "target": "caster", "amount": 1, "task": "deliver"}]),
+    ));
+    spec.definitions.extend([
+        neutral(
+            "building.home",
+            8,
+            8,
+            json!({"shop": {"range": 3, "stash": 6, "wares": [
+                {"item": "item.sword", "price": [{"item": "item.gold", "amount": 10}], "stock": 9, "restockTicks": 20}]}}),
+        ),
+        definition(
+            "unit.courier",
+            "unit",
+            json!({"supplyCost": 0, "vision": 10, "dimensions": {"radius": 0.4, "height": 1, "formationSpacing": 1},
+                "body": {"maxHp": 10, "armor": 0, "armorType": "armor.light"},
+                "behaviors": {"movement": {"speed": 6, "turnRate": 360}, "playerControl": {},
+                    "inventory": {"slots": 6, "pickupRange": 1.5, "stashOnDeath": true},
+                    "abilities": {"maxMana": 10, "manaRegenPerSecond": 0, "bindings": [
+                        {"id": "deliver", "ability": "ability.test.deliver", "initialRank": 1,
+                         "controls": ["player", "ai", "scenario"]}]}}}),
+        ),
+    ]);
+    spec
+}
+
+fn funded(world: &mut World) {
+    let gold = canopy_content::Id::new("item.gold").unwrap();
+    world
+        .state_mut()
+        .wallets
+        .entry(player(1))
+        .or_default()
+        .insert(gold, 100);
+}
+
+#[test]
+fn bought_from_afar_an_item_waits_in_the_stash_until_its_hero_comes_near() {
+    let mut world = world(
+        "neutral-stash",
+        &stash_spec(),
+        vec![
+            placed("s", "building.home", 141.5, 103.5, 0),
+            placed("h", "unit.hero", 110.0, 103.0, 1),
+        ],
+    );
+    funded(&mut world);
+    let (shop, hero) = (id(&world, "s"), id(&world, "h"));
+    command(&mut world, 1, buy(shop, "item.sword"));
+    run(&mut world, 2);
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+    assert!(slots(&world, "h").is_empty());
+    assert_eq!(world.state().stashes[&player(1)].len(), 1);
+    command(
+        &mut world,
+        1,
+        json!({"type": "move", "actors": [hero], "destination": {"x": 136, "y": 103}}),
+    );
+    run(&mut world, 300);
+    assert_eq!(slots(&world, "h"), ["item.sword"]);
+    assert!(world.state().stashes.is_empty());
+}
+
+#[test]
+fn a_courier_fetches_the_stash_and_carries_it_to_its_hero() {
+    let mut world = world(
+        "neutral-courier",
+        &stash_spec(),
+        vec![
+            placed("s", "building.home", 141.5, 103.5, 0),
+            placed("h", "unit.hero", 110.0, 103.0, 1),
+            placed("c", "unit.courier", 120.0, 110.0, 1),
+        ],
+    );
+    funded(&mut world);
+    let (shop, courier) = (id(&world, "s"), id(&world, "c"));
+    command(&mut world, 1, buy(shop, "item.sword"));
+    run(&mut world, 2);
+    command(&mut world, 1, cast(courier, "deliver", courier));
+    run(&mut world, 600);
+    assert!(errors(&world).is_empty(), "{:?}", errors(&world));
+    assert_eq!(slots(&world, "h"), ["item.sword"]);
+    assert!(slots(&world, "c").is_empty());
+}
+
+fn let_go(actor: u32, slot: u32, extra: Value) -> Value {
+    with(
+        json!({"type": "dropItem", "actor": actor, "slot": slot}),
+        extra,
+    )
+}
+
+#[test]
+fn items_let_go_where_pointed_moved_given_sold_or_dropped() {
+    let mut script = Script::new(
+        "neutral-let-go",
+        spec(),
+        vec![
+            placed("s", "building.shop", 111.5, 103.5, 0),
+            placed("h", "unit.hero", 105.0, 103.0, 1),
+            placed("h2", "unit.hero", 100.0, 110.0, 1),
+            placed("foe", "unit.hero", 103.0, 99.0, 2),
+        ],
+        520,
+        vec![],
+    )
+    .set(1, "h", json!({"wallet": {"item.gold": 500}}));
+    let id = ids(&script);
+    let (s, h, h2) = (id("s"), id("h"), id("h2"));
+    script.commands = vec![
+        (2, 1, buy(s, "item.sword")),
+        // Into the fourth slot, then sold back for half its price.
+        (4, 1, let_go(h, 0, json!({"toSlot": 3}))),
+        (6, 1, let_go(h, 3, json!({"target": s}))),
+        // Grown back, bought again and handed to the other hero, who drops it by the road.
+        (210, 1, buy(s, "item.sword")),
+        (212, 1, let_go(h, 0, json!({"target": id("foe")}))),
+        (214, 1, let_go(h, 0, json!({"target": h2}))),
+        (
+            400,
+            1,
+            let_go(h2, 0, json!({"position": {"x": 95, "y": 110}})),
+        ),
+    ];
+    let played = script.play();
+    let errors = played.errors();
+    assert_eq!(
+        errors,
+        ["message.cannot-give-items-to-this-unit"],
+        "only the foe refuses"
+    );
+    let gold = played.world.state().wallets[&player(1)]
+        .get(&canopy_content::Id::new("item.gold").unwrap())
+        .copied();
+    assert_eq!(gold, Some(500 - 100 + 50 - 100), "sold back for half");
+    assert!(slots(&played.world, "h").is_empty());
+    assert!(slots(&played.world, "h2").is_empty(), "given, then dropped");
+    assert_eq!(ground(&played.world), ["item.sword"]);
+    let catalog = played.world.catalog();
+    let dropped = played
+        .world
+        .state()
+        .entities
+        .iter()
+        .find(|e| catalog.get(e.definition).kind == Kind::Item && e.item.is_some())
+        .expect("the sword on the ground");
+    let (x, y) = dropped.position.cell();
+    assert!(
+        (x - 95).abs() <= 2 && (y - 110).abs() <= 2,
+        "dropped where pointed: {x}, {y}"
+    );
+
+    let again = script.play_reloading(Some(300));
+    assert_eq!(played.prints, again.prints);
+}

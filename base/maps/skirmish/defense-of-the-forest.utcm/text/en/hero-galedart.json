@@ -1,0 +1,12 @@
+{
+  "unit.lanes.galedart.name": "Galedart",
+  "unit.lanes.galedart.description": "Archer. Pins foes, pierces lines, outruns every blow.",
+  "ability.lanes.galedart.snare-shot.name": "Snare Shot",
+  "ability.lanes.galedart.snare-shot.description": "Binds a foe to the one behind it. Alone, a short stun.",
+  "ability.lanes.galedart.piercing-gust.name": "Piercing Gust",
+  "ability.lanes.galedart.piercing-gust.description": "Charges a gale arrow that pierces every foe in a long line.",
+  "ability.lanes.galedart.tailwind.name": "Tailwind",
+  "ability.lanes.galedart.tailwind.description": "Evades all attacks and runs faster. Slows foes nearby.",
+  "ability.lanes.galedart.hail-of-darts.name": "Hail of Darts",
+  "ability.lanes.galedart.hail-of-darts.description": "Attacks at double speed for a while, each dart weaker."
+}

@@ -44,11 +44,16 @@ fn spec() -> Spec {
     let mut dodge = passive("ability.test.dodge", json!([]));
     dodge["combatModifiers"] = json!({"evasionPermille": 1000});
     spec.abilities.push(dodge);
+    let mut shell = passive("ability.test.shell", json!([]));
+    shell["combatModifiers"] = json!({"block": {"chancePermille": 1000, "amount": 1000}});
+    spec.abilities.push(shell);
     let equipment = |abilities: &[&str]| json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0, "abilities": abilities});
     spec.definitions
         .push(item("item.blink", equipment(&["ability.test.blink"])));
     spec.definitions
         .push(item("item.cloak", equipment(&["ability.test.dodge"])));
+    spec.definitions
+        .push(item("item.shell", equipment(&["ability.test.shell"])));
     spec.definitions.push(item(
         "item.seeds",
         json!({"type": "consumable", "heal": 0, "charges": 2, "abilities": ["ability.test.blink"]}),
@@ -109,6 +114,28 @@ fn an_items_passive_works_while_it_is_carried() {
 }
 
 #[test]
+fn damage_block_takes_its_amount_off_every_blow() {
+    let mut entities = vec![
+        placed("a", "unit.hero", 100.0, 100.0, 1),
+        placed("b", "item.shell", 100.0, 101.0, 0),
+    ];
+    entities.push(placed("f", "unit.warrior", 105.0, 100.0, 2));
+    let played = Script::new(
+        "item-shell",
+        spec(),
+        entities,
+        200,
+        vec![(1, 1, pick(1, 2, false))],
+    )
+    .play();
+    assert_eq!(
+        played.hp("a"),
+        300,
+        "a block larger than the blow leaves nothing"
+    );
+}
+
+#[test]
 fn an_ability_consumable_spends_its_charges() {
     let entities = vec![
         placed("a", "unit.hero", 100.0, 100.0, 1),
@@ -143,5 +170,41 @@ fn an_ability_consumable_spends_its_charges() {
             .as_ref()
             .is_none_or(|q| q.slots.iter().all(Option::is_none)),
         "the seeds are used up"
+    );
+}
+
+#[test]
+fn spell_lifesteal_heals_by_the_damage_of_spells_only() {
+    // The same fight with and without the mask: the hero's bolt heals it only with it.
+    let healed = |modifiers: Value| {
+        let mut s = spec();
+        s.definitions.push(item(
+            "item.mask",
+            json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0, "modifiers": modifiers}),
+        ));
+        let entities = vec![
+            with(
+                placed("a", "unit.hero", 100.0, 100.0, 1),
+                json!({"initialState": {"health": 100}}),
+            ),
+            placed("b", "item.mask", 100.0, 101.0, 0),
+            placed("f", "unit.warrior", 104.0, 100.0, 2),
+        ];
+        let played = Script::new(
+            "item-mask",
+            s,
+            entities,
+            40,
+            vec![(1, 1, pick(1, 2, false)), (10, 1, cast(1, "bolt", 3))],
+        )
+        .play();
+        played.hp("a")
+    };
+    let with_mask = healed(json!({"spellLifestealPermille": 1000}));
+    let without = healed(json!({}));
+    // What the bolt dealt after resistances comes back: some, never more than its 5.
+    assert!(
+        with_mask > without && with_mask <= without + 5,
+        "{with_mask} against {without}"
     );
 }

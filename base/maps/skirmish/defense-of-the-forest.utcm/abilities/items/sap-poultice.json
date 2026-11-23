@@ -59,6 +59,14 @@
       "recover": "idle",
       "fallback": "idle"
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "statusApplied-heal-gold-soothe",
+        "effect": "effect.lanes.fx.heal-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "soothe"
+      }
+    ]
   }
 }

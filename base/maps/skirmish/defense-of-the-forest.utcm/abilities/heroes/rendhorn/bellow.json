@@ -1,0 +1,136 @@
+{
+  "id": "ability.lanes.rendhorn.bellow",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "taunt": 72,
+      "armor": 12,
+      "mana": 80,
+      "cooldown": 680
+    },
+    {
+      "taunt": 88,
+      "armor": 13,
+      "mana": 90,
+      "cooldown": 600
+    },
+    {
+      "taunt": 104,
+      "armor": 14,
+      "mana": 100,
+      "cooldown": 520
+    },
+    {
+      "taunt": 120,
+      "armor": 15,
+      "mana": 110,
+      "cooldown": 440
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 20,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "taunted",
+      "amount": {
+        "rankParameter": "taunt"
+      },
+      "polarity": "negative",
+      "dispel": false,
+      "query": {
+        "center": "caster",
+        "radius": 4,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 32
+      },
+      "taunt": true
+    },
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "battle-hide",
+      "amount": {
+        "rankParameter": "taunt"
+      },
+      "polarity": "positive",
+      "dispel": false,
+      "rankedModifiers": {
+        "armor": {
+          "rankParameter": "armor"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rendhorn-bellow",
+    "animations": {
+      "prepare": "bellow",
+      "release": "bellow",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "roar",
+        "effect": "effect.lanes.rendhorn.bellow-roar",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "taunted",
+        "effect": "effect.lanes.rendhorn.taunted",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "taunted",
+        "lifetime": "status"
+      },
+      {
+        "id": "hide",
+        "effect": "effect.lanes.rendhorn.battle-hide",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "battle-hide",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

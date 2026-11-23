@@ -77,9 +77,10 @@ impl Players {
             &std::fs::read(&path).with_context(|| path.display().to_string())?,
         )
         .with_context(|| path.display().to_string())?;
-        if players.colors.len() < 8 {
+        let most = usize::from(canopy_content::placement::MAX_PLAYERS);
+        if players.colors.len() < most {
             bail!(
-                "{}: needs a colour for each of the 8 players",
+                "{}: needs a colour for each of the {most} players",
                 path.display()
             );
         }

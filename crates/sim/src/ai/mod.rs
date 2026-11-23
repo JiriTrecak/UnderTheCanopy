@@ -29,12 +29,12 @@
 //! rebuilt from the player's knowledge on load. The only randomness is the placement
 //! cursor, seeded from the match seed and the player.
 
+pub mod bots;
 pub mod campaign;
 pub mod continuity;
 pub mod economy;
 pub mod frame;
 pub mod geography;
-pub mod heroes;
 pub mod navigation;
 pub mod operations;
 pub mod placement;
@@ -629,11 +629,11 @@ fn think(f: &Frame, s: &mut Memory) -> Vec<Command> {
     let tick = f.tick;
     let rules = f.rules;
     // A seat with neither workers nor buildings plays its heroes (D198).
-    if heroes::hero_only(f) {
+    if bots::hero_only(f) {
         let mut beat = Beat::new(f, s);
         powers::ability_actions(&mut beat);
         tactics::hero_actions(&mut beat);
-        heroes::play(&mut beat);
+        bots::play(&mut beat);
         return beat.finish();
     }
     operations::observe(f, s);

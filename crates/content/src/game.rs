@@ -318,6 +318,10 @@ pub struct Progression {
 pub struct Inventory {
     pub slots: u32,
     pub pickup_range: f64,
+    /// What it carries goes to its owner's stash when it dies, instead of to the ground (a
+    /// courier, D214).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stash_on_death: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -682,10 +686,14 @@ pub struct Ware {
     pub stock: u32,
     /// Ticks until one more is in stock; 0 never restocks (a tavern's unique hero).
     pub restock_ticks: u32,
-    /// The shop panel's tab it shows under (D207); its label is the text `shop-tab.<tab>`.
+    /// The shop panel's tab it shows under (D207), `<group>.<tab>` to sit in a labelled
+    /// row of tabs (`shop-group.<group>`, D220); its label is the text `shop-tab.<tab>`.
     /// A shop with tabbed wares opens its panel instead of the command card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tab: Option<String>,
+    /// Never listed: bought only as a part of an item bought whole (a recipe's scroll, D208).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
 }
 
 /// A shop (Warcraft III's Goblin Merchant): a player buys one of its wares for a hero of
@@ -698,6 +706,11 @@ pub struct Shop {
     /// Cells from the footprint's edge.
     pub range: f64,
     pub wares: Vec<Ware>,
+    /// A stash of this many slots per player (D214): what a player buys here with none of
+    /// their carriers in range waits in it, and a unit of theirs with an inventory near any
+    /// shop with a stash takes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stash: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1058,6 +1071,21 @@ pub struct Experience {
     pub summon_multiplier_permille: u32,
     pub global_fallback: bool,
     pub solo_hero_tier_bonus_permille: Vec<u32>,
+    /// Denies (Dota's): a unit killed by its own side. Absent: a friendly unit may be
+    /// attacked at any time and its death pays its foes nothing (Warcraft III).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deny: Option<Deny>,
+}
+
+/// How denying works (D221).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Deny {
+    /// A friendly unit can be attacked only below this share of its health (permille).
+    pub below_permille: u32,
+    /// The share of its experience its foes near it still earn when it is denied
+    /// (permille); nobody earns its bounty.
+    pub experience_permille: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]

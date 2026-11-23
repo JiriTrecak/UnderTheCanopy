@@ -207,6 +207,21 @@ pub fn of_match<W: Serialize + ?Sized>(
         .value(&map.stamps)
         .value(&map.mission)
         .value(&map.music);
+    // The script libraries the mission requires (D205), and those they require, name ids
+    // too: a hero pick's heroes, a wave table's units.
+    if let Some(mission) = &map.mission {
+        let mut required: BTreeSet<&str> = BTreeSet::new();
+        let mut sources = vec![mission.script.as_str()];
+        while let Some(source) = sources.pop() {
+            for (name, library) in &content.scripts {
+                if !required.contains(name.as_str()) && source.contains(&format!("\"{name}\"")) {
+                    required.insert(name);
+                    walk.value(library);
+                    sources.push(library);
+                }
+            }
+        }
+    }
     // Scenery plays looping effects (D118): those of the scenery the map places, and the
     // objects' own.
     let objects = map.authoring.objects.iter().filter(|o| o.visible);

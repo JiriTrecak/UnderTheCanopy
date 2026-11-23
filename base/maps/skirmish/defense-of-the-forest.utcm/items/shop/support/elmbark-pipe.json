@@ -1,0 +1,37 @@
+{
+  "id": "item.lanes.elmbark-pipe",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-elmbark-pipe",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 12
+    },
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "healthRegenPerSecond": 2.0
+      }
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-elmbark-pipe-passive",
+      "ability.lanes.item-elmbark-pipe"
+    ]
+  },
+  "recipe": [
+    "item.lanes.titan-spiral",
+    "item.lanes.oakleaf-cloak",
+    "item.lanes.gossamer-shawl",
+    "item.lanes.recipe-elmbark-pipe"
+  ]
+}

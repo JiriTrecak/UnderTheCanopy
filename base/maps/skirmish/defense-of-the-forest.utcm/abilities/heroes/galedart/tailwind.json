@@ -1,0 +1,118 @@
+{
+  "id": "ability.lanes.galedart.tailwind",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "cooldown": 600,
+      "duration": 120
+    },
+    {
+      "cooldown": 560,
+      "duration": 160
+    },
+    {
+      "cooldown": 520,
+      "duration": 200
+    },
+    {
+      "cooldown": 480,
+      "duration": 240
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 50,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "windrun",
+      "amount": {
+        "rankParameter": "duration"
+      },
+      "polarity": "positive",
+      "dispel": false,
+      "modifiers": {
+        "moveSpeedPermille": 600
+      },
+      "combatModifiers": {
+        "evasionPermille": 1000
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "buffeted",
+      "amount": 100,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -500
+      },
+      "query": {
+        "center": "caster",
+        "radius": 4,
+        "relations": [
+          "enemy"
+        ]
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.galedart-tailwind",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "cast",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-tailwind-cast",
+        "effect": "effect.lanes.galedart.tailwind-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "statusApplied-tailwind-run",
+        "effect": "effect.lanes.galedart.tailwind-run",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "windrun"
+      }
+    ]
+  }
+}

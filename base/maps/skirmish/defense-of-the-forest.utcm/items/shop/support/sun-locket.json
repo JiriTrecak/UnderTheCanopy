@@ -1,0 +1,29 @@
+{
+  "id": "item.lanes.sun-locket",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-sun-locket",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 150,
+    "charges": 0,
+    "maxCharges": 20,
+    "spendAllCharges": true,
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-sun-locket-passive",
+      "ability.lanes.item-sun-locket"
+    ]
+  },
+  "recipe": [
+    "item.lanes.spark-flute",
+    "item.lanes.acorn-cap",
+    "item.lanes.recipe-sun-locket"
+  ]
+}

@@ -78,6 +78,21 @@
       "recover": "idle",
       "fallback": "idle"
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "statusApplied-buff-gold-eyes",
+        "effect": "effect.lanes.fx.buff-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "eyes"
+      },
+      {
+        "id": "statusApplied-debuff-violet-dusted",
+        "effect": "effect.lanes.fx.debuff-violet",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "dusted"
+      }
+    ]
   }
 }

@@ -1,0 +1,18 @@
+{
+  "n": 2,
+  "items": [
+    {
+      "name": "dotf-attribute-bonus",
+      "kind": "passive",
+      "faction": "neutral",
+      "title": "Attribute Bonus",
+      "subject": "ATTRIBUTE BONUS, a hero growing in every way at once: one round polished bronze medallion seen straight from the front and level, three bold smooth teardrop gems set in it point inward in a triangle, one deep red, one teal, one royal blue, meeting at a small bright gold boss in the middle. Only the medallion: no chain, no runes, no ring of light.",
+      "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/attribute-bonus",
+      "id": "asset.icons.defense-of-the-forest.attribute-bonus",
+      "tags": [
+        "icon",
+        "passive"
+      ]
+    }
+  ]
+}

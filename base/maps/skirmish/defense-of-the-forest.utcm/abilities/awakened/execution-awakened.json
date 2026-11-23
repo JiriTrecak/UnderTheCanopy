@@ -1,0 +1,180 @@
+{
+  "id": "ability.lanes.rendhorn.execution-awakened",
+  "activation": "targeted",
+  "piercesSpellImmunity": true,
+  "ranks": [
+    {
+      "threshold": 250,
+      "damage": 210,
+      "mana": 60,
+      "cooldown": 2100
+    },
+    {
+      "threshold": 350,
+      "damage": 350,
+      "mana": 120,
+      "cooldown": 1820
+    },
+    {
+      "threshold": 450,
+      "damage": 420,
+      "mana": 180,
+      "cooldown": 1540
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 4,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 24,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "resource",
+        "of": "target",
+        "resource": "health",
+        "measure": "current",
+        "comparison": "lte",
+        "value": {
+          "rankParameter": "threshold"
+        }
+      },
+      "then": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 140000,
+          "damageType": "spell",
+          "record": "culled"
+        }
+      ],
+      "else": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "damage"
+          },
+          "damageType": "spell",
+          "record": "hurt"
+        }
+      ]
+    },
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "result",
+        "id": "culled",
+        "stat": "kills",
+        "comparison": "gte",
+        "value": 1
+      },
+      "then": [
+        {
+          "op": "cooldown",
+          "target": "caster",
+          "amount": 144000,
+          "scope": "ability"
+        },
+        {
+          "op": "status",
+          "target": "target",
+          "id": "bloodrush",
+          "amount": 240,
+          "polarity": "positive",
+          "dispel": true,
+          "query": {
+            "center": "caster",
+            "radius": 13,
+            "relations": [
+              "ally"
+            ],
+            "allowSelf": true,
+            "maxTargets": 32
+          },
+          "modifiers": {
+            "moveSpeedPermille": 300
+          }
+        }
+      ],
+      "else": [
+        {
+          "op": "cooldown",
+          "target": "caster",
+          "amount": 0,
+          "scope": "ability"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rendhorn-execution",
+    "animations": {
+      "prepare": "execute",
+      "release": "execute",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "push": 9,
+    "effects": [
+      {
+        "id": "wind",
+        "effect": "effect.lanes.rendhorn.execution-wind",
+        "event": "accepted",
+        "anchor": "caster"
+      },
+      {
+        "id": "doom",
+        "effect": "effect.lanes.rendhorn.execution-doom",
+        "event": "accepted",
+        "anchor": "target"
+      },
+      {
+        "id": "chop",
+        "effect": "effect.lanes.rendhorn.execution-chop",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "rush",
+        "effect": "effect.lanes.rendhorn.bloodrush",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "bloodrush"
+      }
+    ]
+  }
+}

@@ -54,6 +54,9 @@ pub struct Pending {
     /// Mana reserved until release.
     pub escrow: u32,
     pub cooldown_ticks: u32,
+    /// The charges of the item whose use this is, as it was released (D213).
+    #[serde(default)]
+    pub item_charges: Option<u32>,
 }
 
 /// A manual weapon cast waiting for the weapon's next release.
@@ -148,6 +151,9 @@ pub struct Status {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub aura: bool,
     pub source_context: Option<Box<Source>>,
+    /// A concealment that regains (D215): the tick an attack or cast last revealed it.
+    #[serde(default)]
+    pub revealed: Option<u32>,
 }
 
 fn is_zero_u8(v: &u8) -> bool {
@@ -170,6 +176,19 @@ pub struct Summoned {
     /// Ends when the source dies or changes controller (owner and camp it had).
     pub link: Option<(Owner, Option<String>)>,
     pub reanimated_from: Option<EntityId>,
+    /// An image of another unit.
+    pub illusion: Option<Illusion>,
+    /// Goes when its source's channel of `cast` ends (D215).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub channel: bool,
+}
+
+/// The damage an image deals and takes, in thousandths of the real unit's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Illusion {
+    pub damage_dealt_permille: u32,
+    pub damage_taken_permille: u32,
 }
 
 /// A unit replaced by linked members (old `SplitForm`).
@@ -258,6 +277,36 @@ pub struct Links {
     /// Owners this carrier lends its sight to (passengers held with `shareVision`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lent_sight: Vec<Owner>,
+    /// Moved by a pull over time: it cannot act until the motion ends (D215).
+    pub motion: Option<Motion>,
+    /// Damage taken toward damage triggers' thresholds since each last fired (D215).
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "pairs")]
+    pub thresholds: Vec<(TriggerKey, u32)>,
+}
+
+/// Where a motion goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Toward {
+    /// A unit's current position (where it stood last when it is gone).
+    Unit(EntityId, Milli),
+    Point(Milli),
+}
+
+/// A pull spread over time (D215): each tick moves the unit `step` hundredths of a world
+/// unit toward (or away from) its anchor, until `left` is used up or the move is blocked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Motion {
+    pub toward: Toward,
+    pub away: bool,
+    /// Hundredths of a world unit per tick.
+    pub step: u32,
+    /// Hundredths of a world unit still to go.
+    pub left: u32,
+    /// Closest it comes to the anchor, milli-cells.
+    pub keep: u32,
+    pub ends: u32,
 }
 
 impl Links {
@@ -426,6 +475,8 @@ pub enum LifecycleEvent {
     Death,
     Kill,
     WeaponRelease,
+    /// A status with an `expired` trigger ran out (D215).
+    Expired,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -494,6 +545,45 @@ pub struct AbilityWorld {
     pub reactions: Vec<Reaction>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub combat_events: Vec<CombatEvent>,
+    /// Health each unit lost lately, as (tick, amount), oldest first, for `damageTaken`
+    /// scales (D215); kept [`RECENT_TICKS`] ticks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "pairs")]
+    pub recent: Vec<(EntityId, Vec<(u32, u32)>)>,
+}
+
+/// How long damage is remembered for `damageTaken` scales.
+pub const RECENT_TICKS: u32 = 400;
+
+impl AbilityWorld {
+    /// Remembers that `target` lost `amount` health now.
+    pub fn remember(&mut self, tick: u32, target: EntityId, amount: u32) {
+        if amount == 0 {
+            return;
+        }
+        let log = entry(&mut self.recent, target, Vec::new);
+        log.retain(|&(t, _)| t + RECENT_TICKS > tick);
+        match log.last_mut() {
+            Some((t, n)) if *t == tick => *n = n.saturating_add(amount),
+            _ => log.push((tick, amount)),
+        }
+    }
+
+    /// Health `target` lost in the last `ticks` ticks (this one included).
+    pub fn taken(&self, tick: u32, target: EntityId, ticks: u32) -> u32 {
+        lookup(&self.recent, target).map_or(0, |log| {
+            log.iter()
+                .filter(|&&(t, _)| t + ticks > tick)
+                .fold(0u32, |sum, &(_, n)| sum.saturating_add(n))
+        })
+    }
+
+    /// Forgets damage older than [`RECENT_TICKS`] (every unit's, every so often).
+    pub fn forget(&mut self, tick: u32) {
+        for (_, log) in &mut self.recent {
+            log.retain(|&(t, _)| t + RECENT_TICKS > tick);
+        }
+        self.recent.retain(|(_, log)| !log.is_empty());
+    }
 }
 
 impl AbilityWorld {

@@ -1,0 +1,142 @@
+{
+  "id": "ability.lanes.silkbow.fan-of-needles",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "arrow": 500,
+      "mana": 50,
+      "cooldown": 1040
+    },
+    {
+      "arrow": 625,
+      "mana": 70,
+      "cooldown": 960
+    },
+    {
+      "arrow": 750,
+      "mana": 90,
+      "cooldown": 880
+    },
+    {
+      "arrow": 875,
+      "mana": 110,
+      "cooldown": 800
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 15,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ],
+    "channel": {
+      "waves": 4,
+      "intervalTicks": 17
+    }
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 0,
+      "damageType": "hero",
+      "query": {
+        "center": "caster",
+        "radius": 15,
+        "relations": [
+          "enemy"
+        ],
+        "arcDegrees": 50
+      },
+      "scale": {
+        "source": "caster",
+        "stat": "attackDamage",
+        "permille": {
+          "rankParameter": "arrow"
+        }
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "pinned",
+      "amount": 50,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 15,
+        "relations": [
+          "enemy"
+        ],
+        "arcDegrees": 50
+      },
+      "modifiers": {
+        "moveSpeedPermille": -300
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.silkbow-fan-of-needles",
+    "animations": {
+      "prepare": "volley",
+      "release": "volley",
+      "recover": "idle",
+      "fallback": "cast",
+      "channel": "volley"
+    },
+    "effects": [
+      {
+        "id": "volley",
+        "effect": "effect.lanes.silkbow.volley",
+        "event": "wave",
+        "anchor": "target"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.silkbow.needle-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "chilled",
+        "effect": "effect.lanes.silkbow.chilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "pinned"
+      }
+    ]
+  }
+}

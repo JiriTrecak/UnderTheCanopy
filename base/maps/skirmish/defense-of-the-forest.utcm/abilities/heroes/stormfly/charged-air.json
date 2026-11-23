@@ -1,0 +1,112 @@
+{
+  "id": "ability.lanes.stormfly.charged-air",
+  "activation": "passive",
+  "ranks": [
+    {
+      "share": 40
+    },
+    {
+      "share": 60
+    },
+    {
+      "share": 80
+    },
+    {
+      "share": 100
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "static",
+      "event": "released",
+      "operations": [
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "charge",
+          "amount": 4,
+          "polarity": "positive",
+          "dispel": false
+        },
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 0,
+          "damageType": "spell",
+          "query": {
+            "center": "caster",
+            "radius": 13,
+            "relations": [
+              "enemy"
+            ]
+          },
+          "scale": {
+            "source": "recipient",
+            "stat": "health",
+            "permille": {
+              "rankParameter": "share"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.stormfly-charged-air",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "charge",
+        "effect": "effect.lanes.stormfly.charge",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "charge"
+      },
+      {
+        "id": "shock",
+        "effect": "effect.lanes.stormfly.charge-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

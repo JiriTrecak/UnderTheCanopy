@@ -2,7 +2,7 @@
   "tabs": [
     {
       "key": "consumables",
-      "name": "Supplies",
+      "name": "Consumables",
       "items": [
         {
           "dota": "tpscroll",
@@ -226,7 +226,7 @@
     },
     {
       "key": "weapons_armor",
-      "name": "Gear",
+      "name": "Equipment",
       "items": [
         {
           "dota": "quelling_blade",
@@ -341,7 +341,7 @@
     },
     {
       "key": "misc",
-      "name": "Trinkets",
+      "name": "Miscellaneous",
       "items": [
         {
           "dota": "ring_of_regen",
@@ -458,7 +458,7 @@
     },
     {
       "key": "secretshop",
-      "name": "Hidden Hollow",
+      "name": "Secret Shop",
       "items": [
         {
           "dota": "ring_of_health",
@@ -576,7 +576,7 @@
     },
     {
       "key": "basics",
-      "name": "Charms",
+      "name": "Accessories",
       "items": [
         {
           "dota": "magic_wand",
@@ -785,7 +785,7 @@
     },
     {
       "key": "support",
-      "name": "Hearth",
+      "name": "Support",
       "items": [
         {
           "dota": "ring_of_basilius",
@@ -1002,7 +1002,7 @@
     },
     {
       "key": "magics",
-      "name": "Sorcery",
+      "name": "Magical",
       "items": [
         {
           "dota": "veil_of_discord",
@@ -1269,7 +1269,7 @@
     },
     {
       "key": "defense",
-      "name": "Shells",
+      "name": "Armor",
       "items": [
         {
           "dota": "buckler",
@@ -1541,7 +1541,7 @@
     },
     {
       "key": "weapons",
-      "name": "Stingers",
+      "name": "Weapons",
       "items": [
         {
           "dota": "lesser_crit",
@@ -1808,7 +1808,7 @@
     },
     {
       "key": "artifacts",
-      "name": "Relics",
+      "name": "Artifacts",
       "items": [
         {
           "dota": "sange",

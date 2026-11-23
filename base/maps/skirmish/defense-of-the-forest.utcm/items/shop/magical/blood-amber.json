@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.blood-amber",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-blood-amber",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 550,
+    "modifiers": {
+      "maxMana": 425,
+      "spellLifestealPermille": 200
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-blood-amber"
+    ]
+  },
+  "recipe": [
+    "item.lanes.bane-shroud",
+    "item.lanes.greatcomb"
+  ]
+}

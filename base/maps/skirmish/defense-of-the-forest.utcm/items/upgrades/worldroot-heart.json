@@ -1,7 +1,0 @@
-{
-  "id": "item.worldroot-heart",
-  "recipe": [
-    "item.lanes.heartwood-ward",
-    "item.mossweave-wraps"
-  ]
-}

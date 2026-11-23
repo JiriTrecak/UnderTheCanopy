@@ -1,0 +1,110 @@
+{
+  "id": "ability.lanes.emberwing.kindle",
+  "activation": "passive",
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "ranks": [
+    {
+      "haste": 160,
+      "stride": 50
+    },
+    {
+      "haste": 220,
+      "stride": 60
+    },
+    {
+      "haste": 280,
+      "stride": 70
+    },
+    {
+      "haste": 333,
+      "stride": 80
+    }
+  ],
+  "triggers": [
+    {
+      "id": "kindle",
+      "event": "released",
+      "operations": [
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "kindle",
+          "amount": 480,
+          "polarity": "positive",
+          "dispel": false,
+          "stacking": {
+            "max": 3,
+            "scope": "ability"
+          },
+          "rankedModifiers": {
+            "attackSpeedPermille": {
+              "rankParameter": "haste"
+            },
+            "moveSpeedPermille": {
+              "rankParameter": "stride"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.emberwing-kindle",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "flare",
+        "effect": "effect.lanes.emberwing.kindle-flare",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "kindle"
+      },
+      {
+        "id": "kindled",
+        "effect": "effect.lanes.emberwing.kindled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "kindle",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

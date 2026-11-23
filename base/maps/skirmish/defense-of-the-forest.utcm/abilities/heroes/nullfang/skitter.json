@@ -1,0 +1,93 @@
+{
+  "id": "ability.lanes.nullfang.skitter",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "reach": 13,
+      "cooldown": 480
+    },
+    {
+      "reach": 14,
+      "cooldown": 400
+    },
+    {
+      "reach": 15,
+      "cooldown": 320
+    },
+    {
+      "reach": 16,
+      "cooldown": 240
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally",
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": {
+      "rankParameter": "reach"
+    },
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 6,
+    "cost": {
+      "resource": "mana",
+      "amount": 60,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 3,
+      "destination": "point",
+      "preserveOffset": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.nullfang-skitter",
+    "animations": {
+      "prepare": "dash",
+      "release": "dash",
+      "recover": "dash",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-skitter-out",
+        "effect": "effect.lanes.nullfang.skitter-out",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "teleported-skitter-in",
+        "effect": "effect.lanes.nullfang.skitter-in",
+        "event": "teleported",
+        "anchor": "target"
+      }
+    ]
+  }
+}

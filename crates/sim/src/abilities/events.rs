@@ -73,6 +73,9 @@ pub struct AbilityEvent {
     pub target: Option<EntityId>,
     /// Where it comes from (the caster when it happened, or the stated origin).
     pub origin: EventPoint,
+    /// The unit it comes from, which an effect's near end follows as it moves: the
+    /// caster, or the unit a chain's hop leaves.
+    pub source: EntityId,
     /// Where it lands.
     pub point: EventPoint,
     pub viewers: Vec<Owner>,

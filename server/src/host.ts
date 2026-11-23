@@ -12,6 +12,7 @@ import {
   DEFAULT_SPECTATOR_PLACES,
   DIFFICULTIES,
   MAX_OPTIONS,
+  MAX_SLOTS,
   MAX_SPECTATOR_PLACES,
   OBSERVER_DELAYS,
   TEAMS,
@@ -174,7 +175,7 @@ export class HostedMatch {
     this.name = draft.name;
     this.mapId = draft.mapId;
     this.mapRevision = draft.mapRevision;
-    this.slotCount = Math.min(8, Math.max(2, draft.slotCount | 0));
+    this.slotCount = Math.min(MAX_SLOTS, Math.max(2, draft.slotCount | 0));
     // Free for all by default: every seat its own team and its own colour.
     this.seats = Array.from({ length: this.slotCount }, (_, i) => ({ seat: "open" as Seat, team: i + 1, color: i % COLORS }));
     this.hostToken = token();

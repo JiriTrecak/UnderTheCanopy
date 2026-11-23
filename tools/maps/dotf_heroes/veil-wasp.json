@@ -1,0 +1,66 @@
+{
+ "body": "unit.ants.marshal",
+ "base": [
+  25,
+  1
+ ],
+ "combat": {
+  "attack": {
+   "windupTicks": 12,
+   "recoveryTicks": 14,
+   "rangeBuffer": 0.3
+  }
+ },
+ "speed": 8.3,
+ "modelScale": 4.6,
+ "attributes": {
+  "primary": "agi",
+  "str": [
+   19,
+   2.0
+  ],
+  "agi": [
+   21,
+   3.4
+  ],
+  "int": [
+   15,
+   1.7
+  ]
+ },
+ "presentation": {
+  "impactEffect": "effect.ants.kit.hit-sting",
+  "castContact": 0.31,
+  "sounds": [
+   {
+    "sound": "sound.combat.blade",
+    "on": "impact"
+   },
+   {
+    "sound": "sound.combat.death-large",
+    "on": "death"
+   }
+  ]
+ },
+ "abilities": [
+  "ability.lanes.veil-wasp.stinger-throw",
+  "ability.lanes.veil-wasp.dart-strike",
+  "ability.lanes.veil-wasp.haze",
+  "ability.lanes.veil-wasp.death-sting"
+ ],
+ "ai": {
+  "ability.lanes.veil-wasp.stinger-throw": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  },
+  "ability.lanes.veil-wasp.dart-strike": {
+   "preference": "enemy",
+   "intervalTicks": 30
+  },
+  "ability.lanes.veil-wasp.haze": {
+   "preference": "enemy",
+   "intervalTicks": 40,
+   "threatRadius": 14
+  }
+ }
+}

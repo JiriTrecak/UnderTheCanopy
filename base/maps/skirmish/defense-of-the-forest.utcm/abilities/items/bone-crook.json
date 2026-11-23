@@ -1,0 +1,96 @@
+{
+  "id": "ability.lanes.item-bone-crook",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 960,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "hollow",
+      "target": "caster",
+      "amount": 160,
+      "polarity": "positive",
+      "ethereal": true,
+      "dispel": false
+    },
+    {
+      "op": "status",
+      "id": "sapped",
+      "target": "target",
+      "amount": 160,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 9,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 16
+      },
+      "modifiers": {
+        "moveSpeedPermille": -300
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-bone-crook",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-ethereal-violet-hollow",
+        "effect": "effect.lanes.fx.ethereal-violet",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "hollow",
+        "lifetime": "status"
+      },
+      {
+        "id": "statusApplied-debuff-violet-sapped",
+        "effect": "effect.lanes.fx.debuff-violet",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "sapped"
+      }
+    ]
+  }
+}

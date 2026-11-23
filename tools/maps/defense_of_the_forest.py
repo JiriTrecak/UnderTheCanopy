@@ -1,4 +1,4 @@
-"""Authors Defense of the Forest (D198), a lane map for up to six heroes in the Enchanted
+"""Authors Defense of the Forest (D198), a lane map for up to sixteen heroes (eight a side) in the Enchanted
 Forest, through the editor's MCP tools: its terrain, starts, towers, camps and regions are
 ordinary editable map content, its own units, buildings and items are the map package's
 game data (layered over the base), and its rules are its Lua script (mission.lua).
@@ -12,8 +12,8 @@ The map (448 cells, x east, z south, playable 32–416, mirrored west and east):
   into the lily lake, two glow wells in it;
 - four jungles between the lanes, three camps each.
 
-Seats 1–3 play West (team 1), 4–6 East (team 2); the map's own players 7 (the West
-colony, ants) and 8 (the East colony, beetles) own the towers, Hearts and lane creeps.
+Odd seats play West (team 1), even East (team 2), up to eight a side; the map's own players 17 (the West
+colony, ants) and 18 (the East colony, beetles) own the towers, Hearts and lane creeps.
 
 Run with your own server up (`CANOPY_MCP_PORT=7465 ./target/release/canopy mcp --data "$PWD"`):
 `CANOPY_MCP_PORT=7465 python3 tools/maps/defense_of_the_forest.py`. It removes and recreates
@@ -116,7 +116,7 @@ BARRACKS = {('n', 'melee'): [95.5, 185.5], ('n', 'ranged'): [79.5, 177.5],
 FOUNTAIN = [42.5, 224.5]
 SHOP = [52.5, 202.5]
 TAVERN = [52.5, 246.5]
-SEATS = [[52, 216], [52, 224], [52, 232]]
+SEATS = [[x, z] for z in (214, 220, 228, 234) for x in (50, 56)]   # eight a side around the fountain
 # The secret shops (Dota's): each side's own, in its offlane's jungle by the river, near its middle
 # lane's outer tower: the West's in the north jungle, the East's in the south one.
 SECRET_SHOPS = {'west': [176.5, 160.5], 'east': [270.5, 288.5]}   # on the building lattice
@@ -181,52 +181,6 @@ HEART_ONLY = {'behaviors': {'storage': None, 'production': None}, 'supplyProvide
               'heroCapacity': None, 'tunnel': None}
 
 
-RECIPES = [
-    ('thornblade', 'item.predator-talon', ['item.thornband', 'item.barkguard'], {}),
-    ('heartwood-ward', 'item.ancient-heartwood', ['item.heartseed', 'item.mossweave-wraps'], {}),
-    ('moonglass-chalice', 'item.moonwell-chalice', ['item.firefly-pendant', 'item.mossweave-wraps'], {}),
-    ('stormstep-spurs', 'item.stormwing-spurs', ['item.quickstep-spurs', 'item.thornband'], {}),
-    ('crest-of-the-glade', 'item.royal-crest', ['item.thornband', 'item.barkguard', 'item.heartseed'],
-     {'itemEffect': {'type': 'equipment', 'damage': 12, 'armor': 4, 'maxHp': 180}}),
-]
-UPGRADES = [
-    ('item.reaper-mandible', ['item.lanes.thornblade', 'item.lanes.crest-of-the-glade']),
-    ('item.tempest-antennae', ['item.lanes.stormstep-spurs', 'item.firefly-pendant']),
-    ('item.worldroot-heart', ['item.lanes.heartwood-ward', 'item.mossweave-wraps']),
-    ('item.deep-moon-scepter', ['item.lanes.moonglass-chalice', 'item.firefly-pendant']),
-    ('item.winter-heart', ['item.lanes.heartwood-ward', 'item.barkguard']),
-    ('item.canopy-aegis', ['item.amber-carapace', 'item.lanes.crest-of-the-glade']),
-    ('item.first-queen-crown', ['item.warcaller-standard', 'item.lanes.crest-of-the-glade']),
-    ('item.endless-brood-banner', ['item.warcaller-standard', 'item.lanes.stormstep-spurs']),
-    ('item.amber-hourglass', ['item.lanes.moonglass-chalice', 'item.rootbinder-idol']),
-]
-UPGRADE_TEXT = {
-    'item.reaper-mandible': 'Thornblade + Crest of the Glade. +18 damage. Every fourth attack cleaves.',
-    'item.tempest-antennae': 'Stormstep Spurs + Firefly Pendant. +15% attack speed. Every third attack arcs.',
-    'item.worldroot-heart': 'Heartwood Ward + Mossweave Wraps. +450 health, regeneration. Activate: heal.',
-    'item.deep-moon-scepter': 'Moonglass Chalice + Firefly Pendant. +220 mana, regeneration, shorter cooldowns.',
-    'item.winter-heart': 'Heartwood Ward + Barkguard. +180 health. Aura: enemies slowed. Activate: frost.',
-    'item.canopy-aegis': 'Amber Carapace + Crest of the Glade. +5 armor. Activate: shield nearby allies.',
-    'item.first-queen-crown': 'Warcaller Standard + Crest of the Glade. +150 health. Aura: allies hit harder, +2 armor.',
-    'item.endless-brood-banner': 'Warcaller Standard + Stormstep Spurs. Aura: faster attacks. Activate: unstoppable.',
-    'item.amber-hourglass': 'Moonglass Chalice + Rootbinder Idol. +100 mana. Activate: cooldowns run on.',
-}
-RECIPE_TEXT = {
-    'thornblade': ('Thornblade', 'Thornband + Barkguard. +10 damage, life steal.'),
-    'heartwood-ward': ('Heartwood Ward', 'Heartseed + Mossweave Wraps. +280 health, regeneration.'),
-    'moonglass-chalice': ('Moonglass Chalice', 'Firefly Pendant + Mossweave Wraps. +140 mana, mana regeneration.'),
-    'stormstep-spurs': ('Stormstep Spurs', 'Quickstep Spurs + Thornband. Faster moves and attacks.'),
-    'crest-of-the-glade': ('Crest of the Glade', 'Thornband + Barkguard + Heartseed. +12 damage, +4 armor, +180 health.'),
-}
-# The hidden shops in the south jungles: the forest's tier-2 pieces, parts of the great ones.
-HIDDEN_WARES = [('item.predator-talon', 400), ('item.ancient-heartwood', 400), ('item.amber-carapace', 450),
-                ('item.stormwing-spurs', 450), ('item.warcaller-standard', 500), ('item.broodkeeper-lantern', 450),
-                ('item.rootbinder-idol', 450), ('item.royal-crest', 500), ('item.moonwell-chalice', 400)]
-# The base shops: potions and every recipe's parts.
-BASE_WARES = [('item.resin-salve', 75), ('item.moon-dew', 75), ('item.restoration-draught', 250),
-              ('item.thornband', 150), ('item.barkguard', 150), ('item.heartseed', 175),
-              ('item.mossweave-wraps', 150), ('item.firefly-pendant', 150), ('item.quickstep-spurs', 150),
-              ('item.scout-whistle', 100)]
 
 
 def base_value(definition, key, default):
@@ -399,6 +353,262 @@ def heroes_of_its_own(files):
         files[path] = merge(files[path], dota_hero(hero))
 
 
+# The forest heroes (2026-11-22): 24 heroes in the image of the best-known MOBA heroes, each
+# with its own name, a Tripo model of its own and four abilities of its own. The roster is
+# tools/maps/dotf_heroes.json; each hero's kit tools/maps/dotf_heroes/<key>.json:
+#   {"body": a base hero unit it inherits the rest from, "base": [damage, armour],
+#    "combat": combat overrides (range, projectile, attack timing), "speed": move speed,
+#    "modelScale": its size, "attributes": {"primary", "str": [base, gain], "agi", "int"},
+#    "abilities": [the Q, W, E, R ability ids], "ai": {ability id: binding ai}}
+# Its abilities and effects are the package's own files (abilities/heroes/<key>/,
+# effects/heroes/<key>/), its words text/en/hero-<key>.json, its model
+# assets/units/lanes-<key> and portrait assets/portraits/units/lanes-<key> once they exist.
+ROSTER = os.path.join(ROOT, 'tools', 'maps', 'dotf_heroes.json')
+FOREST = []  # the forest heroes with a kit, filled by content()
+KITS = os.path.join(ROOT, 'tools', 'maps', 'dotf_heroes')
+
+
+def forest_heroes(files):
+    """The forest heroes' unit definitions, and the script's list of them and their
+    attributes (scripts/dotf/forest_heroes.lua). A hero without a kit yet is left out."""
+    heroes, lua = [], []
+    for h in json.load(open(ROSTER))['heroes']:
+        kit_path = os.path.join(KITS, h['key'] + '.json')
+        if not os.path.exists(kit_path):
+            continue
+        kit = json.load(open(kit_path))
+        hero = 'unit.lanes.' + h['key']
+        HERO_BASE[hero] = tuple(kit['base'])
+        bindings = []
+        for i, ability in enumerate(kit['abilities']):
+            doc = package_document(ability)
+            count = len(doc['ranks'])
+            levels = [1, 3, 5, 7][:count] if i < 3 else [6, 12, 18][:count]
+            bindings.append({'id': ability.split('.')[-1], 'ability': ability, 'initialRank': 0,
+                             'controls': ['player', 'ai', 'scenario'],
+                             'command': {'hotkey': 'QWER'[i], 'column': i + 1},
+                             'learning': {'requiredLevels': levels},
+                             'ai': kit.get('ai', {}).get(ability, {'preference': 'enemy', 'intervalTicks': 20})})
+        body = base_document(kit['body'])
+        combat = merge(dict(body['behaviors']['combat']), kit.get('combat', {}))
+        combat['damageType'] = 'hero'
+        unit = {'id': hero, 'base': kit['body'], 'hero': True, 'selectionClass': 'army',
+                'vision': 18, 'creation': None, 'supplyCost': 0, 'level': 1,
+                'modelScale': kit.get('modelScale', 1.0),
+                'behaviorSets': ['behavior-set.ground-army'],
+                'behaviors': {'progression': body['behaviors']['progression'],
+                              'inventory': body['behaviors'].get('inventory') or {'slots': 6},
+                              'combat': combat, 'movement': {'speed': kit.get('speed', 8)},
+                              'abilities': {'maxMana': 75, 'manaRegenPerSecond': 0.0, 'bindings': bindings}}}
+        if os.path.isdir(os.path.join(PACKAGE, 'assets', 'units', 'lanes-' + h['key'])):
+            unit['model'] = 'asset.models.units.lanes-' + h['key']
+            unit['presentation'] = merge(body.get('presentation') or {}, kit.get('presentation', {}))
+        if os.path.isdir(os.path.join(PACKAGE, 'assets', 'portraits', 'units', 'lanes-' + h['key'])):
+            unit['icon'] = 'asset.portraits.units.lanes-' + h['key']
+        files[f'units/heroes/{h["key"]}.json'] = merge(unit, dota_hero(hero))
+        heroes.append(hero)
+        a = kit['attributes']
+        lua.append(f'    ["{hero}"] = {{primary = "{a["primary"]}", str = {{{a["str"][0]}, {a["str"][1]}}}, '
+                   f'agi = {{{a["agi"][0]}, {a["agi"][1]}}}, int = {{{a["int"][0]}, {a["int"][1]}}}}},')
+    files['scripts/dotf/forest_heroes.lua'] = (
+        '-- The forest heroes in the hero pick, and their attributes (D206).\n'
+        '-- Written by tools/maps/defense_of_the_forest.py from tools/maps/dotf_heroes/.\n'
+        'return {\n  heroes = {\n' + ''.join(f'    "{x}",\n' for x in heroes) + '  },\n'
+        '  attributes = {\n' + '\n'.join(lua) + ('\n' if lua else '') + '  },\n}\n')
+    return heroes
+
+
+def package_document(definition):
+    """A document of the map's own package by id (its abilities and the like)."""
+    import glob
+    for f in glob.glob(os.path.join(PACKAGE, '**', '*.json'), recursive=True):
+        try:
+            d = json.load(open(f))
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get('id') == definition:
+            return d
+    return base_document(definition)
+
+
+# The Elder Sigil and Elder Scale (D212): every hero's ultimate (the sigil) and first ability
+# (the scale) have an awakened version, cast while the hero holds the upgrade: its blows,
+# heals and shields 40% stronger, its cooldown 30% shorter.
+UPGRADES = (('sigil', -1), ('scale', 0))
+AWAKENED_POWER = 1.4
+AWAKENED_COOLDOWN = 0.7
+
+
+def awakened(doc):
+    """The awakened copy of an ability document."""
+    d = json.loads(json.dumps(doc))
+    d['id'] = doc['id'] + '-awakened'
+    grown, quicker = set(), set()
+
+    def grow(holder, key):
+        v = holder.get(key)
+        if isinstance(v, dict) and 'rankParameter' in v:
+            grown.add(v['rankParameter'])
+        elif isinstance(v, int) and not isinstance(v, bool) and v > 0:
+            holder[key] = round(v * AWAKENED_POWER)
+
+    def walk(ops):
+        for op in ops or []:
+            if op.get('op') == 'branch':
+                walk(op['then'])
+                walk(op['else'])
+            elif op.get('op') in ('damage', 'heal', 'drain'):
+                grow(op, 'amount')
+            elif op.get('op') == 'status':
+                grow(op, 'shield')
+                if isinstance(op.get('periodic'), dict):
+                    grow(op['periodic'], 'damage')
+
+    walk(d.get('onRelease'))
+    walk((d.get('persistent') or {}).get('pulse'))
+    walk(d.get('statuses'))
+    for t in d.get('triggers') or []:
+        walk(t['operations'])
+    cooldown = d['cast']['cooldown']['ticks']
+    if isinstance(cooldown, dict):
+        quicker.add(cooldown['rankParameter'])
+    elif cooldown:
+        d['cast']['cooldown']['ticks'] = round(cooldown * AWAKENED_COOLDOWN)
+    for r in d['ranks']:
+        for k in grown:
+            if isinstance(r.get(k), (int, float)) and r[k] > 0:
+                r[k] = round(r[k] * AWAKENED_POWER)
+        for k in quicker:
+            if isinstance(r.get(k), (int, float)):
+                r[k] = round(r[k] * AWAKENED_COOLDOWN)
+    return d
+
+
+def awaken_heroes(files, text):
+    """Upgrades on every hero's bindings, and the awakened abilities they cast."""
+    names = json.load(open(os.path.join(ROOT, 'base', 'text', 'en', 'abilities.json')))
+    import glob
+    for f in glob.glob(os.path.join(PACKAGE, 'text', 'en', 'hero-*.json')):
+        names.update(json.load(open(f)))
+    for hero in list(HEROES) + [h for h, *_ in NEW_HEROES] + FOREST:
+        short = hero.split('.')[-1]
+        own = f'units/heroes/{short}.json'
+        if own in files:
+            bindings = files[own]['behaviors']['abilities']['bindings']
+        else:
+            bindings = json.loads(json.dumps(base_document(hero)['behaviors']['abilities']['bindings']))
+            files[f'units/bounty/{short}.json']['behaviors']['abilities']['bindings'] = bindings
+        for by, index in UPGRADES:
+            binding = bindings[index]
+            ability = binding['ability']
+            path = f'abilities/{ability.split(".")[-1]}.json'
+            doc = files.get(path) or package_document(ability)
+            up = awakened(doc)
+            files[f'abilities/awakened/{up["id"].split(".")[-1]}.json'] = up
+            binding['upgrades'] = [{'by': by, 'ability': up['id']}]
+            text[f'{up["id"]}.name'] = 'Awakened ' + names.get(f'{ability}.name', doc.get('name', ''))
+            text[f'{up["id"]}.description'] = names.get(f'{ability}.description', doc.get('description', ''))
+
+
+# Dota's Attribute Bonus (7.33; from level 2 since 7.38): a level spent on it gives +2 to
+# strength, agility and intelligence, seven times, at hero levels 2, 4, … 14. The ability
+# does nothing itself (0 evasion: the smallest valid passive); the script adds two
+# per rank to each attribute (attributes() in mission.lua). It is learned from the hero's
+# skills menu only: the binding has no command, so no button on the card. No AI control
+# yet: the hero AI would learn it before its spells.
+ATTRIBUTE_BONUS = 'ability.lanes.attribute-bonus'
+ATTRIBUTE_BONUS_LEVELS = [2, 4, 6, 8, 10, 12, 14]
+
+
+def attribute_bonus(files, text):
+    """The Attribute Bonus passive, and its binding last on every hero's list."""
+    files['abilities/heroes/attribute-bonus.json'] = {
+        'id': ATTRIBUTE_BONUS, 'activation': 'passive',
+        'targeting': {'kind': 'self', 'alive': True, 'visible': True, 'relations': ['ally'],
+                      'allowSelf': True, 'range': 0, 'outOfRange': 'reject'},
+        'cast': {'prepareTicks': 0, 'recoverTicks': 0,
+                 'cost': {'resource': 'mana', 'amount': 0, 'commit': 'release'},
+                 'cooldown': {'ticks': 0, 'start': 'release', 'scope': 'ability'},
+                 'cancelBeforeRelease': 'refund',
+                 'revalidateAtRelease': ['caster', 'target', 'range', 'visibility', 'relationship']},
+        'onRelease': [], 'ranks': [{} for _ in ATTRIBUTE_BONUS_LEVELS], 'combatModifiers': {'evasionPermille': 0},
+        'presentation': {'icon': 'asset.icons.defense-of-the-forest.attribute-bonus',
+                         'animations': {'prepare': 'idle', 'release': 'idle', 'recover': 'idle',
+                                        'fallback': 'idle'},
+                         'effects': []}}
+    text[f'{ATTRIBUTE_BONUS}.name'] = 'Attribute Bonus'
+    text[f'{ATTRIBUTE_BONUS}.description'] = '+2 to all attributes.'
+    for hero in list(HEROES) + [h for h, *_ in NEW_HEROES] + FOREST:
+        short = hero.split('.')[-1]
+        unit = files.get(f'units/heroes/{short}.json') or files[f'units/bounty/{short}.json']
+        unit['behaviors']['abilities']['bindings'].append({
+            'id': 'attribute-bonus', 'ability': ATTRIBUTE_BONUS, 'initialRank': 0,
+            'controls': ['player', 'ai', 'scenario'],
+            'learning': {'requiredLevels': ATTRIBUTE_BONUS_LEVELS}})
+
+
+# Each hero player's courier (D214), as Dota's: it flies, carries six items and fetches the
+# stash home from the Home Market to its hero; Speed Burst as Dota's (+50 % for 6 seconds).
+# The courier flies like the ants' Winglancer; its own model is the satchel moth.
+COURIER_BODY = 'unit.ants.winglancer'
+# Sides whose towers have their own model yet, and where their crew stands (metres).
+GUARD_TOWERS = {'west': 2.75, 'east': 3.73}
+
+
+def own_model(definition, side, kind):
+    """The map's own model of a side's barracks or fort (Tripo, tools/buildings/dotf_buildings.py)
+    once it exists; the race building's effects belong to the race's model."""
+    name = f'lanes-{side}-{kind}'
+    if os.path.isdir(os.path.join(PACKAGE, 'assets', 'buildings', name)):
+        definition.update(model='asset.models.buildings.' + name, presentation={'effects': []})
+
+
+def courier_ability(name, release, cooldown=0, recover=4):
+    icon = f'asset.icons.defense-of-the-forest.courier-{name}'
+    return {'id': f'ability.lanes.courier-{name}', 'activation': 'targeted', 'ranks': [{}],
+            'targeting': {'kind': 'self', 'relations': ['ally'], 'allowSelf': True, 'alive': True,
+                          'visible': True, 'range': 0, 'outOfRange': 'reject'},
+            'cast': {'prepareTicks': 0, 'recoverTicks': recover,
+                     'cost': {'resource': 'mana', 'amount': 0, 'commit': 'release'},
+                     'cooldown': {'ticks': cooldown * 40, 'start': 'release', 'scope': 'ability'},
+                     'cancelBeforeRelease': 'refund',
+                     'revalidateAtRelease': ['caster', 'target', 'range', 'visibility', 'relationship']},
+            'onRelease': release,
+            'presentation': {'icon': icon, 'animations': {'prepare': 'idle', 'release': 'idle', 'recover': 'idle',
+                                                          'fallback': 'idle'}, 'effects': []}}
+
+
+def couriers(files, text):
+    abilities = [
+        ('deliver', 'Deliver', 'Fetches your stash and carries it to your hero.',
+         [{'op': 'courier', 'target': 'caster', 'amount': 1, 'task': 'deliver'}], 0, 'D'),
+        ('home', 'Return Home', 'Flies back to the Home Market.',
+         [{'op': 'courier', 'target': 'caster', 'amount': 1, 'task': 'home'}], 0, 'R'),
+        ('burst', 'Speed Burst', 'Flies much faster for a moment.',
+         [{'op': 'status', 'id': 'burst', 'target': 'caster', 'amount': 240, 'polarity': 'positive',
+           'dispel': False, 'modifiers': {'moveSpeedPermille': 500}}], 90, 'B'),
+    ]
+    bindings = []
+    for column, (name, title, line, release, cooldown, key) in enumerate(abilities, 1):
+        doc = courier_ability(name, release, cooldown)
+        files[f'abilities/courier/{name}.json'] = doc
+        text[f'{doc["id"]}.name'] = title
+        text[f'{doc["id"]}.description'] = line
+        bindings.append({'id': name, 'ability': doc['id'], 'initialRank': 1, 'controls': ['player', 'ai', 'scenario'],
+                         'command': {'hotkey': key, 'column': column}})
+    files['units/courier.json'] = {
+        'id': 'unit.lanes.courier', 'base': COURIER_BODY, 'creation': None, 'supplyCost': 0, 'hero': False,
+        'model': 'asset.models.units.lanes-courier', 'modelScale': 0.75,
+        'icon': 'asset.portraits.units.lanes-courier',
+        'body': {'maxHp': 150, 'armor': 0, 'armorType': 'light'}, 'vision': 6,
+        'bounty': nectar(50), 'experienceYield': 0,
+        'behaviors': {'combat': None, 'movement': {'speed': 7.5},
+                      'inventory': {'slots': 6, 'pickupRange': 1.5, 'stashOnDeath': True},
+                      'abilities': {'maxMana': 1, 'manaRegenPerSecond': 0, 'bindings': bindings}}}
+    text['unit.lanes.courier.name'] = 'Courier'
+    text['unit.lanes.courier.description'] = 'Carries items from the stash to your hero.'
+
+
 def content():
     files = {}
     setup = {'fort': None, 'hero': None, 'gathering': None, 'inventory': {NECTAR: 600},
@@ -448,12 +658,19 @@ def content():
                 'power': None, 'behaviors': {'storage': None, 'production': None, 'research': None},
                 'body': {'maxHp': 2200 if role == 'melee' else 1300, 'armor': 15 if role == 'melee' else 9,
                          'armorType': 'structure'}, 'bounty': []}
+            own_model(files[f'buildings/{side}-{role}-barracks.json'], side, 'barracks')
     for side, base, crew in (('west', 'building.ants.tower', 'unit.ants.spire-spitter'),
                              ('east', 'building.beetles.hornwatch', 'unit.beetles.hornwatch-gunner')):
         files[f'buildings/{side}-tower.json'] = {
             'id': f'building.lanes.{side}-tower', 'base': base, 'creation': None, 'upgrade': None,
             'power': None, 'body': {'maxHp': 1800, 'armor': 12, 'armorType': 'structure'}, 'bounty': [],
             'garrison': {'crew': f'unit.lanes.{side}-tower-crew'}}
+        # The map's own chonky guard towers (Tripo, tools/buildings/dotf_buildings.py): the crew
+        # stands on the crown; the race tower's effects belong to its own model.
+        if side in GUARD_TOWERS:
+            files[f'buildings/{side}-tower.json'].update(
+                model=f'asset.models.buildings.lanes-{side}-guard-tower', presentation={'effects': []})
+            files[f'buildings/{side}-tower.json']['garrison']['height'] = GUARD_TOWERS[side]
         # The towers further in are sturdier: tiers 2 and 3, and 4 by the Heart.
         for tier, hp, armor in ((2, 2500, 16), (3, 2500, 16), (4, 2600, 21)):
             files[f'buildings/{side}-tower-t{tier}.json'] = {
@@ -487,10 +704,13 @@ def content():
     files['buildings/west-heart.json'] = {'id': 'building.lanes.west-heart', 'base': 'building.ants.great-mound',
                                           'body': {'maxHp': 4500, 'armor': 23}, 'upgrade': None,
                                           **HEART_ONLY}
+    own_model(files['buildings/west-heart.json'], 'west', 'fort')
     files['buildings/east-heart.json'] = {'id': 'building.lanes.east-heart', 'base': 'building.beetles.great-bastion',
                                           'body': {'maxHp': 4500, 'armor': 23}, 'upgrade': None,
                                           **HEART_ONLY}
+    own_model(files['buildings/east-heart.json'], 'east', 'fort')
     heroes_of_its_own(files)
+    FOREST[:] = forest_heroes(files)
     files['buildings/fountain.json'] = {'id': 'building.lanes.fountain', 'base': 'building.neutral.sap-spring',
                                         'restoration': {'radius': 10, 'intervalTicks': 40,
                                                         'healthPermille': 60, 'manaPermille': 60}}
@@ -516,12 +736,6 @@ def content():
         'id': 'item.lanes.queens-pearl', 'base': 'item.phoenix-chrysalis', 'itemTier': 3,
         'itemEffect': {'type': 'equipment', 'damage': 0, 'armor': 0, 'maxHp': 0,
                        'rescue': {'healMaxPermille': 1000, 'invulnerableTicks': 80, 'charges': 1}}}
-    # Recipes: carry the parts (the base shops sell them) and they become one.
-    for name, base, parts, extra in RECIPES:
-        files[f'items/{name}.json'] = dict({'id': f'item.lanes.{name}', 'base': base, 'recipe': parts}, **extra)
-    # Upgrade lines: two finished pieces become one of the forest's great artifacts.
-    for artifact, parts in UPGRADES:
-        files[f'items/upgrades/{artifact.split(".")[-1]}.json'] = {'id': artifact, 'recipe': parts}
     text = {
         'unit.lanes.ant-warrior.name': 'Colony Warrior', 'unit.lanes.ant-warrior.description': 'Lane fighter.',
         'unit.lanes.ant-spitter.name': 'Colony Spitter', 'unit.lanes.ant-spitter.description': 'Lane archer.',
@@ -532,10 +746,7 @@ def content():
         **{f'building.lanes.{side}-tower{tier}.{k}': v for side, name in (('west', 'Acid Spire'), ('east', 'Hornwatch'))
            for tier in ('', '-t2', '-t3', '-t4') for k, v in (('name', name), ('description', 'Guards the lane.'))},
         **{f'{h}.{k}': v for h, (name, line) in NEW_HERO_TEXT.items() for k, v in (('name', name), ('description', line))},
-        **{f'{a}.description': UPGRADE_TEXT[a] for a, _ in UPGRADES},
         'speaker.lanes.forest': 'The Forest',
-        'objective.defense-of-the-forest.heart.title': 'Break the enemy Heart',
-        'objective.defense-of-the-forest.heart.description': 'Push with your waves, topple their towers, break their Heart. Guard yours.',
         'line.defense-of-the-forest.first-blood': 'First blood!',
         'line.defense-of-the-forest.on-the-hunt': 'On the hunt!',
         'line.defense-of-the-forest.feeding-frenzy': 'Feeding frenzy!',
@@ -605,30 +816,29 @@ def content():
         'ui.defense-of-the-forest.stats.deaths': 'Deaths',
         'ui.defense-of-the-forest.stats.nectar': 'Nectar',
         'ui.defense-of-the-forest.stats.items': 'Items',
-        'shop-tab.forest': 'Forest Goods',
+       
         'ui.defense-of-the-forest.west': 'West',
         'ui.defense-of-the-forest.east': 'East',
-        **{f'item.lanes.{name}.{k}': v for name, (title, line) in RECIPE_TEXT.items()
-           for k, v in (('name', title), ('description', line))},
     }
     # The shops (D207): a home shop whose reach covers the fountain where heroes return, as
     # Dota's, and a secret shop.
     files['buildings/home-shop.json'] = {'id': 'building.lanes.home-shop', 'base': 'building.neutral.merchant',
                                          'model': 'asset.models.props.neutral-snail-market',
                                          'icon': 'asset.portraits.buildings.neutral-snail-market',
-                                         'shop': {'range': 26, 'wares': home_wares()}}
+                                         'shop': {'range': 26, 'stash': 6, 'wares': home_wares()}}
     files['buildings/secret-shop.json'] = {'id': 'building.lanes.secret-shop', 'base': 'building.neutral.merchant',
                                            'model': 'asset.models.props.neutral-hidden-hollow',
                                            'icon': 'asset.portraits.buildings.neutral-hidden-hollow',
-                                           'shop': {'range': 6, 'wares': [
-                                               {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
-                                               for i, p in HIDDEN_WARES]}}
+                                           'shop': {'range': 6, 'wares': shop.wares(secret=True)}}
     text.update({'building.lanes.home-shop.name': 'Home Market',
                  'building.lanes.home-shop.description': 'Supplies and gear for heroes.',
                  'building.lanes.secret-shop.name': 'Hidden Hollow',
                  'building.lanes.secret-shop.description': 'Rare goods.'})
+    couriers(files, text)
     # The shop (D207): Dota's items under the forest's names, their abilities and attributes.
     shop.files(files, text)
+    awaken_heroes(files, text)
+    attribute_bonus(files, text)
     files['text/en/map.json'] = dict(sorted(text.items()))
     for path, value in files.items():
         full = os.path.join(PACKAGE, path)
@@ -815,8 +1025,8 @@ def placement(pid, definition, at, owner, **extra):
 def entities():
     complete = {'initialState': {'construction': 'complete'}}
     out = []
-    for side, colony, heart, tower, mirror in (('west', 'player.7', 'building.lanes.west-heart', 'building.lanes.west-tower', lambda p: p),
-                                               ('east', 'player.8', 'building.lanes.east-heart', 'building.lanes.east-tower', bx)):
+    for side, colony, heart, tower, mirror in (('west', 'player.17', 'building.lanes.west-heart', 'building.lanes.west-tower', lambda p: p),
+                                               ('east', 'player.18', 'building.lanes.east-heart', 'building.lanes.east-tower', bx)):
         out.append(placement(f'{side}.heart', heart, mirror(HEART), colony, vital=True, **complete))
         for (lane, role), at in BARRACKS.items():
             out.append(placement(f'{side}.barracks.{lane}.{role}', f'building.lanes.{side}-{role}-barracks',
@@ -831,17 +1041,13 @@ def entities():
                              initialState={'construction': 'complete', 'wares': home_wares()}))
         secret = SECRET_SHOPS[side]
         out.append(placement(f'{side}.secret-shop', 'building.lanes.secret-shop', secret, 'none',
-                             initialState={'construction': 'complete', 'wares': [
-                                 {'item': i, 'price': nectar(p), 'stock': 2, 'restockTicks': 4800}
-                                 for i, p in HIDDEN_WARES]}))
+                             initialState={'construction': 'complete', 'wares': shop.wares(secret=True)}))
     return out
 
 
 def home_wares():
-    """A home shop's wares: the shop's tabs (D207), then the forest's older goods."""
-    return shop.wares(secret=False) + [
-        {'item': i, 'price': nectar(p), 'stock': 3, 'restockTicks': 2400, 'tab': 'forest'}
-        for i, p in BASE_WARES]
+    """A home shop's wares: every tab of the shop but the hidden one (D207)."""
+    return shop.wares(secret=False)
 
 
 def shop_wares():
@@ -855,6 +1061,7 @@ def shop_wares():
             e['initialState']['wares'] = home_wares()
         if e['id'] in ('west.secret-shop', 'east.secret-shop'):
             e['definition'] = 'building.lanes.secret-shop'
+            e['initialState']['wares'] = shop.wares(secret=True)
     with open(path, 'w') as f:
         f.write(json.dumps(m, indent=2, ensure_ascii=False) + '\n')
 
@@ -887,10 +1094,10 @@ def regions(homes):
 
 def starts():
     out = []
+    # Odd seats West, even East: the first six seats of any lobby are three a side.
     for i, s in enumerate(SEATS):
-        out.append({'player': i + 1, 'x': s[0], 'z': s[1], 'team': 1})
-    for i, s in enumerate(SEATS):
-        out.append({'player': i + 4, 'x': mx(s)[0], 'z': s[1], 'team': 2})
+        out.append({'player': 2 * i + 1, 'x': s[0], 'z': s[1], 'team': 1})
+        out.append({'player': 2 * i + 2, 'x': mx(s)[0], 'z': s[1], 'team': 2})
     return out
 
 
@@ -929,26 +1136,24 @@ def build(c):
     value['bases'] = []
     value['playable'] = {'x': 32, 'z': 32, 'width': SIZE - 64, 'height': SIZE - 64}
     value['landscape'] = {'environment': {'hour': 15.5, 'playing': False,
-                                          'atmosphere': 'atmosphere.defense-of-the-forest',
+                                          'atmosphere': 'atmosphere.enchanted-forest-night',
                                           'weather': {'kind': 'enchantedForest'}}}
     value['playerStarts'] = starts()
     value['entities'] = entities() + members
     value['camps'] = camps
     value['mission'] = {
         'victory': 'skirmish',
-        'objectives': [{'id': 'heart', 'title': 'objective.defense-of-the-forest.heart.title',
-                        'description': 'objective.defense-of-the-forest.heart.description'}],
         'regions': regions(homes),
         'players': [
-            {'player': 7, 'race': 'ants', 'team': 1, 'color': 'teal', 'ai': {'behaviour': 'passive'}},
-            {'player': 8, 'race': 'beetles', 'team': 2, 'color': 'orange', 'ai': {'behaviour': 'passive'}},
+            {'player': 17, 'race': 'ants', 'team': 1, 'color': 'teal', 'ai': {'behaviour': 'passive'}},
+            {'player': 18, 'race': 'beetles', 'team': 2, 'color': 'orange', 'ai': {'behaviour': 'passive'}},
         ],
         'options': [{'id': 'heroes', 'name': 'option.defense-of-the-forest.heroes', 'choices': [
             {'id': 'choose', 'name': 'option.defense-of-the-forest.heroes.choose'},
             {'id': 'random', 'name': 'option.defense-of-the-forest.heroes.random'}]},
             {'id': 'mode', 'name': 'option.defense-of-the-forest.mode', 'choices': [
-                {'id': 'normal', 'name': 'option.defense-of-the-forest.mode.normal'},
-                {'id': 'turbo', 'name': 'option.defense-of-the-forest.mode.turbo'}]}],
+                {'id': 'turbo', 'name': 'option.defense-of-the-forest.mode.turbo'},
+                {'id': 'normal', 'name': 'option.defense-of-the-forest.mode.normal'}]}],
         # Strength, agility and intelligence (D206): the script keeps them.
         'stats': [{'id': k, 'name': f'stat.defense-of-the-forest.{k}',
                    'icon': f'asset.icons.defense-of-the-forest.stat-{k}',

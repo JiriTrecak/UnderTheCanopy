@@ -1,0 +1,24 @@
+{
+  "id": "item.lanes.silk-cocoon",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-silk-cocoon",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 200,
+    "modifiers": {
+      "maxMana": 200
+    },
+    "abilities": [
+      "ability.lanes.item-silk-cocoon-passive"
+    ]
+  },
+  "recipe": [
+    "item.lanes.twinroot",
+    "item.lanes.brass-coronet",
+    "item.lanes.recipe-silk-cocoon"
+  ]
+}

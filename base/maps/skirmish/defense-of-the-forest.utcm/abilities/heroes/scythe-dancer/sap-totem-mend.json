@@ -1,0 +1,116 @@
+{
+  "id": "ability.lanes.scythe-dancer.sap-totem-mend",
+  "activation": "passive",
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "ranks": [
+    {
+      "mend": 20
+    },
+    {
+      "mend": 30
+    },
+    {
+      "mend": 40
+    },
+    {
+      "mend": 50
+    }
+  ],
+  "innate": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "sap",
+      "amount": 0,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "untilDeath"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "mend",
+      "event": "interval",
+      "intervalTicks": 40,
+      "operations": [
+        {
+          "op": "heal",
+          "target": "target",
+          "query": {
+            "center": "caster",
+            "radius": 7,
+            "relations": [
+              "ally"
+            ],
+            "maxTargets": 32
+          },
+          "amount": 0,
+          "scale": {
+            "source": "recipient",
+            "stat": "maxHealth",
+            "permille": {
+              "rankParameter": "mend"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "aura",
+        "effect": "effect.lanes.scythe-dancer.totem-aura",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "sap",
+        "lifetime": "status"
+      },
+      {
+        "id": "mend",
+        "effect": "effect.lanes.scythe-dancer.totem-mend",
+        "event": "healed",
+        "anchor": "target"
+      }
+    ]
+  }
+}

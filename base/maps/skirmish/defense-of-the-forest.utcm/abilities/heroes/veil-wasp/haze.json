@@ -1,0 +1,115 @@
+{
+  "id": "ability.lanes.veil-wasp.haze",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "evasion": 200,
+      "cooldown": 2400
+    },
+    {
+      "evasion": 300,
+      "cooldown": 2200
+    },
+    {
+      "evasion": 400,
+      "cooldown": 2000
+    },
+    {
+      "evasion": 500,
+      "cooldown": 1800
+    }
+  ],
+  "innate": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "blur",
+      "amount": 0,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "untilDeath",
+      "combatModifiers": {
+        "evasionPermille": {
+          "rankParameter": "evasion"
+        }
+      }
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 50,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "unseen",
+      "amount": 1000,
+      "polarity": "positive",
+      "dispel": false,
+      "minimapHidden": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.veil-wasp-haze",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "cast",
+        "effect": "effect.lanes.veil-wasp.haze-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "veil",
+        "effect": "effect.lanes.veil-wasp.veiled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "unseen"
+      },
+      {
+        "id": "evade",
+        "effect": "effect.lanes.veil-wasp.evade",
+        "event": "evaded",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "id": "ability.lanes.item-bloodbone-ring",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1000,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "caster",
+      "amount": 170,
+      "damageType": "spell"
+    },
+    {
+      "op": "mana",
+      "target": "caster",
+      "amount": 150
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-bloodbone-ring",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "manaRestored-heal-violet",
+        "effect": "effect.lanes.fx.heal-violet",
+        "event": "manaRestored",
+        "anchor": "target"
+      }
+    ]
+  }
+}

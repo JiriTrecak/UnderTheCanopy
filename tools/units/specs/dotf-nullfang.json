@@ -1,0 +1,100 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/models/nullfang.glb",
+  "name": "lanes-nullfang",
+  "title": "Nullfang",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-nullfang",
+  "race": "neutral",
+  "tags": [
+    "defense-of-the-forest",
+    "hero"
+  ],
+  "height": 1.05,
+  "displayScale": 1,
+  "healthHeight": 0.68,
+  "keepViolet": true,
+  "clips": {
+    "idle": "idle.001",
+    "walk": "walk.001",
+    "run": "run.001",
+    "hit": "hit_to_body_01.001",
+    "death": "fall.001",
+    "cast": "cast_a_spell.001",
+    "attack": "slash.001",
+    "dash": "curved blade in each hand crouches",
+    "thrust": "crosses both forearms"
+  },
+  "loops": [
+    "idle",
+    "walk",
+    "run"
+  ],
+  "trimAttack": false,
+  "stretch": {
+    "cast": 0.75
+  },
+  "pin": [
+    "attack",
+    "hit",
+    "cast",
+    "dash",
+    "thrust"
+  ],
+  "attackEvent": {
+    "name": "hit"
+  },
+  "trim": {
+    "cast": [
+      40,
+      124,
+      76
+    ],
+    "attack": [
+      28,
+      64,
+      50
+    ],
+    "dash": [
+      0,
+      40,
+      18
+    ],
+    "thrust": [
+      6,
+      62,
+      34
+    ]
+  },
+  "events": {
+    "dash": [
+      {
+        "name": "dash",
+        "frame": 18
+      }
+    ],
+    "thrust": [
+      {
+        "name": "hit",
+        "frame": 34
+      }
+    ]
+  },
+  "equipment": [
+    {
+      "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/models/nullfang-blade.glb",
+      "name": "mandible_blade_r",
+      "bone": "RightHand",
+      "socket": "socket_hand_r",
+      "length": 0.38,
+      "grip": 0.12
+    },
+    {
+      "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/models/nullfang-blade.glb",
+      "name": "mandible_blade_l",
+      "bone": "LeftHand",
+      "socket": "socket_hand_l",
+      "length": 0.38,
+      "grip": 0.12
+    }
+  ],
+  "ground": true
+}

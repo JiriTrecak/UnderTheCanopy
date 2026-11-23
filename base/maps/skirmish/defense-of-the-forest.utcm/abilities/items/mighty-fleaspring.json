@@ -1,0 +1,119 @@
+{
+  "id": "ability.lanes.item-mighty-fleaspring",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 17,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 0,
+      "destination": "point",
+      "preserveOffset": false
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 6,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 16
+      },
+      "amount": 200,
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "id": "crashed",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 6,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 16
+      },
+      "amount": 200,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -500
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-mighty-fleaspring",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-blink-out-fire",
+        "effect": "effect.lanes.fx.blink-out-fire",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "teleported-blink-in-fire",
+        "effect": "effect.lanes.fx.blink-in-fire",
+        "event": "teleported",
+        "anchor": "target"
+      },
+      {
+        "id": "released-blast-fire-6",
+        "effect": "effect.lanes.fx.blast-fire-6",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "statusApplied-debuff-fire-crashed",
+        "effect": "effect.lanes.fx.debuff-fire",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "crashed"
+      }
+    ]
+  }
+}

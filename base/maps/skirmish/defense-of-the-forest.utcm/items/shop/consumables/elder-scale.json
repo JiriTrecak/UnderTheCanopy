@@ -1,0 +1,17 @@
+{
+  "id": "item.lanes.elder-scale",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-elder-scale",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "consumable",
+    "heal": 0,
+    "permanent": {
+      "upgrades": [
+        "scale"
+      ]
+    },
+    "stacks": true
+  }
+}

@@ -204,6 +204,7 @@ impl<'a> Check<'a> {
             && a.triggers.as_ref().is_none_or(Vec::is_empty)
             && a.combat_modifiers.is_none()
             && a.weapon_cast.is_none()
+            && a.innate.as_ref().is_none_or(Vec::is_empty)
         {
             self.fail("An ability requires release operations or triggers");
         }
@@ -238,6 +239,19 @@ impl<'a> Check<'a> {
         self.filter(t.filter.as_ref());
         for filter in t.condition.iter().flat_map(|c| c.filters()) {
             self.filter(Some(filter));
+        }
+        if let Some(condition) = &t.condition {
+            if condition.counts() {
+                self.fail("Counting conditions belong in branches");
+            }
+            let ranked = condition.leaves().iter().any(|l| {
+                matches!(l, crate::conditions::ConditionLeaf::Resource(r)
+                    if matches!(r.value, Amount::Rank(_)))
+            });
+            if ranked {
+                self.fail("Targeting conditions take fixed values; branch on a ranked one");
+            }
+            self.condition(condition);
         }
         if let Some(autocast) = &a.autocast {
             self.require(
@@ -300,16 +314,26 @@ impl<'a> Check<'a> {
                 speed,
                 length,
                 width,
+                max_targets,
+                retention_permille,
             }) => {
                 self.at_least(*speed, 1.0, "Line speed");
                 self.at_least(*length, 1.0, "Line length");
                 self.at_least(*width, 0.1, "Line width");
+                if max_targets.is_some_and(|m| !(1..=128).contains(&m)) {
+                    self.fail("Line maxTargets must be within 1–128");
+                }
+                if retention_permille.is_some_and(|r| !(1..=1000).contains(&r)) {
+                    self.fail("Line retention must be within 1–1000");
+                }
             }
             None => {}
         }
         for trigger in a.triggers.iter().flatten() {
             self.filter(trigger.filter.as_ref());
-            if trigger.operations.is_empty() {
+            // A trigger that blocks or reflects a spell does its work without any.
+            let guards = trigger.block == Some(true) || trigger.reflect == Some(true);
+            if trigger.operations.is_empty() && !guards {
                 self.fail("Triggers need operations");
             }
             self.require(
@@ -329,6 +353,7 @@ impl<'a> Check<'a> {
                 for filter in branch.condition.filters() {
                     self.filter(Some(filter));
                 }
+                self.condition(&branch.condition);
             }
         }
     }
@@ -365,6 +390,29 @@ impl<'a> Check<'a> {
         if let Some(evasion) = &m.evasion_permille {
             self.amount(evasion, "combatModifiers.evasionPermille", 1000);
         }
+        if let Some(block) = &m.block {
+            self.amount(
+                &block.chance_permille,
+                "combatModifiers.block.chancePermille",
+                1000,
+            );
+            self.amount(&block.amount, "combatModifiers.block.amount", 10_000);
+            if let Some(over) = &block.over {
+                self.amount(over, "combatModifiers.block.over", MILLION);
+            }
+        }
+        if let Some(split) = &m.split {
+            self.amount(&split.targets, "combatModifiers.split.targets", 8);
+            self.amount(&split.radius, "combatModifiers.split.radius", MAX_AREA);
+            self.amount(
+                &split.damage_permille,
+                "combatModifiers.split.damagePermille",
+                2000,
+            );
+            if self.below_one(&split.targets) || self.below_one(&split.radius) {
+                self.fail("Split shots need positive targets and radius");
+            }
+        }
         if let Some(cleave) = &m.cleave {
             self.amount(
                 &cleave.damage_permille,
@@ -381,6 +429,39 @@ impl<'a> Check<'a> {
                 "Cleave maxTargets must be positive",
             );
         }
+        if let Some(behind) = &m.from_behind {
+            if !(1.0..=360.0).contains(&behind.arc_degrees) {
+                self.fail("A rear arc must be within 1–360 degrees");
+            }
+            self.amount(
+                &behind.damage_taken_permille,
+                "combatModifiers.fromBehind.damageTakenPermille",
+                5000,
+            );
+        }
+        if let Some(miss) = &m.miss_permille {
+            self.amount(miss, "combatModifiers.missPermille", 1000);
+        }
+        if let Some(bonus) = &m.attack_bonus {
+            if bonus
+                .from_behind_degrees
+                .is_some_and(|d| !(1.0..=360.0).contains(&d))
+            {
+                self.fail("A backstab arc must be within 1–360 degrees");
+            }
+            if let Some(scale) = &bonus.scale {
+                use super::operations::{AmountScale, ScaleSubject};
+                let attacker = match scale {
+                    AmountScale::Caster { ticks, .. } => ticks.is_none(),
+                    AmountScale::MapStat { of, .. } => *of == ScaleSubject::Caster,
+                    _ => false,
+                };
+                if !attacker {
+                    self.fail("An attack bonus scales with the attacker: a caster stat or a caster map stat");
+                }
+                self.amount(scale.permille(), "attackBonus.scale.permille", MILLION);
+            }
+        }
         for filter in m.filters() {
             self.filter(Some(filter));
         }
@@ -388,6 +469,11 @@ impl<'a> Check<'a> {
             && m.critical.is_none()
             && m.evasion_permille.is_none()
             && m.cleave.is_none()
+            && m.block.is_none()
+            && m.split.is_none()
+            && m.from_behind.is_none()
+            && m.miss_permille.is_none()
+            && m.true_strike != Some(true)
         {
             self.fail("Combat modifiers require at least one policy");
         }
@@ -439,31 +525,91 @@ impl<'a> Check<'a> {
             .chain(a.triggers.iter().flatten().map(|t| &t.operations));
         for program in programs {
             let mut records = BTreeSet::new();
-            for e in program.iter().flat_map(Operation::effects) {
-                if let Some(scale) = e.scale() {
-                    self.amount(scale.permille(), "scale.permille", 10_000);
-                    use super::operations::AmountScale;
-                    if matches!(scale, AmountScale::Target { .. })
-                        && a.targeting.kind == TargetingKind::Point
-                    {
-                        self.fail(
-                            "Point aims have no resource stats; use recipient for area operations",
-                        );
-                    }
-                    if let AmountScale::Result { id, .. } = scale
-                        && !records.contains(id.as_str())
-                    {
-                        self.fail(
-                            "Result scaling must reference an earlier record in the same program",
-                        );
+            for operation in program {
+                if let Operation::Branch(branch) = operation {
+                    for leaf in branch.condition.leaves() {
+                        if let crate::conditions::ConditionLeaf::Result(r) = leaf
+                            && !records.contains(r.id.as_str())
+                        {
+                            self.fail("Result conditions must reference an earlier record in the same program");
+                        }
                     }
                 }
-                if let Some(record) = e.record()
-                    && !records.insert(record)
+                self.program_records(operation, &mut records);
+            }
+        }
+    }
+
+    /// The records and result scales of one entry of a program, in order.
+    fn program_records<'p>(&mut self, operation: &'p Operation, records: &mut BTreeSet<&'p str>) {
+        let a = self.ability;
+        for e in operation.effects() {
+            if let Some(scale) = e.scale() {
+                use super::operations::{AmountScale, ScaleSubject};
+                self.scale(scale);
+                let of_target = matches!(scale, AmountScale::Target { .. })
+                    || matches!(
+                        scale,
+                        AmountScale::MapStat {
+                            of: ScaleSubject::Target,
+                            ..
+                        }
+                    );
+                if of_target && a.targeting.kind == TargetingKind::Point {
+                    self.fail(
+                        "Point aims have no resource stats; use recipient for area operations",
+                    );
+                }
+                if let AmountScale::Result { id, .. } = scale
+                    && !records.contains(id.as_str())
                 {
-                    self.fail("Result record names must be unique within each program");
+                    self.fail(
+                        "Result scaling must reference an earlier record in the same program",
+                    );
                 }
             }
+            if let Some(record) = e.record()
+                && !records.insert(record)
+            {
+                self.fail("Result record names must be unique within each program");
+            }
+        }
+    }
+
+    /// One scale's own rules (D215): its permille, a `damageTaken` window, a stacks status.
+    fn scale(&mut self, scale: &super::operations::AmountScale) {
+        use super::operations::{AmountScale, UnitStat};
+        // Counts, charges and stacks may be worth many points each.
+        self.amount(scale.permille(), "scale.permille", MILLION);
+        if let Some((stat, ticks)) = scale.unit_stat() {
+            match (stat == UnitStat::DamageTaken, ticks) {
+                (true, Some(ticks)) => {
+                    self.amount(ticks, "scale.ticks", 400);
+                    if self.below_one(ticks) {
+                        self.fail("A damageTaken window must be positive");
+                    }
+                }
+                (true, None) => self.fail("damageTaken scales need ticks (1–400)"),
+                (false, Some(_)) => self.fail("Only damageTaken scales take ticks"),
+                (false, None) => {}
+            }
+        }
+        match scale {
+            AmountScale::Stacks { status, .. } => {
+                let known = self
+                    .ability
+                    .all_effects()
+                    .into_iter()
+                    .filter_map(StatusOrEffect::status)
+                    .any(|s| &s.id == status);
+                if !known {
+                    self.fail("A stacks scale names a status of this ability");
+                }
+            }
+            AmountScale::MapStat { stat, .. } if stat.trim().is_empty() => {
+                self.fail("A map stat scale names a stat");
+            }
+            _ => {}
         }
     }
 
@@ -527,6 +673,7 @@ impl<'a> Check<'a> {
             if query.relations.is_empty() || query.max_targets == 0 {
                 self.fail("Recipient queries need relationships and a positive maxTargets");
             }
+            self.query_shape(query);
         }
         if let Some(status) = entry.status() {
             self.status(status);
@@ -550,6 +697,12 @@ impl<'a> Check<'a> {
                     }
                 }
                 self.at_least(e.radius, 1.0, "Summon radius");
+                if e.line == Some(true) && e.corpses.is_some() {
+                    self.fail("Corpse summons stand on their corpses, not in a line");
+                }
+                if e.ends_with_channel == Some(true) && a.cast.channel.is_none() {
+                    self.fail("Summons that end with the channel need a channelled spell");
+                }
                 if let Some(corpses) = &e.corpses {
                     self.amount(&corpses.radius, "onRelease.corpses.radius", MAX_AREA);
                     self.amount(&corpses.max_targets, "onRelease.corpses.maxTargets", 8);
@@ -686,6 +839,9 @@ impl<'a> Check<'a> {
                 if e.destination == Anchor::Target && a.targeting.kind != TargetingKind::Unit {
                     self.fail("Unit teleport destinations require a unit aim");
                 }
+                if e.behind == Some(true) && e.destination != Anchor::Target {
+                    self.fail("Landing behind needs a target destination");
+                }
             }
             Effect::Pull(e) => {
                 self.amount(&e.amount, "onRelease.amount", 10_000);
@@ -697,6 +853,12 @@ impl<'a> Check<'a> {
                 }
                 if !(0.0..=32.0).contains(&e.min_distance) {
                     self.fail("Pull minimum distance must be within 0–32");
+                }
+                if let Some(duration) = &e.duration_ticks {
+                    self.amount(duration, "pull.durationTicks", 400);
+                    if self.below_one(duration) {
+                        self.fail("A pull's duration must be positive");
+                    }
                 }
             }
             Effect::Found(e) => {
@@ -712,6 +874,46 @@ impl<'a> Check<'a> {
                     self.fail("Only a caster-anchored found can consume the caster");
                 }
             }
+            Effect::ItemCharges(e) => {
+                self.amount(&e.amount, "onRelease.amount", 1000);
+            }
+            Effect::RemoveStatus(e) => {
+                let known: Vec<&str> = a
+                    .all_effects()
+                    .into_iter()
+                    .filter_map(StatusOrEffect::status)
+                    .map(|s| s.id.as_str())
+                    .collect();
+                if e.statuses.is_empty()
+                    || has_duplicates(&e.statuses)
+                    || e.statuses.iter().any(|s| !known.contains(&s.as_str()))
+                {
+                    self.fail("removeStatus names distinct statuses of this ability");
+                }
+            }
+            Effect::Cooldown(e) => {
+                self.amount(&e.amount, "cooldown.amount", MAX_TICKS);
+            }
+            Effect::Illusion(e) => {
+                self.amount(&e.amount, "onRelease.amount", 8);
+                self.amount(&e.duration_ticks, "onRelease.durationTicks", MAX_TICKS);
+                self.amount(
+                    &e.damage_dealt_permille,
+                    "onRelease.damageDealtPermille",
+                    10_000,
+                );
+                self.amount(
+                    &e.damage_taken_permille,
+                    "onRelease.damageTakenPermille",
+                    10_000,
+                );
+                if self.below_one(&e.amount) || self.below_one(&e.duration_ticks) {
+                    self.fail("Illusions need a positive count and duration");
+                }
+                if !(0.0..=16.0).contains(&e.radius) {
+                    self.fail("Illusion radius must be within 0–16");
+                }
+            }
             Effect::Vision(e) => {
                 self.amount(&e.amount, "onRelease.amount", MAX_TICKS);
                 self.amount(&e.radius, "onRelease.radius", 64);
@@ -723,6 +925,43 @@ impl<'a> Check<'a> {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// A query's cone and strip (D215).
+    fn query_shape(&mut self, query: &super::operations::RecipientQuery) {
+        if query
+            .arc_degrees
+            .is_some_and(|d| !(1.0..=360.0).contains(&d))
+        {
+            self.fail("A query arc must be within 1–360 degrees");
+        }
+        if query.width.is_some_and(|w| !(0.1..=64.0).contains(&w)) {
+            self.fail("A query width must be within 0.1–64");
+        }
+    }
+
+    /// Branch conditions: rank-valued numbers resolve, counted queries are well formed.
+    fn condition(&mut self, condition: &crate::conditions::AbilityCondition) {
+        use crate::conditions::ConditionLeaf;
+        for leaf in condition.leaves() {
+            match &leaf {
+                ConditionLeaf::Resource(r) => self.amount(&r.value, "condition.value", MILLION),
+                ConditionLeaf::Count(c) => {
+                    self.amount(&c.value, "condition.value", 128);
+                    self.amount(&c.query.radius, "condition.query.radius", MAX_AREA);
+                    if self.below_one(&c.query.radius)
+                        || c.query.relations.is_empty()
+                        || c.query.max_targets == 0
+                    {
+                        self.fail(
+                            "Counted queries need a positive radius, relationships and maxTargets",
+                        );
+                    }
+                    self.query_shape(&c.query);
+                }
+                _ => {}
+            }
         }
     }
 
@@ -750,8 +989,17 @@ impl<'a> Check<'a> {
             }
         }
         if let Some(stacking) = &e.stacking {
+            if stacking.loss_on_death_permille.is_some_and(|p| p > 1000)
+                || (stacking.loss_on_death_permille.is_some()
+                    && e.lifetime != StatusLifetime::Permanent)
+            {
+                self.fail("Stacks lost on death need a permanent status and at most 1000");
+            }
             if a.aura.is_some()
-                || e.lifetime != StatusLifetime::Duration
+                || !matches!(
+                    e.lifetime,
+                    StatusLifetime::Duration | StatusLifetime::Permanent
+                )
                 || e.form.is_some()
                 || e.periodic.is_some()
                 || e.shield.is_some()
@@ -882,13 +1130,46 @@ impl<'a> Check<'a> {
             .ranks
             .iter()
             .any(|r| e.amount.at(r).is_none_or(|v| v != 0));
-        if e.lifetime == StatusLifetime::UntilDeath
-            && (a.aura.is_some() || e.hero_duration.is_some() || nonzero_amount)
-        {
-            self.fail("Until-death statuses require amount 0, no hero duration and no aura");
+        let lasting = matches!(
+            e.lifetime,
+            StatusLifetime::UntilDeath | StatusLifetime::Permanent
+        );
+        if lasting && (a.aura.is_some() || e.hero_duration.is_some() || nonzero_amount) {
+            self.fail(
+                "Until-death and permanent statuses require amount 0, no hero duration and no aura",
+            );
         }
-        if e.lifetime != StatusLifetime::UntilDeath && self.below_one(&e.amount) {
+        if !lasting && self.below_one(&e.amount) {
             self.fail("Status duration must be positive");
+        }
+        if let Some(scale) = &e.scale {
+            self.scale(scale);
+            if lasting {
+                self.fail("Only timed statuses scale their duration");
+            }
+        }
+        if let Some(periodic) = &e.periodic
+            && let Some(scale) = &periodic.scale
+        {
+            self.scale(scale);
+            if !matches!(
+                scale,
+                super::operations::AmountScale::Recipient { .. }
+                    | super::operations::AmountScale::MapStat {
+                        of: super::operations::ScaleSubject::Recipient,
+                        ..
+                    }
+            ) {
+                self.fail("Periodic damage scales with its holder (source recipient)");
+            }
+        }
+        if e.fear == Some(true) && a.aura.is_some() {
+            self.fail("Fear is a control, not an aura");
+        }
+        if let Some(c) = &e.concealment
+            && c.regain_ticks.is_some_and(|t| !(1..=4000).contains(&t))
+        {
+            self.fail("Concealment regainTicks must be within 1–4000");
         }
     }
 
@@ -911,6 +1192,7 @@ impl<'a> Check<'a> {
                                 e.silence,
                                 e.item_blocked,
                                 e.break_on_damage,
+                                e.fear,
                             ]
                             .contains(&Some(true))
                             || e.shield.is_some()
@@ -921,15 +1203,29 @@ impl<'a> Check<'a> {
                     _ => true,
                 });
         let has_triggers = a.triggers.as_ref().is_some_and(|t| !t.is_empty());
+        // Innate statuses stay on the holder while learned (D215).
+        let innate = a.innate.as_ref().is_some_and(|i| !i.is_empty());
+        if let Some(list) = &a.innate {
+            let kept = list.iter().all(|s| {
+                s.target == crate::conditions::Subject::Caster
+                    && s.query.is_none()
+                    && s.lifetime == StatusLifetime::UntilDeath
+            });
+            if list.is_empty() || list.len() > 8 || !kept {
+                self.fail(
+                    "Innate statuses are 1–8 statuses on the caster, no query, lifetime untilDeath",
+                );
+            }
+        }
         if a.activation == Activation::Passive
             && (a.targeting.kind != TargetingKind::Caster
-                || (a.aura.is_none() && !has_triggers && a.combat_modifiers.is_none())
+                || (a.aura.is_none() && !has_triggers && a.combat_modifiers.is_none() && !innate)
                 || aura_breaks
                 || a.delivery.is_some()
                 || a.cast.channel.is_some()
                 || a.autocast.is_some())
         {
-            self.fail("Passives require a self aura, combat modifiers or triggers; auras only apply modifier statuses");
+            self.fail("Passives require a self aura, combat modifiers, triggers or innate statuses; auras only apply modifier statuses");
         }
         if a.activation != Activation::Passive && a.aura.is_some() {
             self.fail("Only passive abilities declare auras");
@@ -1068,14 +1364,65 @@ impl<'a> Check<'a> {
                 .ranks
                 .iter()
                 .any(|r| trigger.mana_cost.at(r).is_none_or(|v| v != 0));
+            let ending = matches!(event, TriggerEvent::Death | TriggerEvent::Expired);
             if trigger.executor.is_some()
-                && (event != TriggerEvent::Death || trigger.while_status.is_none() || costs_mana)
+                && (!ending || trigger.while_status.is_none() || costs_mana)
             {
-                self.fail("Status-source execution requires a death trigger, whileStatus and zero trigger mana cost");
+                self.fail("Status-source execution requires a death or expired trigger, whileStatus and zero trigger mana cost");
+            }
+            if event == TriggerEvent::Expired && trigger.while_status.is_none() {
+                self.fail("Expired triggers name the status that runs out (whileStatus)");
+            }
+            let damage_event = matches!(
+                event,
+                TriggerEvent::Damaged | TriggerEvent::MeleeDamaged | TriggerEvent::WeaponDamaged
+            );
+            if let Some(threshold) = &trigger.threshold {
+                if !damage_event {
+                    self.fail("Damage thresholds require a damage trigger");
+                }
+                self.amount(threshold, "triggers.threshold", MILLION);
+                if self.below_one(threshold) {
+                    self.fail("A damage threshold must be positive");
+                }
+            }
+            if trigger.condition.as_ref().is_some_and(|c| c.counts()) {
+                self.fail("Counting conditions belong in branches");
+            }
+            if let Some(condition) = &trigger.condition {
+                self.condition(condition);
             }
             let victim_event = matches!(event, TriggerEvent::Kill | TriggerEvent::WeaponRelease);
             if (trigger.filter.is_some() || trigger.include_buildings.is_some()) && !victim_event {
                 self.fail("Trigger victim filters require kill or weaponRelease");
+            }
+            if (trigger.block.is_some() || trigger.reflect.is_some())
+                && event != TriggerEvent::Targeted
+            {
+                self.fail("Blocking and reflecting require a targeted trigger");
+            }
+            let nearby = matches!(event, TriggerEvent::NearbyCast | TriggerEvent::NearbyDeath);
+            if nearby != trigger.radius.is_some() {
+                self.fail("Nearby triggers, and only they, need a radius");
+            }
+            if trigger.radius.is_some_and(|r| !(1.0..=64.0).contains(&r)) {
+                self.fail("A nearby trigger's radius must be within 1–64");
+            }
+            if trigger.condition.is_some()
+                && !matches!(
+                    event,
+                    TriggerEvent::WeaponHit
+                        | TriggerEvent::Damaged
+                        | TriggerEvent::MeleeDamaged
+                        | TriggerEvent::WeaponDamaged
+                        | TriggerEvent::Targeted
+                        | TriggerEvent::Cast
+                        | TriggerEvent::Released
+                )
+            {
+                self.fail(
+                    "Trigger conditions require a hit, damage, targeted, cast or released trigger",
+                );
             }
             if trigger.weapon.is_some() && event != TriggerEvent::WeaponRelease {
                 self.fail("Weapon-kind restrictions require weaponRelease");
@@ -1096,7 +1443,7 @@ impl<'a> Check<'a> {
                 {
                     self.fail("Kill operations require caster, point or queried recipients; the defeated victim is not alive");
                 }
-                if event == TriggerEvent::Death
+                if ending
                     && !matches!(e, Effect::Revive(_))
                     && e.target() != Anchor::Point
                     && e.query().is_none()
@@ -1140,6 +1487,7 @@ fn modifier_values(m: &ItemModifiers) -> Vec<(&'static str, f64)> {
         ("cooldownReductionPermille", m.cooldown_reduction_permille),
         ("lifestealPermille", m.lifesteal_permille),
         ("meleeReflectionPermille", m.melee_reflection_permille),
+        ("spellLifestealPermille", m.spell_lifesteal_permille),
     ]
     .into_iter()
     .filter_map(|(name, v)| v.map(|v| (name, f64::from(v))));
@@ -1149,12 +1497,15 @@ fn modifier_values(m: &ItemModifiers) -> Vec<(&'static str, f64)> {
         ("damagePermille", m.damage_permille),
         ("attackSpeedPermille", m.attack_speed_permille),
         ("moveSpeedPermille", m.move_speed_permille),
+        ("areaPermille", m.area_permille),
     ]
     .into_iter()
     .filter_map(|(name, v)| v.map(|v| (name, f64::from(v))));
     let rates = [
         ("healthRegenPerSecond", m.health_regen_per_second),
         ("manaRegenPerSecond", m.mana_regen_per_second),
+        ("attackRange", m.attack_range),
+        ("castRange", m.cast_range),
     ]
     .into_iter()
     .filter_map(|(name, v)| v.map(|v| (name, v)));
@@ -1168,10 +1519,16 @@ fn valid_modifier(name: &str, value: f64) -> bool {
         "maxHp" | "maxMana" => int(0.0, f64::MAX),
         "damage" => int(-10_000.0, 10_000.0),
         "armor" => int(-1000.0, 1000.0),
-        "healthRegenPerSecond" | "manaRegenPerSecond" => value >= 0.0 && value.is_finite(),
+        // A negative rate drains (an armlet's toll) but never kills.
+        "healthRegenPerSecond" => value >= -1000.0 && value.is_finite(),
+        "manaRegenPerSecond" => value >= 0.0 && value.is_finite(),
+        "attackRange" | "castRange" => (-32.0..=32.0).contains(&value),
+        "areaPermille" => int(-500.0, 1000.0),
         "damagePermille" => int(-1000.0, 1000.0),
         "attackSpeedPermille" | "moveSpeedPermille" => int(-800.0, 1000.0),
-        "cooldownReductionPermille" | "lifestealPermille" => int(0.0, 500.0),
+        "cooldownReductionPermille" | "lifestealPermille" | "spellLifestealPermille" => {
+            int(0.0, 500.0)
+        }
         "meleeReflectionPermille" => int(0.0, 1000.0),
         _ => false,
     }
@@ -1350,7 +1707,10 @@ mod tests {
         ability["onRelease"] = json!([status]);
         assert_eq!(problems(ability.clone()), Vec::<String>::new());
         ability["onRelease"][0]["amount"] = json!(5);
-        assert_only(ability, "Until-death statuses require amount 0");
+        assert_only(
+            ability,
+            "Until-death and permanent statuses require amount 0",
+        );
 
         let mut ability = bolt();
         ability["onRelease"] = json!([{"op": "status", "target": "target", "id": "sap", "amount": 40,
@@ -1373,7 +1733,83 @@ mod tests {
         ability["onRelease"][0]["stun"] = json!(true);
         assert_only(
             ability,
-            "Passives require a self aura, combat modifiers or triggers",
+            "Passives require a self aura, combat modifiers, triggers or innate statuses",
         );
+    }
+
+    #[test]
+    fn the_forest_hero_mechanics_check_their_shapes() {
+        // D215: windows, statuses named, records before their conditions, counts in
+        // branches, innate passives and lifetimes.
+        let damage = |scale: Value| json!({"op": "damage", "target": "target", "amount": 5, "damageType": "spell", "scale": scale});
+        let mut ability = bolt();
+        ability["onRelease"] = json!([damage(
+            json!({"source": "target", "stat": "damageTaken", "permille": 1000})
+        )]);
+        assert_only(ability, "damageTaken scales need ticks");
+        let mut ability = bolt();
+        ability["onRelease"] = json!([damage(
+            json!({"source": "target", "stat": "health", "ticks": 40, "permille": 1000})
+        )]);
+        assert_only(ability, "Only damageTaken scales take ticks");
+        let mut ability = bolt();
+        ability["onRelease"] = json!([damage(
+            json!({"source": "stacks", "status": "quills", "permille": 20000})
+        )]);
+        assert_only(ability, "A stacks scale names a status of this ability");
+
+        let mut ability = bolt();
+        ability["onRelease"] =
+            json!([{"op": "removeStatus", "target": "target", "amount": 1, "statuses": ["nope"]}]);
+        assert_only(ability, "removeStatus names distinct statuses");
+
+        let cooldown =
+            json!({"op": "cooldown", "target": "caster", "amount": 144000, "scope": "ability"});
+        let killed = json!({"kind": "result", "id": "hit", "stat": "kills", "comparison": "gte", "value": 1});
+        let mut ability = bolt();
+        ability["onRelease"] = json!([
+            {"op": "branch", "condition": killed, "then": [cooldown], "else": [cooldown]},
+            {"op": "damage", "target": "target", "amount": 5, "damageType": "spell", "record": "hit"}
+        ]);
+        assert_only(
+            ability.clone(),
+            "Result conditions must reference an earlier record",
+        );
+        ability["onRelease"] = json!([ability["onRelease"][1], ability["onRelease"][0]]);
+        assert_eq!(problems(ability), Vec::<String>::new());
+
+        let mut ability = bolt();
+        ability["targeting"]["condition"] = json!({"kind": "count",
+            "query": {"center": "target", "radius": 4, "relations": ["enemy"]}, "comparison": "gte", "value": 1});
+        assert_only(ability, "Counting conditions belong in branches");
+
+        let mut ability = bolt();
+        ability["activation"] = json!("passive");
+        ability["targeting"]["kind"] = json!("self");
+        ability["targeting"]["relations"] = json!(["ally"]);
+        ability["targeting"]["allowSelf"] = json!(true);
+        ability["targeting"]["range"] = json!(0);
+        ability["onRelease"] = json!([]);
+        ability["innate"] = json!([{"op": "status", "target": "caster", "id": "hide", "amount": 0,
+            "lifetime": "untilDeath", "polarity": "positive", "dispel": false, "damageTakenPermille": {"spell": 600}}]);
+        assert_eq!(
+            problems(ability.clone()),
+            Vec::<String>::new(),
+            "an innate status"
+        );
+        ability["innate"][0]["target"] = json!("target");
+        assert_only(ability, "Innate statuses are 1–8 statuses on the caster");
+
+        let mut ability = bolt();
+        ability["onRelease"] = json!([{"op": "status", "target": "target", "id": "souls", "amount": 40,
+            "lifetime": "duration", "polarity": "positive", "dispel": false, "modifiers": {"damage": 2},
+            "stacking": {"max": 4, "scope": "ability", "lossOnDeathPermille": 500}}]);
+        assert_only(
+            ability.clone(),
+            "Stacks lost on death need a permanent status",
+        );
+        ability["onRelease"][0]["lifetime"] = json!("permanent");
+        ability["onRelease"][0]["amount"] = json!(0);
+        assert_eq!(problems(ability), Vec::<String>::new());
     }
 }

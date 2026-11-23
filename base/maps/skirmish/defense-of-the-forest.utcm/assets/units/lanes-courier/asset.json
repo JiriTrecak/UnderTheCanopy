@@ -1,0 +1,83 @@
+{
+  "id": "asset.models.units.lanes-courier",
+  "name": "Courier Moth",
+  "kind": "unit",
+  "tags": [
+    "tripo",
+    "flyer",
+    "animated",
+    "team-mask",
+    "defense-of-the-forest"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "teamColor": {
+      "mode": "mask",
+      "slots": [
+        "TC_lanes-courier"
+      ]
+    },
+    "animations": [
+      {
+        "semantic": "idle",
+        "clip": "idle",
+        "loop": true,
+        "events": []
+      },
+      {
+        "semantic": "walk",
+        "clip": "walk",
+        "loop": true,
+        "events": []
+      },
+      {
+        "semantic": "run",
+        "clip": "walk",
+        "loop": true,
+        "events": []
+      },
+      {
+        "semantic": "hit",
+        "clip": "hit",
+        "loop": false,
+        "events": []
+      },
+      {
+        "semantic": "death",
+        "clip": "death",
+        "loop": false,
+        "events": []
+      }
+    ],
+    "groundContact": {
+      "mode": "pivot"
+    }
+  },
+  "display": {
+    "scale": 2.0,
+    "character": "base",
+    "healthHeight": 2.2
+  },
+  "license": "Generated with Tripo (image to 3D, Retopo, segmentation) from an ImageGen (gpt-image-2) concept for Under the Canopy; prepared and animated by tools/units/dotf_courier.py."
+}

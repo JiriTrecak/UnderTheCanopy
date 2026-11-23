@@ -12,8 +12,11 @@
 //! | `cmd:<id>` | presses the command `<id>` of the card (`build:<definition>`, `attack`) |
 //! | `key:<name>` | presses a key (`R`, `Shift+R`, `Ctrl+1`, `F1`) |
 //! | `press:<path>[=<action>]` | presses a node of the map's own interface, its layout action given (`stats/toggle=toggle:stats/board`); a list entry by its number (`pick/panel/heroes/3=select`) |
+//! | `hud:<path>=<action>` · `rhud:<path>=<action>` | left- or right-clicks a node of the game's HUD (`hud:hud/shop/wares/3=shop-ware`) |
 //! | `move:x,y` · `click:x,y` · `rclick:x,y` · `drag:x0,y0,x1,y1` | the pointer |
 //! | `world:x,z[,h]` · `rworld:x,z[,h]` · `lworld:x,z[,h]` | moves the pointer over a ground point (cells), or `h` above it, and right- or left-clicks it |
+//! | `target:<text>` | left-clicks the visible unit of another player whose definition id contains `<text>`, the one nearest the selection (a spell's target) |
+//! | `snap:<name>` | saves the picture as it is now beside the output, as `<output>-<name>.png` |
 //! | `ping:x,z` | pings a ground point (cells) for the seat's team |
 //! | `fund:<item>,<amount>` | sets the seat's stock of `<item>` |
 //! | `fall:<text>` | the own hero whose definition id contains `<text>` falls (dies) |
@@ -80,6 +83,7 @@ pub fn run(
     {
         rig.look_at(x, z);
     }
+    rig.snaps = Some(out.to_path_buf());
     rig.input(script)?;
     let pixels = rig.render(true)?;
     if std::env::var_os("CANOPY_SHOT_HUD").is_some()
@@ -140,6 +144,8 @@ pub struct Rig {
     interface: super::interface::MapInterface,
     /// `--autoplay`: the mission's plan plays player 1 as the match steps.
     autoplay: Option<canopy_sim::autoplay::Autoplay>,
+    /// Where `snap:` steps save their pictures (the shot's output).
+    pub snaps: Option<std::path::PathBuf>,
 }
 
 impl Rig {
@@ -345,6 +351,7 @@ impl Rig {
             hud,
             interface,
             autoplay,
+            snaps: None,
         };
         rig.refresh();
         Ok(rig)
@@ -371,7 +378,28 @@ impl Rig {
                 println!("{line}");
             }
         }
+        self.show_tick();
         Ok(())
+    }
+
+    /// Shows the newest tick to the live scene and steps its effect graphs, as the
+    /// window's frames do while the match runs: the renderer runs one frame's budget of
+    /// graph steps, so a picture taken after many unshown ticks would drop its effects'
+    /// steps and draw none of them.
+    fn show_tick(&mut self) {
+        let aspect = self.size[0] as f32 / self.size[1].max(1) as f32;
+        let camera = view::frame(&mut self.camera, aspect, &self.loaded.scene);
+        self.live.eye = Some(camera.eye);
+        self.live.view = Some(camera.view_projection);
+        self.live.show(
+            &mut self.renderer,
+            &self.gpu,
+            &self.loaded.pack,
+            self.previous.as_ref(),
+            &self.newest,
+            1.0,
+        );
+        self.renderer.simulate_effects(&self.gpu);
     }
 
     /// Autoplay as the HUD shows it (at its starting speed; 1× while a cinematic plays),
@@ -413,6 +441,7 @@ impl Rig {
             &self.newest,
             1.0,
         );
+        self.renderer.simulate_effects(&self.gpu);
         let aspect = self.size[0] as f32 / self.size[1] as f32;
         let camera_view = view::frame(&mut self.camera, aspect, &self.loaded.scene);
         let screen = Screen {
@@ -510,6 +539,30 @@ impl Rig {
                     None => bail!("{path} is no node of the map's interface"),
                 }
             }
+            // A click on a node of the game's own HUD (`hud:<path>=<action>`, `rhud:` for
+            // the right button): `hud:hud/shop/wares/3=shop-ware`.
+            "hud" | "rhud" => {
+                let (path, name) = arg.split_once('=').context("hud:<path>=<action>")?;
+                let index = path.rsplit('/').find_map(|n| n.parse().ok());
+                let button = if verb == "hud" {
+                    canopy_ui::PointerButton::Primary
+                } else {
+                    canopy_ui::PointerButton::Secondary
+                };
+                let action = canopy_ui::Action {
+                    node: None,
+                    path: Some(path.into()),
+                    name: Some(name.into()),
+                    index,
+                    kind: canopy_ui::ActionKind::Click {
+                        button,
+                        count: 1,
+                        modifiers: Default::default(),
+                    },
+                };
+                self.hud.update(&mut self.ui, &self.play);
+                self.hud.act(&mut self.ui, &mut self.play, vec![action]);
+            }
             "key" => {
                 let mut m = Mods::default();
                 let mut key = arg;
@@ -580,6 +633,45 @@ impl Rig {
                         self.play.input(&Input::Button { button, pressed }, terrain);
                     }
                 }
+            }
+            "target" => {
+                let from = self
+                    .play
+                    .selection
+                    .ids()
+                    .iter()
+                    .filter_map(|&id| k.entity(id))
+                    .map(|e| k.position(e))
+                    .next()
+                    .unwrap_or([0.0, 0.0]);
+                let distance = |p: [f32; 2]| (p[0] - from[0]).powi(2) + (p[1] - from[1]).powi(2);
+                let p = k
+                    .view
+                    .entities
+                    .iter()
+                    .filter(|e| !e.remembered && !k.own(e) && k.alive(e) && k.is_unit(e))
+                    .filter(|e| k.def(e).id.as_str().contains(arg))
+                    .map(|e| k.position(e))
+                    .min_by(|a, b| distance(*a).total_cmp(&distance(*b)))
+                    .with_context(|| format!("no visible unit {arg}"))?;
+                let terrain = terrain();
+                let y = canopy_render::camera::Ground::height(terrain, p[0], p[1]) + 0.8;
+                let (at, _) = self
+                    .screen
+                    .project(Vec3::new(p[0], y, p[1]))
+                    .context("off screen")?;
+                self.play.input(&Input::PointerMoved(at), terrain);
+                for pressed in [true, false] {
+                    let button = Button::Left;
+                    self.play.input(&Input::Button { button, pressed }, terrain);
+                }
+            }
+            "snap" => {
+                let out = self.snaps.clone().context("snap needs a shot's output")?;
+                let stem = out.file_stem().unwrap_or_default().to_string_lossy();
+                let path = out.with_file_name(format!("{stem}-{arg}.png"));
+                let pixels = self.render(false)?;
+                self.save(&path, &pixels)?;
             }
             "drag" | "hold-drag" => {
                 let p = pair(arg)?;

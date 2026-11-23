@@ -1,0 +1,72 @@
+{
+ "body": "unit.ants.royal-alchemist",
+ "base": [
+  29,
+  1
+ ],
+ "combat": {
+  "range": 5.4,
+  "projectile": {
+   "speed": 16
+  },
+  "attack": {
+   "windupTicks": 25,
+   "recoveryTicks": 12,
+   "rangeBuffer": 0.375
+  }
+ },
+ "speed": 8.4,
+ "modelScale": 4.6,
+ "attributes": {
+  "primary": "int",
+  "str": [
+   19,
+   2.1
+  ],
+  "agi": [
+   11,
+   1.2
+  ],
+  "int": [
+   22,
+   3.4
+  ]
+ },
+ "presentation": {
+  "projectile": null,
+  "projectileSocket": "socket_hand_r",
+  "launchEffect": "effect.beetles.weapons.arc",
+  "impactEffect": "effect.beetles.weapons.arc-impact",
+  "castContact": 0.28,
+  "sounds": [
+   {
+    "sound": "sound.combat.spark",
+    "on": "impact"
+   },
+   {
+    "sound": "sound.combat.death-large",
+    "on": "death"
+   }
+  ]
+ },
+ "abilities": [
+  "ability.lanes.stormfly.forked-spark",
+  "ability.lanes.stormfly.skybolt",
+  "ability.lanes.stormfly.charged-air",
+  "ability.lanes.stormfly.thunderfall"
+ ],
+ "ai": {
+  "ability.lanes.stormfly.forked-spark": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  },
+  "ability.lanes.stormfly.skybolt": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  },
+  "ability.lanes.stormfly.thunderfall": {
+   "preference": "enemy",
+   "intervalTicks": 40
+  }
+ }
+}

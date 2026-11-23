@@ -160,6 +160,9 @@ pub enum MapEvent {
         source: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         source_owner: Option<canopy_content::placement::Owner>,
+        /// A weapon blow, not a spell, proc or burn.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        attack: bool,
     },
     /// A unit released an ability (`AbilityCast`).
     Cast {
@@ -170,6 +173,9 @@ pub enum MapEvent {
         target: Option<String>,
         x: f64,
         y: f64,
+        /// The item whose use it was (D207).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item: Option<Id>,
     },
     /// A player's research finished (`ResearchCompleted`).
     Researched {

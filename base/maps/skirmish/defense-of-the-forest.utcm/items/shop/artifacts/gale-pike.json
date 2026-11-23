@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.gale-pike",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-gale-pike",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 175,
+    "modifiers": {
+      "attackRange": 2.14
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-gale-pike"
+    ]
+  },
+  "recipe": [
+    "item.lanes.gust-fan",
+    "item.lanes.dragonfly-lance",
+    "item.lanes.recipe-gale-pike"
+  ]
+}

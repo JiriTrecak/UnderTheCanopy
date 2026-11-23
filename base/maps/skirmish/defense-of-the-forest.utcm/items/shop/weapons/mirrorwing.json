@@ -1,0 +1,29 @@
+{
+  "id": "item.lanes.mirrorwing",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-mirrorwing",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 120,
+      "moveSpeedPermille": 67
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-mirrorwing"
+    ]
+  },
+  "recipe": [
+    "item.lanes.hoverfly-sabre",
+    "item.lanes.brass-coronet",
+    "item.lanes.recipe-mirrorwing"
+  ]
+}

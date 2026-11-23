@@ -1,0 +1,1177 @@
+{
+  "id": "effect.lanes.longshot.burr-rain-volley",
+  "name": "Burr Rain: volley",
+  "description": "",
+  "durationTicks": 40,
+  "loop": false,
+  "layers": [
+    {
+      "id": "patter",
+      "enabled": true,
+      "startTick": 12,
+      "shape": "sound",
+      "sound": {
+        "asset": "asset.audio.combat.pierce-3",
+        "role": "audio",
+        "index": 1,
+        "volume": 0.45,
+        "pitch": 0.8,
+        "loop": false,
+        "fadeInTicks": 0,
+        "fadeOutTicks": 4,
+        "referenceDistance": 8,
+        "maxDistance": 50
+      },
+      "colour": "#ffffff",
+      "accent": "#ffffff",
+      "durationTicks": 60,
+      "count": 1,
+      "size": 0.5,
+      "height": 0
+    }
+  ],
+  "graphs": [
+    {
+      "id": "burr",
+      "name": "Burrs",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 90,
+              "duration": 0.45,
+              "delay": 0.0,
+              "life": [
+                0.6,
+                0.8
+              ]
+            }
+          },
+          {
+            "id": "shape2",
+            "kind": "shape",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "shape": "disc",
+              "offset": [
+                0.0,
+                14.0,
+                0.0
+              ],
+              "radius": 5.5
+            }
+          },
+          {
+            "id": "launch3",
+            "kind": "launch",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "direction": "axis",
+              "speed": [
+                30,
+                36
+              ],
+              "axis": [
+                0.2,
+                -1,
+                0
+              ]
+            }
+          },
+          {
+            "id": "physics4",
+            "kind": "physics",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "gravity": [
+                0,
+                -20,
+                0
+              ],
+              "drag": 0.0
+            }
+          },
+          {
+            "id": "bounce5",
+            "kind": "bounce",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "restitution": 0.0,
+              "friction": 1.0,
+              "onHit": "die"
+            }
+          },
+          {
+            "id": "hit",
+            "kind": "emit",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "when": "bounce",
+              "count": [
+                1,
+                1
+              ],
+              "chance": 1.0
+            }
+          },
+          {
+            "id": "sizeOverLife7",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              1050.0
+            ],
+            "inputs": {
+              "size": [
+                0.7,
+                1.0
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              },
+              "stretch": 0.07
+            }
+          },
+          {
+            "id": "colourOverLife8",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              1200.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      2.2,
+                      1.3,
+                      0.6,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.05,
+                    "v": [
+                      2.2,
+                      1.3,
+                      0.6,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      2.2,
+                      1.3,
+                      0.6,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      2.2,
+                      1.3,
+                      0.6,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.5,
+                3.0
+              ],
+              "shift": [
+                0,
+                0.25,
+                1.8
+              ]
+            }
+          },
+          {
+            "id": "billboard9",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              1350.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-tight",
+              "blend": "additive",
+              "facing": "velocity",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape2.in"
+          },
+          {
+            "from": "shape2.out",
+            "to": "launch3.in"
+          },
+          {
+            "from": "launch3.out",
+            "to": "physics4.in"
+          },
+          {
+            "from": "physics4.out",
+            "to": "bounce5.in"
+          },
+          {
+            "from": "bounce5.out",
+            "to": "hit.in"
+          },
+          {
+            "from": "hit.out",
+            "to": "sizeOverLife7.in"
+          },
+          {
+            "from": "sizeOverLife7.out",
+            "to": "colourOverLife8.in"
+          },
+          {
+            "from": "colourOverLife8.out",
+            "to": "billboard9.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pop",
+      "name": "Pop",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "event",
+              "layer": "burr",
+              "event": "hit",
+              "spray": 0.06,
+              "rate": 160,
+              "life": [
+                0.2,
+                0.35
+              ]
+            }
+          },
+          {
+            "id": "launch2",
+            "kind": "launch",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "direction": "random",
+              "speed": [
+                4,
+                8
+              ]
+            }
+          },
+          {
+            "id": "physics3",
+            "kind": "physics",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gravity": [
+                0,
+                -6,
+                0
+              ],
+              "drag": 3.0
+            }
+          },
+          {
+            "id": "sizeOverLife4",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "size": [
+                0.4,
+                0.7
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.4
+                    ]
+                  },
+                  {
+                    "t": 0.08,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.0
+                    ]
+                  }
+                ]
+              },
+              "stretch": 0.04
+            }
+          },
+          {
+            "id": "colourOverLife5",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.08,
+                    "v": [
+                      1.8,
+                      0.8,
+                      0.3,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      1.26,
+                      0.44000000000000006,
+                      0.18,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.45,
+                      0.08000000000000002,
+                      0.045,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.0,
+                3.0
+              ],
+              "shift": [
+                0,
+                0.2,
+                2.5
+              ]
+            }
+          },
+          {
+            "id": "billboard6",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.pin-dot",
+              "blend": "additive",
+              "facing": "velocity",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "launch2.in"
+          },
+          {
+            "from": "launch2.out",
+            "to": "physics3.in"
+          },
+          {
+            "from": "physics3.out",
+            "to": "sizeOverLife4.in"
+          },
+          {
+            "from": "sizeOverLife4.out",
+            "to": "colourOverLife5.in"
+          },
+          {
+            "from": "colourOverLife5.out",
+            "to": "billboard6.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flash",
+      "name": "Burst",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "event",
+              "layer": "burr",
+              "event": "hit",
+              "life": [
+                0.2,
+                0.2
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                2.6,
+                2.6
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.2
+                    ]
+                  },
+                  {
+                    "t": 0.12,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.6
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.1,
+                    "v": [
+                      1.9,
+                      0.9,
+                      0.4,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      1.3299999999999998,
+                      0.49500000000000005,
+                      0.24,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.475,
+                      0.09000000000000001,
+                      0.06,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.0,
+                1.0
+              ],
+              "shift": [
+                0,
+                0.2,
+                2.5
+              ]
+            }
+          },
+          {
+            "id": "spin4",
+            "kind": "spin",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "billboard5",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-wide",
+              "blend": "additive",
+              "facing": "camera",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "spin4.in"
+          },
+          {
+            "from": "spin4.out",
+            "to": "billboard5.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ring",
+      "name": "Ring",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "event",
+              "layer": "burr",
+              "event": "hit",
+              "life": [
+                0.25,
+                0.25
+              ]
+            }
+          },
+          {
+            "id": "shape2",
+            "kind": "shape",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0.0,
+                0.2,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife3",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "size": [
+                1.8,
+                1.8
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.2
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife4",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.1,
+                    "v": [
+                      1.6,
+                      0.6,
+                      0.15,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      1.1199999999999999,
+                      0.33,
+                      0.09,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.4,
+                      0.06,
+                      0.0225,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.0,
+                1.0
+              ],
+              "shift": [
+                0,
+                0.2,
+                2.0
+              ]
+            }
+          },
+          {
+            "id": "spin5",
+            "kind": "spin",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "billboard6",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.ring-clean",
+              "blend": "additive",
+              "facing": "ground",
+              "soft": 0.3
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape2.in"
+          },
+          {
+            "from": "shape2.out",
+            "to": "sizeOverLife3.in"
+          },
+          {
+            "from": "sizeOverLife3.out",
+            "to": "colourOverLife4.in"
+          },
+          {
+            "from": "colourOverLife4.out",
+            "to": "spin5.in"
+          },
+          {
+            "from": "spin5.out",
+            "to": "billboard6.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "puff",
+      "name": "Puff",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "event",
+              "layer": "burr",
+              "event": "hit",
+              "life": [
+                0.6,
+                0.9
+              ]
+            }
+          },
+          {
+            "id": "launch2",
+            "kind": "launch",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                0.5,
+                1.5
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife3",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "size": [
+                1.6,
+                2.4
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.5
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.2
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "flipbook4",
+            "kind": "flipbook",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "first": 14,
+              "last": 63
+            }
+          },
+          {
+            "id": "colourOverLife5",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.42,
+                      0.36,
+                      0.3,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      0.42,
+                      0.36,
+                      0.3,
+                      0.45
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.42,
+                      0.36,
+                      0.3,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.0,
+                1.0
+              ],
+              "shift": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "billboard6",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.fire-smoke",
+              "blend": "alpha",
+              "facing": "camera",
+              "soft": 0.6
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "launch2.in"
+          },
+          {
+            "from": "launch2.out",
+            "to": "sizeOverLife3.in"
+          },
+          {
+            "from": "sizeOverLife3.out",
+            "to": "flipbook4.in"
+          },
+          {
+            "from": "flipbook4.out",
+            "to": "colourOverLife5.in"
+          },
+          {
+            "from": "colourOverLife5.out",
+            "to": "billboard6.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge",
+      "name": "Edge flash",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "time": 0.5,
+              "life": [
+                0.45,
+                0.45
+              ]
+            }
+          },
+          {
+            "id": "shape2",
+            "kind": "shape",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife3",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "size": [
+                12.8,
+                12.8
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.96
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife4",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      1.6,
+                      0.6,
+                      0.15,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      1.1199999999999999,
+                      0.33,
+                      0.09,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.4,
+                      0.06,
+                      0.0225,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                0.9,
+                0.9
+              ],
+              "shift": [
+                0,
+                0.2,
+                1.6
+              ]
+            }
+          },
+          {
+            "id": "spin5",
+            "kind": "spin",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "billboard6",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.ring-thick",
+              "blend": "additive",
+              "facing": "ground",
+              "soft": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape2.in"
+          },
+          {
+            "from": "shape2.out",
+            "to": "sizeOverLife3.in"
+          },
+          {
+            "from": "sizeOverLife3.out",
+            "to": "colourOverLife4.in"
+          },
+          {
+            "from": "colourOverLife4.out",
+            "to": "spin5.in"
+          },
+          {
+            "from": "spin5.out",
+            "to": "billboard6.in"
+          }
+        ]
+      }
+    }
+  ]
+}

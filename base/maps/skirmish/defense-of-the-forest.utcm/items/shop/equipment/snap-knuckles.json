@@ -1,0 +1,16 @@
+{
+  "id": "item.lanes.snap-knuckles",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-snap-knuckles",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 350
+    }
+  }
+}

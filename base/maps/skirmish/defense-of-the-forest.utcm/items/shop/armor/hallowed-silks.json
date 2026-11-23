@@ -1,0 +1,27 @@
+{
+  "id": "item.lanes.hallowed-silks",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-hallowed-silks",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 250,
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-hallowed-silks-passive",
+      "ability.lanes.item-hallowed-silks"
+    ]
+  },
+  "recipe": [
+    "item.lanes.royal-jelly",
+    "item.lanes.gossamer-shawl",
+    "item.lanes.acorn-cap",
+    "item.lanes.recipe-hallowed-silks"
+  ]
+}

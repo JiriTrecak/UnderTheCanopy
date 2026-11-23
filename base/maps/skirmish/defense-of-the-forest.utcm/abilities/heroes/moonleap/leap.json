@@ -1,0 +1,128 @@
+{
+  "id": "ability.lanes.moonleap.leap",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "cooldown": 800,
+      "haste": 400,
+      "stride": 80
+    },
+    {
+      "cooldown": 640,
+      "haste": 550,
+      "stride": 110
+    },
+    {
+      "cooldown": 480,
+      "haste": 700,
+      "stride": 140
+    },
+    {
+      "cooldown": 320,
+      "haste": 850,
+      "stride": 170
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally",
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 6,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": 40,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "pull",
+      "target": "caster",
+      "amount": 900,
+      "toward": "point",
+      "minDistance": 0,
+      "durationTicks": 16
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "leapt",
+      "amount": 240,
+      "polarity": "positive",
+      "dispel": true,
+      "rankedModifiers": {
+        "attackSpeedPermille": {
+          "rankParameter": "haste"
+        },
+        "moveSpeedPermille": {
+          "rankParameter": "stride"
+        }
+      },
+      "query": {
+        "center": "caster",
+        "radius": 9,
+        "relations": [
+          "ally"
+        ],
+        "allowSelf": true
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.moonleap-leap",
+    "animations": {
+      "prepare": "leap",
+      "release": "leap",
+      "recover": "leap",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-leap-launch",
+        "effect": "effect.lanes.moonleap.leap-launch",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "released-leap-land",
+        "effect": "effect.lanes.moonleap.leap-land",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-leap-haste",
+        "effect": "effect.lanes.moonleap.leap-haste",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "leapt"
+      }
+    ]
+  }
+}

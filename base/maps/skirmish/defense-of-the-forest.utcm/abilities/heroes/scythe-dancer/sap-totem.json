@@ -1,0 +1,96 @@
+{
+  "id": "ability.lanes.scythe-dancer.sap-totem",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 120,
+      "cooldown": 2400
+    },
+    {
+      "mana": 125,
+      "cooldown": 2400
+    },
+    {
+      "mana": 130,
+      "cooldown": 2400
+    },
+    {
+      "mana": 135,
+      "cooldown": 2400
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 5,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "summon",
+      "target": "point",
+      "amount": 1,
+      "definition": {
+        "byRank": [
+          "unit.lanes.scythe-dancer-totem-1",
+          "unit.lanes.scythe-dancer-totem-2",
+          "unit.lanes.scythe-dancer-totem-3",
+          "unit.lanes.scythe-dancer-totem-4"
+        ]
+      },
+      "durationTicks": 1000,
+      "replace": true,
+      "radius": 3,
+      "maxActive": 1
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.scythe-dancer-sap-totem",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "plant",
+        "effect": "effect.lanes.scythe-dancer.totem-plant",
+        "event": "summoned",
+        "anchor": "target"
+      }
+    ]
+  }
+}

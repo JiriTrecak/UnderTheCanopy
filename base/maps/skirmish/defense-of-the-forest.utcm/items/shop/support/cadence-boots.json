@@ -1,0 +1,36 @@
+{
+  "id": "item.lanes.cadence-boots",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-cadence-boots",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 13.25,
+      "moveSpeedPermille": 283
+    },
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "healthRegenPerSecond": 2.5
+      }
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-cadence-boots"
+    ]
+  },
+  "recipe": [
+    "item.lanes.dewfoot-sandals",
+    "item.lanes.cicada-drum",
+    "item.lanes.titan-spiral"
+  ]
+}

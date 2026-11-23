@@ -154,6 +154,21 @@ pub struct State {
     /// D206): a Turbo mode doubles both.
     #[serde(default, skip_serializing_if = "RewardRates::is_normal")]
     pub reward_rates: RewardRates,
+    /// Each player's stash (D214): items bought at a shop with a stash while none of their
+    /// carriers stood near, oldest first.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stashes: BTreeMap<Owner, Vec<crate::items::stash::Stashed>>,
+    /// Each player's last hits and denies of units (D221), for the HUD.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub farm: BTreeMap<Owner, Farm>,
+}
+
+/// A player's last hits (foes' units killed) and denies (their own side's).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Farm {
+    pub last_hits: u32,
+    pub denies: u32,
 }
 
 /// Permille of the authored kill bounties and experience paid.
@@ -221,6 +236,8 @@ impl State {
             alliances: Vec::new(),
             shared_vision: Vec::new(),
             reward_rates: RewardRates::default(),
+            stashes: BTreeMap::new(),
+            farm: BTreeMap::new(),
         }
     }
 

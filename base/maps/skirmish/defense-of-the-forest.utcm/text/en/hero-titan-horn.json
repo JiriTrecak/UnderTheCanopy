@@ -1,0 +1,12 @@
+{
+  "ability.lanes.titan-horn.hurled-mace.description": "Throws a mace. Damages and stuns enemies where it lands.",
+  "ability.lanes.titan-horn.hurled-mace.name": "Hurled Mace",
+  "ability.lanes.titan-horn.rally-cry.description": "Nearby allied heroes gain armour and move speed.",
+  "ability.lanes.titan-horn.rally-cry.name": "Rally Cry",
+  "ability.lanes.titan-horn.sweep.description": "Attacks cleave enemies in front.",
+  "ability.lanes.titan-horn.sweep.name": "Sweep",
+  "ability.lanes.titan-horn.titan-might.description": "Greatly increases attack damage.",
+  "ability.lanes.titan-horn.titan-might.name": "Titan Might",
+  "unit.lanes.titan-horn.description": "Brawler. Stuns, cleaves and hits like a landslide.",
+  "unit.lanes.titan-horn.name": "Titan Horn"
+}

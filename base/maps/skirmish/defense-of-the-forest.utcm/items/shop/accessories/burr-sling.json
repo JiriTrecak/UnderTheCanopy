@@ -1,0 +1,30 @@
+{
+  "id": "item.lanes.burr-sling",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-burr-sling",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 1.1
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-burr-sling"
+    ]
+  },
+  "recipe": [
+    "item.lanes.moth-mask",
+    "item.lanes.petal-cowl",
+    "item.lanes.petal-cowl",
+    "item.lanes.bloodburr",
+    "item.lanes.recipe-burr-sling"
+  ]
+}

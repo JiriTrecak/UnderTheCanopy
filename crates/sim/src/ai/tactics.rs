@@ -164,6 +164,9 @@ pub fn hero_actions(b: &mut Beat) {
                 Action::DropItem {
                     actor: hero.id,
                     slot: slot as u32,
+                    position: None,
+                    target: None,
+                    to_slot: None,
                 },
                 "Make room for a stronger item",
             )

@@ -1,0 +1,28 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/groundbreaker.glb",
+  "name": "lanes-groundbreaker",
+  "title": "Groundbreaker",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-groundbreaker",
+  "race": "neutral",
+  "tags": ["defense-of-the-forest", "hero"],
+  "height": 1.15,
+  "displayScale": 1,
+  "healthHeight": 0.75,
+  "clips": {
+    "idle": "idle", "walk": "walk", "run": "run",
+    "attack": "club in his right hand attacks", "hit": "hit_to_body", "death": "fall", "cast": "cast_a_spell",
+    "rift": "high above his head", "quake": "jumps up in place"
+  },
+  "loops": ["idle", "walk", "run"],
+  "trimAttack": false,
+  "trim": {"attack": [12, 52, 29], "cast": [40, 124, 76], "rift": [0, 54, 22], "quake": [4, 56, 28]},
+  "events": {"rift": [{"name": "hit", "frame": 22}], "quake": [{"name": "hit", "frame": 28}]},
+  "attackEvent": {"name": "hit"},
+  "stretch": {"cast": 0.75, "walk": 1.2},
+  "amplify": {"attack": {"factor": 1.3, "bones": ["RightArm", "RightForeArm", "Spine1"]}},
+  "pin": ["attack", "hit", "cast", "rift", "quake"],
+  "equipment": [
+    {"glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/groundbreaker-totem.glb", "name": "totem_club", "bone": "RightHand", "socket": "socket_hand_r",
+     "length": 0.62, "grip": 0.15, "upright": [20, 0, 0]}
+  ]
+}

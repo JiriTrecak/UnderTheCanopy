@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.hivemind-helm",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-hivemind-helm",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 6,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 5
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-hivemind-helm"
+    ]
+  },
+  "recipe": [
+    "item.lanes.weevil-helm",
+    "item.lanes.acorn-cap",
+    "item.lanes.recipe-hivemind-helm"
+  ]
+}

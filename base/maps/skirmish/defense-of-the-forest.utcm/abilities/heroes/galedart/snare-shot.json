@@ -1,0 +1,185 @@
+{
+  "id": "ability.lanes.galedart.snare-shot",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 90,
+      "cooldown": 560,
+      "bind": 48
+    },
+    {
+      "mana": 100,
+      "cooldown": 520,
+      "bind": 72
+    },
+    {
+      "mana": 110,
+      "cooldown": 480,
+      "bind": 96
+    },
+    {
+      "mana": 120,
+      "cooldown": 440,
+      "bind": 120
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 11,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 6,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "count",
+        "query": {
+          "center": "target",
+          "radius": 8,
+          "relations": [
+            "enemy"
+          ],
+          "arcDegrees": 50,
+          "excludePrimary": true
+        },
+        "comparison": "gte",
+        "value": 1
+      },
+      "then": [
+        {
+          "op": "status",
+          "target": "target",
+          "id": "shackled",
+          "amount": {
+            "rankParameter": "bind"
+          },
+          "polarity": "negative",
+          "dispel": true,
+          "stun": true
+        },
+        {
+          "op": "status",
+          "target": "target",
+          "id": "tethered",
+          "amount": {
+            "rankParameter": "bind"
+          },
+          "polarity": "negative",
+          "dispel": true,
+          "stun": true,
+          "query": {
+            "center": "target",
+            "radius": 8,
+            "relations": [
+              "enemy"
+            ],
+            "arcDegrees": 50,
+            "excludePrimary": true,
+            "maxTargets": 1
+          }
+        }
+      ],
+      "else": [
+        {
+          "op": "status",
+          "target": "target",
+          "id": "snared",
+          "amount": 30,
+          "polarity": "negative",
+          "dispel": true,
+          "stun": true
+        }
+      ]
+    }
+  ],
+  "delivery": {
+    "kind": "projectile",
+    "speed": 24
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.galedart-snare-shot",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "attack",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-snare-shot-cast",
+        "effect": "effect.lanes.galedart.snare-shot-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "projectile-snare-shot-flight",
+        "effect": "effect.lanes.galedart.snare-shot-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "impact-snare-shot-hit",
+        "effect": "effect.lanes.galedart.snare-shot-hit",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-snare-shot-bind",
+        "effect": "effect.lanes.galedart.snare-shot-bind",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "shackled"
+      },
+      {
+        "id": "statusApplied-snare-shot-bind-pair",
+        "effect": "effect.lanes.galedart.snare-shot-bind",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "tethered"
+      },
+      {
+        "id": "statusApplied-snare-shot-bind-short",
+        "effect": "effect.lanes.galedart.snare-shot-bind",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "snared"
+      }
+    ]
+  }
+}

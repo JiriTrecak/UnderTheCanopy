@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.thunderbug-blade",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-thunderbug-blade",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 24,
+    "armor": 0,
+    "maxHp": 0,
+    "onHit": {
+      "every": 4,
+      "radius": 9,
+      "targets": 4,
+      "damage": 120,
+      "damageType": "spell"
+    },
+    "modifiers": {
+      "attackSpeedPermille": 200
+    }
+  },
+  "recipe": [
+    "item.lanes.brass-maul",
+    "item.lanes.gnatwing-gloves",
+    "item.lanes.recipe-thunderbug-blade"
+  ]
+}

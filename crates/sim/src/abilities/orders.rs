@@ -293,7 +293,8 @@ pub fn tick(ctx: &mut Ctx, state: &mut State, plan: bool) {
         };
         let spell = ctx.ability(b.decl.ability);
         let rank = b.rank;
-        let range = library::value(spell, rank, &spell.targeting.range) as f64;
+        let range = library::value(spell, rank, &spell.targeting.range) as f64
+            + crate::stats::cast_range(ctx.catalog(), e);
         let (tx, ty) = (f64::from(point.x) / 1000.0, f64::from(point.y) / 1000.0);
         // Keep a valid route while tracking a moving target; retry blocked traffic slowly.
         if !u.route.is_empty()

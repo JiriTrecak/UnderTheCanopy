@@ -1,0 +1,70 @@
+{
+  "id": "ability.lanes.item-gloomcleaver",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 2,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 75,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1400,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "crushed",
+      "target": "target",
+      "amount": 80,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-gloomcleaver",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-stun-gold-crushed",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "crushed",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

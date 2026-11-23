@@ -1,0 +1,12 @@
+{
+  "ability.lanes.stormfly.charged-air.description": "Casting a spell damages nearby enemies by a share of their health.",
+  "ability.lanes.stormfly.charged-air.name": "Charged Air",
+  "ability.lanes.stormfly.forked-spark.description": "Lightning that jumps between enemies.",
+  "ability.lanes.stormfly.forked-spark.name": "Forked Spark",
+  "ability.lanes.stormfly.skybolt.description": "A bolt from the sky. Damages, stuns briefly and reveals.",
+  "ability.lanes.stormfly.skybolt.name": "Skybolt",
+  "ability.lanes.stormfly.thunderfall.description": "Strikes every enemy hero on the map.",
+  "ability.lanes.stormfly.thunderfall.name": "Thunderfall",
+  "unit.lanes.stormfly.description": "Caster. Calls lightning on every foe.",
+  "unit.lanes.stormfly.name": "Stormfly"
+}

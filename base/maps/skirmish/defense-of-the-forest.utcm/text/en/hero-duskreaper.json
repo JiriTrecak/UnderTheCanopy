@@ -1,0 +1,12 @@
+{
+  "unit.lanes.duskreaper.name": "Duskreaper",
+  "unit.lanes.duskreaper.description": "Reaper. Burns rings of shadow and grows with every soul.",
+  "ability.lanes.duskreaper.dusk-ring.name": "Dusk Ring",
+  "ability.lanes.duskreaper.dusk-ring.description": "A ring of shadow at the target. Each hit makes the next hurt more.",
+  "ability.lanes.duskreaper.soul-harvest.name": "Soul Harvest",
+  "ability.lanes.duskreaper.soul-harvest.description": "Kills grant souls: bonus damage. Loses half on death.",
+  "ability.lanes.duskreaper.dread.name": "Dread",
+  "ability.lanes.duskreaper.dread.description": "Nearby foes lose armor.",
+  "ability.lanes.duskreaper.hymn-of-souls.name": "Hymn of Souls",
+  "ability.lanes.duskreaper.hymn-of-souls.description": "Unleashes souls around him: damage, fear and slow."
+}

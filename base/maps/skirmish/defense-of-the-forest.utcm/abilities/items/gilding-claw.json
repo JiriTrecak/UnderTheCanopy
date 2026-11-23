@@ -1,0 +1,70 @@
+{
+  "id": "ability.lanes.item-gilding-claw",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject",
+    "filter": {
+      "heroes": false
+    }
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 3600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "gilded",
+      "target": "target",
+      "amount": 1,
+      "polarity": "positive",
+      "dispel": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-gilding-claw",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-impact-gold",
+        "effect": "effect.lanes.fx.impact-gold",
+        "event": "released",
+        "anchor": "target"
+      }
+    ]
+  }
+}

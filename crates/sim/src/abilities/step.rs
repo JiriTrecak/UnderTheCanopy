@@ -38,9 +38,15 @@ pub fn lifecycle(ctx: &mut Ctx, state: &mut State) {
     crate::combat::deaths::expire_corpses(&mut state.combat, tick);
     summons::tick(ctx, state);
     status_ops::tick(ctx, state);
+    world_ops::tick_motions(ctx, state);
+    freeze_cooldowns(ctx, state);
+    if tick.is_multiple_of(40) {
+        state.abilities.forget(tick);
+    }
     {
         let _span = tracing::trace_span!("auras").entered();
         auras(ctx, state);
+        innate(ctx, state);
     }
     weapons::tick(ctx, state);
     cast::tick_casters(ctx, state);
@@ -63,6 +69,121 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) {
     deliveries::tick(ctx, state);
     cast::resolve_casters(ctx, state);
     taunt::reconcile_all(ctx, state);
+}
+
+/// Holders of a `freezeCooldowns` status keep every running cooldown where it is (D215).
+fn freeze_cooldowns(ctx: &mut Ctx, state: &mut State) {
+    let tick = state.tick;
+    let catalog = ctx.catalog();
+    let frozen: Vec<crate::entity::EntityId> = state
+        .entities
+        .iter()
+        .filter(|e| e.caster.is_some() && !e.statuses.is_empty())
+        .filter(|e| super::statuses::cooldowns_frozen(catalog, e, tick))
+        .map(|e| e.id)
+        .collect();
+    for id in frozen {
+        if let Some(c) = state.entities.get_mut(id).and_then(|e| e.caster.as_mut()) {
+            for ready in c.cooldowns.values_mut() {
+                if *ready > tick {
+                    *ready += 1;
+                }
+            }
+        }
+    }
+}
+
+/// Whether an ability keeps innate statuses on its holder while learned (D215).
+pub fn innate_ability(spell: &canopy_content::abilities::Ability) -> bool {
+    spell.innate.as_ref().is_some_and(|i| !i.is_empty())
+}
+
+/// Innate statuses (D215): a learned ability's `innate` statuses stay on its holder at its
+/// rank; they leave with the ability (an item dropped, a rank lost).
+fn innate(ctx: &mut Ctx, state: &mut State) {
+    let catalog = ctx.catalog();
+    for id in cast::casters(state) {
+        let Some(e) = state.entities.get(id) else {
+            continue;
+        };
+        if !actor::alive(e) || !actor::targetable(e) {
+            continue;
+        }
+        let bound: Vec<(library::AbilityId, u8)> = super::bound::all(catalog, e)
+            .iter()
+            .filter(|b| b.rank > 0 && innate_ability(ctx.ability(b.decl.ability)))
+            .map(|b| (b.decl.ability, b.rank))
+            .collect();
+        // Innate statuses of abilities it no longer has, or at another rank, go.
+        let stale = |s: &super::Status| {
+            let spell = ctx.ability(s.key.ability);
+            s.source == id
+                && !s.aura
+                && spell
+                    .innate
+                    .iter()
+                    .flatten()
+                    .any(|x| x.id == catalog.spells.status(s.key).name)
+                && !bound
+                    .iter()
+                    .any(|&(a, r)| a == s.key.ability && r == s.rank)
+        };
+        if e.statuses.iter().any(stale) {
+            let e = state.entities.get_mut(id).expect("holder");
+            e.statuses.retain(|s| !stale(s));
+            status_ops::after_status_change(ctx, state, id, true);
+        }
+        for (ability, rank) in bound {
+            let spell = ctx.ability(ability);
+            let e = state.entities.get(id).expect("holder");
+            let missing: Vec<Operation> = spell
+                .innate
+                .iter()
+                .flatten()
+                .filter(|x| {
+                    let key = catalog.spells.status_named(ability, &x.id);
+                    !e.statuses
+                        .iter()
+                        .any(|s| Some(s.key) == key && s.source == id && s.rank == rank)
+                })
+                .map(|x| {
+                    Operation::Effect(canopy_content::abilities::Effect::Status(Box::new(
+                        x.clone(),
+                    )))
+                })
+                .collect();
+            if missing.is_empty() || library::parameters(spell, rank).is_none() {
+                continue;
+            }
+            let Some(h) = actor::get(&ctx.senses, state, id) else {
+                break;
+            };
+            program::run(
+                ctx,
+                state,
+                Run {
+                    caster: h.clone(),
+                    aim: Aim::Unit(Box::new(h)),
+                    cast: 1,
+                    ability,
+                    rank,
+                    power: 1000,
+                    aura: false,
+                    area_defaults: false,
+                    operations: Ops::List(
+                        missing.into_iter().map(std::borrow::Cow::Owned).collect(),
+                    ),
+                    origin_viewers: None,
+                    visual_origin: None,
+                    creation_grant: true,
+                    item_charges: None,
+                    origin: None,
+                    carry: None,
+                    live: None,
+                },
+            );
+        }
+    }
 }
 
 /// Passive auras (old `auras`): source and query statuses once per holder, then each unit
@@ -252,6 +373,8 @@ fn run(
             origin_viewers: None,
             visual_origin: None,
             creation_grant: false,
+            item_charges: None,
+            origin: None,
             carry: None,
             live,
         },

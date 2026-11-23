@@ -1,0 +1,146 @@
+{
+  "id": "ability.hornbreaker.colossus-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "range": 0,
+      "mana": 100,
+      "cooldown": 1680,
+      "duration": 720,
+      "health": 420,
+      "damage": 12,
+      "armor": 3,
+      "cleave": 350
+    },
+    {
+      "range": 0,
+      "mana": 100,
+      "cooldown": 1680,
+      "duration": 960,
+      "health": 700,
+      "damage": 20,
+      "armor": 5,
+      "cleave": 500
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": {
+      "rankParameter": "range"
+    },
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "form",
+      "amount": {
+        "rankParameter": "duration"
+      },
+      "polarity": "positive",
+      "dispel": false,
+      "combatModifiers": {
+        "cleave": {
+          "damagePermille": {
+            "rankParameter": "cleave"
+          },
+          "radius": 3,
+          "arcDegrees": 110,
+          "maxTargets": 6,
+          "includeBuildings": false
+        }
+      },
+      "modifiers": {},
+      "rankedModifiers": {
+        "maxHp": {
+          "rankParameter": "health"
+        },
+        "damage": {
+          "rankParameter": "damage"
+        },
+        "armor": {
+          "rankParameter": "armor"
+        }
+      },
+      "form": {
+        "opacity": 1,
+        "scale": 1.35
+      },
+      "lifetime": "duration"
+    },
+    {
+      "op": "heal",
+      "target": "caster",
+      "amount": {
+        "rankParameter": "health"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-beetles-hornbreaker-colossus",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.beetles.cast.hero-war",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "rise",
+        "effect": "effect.hornbreaker.colossus",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "finite",
+        "statusId": "form"
+      },
+      {
+        "id": "form",
+        "effect": "effect.hornbreaker.colossus-form",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "form"
+      }
+    ]
+  }
+}

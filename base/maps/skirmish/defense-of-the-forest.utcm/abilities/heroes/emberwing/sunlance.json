@@ -1,0 +1,104 @@
+{
+  "id": "ability.lanes.emberwing.sunlance",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 10,
+    "intervalTicks": 10,
+    "anchor": "target",
+    "delayTicks": 10
+  },
+  "ranks": [
+    {
+      "damage": 500,
+      "mana": 150,
+      "cooldown": 2800
+    },
+    {
+      "damage": 700,
+      "mana": 250,
+      "cooldown": 2400
+    },
+    {
+      "damage": 900,
+      "mana": 350,
+      "cooldown": 2000
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 18,
+    "recoverTicks": 40,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.emberwing-sunlance",
+    "animations": {
+      "prepare": "lance",
+      "release": "lance",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 14,
+    "effects": [
+      {
+        "id": "gather",
+        "effect": "effect.lanes.emberwing.sunlance-gather",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "beam",
+        "effect": "effect.lanes.emberwing.sunlance-beam",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "blast",
+        "effect": "effect.lanes.emberwing.sunlance-blast",
+        "event": "impact",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -14,5 +14,9 @@
     "armor": 9,
     "armorType": "structure"
   },
-  "bounty": []
+  "bounty": [],
+  "model": "asset.models.buildings.lanes-east-barracks",
+  "presentation": {
+    "effects": []
+  }
 }

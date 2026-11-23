@@ -1,0 +1,38 @@
+{
+  "id": "item.lanes.spinners-web",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-spinners-web",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 30,
+    "armor": 0,
+    "maxHp": 175,
+    "onHit": {
+      "every": 4,
+      "radius": 9,
+      "targets": 4,
+      "damage": 120,
+      "damageType": "spell"
+    },
+    "modifiers": {
+      "maxMana": 175,
+      "attackSpeedPermille": 300,
+      "areaPermille": 120
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-spinners-web"
+    ]
+  },
+  "recipe": [
+    "item.lanes.snaresilk-rod",
+    "item.lanes.mingled-honey",
+    "item.lanes.ripple-stone",
+    "item.lanes.recipe-spinners-web"
+  ]
+}

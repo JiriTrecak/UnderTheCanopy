@@ -58,7 +58,7 @@ use canopy_content::{map::Exploration, placement::Owner};
 use index::SectorIndex;
 use mask::Mask;
 use scenery::Chunks;
-use sensor::{Sensor, SensorKey, Spans, Spec};
+use sensor::{Sensor, SensorKey, Spans, Spec, TeamBits};
 use statics::{StaticRecord, Statics};
 use std::{collections::BTreeSet, iter::Peekable, sync::Arc, vec::IntoIter};
 
@@ -507,11 +507,13 @@ impl Vision {
     }
 
     /// Moves a footprint's coverage from `old` to `new` in every team that shares it.
-    fn cover(&mut self, old: Option<(u16, &Spans)>, new: Option<(u16, &Spans)>) {
-        let (old_teams, old_spans): (u16, &[(u32, u32)]) = old.map_or((0, &[]), |(t, s)| (t, s));
-        let (new_teams, new_spans): (u16, &[(u32, u32)]) = new.map_or((0, &[]), |(t, s)| (t, s));
+    fn cover(&mut self, old: Option<(TeamBits, &Spans)>, new: Option<(TeamBits, &Spans)>) {
+        let (old_teams, old_spans): (TeamBits, &[(u32, u32)]) =
+            old.map_or((0, &[]), |(t, s)| (t, s));
+        let (new_teams, new_spans): (TeamBits, &[(u32, u32)]) =
+            new.map_or((0, &[]), |(t, s)| (t, s));
         for (t, mask) in self.masks.iter_mut().enumerate() {
-            let bit = 1 << t;
+            let bit: TeamBits = 1 << t;
             let from: &[(u32, u32)] = if old_teams & bit != 0 { old_spans } else { &[] };
             let to: &[(u32, u32)] = if new_teams & bit != 0 { new_spans } else { &[] };
             if !from.is_empty() || !to.is_empty() {
@@ -974,7 +976,7 @@ pub fn end_spell_visions(state: &mut State, caster: EntityId) {
 
 /// The sight groups of the players `owner` shares its vision with (`Player.ShareVision`,
 /// D204).
-fn shared(state: &State, teams: &Teams, owner: Owner) -> u16 {
+fn shared(state: &State, teams: &Teams, owner: Owner) -> TeamBits {
     let Owner::Player(giver) = owner else {
         return 0;
     };
@@ -986,6 +988,6 @@ fn shared(state: &State, teams: &Teams, owner: Owner) -> u16 {
 }
 
 /// The owner's team as a bit in a sensor's team mask.
-fn team_bit(teams: &Teams, owner: Owner) -> u16 {
+fn team_bit(teams: &Teams, owner: Owner) -> TeamBits {
     teams.index(owner).map_or(0, |i| 1 << i)
 }

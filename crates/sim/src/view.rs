@@ -224,6 +224,8 @@ pub struct View {
     pub colony: Option<Colony>,
     /// Goods delivered to the viewer's drop-offs this tick (all of them for observers).
     pub deliveries: Vec<Delivery>,
+    /// Units denied this tick (D221); the scene marks those whose fall the viewer saw.
+    pub denies: Vec<crate::economy::DenyMark>,
     /// Projectiles in flight, corpses and fallen heroes (`combat`).
     pub battle: crate::combat::Battle,
     /// What each AI player is doing (observers only, for the debug overlay).
@@ -409,6 +411,7 @@ impl View {
                 .filter(|d| d.owner == owner)
                 .cloned()
                 .collect(),
+            denies: economy.denies.clone(),
             battle: crate::combat::Battle::default(),
             ai: Vec::new(),
             spells: crate::abilities::view::Spellcraft::default(),
@@ -480,6 +483,7 @@ impl View {
             outcome: state.outcome.clone(),
             colony: None,
             deliveries: economy.deliveries.clone(),
+            denies: economy.denies.clone(),
             battle: crate::combat::Battle::default(),
             ai: Vec::new(),
             spells: crate::abilities::view::Spellcraft::default(),

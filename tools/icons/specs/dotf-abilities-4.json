@@ -1,0 +1,357 @@
+{
+ "n": 2,
+ "items": [
+  {
+   "name": "dotf-hexbeetle-bouncing-gourd",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/hexbeetle-bouncing-gourd",
+   "id": "asset.icons.defense-of-the-forest.hexbeetle-bouncing-gourd",
+   "title": "Bouncing Gourd",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "BOUNCING GOURD: a round bone-white gourd with a cracked lid in mid-flight on a diagonal, a short violet motion arc behind it. Only the gourd. Energy colour: violet."
+  },
+  {
+   "name": "dotf-hexbeetle-mending-chant",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/hexbeetle-mending-chant",
+   "id": "asset.icons.defense-of-the-forest.hexbeetle-mending-chant",
+   "title": "Mending Chant",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "MENDING CHANT: a carved wooden rattle shaken upright, three golden notes of light lifting off it in a curl. Only the rattle and the light. Energy colour: warm gold."
+  },
+  {
+   "name": "dotf-hexbeetle-curse-mark",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/hexbeetle-curse-mark",
+   "id": "asset.icons.defense-of-the-forest.hexbeetle-curse-mark",
+   "title": "Curse Mark",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "CURSE MARK: a glowing violet brand-sigil shaped like a cracked seed burning on dark bark, a wisp of violet smoke rising from it. Only the mark. Energy colour: violet."
+  },
+  {
+   "name": "dotf-hexbeetle-bone-ward",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/hexbeetle-bone-ward",
+   "id": "asset.icons.defense-of-the-forest.hexbeetle-bone-ward",
+   "title": "Bone Ward",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "BONE WARD: a tall bone stake topped with a small beetle skull whose eye sockets burn violet, violet flame licking up from the skull. Only the ward. Energy colour: violet.",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/hexbeetle-front-1.png"
+   ],
+   "refnote": "Take the bone and skull colours only."
+  },
+  {
+   "name": "dotf-frostweaver-rime-burst",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/frostweaver-rime-burst",
+   "id": "asset.icons.defense-of-the-forest.frostweaver-rime-burst",
+   "title": "Rime Burst",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "RIME BURST: a burst of jagged pale-blue ice crystals exploding outward from a white-hot frozen core. Only the burst. Energy colour: cold blue-white."
+  },
+  {
+   "name": "dotf-frostweaver-frost-mantle",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/frostweaver-frost-mantle",
+   "id": "asset.icons.defense-of-the-forest.frostweaver-frost-mantle",
+   "title": "Frost Mantle",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "FROST MANTLE: a rounded shell of clear blue ice like a cloak of frost, its rim glittering, seen from the front. Only the shell. Energy colour: cold blue-white."
+  },
+  {
+   "name": "dotf-frostweaver-lure",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/frostweaver-lure",
+   "id": "asset.icons.defense-of-the-forest.frostweaver-lure",
+   "title": "Lure",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "LURE: a single spider eye glowing cold violet, a thin violet thread of light spiralling into it from the lower right. Only the eye and the thread. Energy colour: violet."
+  },
+  {
+   "name": "dotf-frostweaver-frost-chain",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/frostweaver-frost-chain",
+   "id": "asset.icons.defense-of-the-forest.frostweaver-frost-chain",
+   "title": "Frost Chain",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "FROST CHAIN: a glowing white-blue frost orb with three short jagged bounce trails zig-zagging behind it on a diagonal. Only the orb and its trails. Energy colour: cold blue-white."
+  },
+  {
+   "name": "dotf-quillback-slime-gob",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/quillback-slime-gob",
+   "id": "asset.icons.defense-of-the-forest.quillback-slime-gob",
+   "title": "Slime Gob",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "SLIME GOB: a glossy gob of thick pale-violet slime flying on a diagonal, strings of slime trailing behind it. Only the gob. Energy colour: dull violet-grey slime."
+  },
+  {
+   "name": "dotf-quillback-quill-burst",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/quillback-quill-burst",
+   "id": "asset.icons.defense-of-the-forest.quillback-quill-burst",
+   "title": "Quill Burst",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "QUILL BURST: a fan of long cream-and-rust quills bursting outward from one point, sharp tips forward. Only the quills. Energy colour: cream white."
+  },
+  {
+   "name": "dotf-quillback-spined-back",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/quillback-spined-back",
+   "id": "asset.icons.defense-of-the-forest.quillback-spined-back",
+   "title": "Spined Back",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "SPINED BACK: a round armoured caterpillar back seen from behind and above, covered in thick upright cream-and-rust quills, symmetric. Only the back.",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/quillback-front-2.png"
+   ],
+   "refnote": "Take the quills' colours and shape only."
+  },
+  {
+   "name": "dotf-quillback-bristling-rage",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/quillback-bristling-rage",
+   "id": "asset.icons.defense-of-the-forest.quillback-bristling-rage",
+   "title": "Bristling Rage",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "BRISTLING RAGE: a furious caterpillar face front on, a dented iron helmet, glowing ember-red eyes and bristling quills raised behind it, symmetric. Only the face and quills.",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/quillback-front-2.png"
+   ],
+   "refnote": "Take the face, helmet and quills only."
+  },
+  {
+   "name": "dotf-dunelord-sand-lunge",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/dunelord-sand-lunge",
+   "id": "asset.icons.defense-of-the-forest.dunelord-sand-lunge",
+   "title": "Sand Lunge",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "SAND LUNGE: a huge antlion pincer bursting up out of sand on a diagonal, a spray of sand and pebbles thrown up around it. Only the pincer and the sand.",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/dunelord-front-1.png"
+   ],
+   "refnote": "Take the pincer's shape and colour only."
+  },
+  {
+   "name": "dotf-dunelord-dust-veil",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/dunelord-dust-veil",
+   "id": "asset.icons.defense-of-the-forest.dunelord-dust-veil",
+   "title": "Dust Veil",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "DUST VEIL: a whirling funnel of pale tan sand and grit, a spiral of dust round an empty eye. Only the sandstorm."
+  },
+  {
+   "name": "dotf-dunelord-venom-burst",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/dunelord-venom-burst",
+   "id": "asset.icons.defense-of-the-forest.dunelord-venom-burst",
+   "title": "Venom Burst",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "VENOM BURST: a round antlion venom gland swollen with glowing magenta venom, cracks of light about to burst, front on and symmetric. Only the gland."
+  },
+  {
+   "name": "dotf-dunelord-pit-quake",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/dunelord-pit-quake",
+   "id": "asset.icons.defense-of-the-forest.dunelord-pit-quake",
+   "title": "Pit Quake",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "PIT QUAKE: a dark sand pit seen from above with rings of cracked earth heaving outward, rocks lifting off the rim. Only the pit and its rings."
+  },
+  {
+   "name": "dotf-pebblehide-rockslide",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/pebblehide-rockslide",
+   "id": "asset.icons.defense-of-the-forest.pebblehide-rockslide",
+   "title": "Rockslide",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "ROCKSLIDE: three heavy grey boulders tumbling down on a diagonal, chips of stone and dust breaking off them. Only the boulders."
+  },
+  {
+   "name": "dotf-pebblehide-fling",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/pebblehide-fling",
+   "id": "asset.icons.defense-of-the-forest.pebblehide-fling",
+   "title": "Fling",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "FLING: a huge stony fist with rock plates hurling a small round pebble off its fingertips on an upward diagonal, a dust arc behind it. Only the fist and the pebble."
+  },
+  {
+   "name": "dotf-pebblehide-log-swing",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/pebblehide-log-swing",
+   "id": "asset.icons.defense-of-the-forest.pebblehide-log-swing",
+   "title": "Log Swing",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "LOG SWING: a thick mossy log gripped in a stony fist, swung on a diagonal, bark splinters flying off its end. Only the fist and the log."
+  },
+  {
+   "name": "dotf-pebblehide-swell",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/pebblehide-swell",
+   "id": "asset.icons.defense-of-the-forest.pebblehide-swell",
+   "title": "Swell",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "SWELL: a massive round stone pill-bug shell plate front on, cracks glowing faint warm white as it swells, symmetric. Only the plate."
+  },
+  {
+   "name": "dotf-mourncap-rot-pulse",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/mourncap-rot-pulse",
+   "id": "asset.icons.defense-of-the-forest.mourncap-rot-pulse",
+   "title": "Rot Pulse",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "ROT PULSE: a round violet shock wave of rot bursting from a dark mushroom cap seen from above, spores flung out in a ring. Only the cap and the wave. Energy colour: violet."
+  },
+  {
+   "name": "dotf-mourncap-spore-shroud",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/mourncap-spore-shroud",
+   "id": "asset.icons.defense-of-the-forest.mourncap-spore-shroud",
+   "title": "Spore Shroud",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "SPORE SHROUD: a ghostly translucent pale-violet hooded mushroom cap dissolving into drifting spores. Only the ghostly cap. Energy colour: pale violet."
+  },
+  {
+   "name": "dotf-mourncap-wither-aura",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/mourncap-wither-aura",
+   "id": "asset.icons.defense-of-the-forest.mourncap-wither-aura",
+   "title": "Wither Aura",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "WITHER AURA: a withered leaf curling and crumbling to dark violet dust, front on and symmetric. Only the leaf."
+  },
+  {
+   "name": "dotf-mourncap-last-bloom",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/mourncap-last-bloom",
+   "id": "asset.icons.defense-of-the-forest.mourncap-last-bloom",
+   "title": "Last Bloom",
+   "tags": [
+    "icon",
+    "ability",
+    "defense-of-the-forest"
+   ],
+   "subject": "LAST BLOOM: a curved bone scythe blade on a diagonal, a dark violet flower blooming open on its edge. Only the blade and the flower. Energy colour: violet."
+  }
+ ]
+}

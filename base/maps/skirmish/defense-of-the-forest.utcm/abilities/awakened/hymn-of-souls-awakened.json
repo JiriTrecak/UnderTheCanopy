@@ -1,0 +1,156 @@
+{
+  "id": "ability.lanes.duskreaper.hymn-of-souls-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 150,
+      "cooldown": 3360,
+      "damage": 280,
+      "fear": 40,
+      "slow": -200
+    },
+    {
+      "mana": 175,
+      "cooldown": 3080,
+      "damage": 455,
+      "fear": 60,
+      "slow": -250
+    },
+    {
+      "mana": 200,
+      "cooldown": 2800,
+      "damage": 630,
+      "fear": 80,
+      "slow": -300
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 56,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 14,
+        "relations": [
+          "enemy"
+        ]
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "terror",
+      "amount": {
+        "rankParameter": "fear"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "fear": true,
+      "query": {
+        "center": "caster",
+        "radius": 14,
+        "relations": [
+          "enemy"
+        ]
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "wilted",
+      "amount": 200,
+      "polarity": "negative",
+      "dispel": true,
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        }
+      },
+      "query": {
+        "center": "caster",
+        "radius": 14,
+        "relations": [
+          "enemy"
+        ]
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.duskreaper-hymn-of-souls",
+    "animations": {
+      "prepare": "soul_burst",
+      "release": "soul_burst",
+      "recover": "soul_burst",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "accepted-hymn-of-souls-gather",
+        "effect": "effect.lanes.duskreaper.hymn-of-souls-gather",
+        "event": "accepted",
+        "anchor": "caster"
+      },
+      {
+        "id": "released-hymn-of-souls-release",
+        "effect": "effect.lanes.duskreaper.hymn-of-souls-release",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "damaged-hymn-of-souls-hit",
+        "effect": "effect.lanes.duskreaper.hymn-of-souls-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-hymn-of-souls-fear",
+        "effect": "effect.lanes.duskreaper.hymn-of-souls-fear",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "terror"
+      }
+    ]
+  }
+}

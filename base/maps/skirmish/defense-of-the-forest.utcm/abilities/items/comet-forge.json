@@ -1,0 +1,109 @@
+{
+  "id": "ability.lanes.item-comet-forge",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject",
+    "radius": 4
+  },
+  "cast": {
+    "prepareTicks": 100,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 800,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 250,
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "id": "starstruck",
+      "target": "target",
+      "amount": 60,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    },
+    {
+      "op": "status",
+      "id": "starburnt",
+      "target": "target",
+      "amount": 240,
+      "polarity": "negative",
+      "dispel": true,
+      "periodic": {
+        "intervalTicks": 40,
+        "damage": 90,
+        "damageType": "spell"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-comet-forge",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "accepted-channel-fire-25",
+        "effect": "effect.lanes.fx.channel-fire-25",
+        "event": "accepted",
+        "anchor": "target"
+      },
+      {
+        "id": "released-blast-fire-4",
+        "effect": "effect.lanes.fx.blast-fire-4",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-stun-gold-starstruck",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "starstruck",
+        "lifetime": "status"
+      },
+      {
+        "id": "statusApplied-debuff-fire-starburnt",
+        "effect": "effect.lanes.fx.debuff-fire",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "starburnt"
+      }
+    ]
+  }
+}

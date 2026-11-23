@@ -1,0 +1,36 @@
+{
+  "id": "item.lanes.cicada-drum",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-cicada-drum",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "moveSpeedPermille": 67
+    },
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "healthRegenPerSecond": 2.5
+      }
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-cicada-drum"
+    ]
+  },
+  "recipe": [
+    "item.lanes.daisy-wreath",
+    "item.lanes.beetle-girdle",
+    "item.lanes.thistledown",
+    "item.lanes.recipe-cicada-drum"
+  ]
+}

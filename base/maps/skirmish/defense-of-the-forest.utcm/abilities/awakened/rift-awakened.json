@@ -1,0 +1,166 @@
+{
+  "id": "ability.lanes.groundbreaker.rift-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blow": 154,
+      "stun": 32,
+      "mana": 120,
+      "cooldown": 588
+    },
+    {
+      "blow": 238,
+      "stun": 40,
+      "mana": 130,
+      "cooldown": 532
+    },
+    {
+      "blow": 322,
+      "stun": 48,
+      "mana": 140,
+      "cooldown": 476
+    },
+    {
+      "blow": 406,
+      "stun": 56,
+      "mana": 150,
+      "cooldown": 420
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 20,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 20,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 20,
+        "relations": [
+          "enemy"
+        ],
+        "width": 1.6
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "stunned",
+      "amount": {
+        "rankParameter": "stun"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 20,
+        "relations": [
+          "enemy"
+        ],
+        "width": 1.6
+      },
+      "stun": true
+    },
+    {
+      "op": "summon",
+      "target": "point",
+      "amount": 8,
+      "definition": "unit.lanes.groundbreaker-rift-stone",
+      "durationTicks": 260,
+      "line": true,
+      "radius": 20,
+      "maxActive": 16,
+      "replace": false,
+      "grants": [
+        "bedrock"
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "bedrock",
+      "amount": 0,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "untilDeath",
+      "modifiers": {
+        "invulnerable": true
+      },
+      "spellImmunity": "all"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.groundbreaker-rift",
+    "animations": {
+      "prepare": "rift",
+      "release": "rift",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 7,
+    "effects": [
+      {
+        "id": "rift",
+        "effect": "effect.lanes.groundbreaker.rift",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.groundbreaker.rift-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "stunned",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "stunned"
+      }
+    ]
+  }
+}

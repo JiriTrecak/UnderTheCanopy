@@ -300,12 +300,14 @@ pub static NODES: &[FlowDef] = &[
         group: Group::Motion,
         flow: Flow::Through,
         settings: &[
+            vector("fromOffset", &[0.0, 0.0, 0.0]),
+            vector("toOffset", &[0.0, 0.0, 0.0]),
             number("amplitude", 0.0),
             number("waves", 1.0),
             number("speed", 1.0),
             number("jitter", 0.0),
         ],
-        help: "Lays particles along the line from the caster to the target by their share of the batch, swaying sideways in `waves` waves of `amplitude` metres travelling at `speed`, flickering by `jitter` metres.",
+        help: "Lays particles along the line from the caster to the target by their share of the batch, swaying sideways in `waves` waves of `amplitude` metres travelling at `speed`, flickering by `jitter` metres. Its ends are the units' feet: `fromOffset` and `toOffset` raise them to the units' bodies (a beam left at the feet lies flat on the ground).",
     },
     FlowDef {
         kind: "bounce",
@@ -681,6 +683,9 @@ struct Look {
     birth: Option<Val>,
     /// A burst's count (Beam's share for particles not born of events).
     count: Option<f64>,
+    /// Where a particle lies down its strip, 0 to 1 (Beam's share of the batch): Ribbon's
+    /// texture coordinate along its length; the particle's age when unset (a trail).
+    along: Option<Val>,
     /// Bounce's hit this step (Emit "bounce").
     hit: Option<Val>,
     /// Born of another layer's events.
@@ -1293,11 +1298,12 @@ fn step(out: &mut Out, node: &Node, look: &mut Look) {
                 let n = (look.count.unwrap_or(2.0) - 1.0).max(1.0);
                 out.mul(id, i, Val::Lit(vec![1.0 / n]))
             };
+            look.along = Some(share.clone());
             let t = out.prim(id, "target", &[]);
-            let (a, b) = (
-                Val::Out(format!("{t}.source")),
-                Val::Out(format!("{t}.position")),
-            );
+            let a_off = out.plain(node, "fromOffset");
+            let a = out.add(id, Val::Out(format!("{t}.source")), a_off);
+            let b_off = out.plain(node, "toOffset");
+            let b = out.add(id, Val::Out(format!("{t}.position")), b_off);
             let mut at = out.out(
                 id,
                 "lerp",
@@ -1619,7 +1625,7 @@ fn ends(out: &mut Out, id: &str, fade: f64, look: &mut Look) {
         let stopped = out.out(id, "not", &[("x", running)]);
         out.prim(id, "kill", &[("condition", stopped)]);
     } else {
-        // A timer that runs once the effect stops: 0 → 1 over `fade`.
+        // A timer that runs once the effect stops: 0 → 1 over `fade` (still while it runs).
         let name = format!(
             "ends_{}",
             id.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
@@ -1630,8 +1636,8 @@ fn ends(out: &mut Out, id: &str, fade: f64, look: &mut Look) {
             id,
             "select",
             &[
-                ("a", Val::Lit(vec![1.0 / (60.0 * fade)])),
-                ("b", Val::Lit(vec![0.0])),
+                ("a", Val::Lit(vec![0.0])),
+                ("b", Val::Lit(vec![1.0 / (60.0 * fade)])),
             ],
         );
         out.feed(&rate, "condition", running);
@@ -1684,7 +1690,14 @@ fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>) {
             if texture.is_empty() { DOT } else { &texture },
         );
         out.text(&p, "blend", &blend);
-        out.feed(&p, "along", Val::Lit(vec![tiling]));
+        // The texture runs down the strip `tiling` times: from the caster to the target
+        // along a beam, from the newest point to the oldest along a trail.
+        let along = match look.along.clone() {
+            Some(along) => along,
+            None => out.out(owner, "lifeRatio", &[]),
+        };
+        let along = out.mul(owner, along, Val::Lit(vec![tiling]));
+        out.feed(&p, "along", along);
         return;
     }
     let p = out.prim(owner, "billboard", &[("size", size), ("colour", colour)]);
@@ -1843,6 +1856,75 @@ mod tests {
         let graph: Graph = serde_json::from_str(json).unwrap();
         let program = check(&graph).unwrap_or_else(|p| panic!("{p:?}"));
         validate(&compile::compile(&program, &[]).wgsl);
+    }
+
+    /// Whether a node of `kind` feeds pin `to` (`<node>.<pin>`) of the expanded `graph`,
+    /// directly or through other nodes.
+    fn fed_by(graph: &Graph, to: &str, kind: &str) -> bool {
+        graph.wires.iter().filter(|w| w.to == to).any(|w| {
+            let from = w.from.split('.').next().unwrap_or_default();
+            let node = graph
+                .nodes
+                .iter()
+                .find(|n| n.id == from)
+                .expect("wired node");
+            node.kind == kind
+                || graph
+                    .wires
+                    .iter()
+                    .filter(|v| v.to.split('.').next() == Some(from))
+                    .any(|v| fed_by(graph, &v.to, kind))
+        })
+    }
+
+    #[test]
+    fn a_beam_lifts_its_ends_and_its_ribbon_runs_the_texture_down_the_line() {
+        let beam: Graph = serde_json::from_str(
+            r#"{"nodes": [
+              {"id": "s", "kind": "spawner", "inputs": {"count": 30}},
+              {"id": "beam", "kind": "beam", "inputs": {"fromOffset": [0, 1.5, 0], "toOffset": [0, 0.8, 0]}},
+              {"id": "r", "kind": "ribbon", "inputs": {"texture": "t", "tiling": 2}}],
+             "wires": [{"from": "s.out", "to": "beam.in"}, {"from": "beam.out", "to": "r.in"}]}"#,
+        )
+        .unwrap();
+        let expanded = expand(&beam, None).unwrap();
+        let ribbon = expanded.nodes.iter().find(|n| n.kind == "ribbon").unwrap();
+        // The texture runs from the caster to the target (the point's share of the batch),
+        // not one column of it all the way.
+        let along = format!("{}.along", ribbon.id);
+        assert!(!ribbon.inputs.contains_key("along"));
+        assert!(fed_by(&expanded, &along, "spawnIndex"));
+        // The line runs between the raised ends.
+        let lerp = expanded.nodes.iter().find(|n| n.kind == "lerp").unwrap();
+        for (pin, offset) in [("a", 1.5), ("b", 0.8)] {
+            let raised = expanded.wires.iter().any(|w| {
+                w.to == format!("{}.{pin}", lerp.id)
+                    && expanded.nodes.iter().any(|n| {
+                        w.from.starts_with(&format!("{}.", n.id))
+                            && n.kind == "add"
+                            && n.inputs
+                                .values()
+                                .any(|v| *v == crate::Value::Vector(vec![0.0, offset, 0.0]))
+                    })
+            });
+            assert!(raised, "end {pin} raised by {offset}");
+        }
+        // A trail's texture runs from its newest point to its oldest.
+        let trail: Graph = serde_json::from_str(
+            r#"{"nodes": [
+              {"id": "s", "kind": "spawner", "inputs": {"mode": "stream", "rate": 30}},
+              {"id": "r", "kind": "ribbon", "inputs": {"texture": "t"}}],
+             "wires": [{"from": "s.out", "to": "r.in"}]}"#,
+        )
+        .unwrap();
+        let expanded = expand(&trail, None).unwrap();
+        let ribbon = expanded.nodes.iter().find(|n| n.kind == "ribbon").unwrap();
+        assert!(fed_by(
+            &expanded,
+            &format!("{}.along", ribbon.id),
+            "lifeRatio"
+        ));
+        compiles(&serde_json::to_string(&beam).unwrap());
     }
 
     #[test]

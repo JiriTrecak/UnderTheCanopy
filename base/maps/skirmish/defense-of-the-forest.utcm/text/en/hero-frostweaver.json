@@ -1,0 +1,12 @@
+{
+  "unit.lanes.frostweaver.name": "Frostweaver",
+  "unit.lanes.frostweaver.description": "Caster. Freezes, shields friends, lures foes, chains the frost.",
+  "ability.lanes.frostweaver.rime-burst.name": "Rime Burst",
+  "ability.lanes.frostweaver.rime-burst.description": "Frost bursts on an enemy and around it, slowing.",
+  "ability.lanes.frostweaver.frost-mantle.name": "Frost Mantle",
+  "ability.lanes.frostweaver.frost-mantle.description": "Shields an ally. Its attackers are hurt and slowed.",
+  "ability.lanes.frostweaver.lure.name": "Lure",
+  "ability.lanes.frostweaver.lure.description": "Channel: draws an enemy toward you and drains its mana.",
+  "ability.lanes.frostweaver.frost-chain.name": "Frost Chain",
+  "ability.lanes.frostweaver.frost-chain.description": "A frost orb that bounces between enemies again and again."
+}

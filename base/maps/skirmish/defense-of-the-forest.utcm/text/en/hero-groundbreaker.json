@@ -1,0 +1,14 @@
+{
+  "ability.lanes.groundbreaker.quake-echo.description": "Slams the ground. Each nearby enemy echoes more damage.",
+  "ability.lanes.groundbreaker.quake-echo.name": "Quake Echo",
+  "ability.lanes.groundbreaker.rift.description": "Splits the ground in a line. Damages, stuns and walls off the way.",
+  "ability.lanes.groundbreaker.rift.name": "Rift",
+  "ability.lanes.groundbreaker.totem-blow.description": "The next attack deals bonus damage.",
+  "ability.lanes.groundbreaker.totem-blow.name": "Totem Blow",
+  "ability.lanes.groundbreaker.tremor.description": "Casting a spell stuns and damages nearby enemies.",
+  "ability.lanes.groundbreaker.tremor.name": "Tremor",
+  "unit.lanes.groundbreaker-rift-stone.description": "Torn-up rock. Blocks the way.",
+  "unit.lanes.groundbreaker-rift-stone.name": "Rift Stone",
+  "unit.lanes.groundbreaker.description": "Initiator. Splits the earth and stuns crowds.",
+  "unit.lanes.groundbreaker.name": "Groundbreaker"
+}

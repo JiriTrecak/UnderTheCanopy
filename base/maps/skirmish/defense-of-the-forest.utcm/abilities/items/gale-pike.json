@@ -1,0 +1,92 @@
+{
+  "id": "ability.lanes.item-gale-pike",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 6,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 920,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "pull",
+      "target": "caster",
+      "amount": 450,
+      "toward": "target",
+      "away": true
+    },
+    {
+      "op": "pull",
+      "target": "target",
+      "amount": 300,
+      "toward": "caster",
+      "away": true
+    },
+    {
+      "op": "status",
+      "id": "windthrust",
+      "target": "caster",
+      "amount": 200,
+      "polarity": "positive",
+      "dispel": false,
+      "modifiers": {
+        "attackRange": 6,
+        "attackSpeedPermille": 1000
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-gale-pike",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-gust-wind",
+        "effect": "effect.lanes.fx.gust-wind",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "statusApplied-buff-wind-windthrust",
+        "effect": "effect.lanes.fx.buff-wind",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "windthrust"
+      }
+    ]
+  }
+}

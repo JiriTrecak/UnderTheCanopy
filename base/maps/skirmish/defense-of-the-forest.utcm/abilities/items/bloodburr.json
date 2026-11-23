@@ -70,6 +70,20 @@
       "recover": "idle",
       "fallback": "idle"
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "released-blast-crimson-4",
+        "effect": "effect.lanes.fx.blast-crimson-4",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-debuff-crimson-bled",
+        "effect": "effect.lanes.fx.debuff-crimson",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "bled"
+      }
+    ]
   }
 }

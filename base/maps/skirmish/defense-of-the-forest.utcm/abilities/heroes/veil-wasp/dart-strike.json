@@ -1,0 +1,123 @@
+{
+  "id": "ability.lanes.veil-wasp.dart-strike",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "haste": 700,
+      "mana": 35,
+      "cooldown": 440
+    },
+    {
+      "haste": 800,
+      "mana": 40,
+      "cooldown": 360
+    },
+    {
+      "haste": 900,
+      "mana": 45,
+      "cooldown": 280
+    },
+    {
+      "haste": 1000,
+      "mana": 50,
+      "cooldown": 200
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy",
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 14,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 5,
+      "destination": "target",
+      "preserveOffset": false
+    },
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "frenzy",
+      "amount": 80,
+      "polarity": "positive",
+      "dispel": true,
+      "rankedModifiers": {
+        "attackSpeedPermille": {
+          "rankParameter": "haste"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.veil-wasp-dart-strike",
+    "animations": {
+      "prepare": "dash",
+      "release": "dash",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "out",
+        "effect": "effect.lanes.veil-wasp.dart-out",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "in",
+        "effect": "effect.lanes.veil-wasp.dart-in",
+        "event": "teleported",
+        "anchor": "target"
+      },
+      {
+        "id": "line",
+        "effect": "effect.lanes.veil-wasp.dart-line",
+        "event": "teleported",
+        "anchor": "caster"
+      },
+      {
+        "id": "frenzy",
+        "effect": "effect.lanes.veil-wasp.frenzy",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "frenzy"
+      }
+    ]
+  }
+}

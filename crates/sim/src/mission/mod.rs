@@ -509,6 +509,10 @@ pub fn record_death(
     let Some(e) = state.entities.get(id) else {
         return;
     };
+    // An image only vanishes: scripts never see it fall (D212).
+    if crate::abilities::actor::illusion(e).is_some() {
+        return;
+    }
     let cell = f64::from(crate::entity::Milli::CELL);
     let event = state::MapEvent::Death {
         unit: script_name(e),
@@ -534,6 +538,7 @@ pub fn record_damage(
     source: Option<crate::entity::EntityId>,
     target: crate::entity::EntityId,
     amount: u32,
+    attack: bool,
 ) {
     if amount == 0 || !listens(state, "UnitDamaged") {
         return;
@@ -549,6 +554,7 @@ pub fn record_damage(
         amount,
         source: source.map(script_name),
         source_owner: source.map(|s| s.owner),
+        attack,
     };
     if let Some(m) = state.mission.as_mut() {
         push_event(m, event);
@@ -562,6 +568,7 @@ pub fn record_cast(
     ability: &canopy_content::Id,
     target: Option<crate::entity::EntityId>,
     point: Option<crate::entity::Milli>,
+    item: Option<canopy_content::Id>,
 ) {
     if !listens(state, "AbilityCast") {
         return;
@@ -579,6 +586,7 @@ pub fn record_cast(
         target: target.map(script_name),
         x: f64::from(at.x) / cell,
         y: f64::from(at.y) / cell,
+        item,
     };
     if let Some(m) = state.mission.as_mut() {
         push_event(m, event);
@@ -848,9 +856,11 @@ pub fn entity_named(state: &State, name: &str) -> Option<crate::entity::EntityId
 
 /// The script's name for an entity: its placement, else `#<n>`.
 pub fn script_name(entity: &Entity) -> String {
+    // A unit the engine made itself may carry an empty placement id: it goes by its number.
     entity
         .placement
         .clone()
+        .filter(|p| !p.is_empty())
         .unwrap_or_else(|| format!("#{}", entity.id.0))
 }
 

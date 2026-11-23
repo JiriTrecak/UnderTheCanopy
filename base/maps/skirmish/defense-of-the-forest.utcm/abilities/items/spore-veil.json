@@ -75,6 +75,13 @@
       "recover": "idle",
       "fallback": "idle"
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "released-fade-shadow",
+        "effect": "effect.lanes.fx.fade-shadow",
+        "event": "released",
+        "anchor": "caster"
+      }
+    ]
   }
 }

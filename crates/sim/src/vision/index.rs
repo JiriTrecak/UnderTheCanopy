@@ -1,7 +1,7 @@
 //! Broad phase for exact sight queries (old `SectorIndex` of sight records): sensors by
 //! the 16-cell sectors their sight circle touches. Derived.
 
-use super::sensor::SensorKey;
+use super::sensor::{SensorKey, TeamBits};
 use crate::{entity::Milli, math};
 
 /// Cells per sector side.
@@ -18,7 +18,7 @@ pub type Sectors = (usize, usize, usize, usize);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Entry {
     key: SensorKey,
-    teams: u16,
+    teams: TeamBits,
     range: Sectors,
 }
 
@@ -61,7 +61,7 @@ impl SectorIndex {
     }
 
     /// Adds `key`, shared by the team bits `teams`, to the sectors of `range`.
-    pub fn insert(&mut self, key: SensorKey, teams: u16, range: Sectors) {
+    pub fn insert(&mut self, key: SensorKey, teams: TeamBits, range: Sectors) {
         let entry = Entry { key, teams, range };
         for y in range.1..=range.3 {
             for x in range.0..=range.2 {
@@ -82,7 +82,7 @@ impl SectorIndex {
     }
 
     /// Changes the teams sharing `key` in place (its range is unchanged).
-    pub fn reteam(&mut self, key: SensorKey, teams: u16, range: Sectors) {
+    pub fn reteam(&mut self, key: SensorKey, teams: TeamBits, range: Sectors) {
         for y in range.1..=range.3 {
             for x in range.0..=range.2 {
                 let bucket = &mut self.buckets[y * self.side + x];
@@ -99,7 +99,7 @@ impl SectorIndex {
     pub fn any(
         &self,
         query: Sectors,
-        teams: Option<u16>,
+        teams: Option<TeamBits>,
         mut visit: impl FnMut(SensorKey) -> bool,
     ) -> bool {
         for y in query.1..=query.3 {
@@ -123,7 +123,7 @@ impl SectorIndex {
     }
 
     /// Every entry (key, teams, range) and the sector holding it, for comparisons.
-    pub fn contents(&self) -> Vec<(SensorKey, u16, Sectors, usize)> {
+    pub fn contents(&self) -> Vec<(SensorKey, TeamBits, Sectors, usize)> {
         let mut out: Vec<_> = self
             .buckets
             .iter()

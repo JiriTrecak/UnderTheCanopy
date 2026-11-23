@@ -1,0 +1,136 @@
+{
+  "id": "ability.core.holy-light-lite-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 25,
+      "heal": 140,
+      "damage": 70,
+      "range": 6,
+      "cooldownTicks": 140
+    },
+    {
+      "mana": 35,
+      "heal": 238,
+      "damage": 119,
+      "range": 6,
+      "cooldownTicks": 126
+    },
+    {
+      "mana": 45,
+      "heal": 336,
+      "damage": 168,
+      "range": 6,
+      "cooldownTicks": 112
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally",
+      "enemy"
+    ],
+    "allowSelf": true,
+    "range": {
+      "rankParameter": "range"
+    },
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldownTicks"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "relation",
+        "of": "target",
+        "to": "caster",
+        "is": "ally"
+      },
+      "then": [
+        {
+          "op": "heal",
+          "target": "target",
+          "amount": {
+            "rankParameter": "heal"
+          }
+        }
+      ],
+      "else": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "damage"
+          },
+          "damageType": "spell"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.spell-holy-light",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "attack",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "effect-0",
+        "effect": "effect.core.holy-light-lite.accepted",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "effect-1",
+        "effect": "effect.core.holy-light-lite.released-1",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "effect-2",
+        "effect": "effect.core.holy-light-lite.healed-2",
+        "event": "healed",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "effect-3",
+        "effect": "effect.core.holy-light-lite.damaged-3",
+        "event": "damaged",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

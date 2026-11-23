@@ -1,0 +1,123 @@
+{
+  "id": "ability.lanes.rime-moth.frost-snare",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "hold": 60,
+      "bite": 17,
+      "mana": 140,
+      "cooldown": 360
+    },
+    {
+      "hold": 80,
+      "bite": 19,
+      "mana": 145,
+      "cooldown": 320
+    },
+    {
+      "hold": 100,
+      "bite": 20,
+      "mana": 150,
+      "cooldown": 280
+    },
+    {
+      "hold": 120,
+      "bite": 21,
+      "mana": 155,
+      "cooldown": 240
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 8,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 14,
+    "recoverTicks": 18,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "snared",
+      "amount": 400,
+      "polarity": "negative",
+      "dispel": true,
+      "heroDuration": {
+        "rankParameter": "hold"
+      },
+      "modifiers": {
+        "rooted": true
+      },
+      "disarm": true,
+      "periodic": {
+        "intervalTicks": 10,
+        "damage": {
+          "rankParameter": "bite"
+        },
+        "damageType": "spell"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rime-moth-frost-snare",
+    "animations": {
+      "prepare": "snare",
+      "release": "snare",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "bolt",
+        "effect": "effect.lanes.rime-moth.frost-snare-bolt",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "burst",
+        "effect": "effect.lanes.rime-moth.frost-snare-burst",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "snared"
+      },
+      {
+        "id": "held",
+        "effect": "effect.lanes.rime-moth.frost-snared",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "snared",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

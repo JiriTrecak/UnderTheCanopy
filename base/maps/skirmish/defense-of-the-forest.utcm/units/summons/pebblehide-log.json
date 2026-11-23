@@ -1,0 +1,36 @@
+{
+  "id": "unit.lanes.pebblehide-log",
+  "model": "asset.models.environment.woodland-drift-log",
+  "icon": "asset.portraits.units.lanes-pebblehide",
+  "creation": null,
+  "body": {
+    "maxHp": 100,
+    "armor": 0,
+    "armorType": "light"
+  },
+  "vision": 2,
+  "behaviorSets": [],
+  "behaviors": {
+    "combat": {
+      "damage": 22,
+      "damageType": "hero",
+      "range": 2.5,
+      "cooldownTicks": 68,
+      "aggroRange": 10,
+      "attack": {
+        "windupTicks": 20,
+        "recoveryTicks": 14,
+        "rangeBuffer": 0.3
+      }
+    }
+  },
+  "level": 1,
+  "supplyCost": 0,
+  "bounty": [],
+  "selectable": false,
+  "dimensions": {
+    "radius": 1.2,
+    "height": 4.0,
+    "formationSpacing": 2.0
+  }
+}

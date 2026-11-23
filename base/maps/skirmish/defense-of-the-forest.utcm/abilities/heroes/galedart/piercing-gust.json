@@ -1,0 +1,116 @@
+{
+  "id": "ability.lanes.galedart.piercing-gust",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 90,
+      "cooldown": 480,
+      "damage": 120
+    },
+    {
+      "mana": 100,
+      "cooldown": 440,
+      "damage": 200
+    },
+    {
+      "mana": 110,
+      "cooldown": 400,
+      "damage": 280
+    },
+    {
+      "mana": 120,
+      "cooldown": 360,
+      "damage": 360
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 37,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 40,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    }
+  ],
+  "delivery": {
+    "kind": "line",
+    "speed": 43,
+    "length": 37,
+    "width": 0.9,
+    "retentionPermille": 800
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.galedart-piercing-gust",
+    "animations": {
+      "prepare": "shoot_charged",
+      "release": "shoot_charged",
+      "recover": "shoot_charged",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "accepted-piercing-gust-charge",
+        "effect": "effect.lanes.galedart.piercing-gust-charge",
+        "event": "accepted",
+        "anchor": "caster"
+      },
+      {
+        "id": "released-piercing-gust-release",
+        "effect": "effect.lanes.galedart.piercing-gust-release",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "projectile-piercing-gust-flight",
+        "effect": "effect.lanes.galedart.piercing-gust-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "damaged-piercing-gust-hit",
+        "effect": "effect.lanes.galedart.piercing-gust-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

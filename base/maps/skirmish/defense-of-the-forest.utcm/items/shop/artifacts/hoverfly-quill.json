@@ -1,0 +1,22 @@
+{
+  "id": "item.lanes.hoverfly-quill",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-hoverfly-quill",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 1,
+      "attackSpeedPermille": 120,
+      "moveSpeedPermille": 80
+    }
+  },
+  "recipe": [
+    "item.lanes.hoverfly-sabre",
+    "item.lanes.inkmoth-quill"
+  ]
+}

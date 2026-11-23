@@ -1,0 +1,139 @@
+{
+  "id": "ability.lanes.titan-horn.hurled-mace-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "projectile",
+    "speed": 14
+  },
+  "ranks": [
+    {
+      "blow": 112,
+      "stun": 56,
+      "mana": 110,
+      "cooldown": 504
+    },
+    {
+      "blow": 224,
+      "stun": 64,
+      "mana": 115,
+      "cooldown": 448
+    },
+    {
+      "blow": 336,
+      "stun": 72,
+      "mana": 120,
+      "cooldown": 392
+    },
+    {
+      "blow": 448,
+      "stun": 80,
+      "mana": 125,
+      "cooldown": 336
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "target",
+        "radius": 4,
+        "relations": [
+          "enemy"
+        ]
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "stunned",
+      "amount": {
+        "rankParameter": "stun"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "target",
+        "radius": 4,
+        "relations": [
+          "enemy"
+        ]
+      },
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.titan-horn-hurled-mace",
+    "animations": {
+      "prepare": "throw",
+      "release": "throw",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 9,
+    "effects": [
+      {
+        "id": "flight",
+        "effect": "effect.lanes.titan-horn.mace-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "impact",
+        "effect": "effect.lanes.titan-horn.mace-impact",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "stunned",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "stunned"
+      }
+    ]
+  }
+}

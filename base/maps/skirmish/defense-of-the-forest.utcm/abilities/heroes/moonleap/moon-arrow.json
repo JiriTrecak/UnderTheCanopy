@@ -1,0 +1,129 @@
+{
+  "id": "ability.lanes.moonleap.moon-arrow",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "cooldown": 680,
+      "damage": 50
+    },
+    {
+      "cooldown": 640,
+      "damage": 140
+    },
+    {
+      "cooldown": 600,
+      "damage": 230
+    },
+    {
+      "cooldown": 560,
+      "damage": 320
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 30,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 20,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "scale": {
+        "source": "distance",
+        "permille": 6500
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "moonstruck",
+      "amount": 20,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true,
+      "scale": {
+        "source": "distance",
+        "permille": 7000
+      }
+    }
+  ],
+  "delivery": {
+    "kind": "line",
+    "speed": 12,
+    "length": 30,
+    "width": 0.8,
+    "maxTargets": 1
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.moonleap-moon-arrow",
+    "animations": {
+      "prepare": "shoot_charged",
+      "release": "shoot_charged",
+      "recover": "shoot_charged",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-moon-arrow-cast",
+        "effect": "effect.lanes.moonleap.moon-arrow-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "projectile-moon-arrow-flight",
+        "effect": "effect.lanes.moonleap.moon-arrow-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "impact-moon-arrow-hit",
+        "effect": "effect.lanes.moonleap.moon-arrow-hit",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-moon-arrow-stun",
+        "effect": "effect.lanes.moonleap.moon-arrow-stun",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "moonstruck"
+      }
+    ]
+  }
+}

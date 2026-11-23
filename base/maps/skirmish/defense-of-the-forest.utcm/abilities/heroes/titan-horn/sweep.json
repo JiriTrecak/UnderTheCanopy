@@ -1,0 +1,79 @@
+{
+  "id": "ability.lanes.titan-horn.sweep",
+  "activation": "passive",
+  "ranks": [
+    {
+      "share": 400
+    },
+    {
+      "share": 550
+    },
+    {
+      "share": 700
+    },
+    {
+      "share": 850
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "combatModifiers": {
+    "cleave": {
+      "damagePermille": {
+        "rankParameter": "share"
+      },
+      "radius": 5,
+      "arcDegrees": 120,
+      "maxTargets": 8
+    }
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.titan-horn-sweep",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "effects": [
+      {
+        "id": "cleave",
+        "effect": "effect.lanes.titan-horn.cleave",
+        "event": "cleaved",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "id": "ability.lanes.item-gust-fan",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 17,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 25,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 760,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "pull",
+      "target": "caster",
+      "amount": 860,
+      "toward": "point"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-gust-fan",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-gust-wind",
+        "effect": "effect.lanes.fx.gust-wind",
+        "event": "released",
+        "anchor": "caster"
+      }
+    ]
+  }
+}

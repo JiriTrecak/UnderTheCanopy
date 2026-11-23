@@ -322,8 +322,9 @@ pub struct EffectsGpu {
     curves: wgpu::Buffer,
     view: wgpu::Buffer,
     group: wgpu::BindGroup,
-    /// The scene's linear depth ([`EffectsGpu::bind_depth`]).
-    depth: Option<wgpu::BindGroup>,
+    /// The scene's linear depth ([`EffectsGpu::bind_depth`]): with the water's surface,
+    /// and as it stood under the water.
+    depth: Option<[wgpu::BindGroup; 2]>,
     draws: Vec<EffectDraw>,
     ribbon_draws: Vec<RibbonDraw>,
     ribbon_count: u32,
@@ -568,29 +569,34 @@ impl EffectsGpu {
         }
     }
 
-    /// Binds the scene's resolved linear depth (`targets::Targets::linear_resolved`)
-    /// and the copy of its colour distortion reads (`Targets::scene_copy`); again
-    /// whenever the targets are remade.
+    /// Binds the scene's resolved linear depth (`targets::Targets::linear`), the same
+    /// depth as it stood before the water drew (`Targets::linear_copy`), and the copy of
+    /// its colour distortion reads (`Targets::scene_copy`); again whenever the targets
+    /// are remade.
     pub fn bind_depth(
         &mut self,
         device: &wgpu::Device,
         linear_depth: &wgpu::TextureView,
+        under_water: &wgpu::TextureView,
         scene_copy: &wgpu::TextureView,
     ) {
-        self.depth = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("effect depth"),
-            layout: &self.depth_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(linear_depth),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(scene_copy),
-                },
-            ],
-        }));
+        let group = |depth: &wgpu::TextureView| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("effect depth"),
+                layout: &self.depth_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(depth),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(scene_copy),
+                    },
+                ],
+            })
+        };
+        self.depth = Some([group(linear_depth), group(under_water)]);
     }
 
     /// Loads the effects' curve blocks ([`CURVE_ROWS`] × [`CURVE_SAMPLES`] samples each,
@@ -743,14 +749,21 @@ impl EffectsGpu {
     }
 
     /// Draws the effects (in their own pass over the resolved scene colour, after the
-    /// forward pass).
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
+    /// forward pass). With `water` drawn this frame, effects meet the scene under its
+    /// surface: the water is clear, and a spell on a river's bed shows through it
+    /// instead of fading out against the surface above it.
+    pub fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &wgpu::BindGroup,
+        water: bool,
+    ) -> u32 {
         let Some(depth) = &self.depth else { return 0 };
         if !self.has_draws() {
             return 0;
         }
         pass.set_bind_group(0, frame, &[]);
-        pass.set_bind_group(3, depth, &[]);
+        pass.set_bind_group(3, &depth[usize::from(water)], &[]);
         let textures = |t: Option<u32>| {
             t.and_then(|t| self.textures.get(t as usize))
                 .unwrap_or(&self.white)

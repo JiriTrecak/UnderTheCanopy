@@ -369,7 +369,13 @@
           "ai": {
             "preference": "enemy",
             "intervalTicks": 12
-          }
+          },
+          "upgrades": [
+            {
+              "by": "scale",
+              "ability": "ability.ants.agony-awakened"
+            }
+          ]
         },
         {
           "id": "panic",
@@ -444,6 +450,33 @@
           "ai": {
             "preference": "enemy",
             "intervalTicks": 20
+          },
+          "upgrades": [
+            {
+              "by": "sigil",
+              "ability": "ability.ants.mark-prey-awakened"
+            }
+          ]
+        },
+        {
+          "id": "attribute-bonus",
+          "ability": "ability.lanes.attribute-bonus",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "learning": {
+            "requiredLevels": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14
+            ]
           }
         }
       ]

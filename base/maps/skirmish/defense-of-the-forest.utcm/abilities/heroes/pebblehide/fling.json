@@ -1,0 +1,205 @@
+{
+  "id": "ability.lanes.pebblehide.fling",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "damage": 75,
+      "mana": 90,
+      "cooldown": 800,
+      "range": 12
+    },
+    {
+      "damage": 150,
+      "mana": 100,
+      "cooldown": 680,
+      "range": 13
+    },
+    {
+      "damage": 225,
+      "mana": 110,
+      "cooldown": 560,
+      "range": 14
+    },
+    {
+      "damage": 300,
+      "mana": 120,
+      "cooldown": 440,
+      "range": 15
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy",
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": {
+      "rankParameter": "range"
+    },
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 20,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "count",
+        "query": {
+          "center": "caster",
+          "radius": 4,
+          "relations": [
+            "enemy",
+            "ally"
+          ],
+          "allowSelf": false,
+          "maxTargets": 1,
+          "excludePrimary": true
+        },
+        "comparison": "gte",
+        "value": 1
+      },
+      "then": [
+        {
+          "op": "status",
+          "id": "flung",
+          "target": "target",
+          "amount": 52,
+          "polarity": "negative",
+          "dispel": false,
+          "query": {
+            "center": "caster",
+            "radius": 4,
+            "relations": [
+              "enemy",
+              "ally"
+            ],
+            "allowSelf": false,
+            "maxTargets": 1,
+            "excludePrimary": true
+          }
+        },
+        {
+          "op": "pull",
+          "target": "target",
+          "query": {
+            "center": "caster",
+            "radius": 4,
+            "relations": [
+              "enemy",
+              "ally"
+            ],
+            "allowSelf": false,
+            "maxTargets": 1,
+            "excludePrimary": true
+          },
+          "amount": 1600,
+          "toward": "target",
+          "minDistance": 1.5,
+          "durationTicks": 52
+        }
+      ],
+      "else": [
+        {
+          "op": "cooldown",
+          "target": "caster",
+          "amount": 144000,
+          "scope": "ability"
+        },
+        {
+          "op": "mana",
+          "target": "caster",
+          "amount": {
+            "rankParameter": "mana"
+          }
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "land",
+      "event": "expired",
+      "whileStatus": "flung",
+      "executor": "statusSource",
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "damage"
+          },
+          "damageType": "spell",
+          "query": {
+            "center": "point",
+            "radius": 4,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.pebblehide-fling",
+    "animations": {
+      "prepare": "throw",
+      "release": "throw",
+      "recover": "throw",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "grab",
+        "effect": "effect.lanes.pebblehide.fling-grab",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "flung",
+        "effect": "effect.lanes.pebblehide.flung",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "flung",
+        "lifetime": "status"
+      },
+      {
+        "id": "land",
+        "effect": "effect.lanes.pebblehide.fling-land",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "flung"
+      }
+    ]
+  }
+}

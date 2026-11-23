@@ -1,0 +1,96 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/models/dunelord.glb",
+  "name": "lanes-dunelord",
+  "title": "Dunelord",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-dunelord",
+  "race": "neutral",
+  "tags": [
+    "defense-of-the-forest",
+    "hero"
+  ],
+  "height": 1.25,
+  "displayScale": 1,
+  "healthHeight": 0.81,
+  "keepViolet": true,
+  "clips": {
+    "idle": "idle.001",
+    "walk": "walk.001",
+    "run": "run.001",
+    "hit": "hit_to_body_01.001",
+    "death": "fall.001",
+    "cast": "cast_a_spell.001",
+    "attack": "slash.001",
+    "burrow": "dives forward headfirst",
+    "stomp": "plants its feet wide"
+  },
+  "loops": [
+    "idle",
+    "walk",
+    "run"
+  ],
+  "trim": {
+    "cast": [
+      40,
+      124,
+      76
+    ],
+    "attack": [
+      28,
+      64,
+      50
+    ],
+    "burrow": [
+      4,
+      71,
+      18
+    ],
+    "stomp": [
+      0,
+      84,
+      14
+    ]
+  },
+  "stretch": {
+    "cast": 0.75,
+    "walk": 1.2,
+    "run": 1.1
+  },
+  "pin": [
+    "attack",
+    "hit",
+    "cast",
+    "burrow",
+    "stomp"
+  ],
+  "attackEvent": {
+    "name": "hit"
+  },
+  "trimAttack": false,
+  "events": {
+    "burrow": [
+      {
+        "name": "dive",
+        "frame": 18
+      },
+      {
+        "name": "release",
+        "frame": 18
+      }
+    ],
+    "stomp": [
+      {
+        "name": "hit",
+        "frame": 14
+      },
+      {
+        "name": "hit2",
+        "frame": 37
+      },
+      {
+        "name": "hit3",
+        "frame": 65
+      }
+    ]
+  },
+  "ground": true
+}

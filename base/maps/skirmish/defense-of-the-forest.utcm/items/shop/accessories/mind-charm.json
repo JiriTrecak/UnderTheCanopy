@@ -1,0 +1,21 @@
+{
+  "id": "item.lanes.mind-charm",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-mind-charm",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 0.5
+    }
+  },
+  "recipe": [
+    "item.lanes.briar-loop",
+    "item.lanes.petal-cowl",
+    "item.lanes.recipe-mind-charm"
+  ]
+}

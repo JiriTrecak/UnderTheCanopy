@@ -436,6 +436,12 @@ fn hit_unit(
     visual: Option<EventPoint>,
     carry: Option<&mut Cargo>,
 ) {
+    // The first unit a unit-aimed delivery reaches may turn the spell away (D212).
+    if shot.hit.is_empty()
+        && !super::reactions::spell_lands(ctx, state, caster, target.id, shot.ability, shot.rank)
+    {
+        return;
+    }
     let spell = ctx.ability(shot.ability);
     program::run(
         ctx,
@@ -453,6 +459,8 @@ fn hit_unit(
             origin_viewers: None,
             visual_origin: visual,
             creation_grant: false,
+            item_charges: None,
+            origin: Some(shot.origin.milli()),
             carry,
             live: None,
         },
@@ -577,13 +585,17 @@ fn step(ctx: &mut Ctx, state: &mut State, mut shot: Shot) -> Option<Shot> {
             radius,
             interval_ticks,
             retention_permille,
+            repeat_targets,
         } => {
+            let repeat = *repeat_targets == Some(true);
             let target = shot.target.and_then(|t| actor::get(&ctx.senses, state, t));
             if let Some(t) = target
                 && eligible(ctx, spell, &caster, &t)
             {
+                // The hop leaves the unit it last struck (the caster at the first).
                 let extra = Extra {
                     origin: Some(event_point(&shot.position)),
+                    source: Some(shot.hit.last().copied().unwrap_or(caster.id)),
                     ..Extra::default()
                 };
                 super::emit(
@@ -604,16 +616,22 @@ fn step(ctx: &mut Ctx, state: &mut State, mut shot: Shot) -> Option<Shot> {
                 shot.position = position;
             }
             if let Some(t) = shot.target
-                && !shot.hit.contains(&t)
+                && (repeat || !shot.hit.contains(&t))
+                && shot.hit.last() != Some(&t)
             {
                 shot.hit.push(t);
             }
+            // A chain that may return keeps every hit as a count; it only never stays put.
+            let leaving = shot.hit.last().copied();
             let center = (shot.position.xf(), shot.position.yf());
             let mut next: Vec<Actor> = candidates(ctx, state, &caster, spell, center, *radius)
                 .into_iter()
                 .filter(|t| {
-                    !shot.hit.contains(&t.id)
-                        && (!skip_full_health || t.hp < t.max_hp)
+                    (if repeat {
+                        Some(t.id) != leaving
+                    } else {
+                        !shot.hit.contains(&t.id)
+                    }) && (!skip_full_health || t.hp < t.max_hp)
                         && super::visible(ctx, state, caster.owner, t.id, Some(&caster))
                 })
                 .collect();
@@ -683,15 +701,25 @@ fn step(ctx: &mut Ctx, state: &mut State, mut shot: Shot) -> Option<Shot> {
                 }
                 return Some(shot);
             }
-            let Delivery::Line { width, .. } = &d else {
+            let Delivery::Line {
+                width,
+                max_targets,
+                retention_permille,
+                ..
+            } = &d
+            else {
                 unreachable!()
             };
+            let most = max_targets.map_or(128, |m| m.min(128)) as usize;
             let (vx, vy) = (
                 shot.position.xf() - before.xf(),
                 shot.position.yf() - before.yf(),
             );
             let l2 = vx * vx + vy * vy;
             let (bx, by) = (before.xf(), before.yf());
+            // Nearest along the path first, so a line that stops at its first victims stops
+            // at the ones it meets first (D215).
+            let mut met: Vec<(f64, Actor)> = Vec::new();
             for victim in candidates(ctx, state, &caster, spell, (bx, by), step + width) {
                 if shot.hit.contains(&victim.id) {
                     continue;
@@ -703,14 +731,47 @@ fn step(ctx: &mut Ctx, state: &mut State, mut shot: Shot) -> Option<Shot> {
                 if ex * ex + ey * ey > width * width {
                     continue;
                 }
-                let id = victim.id;
-                hit_unit(ctx, state, &caster, victim, &shot, 1000, None, None);
-                shot.hit.push(id);
-                if shot.hit.len() >= 128 {
+                met.push((u, victim));
+            }
+            met.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id)));
+            for (u, victim) in met {
+                if shot.hit.len() >= most {
                     break;
                 }
+                let id = victim.id;
+                let stop = shot.hit.len() + 1 >= most;
+                if stop {
+                    // A stopping line ends where it meets its last victim, an impact there.
+                    shot.position = Fine::snapped(
+                        bx + vx * u,
+                        by + vy * u,
+                        before.hf() + (shot.position.hf() - before.hf()) * u,
+                    );
+                    if max_targets.is_some() {
+                        let extra = Extra {
+                            origin: Some(event_point(&shot.origin)),
+                            ..Extra::default()
+                        };
+                        super::emit(
+                            ctx,
+                            state,
+                            &caster,
+                            &Mark::of(&victim),
+                            shot.cast,
+                            shot.ability,
+                            EventKind::Impact,
+                            extra,
+                            None,
+                        );
+                    }
+                }
+                hit_unit(ctx, state, &caster, victim, &shot, shot.power, None, None);
+                shot.hit.push(id);
+                if let Some(r) = retention_permille {
+                    shot.power = shot.power * r / 1000;
+                }
             }
-            (distance > step && shot.hit.len() < 128).then_some(shot)
+            (distance > step && shot.hit.len() < most).then_some(shot)
         }
         _ => None,
     }

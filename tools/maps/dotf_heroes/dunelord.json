@@ -1,0 +1,58 @@
+{
+  "body": "unit.ants.marshal",
+  "base": [
+    34,
+    0
+  ],
+  "speed": 8.0,
+  "modelScale": 4.5,
+  "combat": {
+    "attack": {
+      "windupTicks": 21,
+      "recoveryTicks": 14,
+      "rangeBuffer": 0.3
+    }
+  },
+  "attributes": {
+    "primary": "str",
+    "str": [
+      22,
+      2.9
+    ],
+    "agi": [
+      19,
+      1.8
+    ],
+    "int": [
+      18,
+      1.8
+    ]
+  },
+  "abilities": [
+    "ability.lanes.dunelord.sand-lunge",
+    "ability.lanes.dunelord.dust-veil",
+    "ability.lanes.dunelord.venom-burst",
+    "ability.lanes.dunelord.pit-quake"
+  ],
+  "ai": {
+    "ability.lanes.dunelord.sand-lunge": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "ability.lanes.dunelord.dust-veil": {
+      "preference": "enemy",
+      "intervalTicks": 40,
+      "threatRadius": 6
+    },
+    "ability.lanes.dunelord.venom-burst": {
+      "preference": "enemy",
+      "intervalTicks": 40
+    },
+    "ability.lanes.dunelord.pit-quake": {
+      "preference": "enemy",
+      "intervalTicks": 40,
+      "threatRadius": 7
+    }
+  },
+  "presentation": {}
+}

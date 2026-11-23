@@ -289,6 +289,16 @@ pub struct RevivalQueue {
     pub queue: Vec<RevivalEntry>,
 }
 
+/// A unit killed by its own side this tick (D221), for presentation (not saved).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DenyMark {
+    pub tick: u32,
+    /// The denied unit (its corpse, for a viewer who saw it fall).
+    pub unit: EntityId,
+    /// Who denied it.
+    pub by: Owner,
+}
+
 /// Goods arriving at a drop-off this tick, for presentation (not saved).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delivery {
@@ -328,6 +338,8 @@ pub struct Economy {
     tables: Tables,
     /// Goods delivered during the latest tick.
     pub deliveries: Vec<Delivery>,
+    /// Units denied during the latest tick (D221).
+    pub denies: Vec<DenyMark>,
 }
 
 /// Everything economy passes work on.
@@ -357,6 +369,7 @@ impl Economy {
                 income: BTreeMap::new(),
             },
             deliveries: Vec::new(),
+            denies: Vec::new(),
         }
     }
 

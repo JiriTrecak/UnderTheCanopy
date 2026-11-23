@@ -154,8 +154,59 @@
               { "id": "hint", "kind": "label", "class": "shop-hint" }
             ]
           },
-          { "id": "tabs", "class": "shop-tabs", "repeat": "shop-tab" },
-          { "id": "wares", "class": "shop-grid", "repeat": "shop-ware" }
+          {
+            "class": "shop-body",
+            "children": [
+              {
+                "class": "shop-browse",
+                "children": [
+                  { "id": "groups", "class": "shop-groups", "repeat": "shop-group" },
+                  { "id": "wares", "class": "shop-grid", "repeat": "shop-ware" }
+                ]
+              },
+              {
+                "id": "detail", "class": "shop-detail",
+                "children": [
+                  { "id": "empty", "kind": "label", "class": "shop-detail-empty" },
+                  {
+                    "id": "tree", "class": "shop-tree",
+                    "children": [
+                      {
+                        "id": "above", "class": "shop-tree-row",
+                        "children": [
+                          { "id": "cells", "class": "shop-tree-cells", "repeat": "shop-node" },
+                          { "class": "shop-tree-bar shop-tree-bar-above" }
+                        ]
+                      },
+                      { "id": "center", "class": "shop-tree-cells", "repeat": "shop-node" },
+                      {
+                        "id": "below", "class": "shop-tree-row",
+                        "children": [
+                          { "class": "shop-tree-bar shop-tree-bar-below" },
+                          { "id": "cells", "class": "shop-tree-cells", "repeat": "shop-node" }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "info", "class": "shop-info",
+                    "children": [
+                      {
+                        "class": "shop-info-head",
+                        "children": [
+                          { "id": "name", "kind": "label", "class": "shop-info-name" },
+                          { "id": "price", "kind": "label", "class": "shop-info-price" }
+                        ]
+                      },
+                      { "id": "text", "kind": "label", "class": "shop-info-text" },
+                      { "id": "note", "kind": "label", "class": "shop-info-note" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          { "id": "help", "kind": "label", "class": "shop-help" }
         ]
       },
       {

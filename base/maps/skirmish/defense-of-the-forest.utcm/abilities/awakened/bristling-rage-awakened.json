@@ -1,0 +1,106 @@
+{
+  "id": "ability.lanes.quillback.bristling-rage-awakened",
+  "activation": "passive",
+  "ranks": [
+    {
+      "fury": 22,
+      "haste": 30
+    },
+    {
+      "fury": 26,
+      "haste": 40
+    },
+    {
+      "fury": 30,
+      "haste": 50
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "rage",
+      "event": "released",
+      "operations": [
+        {
+          "op": "status",
+          "id": "rage",
+          "target": "caster",
+          "amount": 560,
+          "polarity": "positive",
+          "dispel": false,
+          "stacking": {
+            "max": 7,
+            "scope": "ability"
+          },
+          "rankedModifiers": {
+            "damage": {
+              "rankParameter": "fury"
+            },
+            "moveSpeedPermille": {
+              "rankParameter": "haste"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.quillback-bristling-rage",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "rage",
+        "effect": "effect.lanes.quillback.rage",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "rage",
+        "lifetime": "status"
+      },
+      {
+        "id": "up",
+        "effect": "effect.lanes.quillback.rage-up",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "rage"
+      }
+    ]
+  }
+}

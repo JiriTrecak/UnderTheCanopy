@@ -243,6 +243,8 @@ pub struct Play {
     pub page: usize,
     /// The shop panel's tab (D207).
     pub shop_tab: Option<String>,
+    /// The item the shop panel shows with its build tree (a left click on a ware).
+    pub shop_item: Option<canopy_content::Id>,
     screen: Option<Screen>,
     bodies: Vec<Body>,
     /// The map's standing trees as drawn, for picking.
@@ -323,6 +325,7 @@ impl Play {
             menu: None,
             page: 0,
             shop_tab: None,
+            shop_item: None,
             screen: None,
             bodies: Vec::new(),
             trees: Arc::default(),
@@ -1298,6 +1301,17 @@ impl Play {
             }
             // Right-click acts on press (old pointer-down dispatch).
             (Button::Right, true) => {
+                // An item on the cursor goes where either button points.
+                if matches!(
+                    self.mode,
+                    Mode::Target {
+                        targeting: Targeting::Item { .. },
+                        ..
+                    }
+                ) {
+                    self.left_click(px, ground);
+                    return;
+                }
                 if self.mode != Mode::Idle {
                     self.mode = Mode::Idle;
                     return;
@@ -1879,7 +1893,35 @@ impl Play {
     }
 
     pub fn item(&mut self, slot: usize, drop: bool) {
-        if !drop && self.aim_item(slot) {
+        // An item on the cursor clicked onto a slot of its hero moves there (swapping);
+        // onto its own slot it goes back.
+        if let Mode::Target {
+            targeting: Targeting::Item { actor, slot: from },
+            ..
+        } = self.mode.clone()
+        {
+            self.mode = Mode::Idle;
+            let same_hero = self.selection.focus() == Some(actor);
+            if same_hero && from as usize != slot {
+                self.send(vec![(
+                    Action::DropItem {
+                        actor,
+                        slot: from,
+                        position: None,
+                        target: None,
+                        to_slot: Some(slot as u32),
+                    },
+                    None,
+                )]);
+            }
+            self.refresh();
+            return;
+        }
+        if drop {
+            self.carry_item(slot);
+            return;
+        }
+        if self.aim_item(slot) {
             return;
         }
         let k = &self.know;
@@ -1900,6 +1942,9 @@ impl Play {
             Action::DropItem {
                 actor,
                 slot: slot as u32,
+                position: None,
+                target: None,
+                to_slot: None,
             }
         } else {
             Action::UseItem {
@@ -1908,6 +1953,37 @@ impl Play {
             }
         };
         self.send(vec![(action, None)]);
+    }
+
+    /// Takes the focused hero's item in `slot` onto the cursor (a right-click on it, as in
+    /// Warcraft III): the next click lets it go on the ground, to a unit or a shop, or into
+    /// another slot.
+    fn carry_item(&mut self, slot: usize) {
+        let k = &self.know;
+        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
+            return;
+        };
+        if !k.controlled(focus) {
+            return;
+        }
+        let Some(item) = focus
+            .magic
+            .as_ref()
+            .and_then(|m| m.inventory.as_ref())
+            .and_then(|i| i.slots.get(slot).copied().flatten())
+        else {
+            return;
+        };
+        let actor = focus.id().0;
+        self.mode = Mode::Target {
+            targeting: orders::Targeting::Item {
+                actor,
+                slot: slot as u32,
+            },
+            source: (format!("item:{slot}"), vec![actor]),
+            name: k.catalog.get(item).name.clone(),
+        };
+        self.refresh();
     }
 
     /// Arms the aimed use of the focused hero's item in `slot` (D207): an item whose use is an
@@ -2096,7 +2172,8 @@ impl Play {
                 Targeting::Move { .. }
                 | Targeting::Attack { .. }
                 | Targeting::Patrol { .. }
-                | Targeting::Rally { .. } => {
+                | Targeting::Rally { .. }
+                | Targeting::Item { .. } => {
                     let (commands, _) = orders::complete(
                         &self.know,
                         &targeting,
@@ -2218,11 +2295,10 @@ pub fn cast_binding(
     }
     let policy = k.catalog.spells.caster(caster.definition())?;
     let index = policy.bindings.iter().position(|b| b.id == binding)?;
-    let rank = caster
-        .magic
-        .as_ref()
-        .and_then(|m| m.caster.as_ref())
-        .and_then(|c| c.ranks.get(index).copied())
-        .unwrap_or(0);
-    Some((policy.bindings[index].ability, rank))
+    let cv = caster.magic.as_ref().and_then(|m| m.caster.as_ref());
+    let rank = cv.and_then(|c| c.ranks.get(index).copied()).unwrap_or(0);
+    let ability = cv
+        .and_then(|c| c.abilities.get(index).copied())
+        .unwrap_or(policy.bindings[index].ability);
+    Some((ability, rank))
 }

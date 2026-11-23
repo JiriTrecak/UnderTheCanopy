@@ -1,0 +1,67 @@
+{
+  "id": "ability.lanes.item-hivemind-helm",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject",
+    "filter": {
+      "heroes": false
+    }
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1800,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "convert",
+      "target": "target",
+      "amount": 1
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-hivemind-helm",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "converted-debuff-violet",
+        "effect": "effect.lanes.fx.debuff-violet",
+        "event": "converted",
+        "anchor": "target"
+      }
+    ]
+  }
+}

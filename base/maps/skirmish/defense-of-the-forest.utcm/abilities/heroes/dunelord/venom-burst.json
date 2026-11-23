@@ -1,0 +1,191 @@
+{
+  "id": "ability.lanes.dunelord.venom-burst",
+  "activation": "passive",
+  "ranks": [
+    {
+      "burst": 90,
+      "fizzle": 32
+    },
+    {
+      "burst": 130,
+      "fizzle": 46
+    },
+    {
+      "burst": 170,
+      "fizzle": 60
+    },
+    {
+      "burst": 210,
+      "fizzle": 74
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "combatModifiers": {
+    "attackBonus": {
+      "amount": 0,
+      "manaCost": 0,
+      "weapon": "any",
+      "status": "venom"
+    }
+  },
+  "statuses": [
+    {
+      "op": "status",
+      "id": "venom",
+      "target": "target",
+      "amount": 200,
+      "polarity": "negative",
+      "dispel": true
+    }
+  ],
+  "triggers": [
+    {
+      "id": "burst",
+      "event": "death",
+      "whileStatus": "venom",
+      "executor": "statusSource",
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "burst"
+          },
+          "damageType": "spell",
+          "query": {
+            "center": "point",
+            "radius": 6,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          }
+        },
+        {
+          "op": "status",
+          "id": "sapped",
+          "target": "target",
+          "amount": 120,
+          "polarity": "negative",
+          "dispel": true,
+          "query": {
+            "center": "point",
+            "radius": 6,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          },
+          "modifiers": {
+            "moveSpeedPermille": -200
+          }
+        }
+      ]
+    },
+    {
+      "id": "fizzle",
+      "event": "expired",
+      "whileStatus": "venom",
+      "executor": "statusSource",
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "fizzle"
+          },
+          "damageType": "spell",
+          "query": {
+            "center": "point",
+            "radius": 6,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          }
+        },
+        {
+          "op": "status",
+          "id": "sapped",
+          "target": "target",
+          "amount": 120,
+          "polarity": "negative",
+          "dispel": true,
+          "query": {
+            "center": "point",
+            "radius": 6,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          },
+          "modifiers": {
+            "moveSpeedPermille": -200
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.dunelord-venom-burst",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "venom",
+        "effect": "effect.lanes.dunelord.venom",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "venom",
+        "lifetime": "status"
+      },
+      {
+        "id": "burst",
+        "effect": "effect.lanes.dunelord.venom-burst",
+        "event": "death",
+        "anchor": "target"
+      }
+    ]
+  }
+}

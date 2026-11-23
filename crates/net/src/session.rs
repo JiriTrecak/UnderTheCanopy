@@ -480,7 +480,7 @@ impl Session {
         });
     }
 
-    /// `selectTeam`: a seat's team, 1 to 8.
+    /// `selectTeam`: a seat's team, 1 to 32.
     pub fn select_team(&self, seat: Option<u8>, team: u8) {
         self.message(ClientMsg::SelectTeam { team, player: seat });
     }

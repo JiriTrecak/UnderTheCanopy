@@ -92,6 +92,9 @@ fn forced(e: &Entity) -> bool {
 }
 
 /// Begins a swing at `b` when the weapon may hit it, the line is clear and the unit faces
+/// How far off its facing (degrees) a unit may start a swing at its target.
+const ATTACK_FACING_DEGREES: f64 = 15.0;
+
 /// it (old `beginAttack`).
 pub fn begin_attack(senses: &Senses, state: &mut State, a: EntityId, b: EntityId) {
     let (ea, eb) = (
@@ -109,7 +112,9 @@ pub fn begin_attack(senses: &Senses, state: &mut State, a: EntityId, b: EntityId
         f64::from(eb.position.x) / 1000.0,
         f64::from(eb.position.y) / 1000.0,
     );
-    if !crate::movement::facing::facing(ea.rotation, here, there) {
+    // Near enough facing will do (Dota's ~11.5°): a target on the move shifts by a few
+    // degrees each tick, so an exact facing is never met.
+    if !crate::movement::facing::facing_within(ea.rotation, here, there, ATTACK_FACING_DEGREES) {
         return;
     }
     let weapon = senses.weapon(ea).expect("weapon");
@@ -199,7 +204,7 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
         crate::abilities::forms::reconcile_weapon(senses.catalog, state, a);
         let ea = state.entities.get(a).expect("unit");
         let u = ea.unit.as_ref().expect("unit");
-        let weapon = senses.weapon(ea).copied();
+        let weapon = senses.weapon(ea);
         let victim = u.target.and_then(|t| state.entities.get(t));
         let keep = match (weapon, victim) {
             (Some(_), Some(b)) => {
@@ -209,6 +214,7 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
                     && senses.weapon_eligible(ea, b)
                     && senses.perceives(state, ea, b)
                     && (forced(ea) || senses.hostile(ea, b) || crate::camps::alarmed_by(ea, b.id))
+                    && !crate::combat::deny_blocked(senses.catalog, state, senses.hostile(ea, b), b)
             }
             _ => false,
         };
@@ -246,7 +252,7 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
             state.entities.get(a).expect("unit"),
             state.entities.get(b).expect("victim"),
         );
-        let reach = weapon.range + weapon.range_buffer;
+        let reach = super::swing_reach(senses.catalog, &weapon, eb);
         if !senses.terrain_clear(state, ea, eb) || ctx.spatial.body_range(ea, eb) > reach * reach {
             continue;
         }
@@ -308,6 +314,15 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
         let multiplier = u64::from(critical.map_or(1000, |c| c.1));
         let additions = u64::from(bonus + marked + enhancement.as_ref().map_or(0, |e| e.bonus));
         let raw = (base + additions * 1000) * multiplier / 1000;
+        // An image deals only its share.
+        let raw = match state
+            .entities
+            .get(a)
+            .and_then(crate::abilities::actor::illusion)
+        {
+            Some(i) => raw * u64::from(i.damage_dealt_permille) / 1000,
+            None => raw,
+        };
         if projectile {
             let flight = launch_missile(
                 &senses,
@@ -318,6 +333,9 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
                 critical.map(|c| c.0),
                 enhancement.clone().map(Box::new),
             );
+            for (t, share) in split_targets(&senses, state, a, b, tick) {
+                launch_missile(&senses, state, a, t, raw * share / 1000, None, None);
+            }
             if let Some(e) = &enhancement {
                 weapons::weapon_event(
                     ctx,
@@ -346,15 +364,17 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
                 None,
             );
         }
-        if evaded(ctx, state, b, raw) {
+        if evaded(ctx, state, a, b, raw) {
             continue;
         }
+        let raw = blocked(ctx, state, b, raw);
         let damage = u64::from(super::damage::damage(
             &senses,
             state,
             b,
             raw,
             weapon.damage_type,
+            Some(a),
         ));
         let eb = state.entities.get(b).expect("victim");
         let left = u64::from(eb.hp.unwrap_or(0)).saturating_sub(hits.get(&b).copied().unwrap_or(0));
@@ -425,15 +445,21 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
         if super::damage::immune(&senses, state, hit.target, hit.damage_type) {
             continue;
         }
-        if hit.weapon && evaded(ctx, state, hit.target, hit.damage_milli) {
+        if hit.weapon && evaded(ctx, state, hit.source, hit.target, hit.damage_milli) {
             continue;
         }
+        let raw = if hit.weapon {
+            blocked(ctx, state, hit.target, hit.damage_milli)
+        } else {
+            hit.damage_milli
+        };
         let damage = u64::from(super::damage::damage(
             &senses,
             state,
             hit.target,
-            hit.damage_milli,
+            raw,
             hit.damage_type,
+            Some(hit.source),
         ));
         let b = state.entities.get(hit.target).expect("target");
         let left =
@@ -537,7 +563,33 @@ fn unit_mut(state: &mut State, id: EntityId) -> &mut crate::entity::Unit {
 }
 
 /// Whether the target evades a weapon hit (old `evaded`), with its event.
-fn evaded(ctx: &mut Ctx, state: &mut State, target: EntityId, raw_milli: u64) -> bool {
+fn evaded(
+    ctx: &mut Ctx,
+    state: &mut State,
+    attacker: EntityId,
+    target: EntityId,
+    raw_milli: u64,
+) -> bool {
+    let catalog = ctx.senses.catalog;
+    // A blinded attacker misses (D215), whatever the target's evasion.
+    if let Some(ability) = weapons::misses(catalog, state, attacker) {
+        let cast = crate::abilities::cast::next_cast(state);
+        weapons::weapon_event(
+            ctx,
+            state,
+            attacker,
+            target,
+            ability,
+            cast,
+            EventKind::Evaded,
+            (raw_milli / 1000) as i64,
+            None,
+        );
+        return true;
+    }
+    if weapons::true_strike(catalog, state, attacker) {
+        return false;
+    }
     let Some(ability) = weapons::evade(ctx.senses.catalog, state, target) else {
         return false;
     };
@@ -554,6 +606,50 @@ fn evaded(ctx: &mut Ctx, state: &mut State, target: EntityId, raw_milli: u64) ->
         None,
     );
     true
+}
+
+/// The enemies a ranged shot at `primary` splits to, nearest first, with the share of the
+/// blow each takes: those within the shooter's split shot radius of the target that its
+/// weapon can hit.
+fn split_targets(
+    senses: &Senses,
+    state: &State,
+    shooter: EntityId,
+    primary: EntityId,
+    tick: u32,
+) -> Vec<(EntityId, u64)> {
+    let (Some(s), Some(p)) = (state.entities.get(shooter), state.entities.get(primary)) else {
+        return Vec::new();
+    };
+    let Some(split) = weapons::split(senses.catalog, s, tick) else {
+        return Vec::new();
+    };
+    let reach = (split.radius * 1000.0) as i64;
+    let mut near: Vec<(i64, EntityId)> = state
+        .entities
+        .iter()
+        .filter(|e| e.id != primary && (e.unit.is_some() || split.include_buildings))
+        .filter(|e| crate::abilities::actor::within(e.position, p.position, reach))
+        .filter(|e| senses.hostile(s, e) && senses.weapon_eligible(s, e))
+        .map(|e| {
+            (
+                crate::abilities::actor::distance2(e.position, p.position),
+                e.id,
+            )
+        })
+        .collect();
+    near.sort_unstable();
+    near.into_iter()
+        .take(split.targets as usize)
+        .map(|(_, id)| (id, u64::from(split.damage_permille)))
+        .collect()
+}
+
+/// A weapon blow less what the target blocks (D210), in thousandths.
+fn blocked(ctx: &mut Ctx, state: &mut State, target: EntityId, raw_milli: u64) -> u64 {
+    let points = (raw_milli / 1000).min(u64::from(u32::MAX)) as u32;
+    let amount = weapons::blocked(ctx.senses.catalog, state, target, false, points);
+    raw_milli.saturating_sub(u64::from(amount) * 1000)
 }
 
 /// A melee blow's cleave (old `cleave`): a share of it to enemies in the forward arc.

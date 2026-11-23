@@ -1,0 +1,12 @@
+{
+  "unit.lanes.still-hour.name": "Still Hour",
+  "unit.lanes.still-hour.description": "Warrior. Steps through time and stops it around him.",
+  "ability.lanes.still-hour.backstep.name": "Backstep",
+  "ability.lanes.still-hour.backstep.description": "Dashes to a point and undoes recent damage.",
+  "ability.lanes.still-hour.slow-hours.name": "Slow Hours",
+  "ability.lanes.still-hour.slow-hours.description": "Nearby foes lose time: cooldowns frozen, slowed, hurt.",
+  "ability.lanes.still-hour.stilled-moment.name": "Stilled Moment",
+  "ability.lanes.still-hour.stilled-moment.description": "Attacks may freeze the target and strike again.",
+  "ability.lanes.still-hour.still-dome.name": "Still Dome",
+  "ability.lanes.still-hour.still-dome.description": "A dome where everyone but him stands still in time."
+}

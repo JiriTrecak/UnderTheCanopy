@@ -168,6 +168,11 @@ fn create(
     let mut retained = if op.replace { 0 } else { existing.len() };
     let mut replaced = false;
     let rotation = state.entities.get(caster.id).map_or(0, |e| e.rotation);
+    let line = op.line == Some(true);
+    let from = state
+        .entities
+        .get(caster.id)
+        .map_or(caster.position, |e| e.position);
     let body = ctx.spatial.profiles.get(def).body;
     let mut results: Vec<Group> = Vec::new();
     for &(center, corpse) in centers {
@@ -206,19 +211,29 @@ fn create(
             if (s.units + s.queued_units).saturating_sub(replaceable) >= s.unit_limit {
                 break;
             }
-            let angle = i as f64 * 2.0 * std::f64::consts::PI / amount as f64;
-            let origin = Spot::new(
-                crate::terrain::round_half_up(
+            let (x, y) = if line {
+                // A wall: evenly along the line from the caster toward the centre (D215).
+                let (dx, dy) = direction(from, center, rotation);
+                let along = op.radius * (i as f64 + 0.5) / amount as f64;
+                (
+                    f64::from(from.x) / 1000.0 + dx * along,
+                    f64::from(from.y) / 1000.0 + dy * along,
+                )
+            } else {
+                let angle = i as f64 * 2.0 * std::f64::consts::PI / amount as f64;
+                (
                     f64::from(center.x) / 1000.0 + crate::math::cos(angle) * op.radius,
-                ) as i32,
-                crate::terrain::round_half_up(
                     f64::from(center.y) / 1000.0 + crate::math::sin(angle) * op.radius,
-                ) as i32,
+                )
+            };
+            let origin = Spot::new(
+                crate::terrain::round_half_up(x) as i32,
+                crate::terrain::round_half_up(y) as i32,
                 None,
             );
             let Some(at) = ctx.spatial.nearest(
                 origin,
-                op.radius.floor() as i32,
+                if line { 1 } else { op.radius.floor() as i32 },
                 None,
                 Some(&body),
                 None,
@@ -259,6 +274,8 @@ fn create(
                 split: None,
                 link: ends.then(|| (owner, caster.camp.clone())),
                 reanimated_from: None,
+                illusion: None,
+                channel: op.ends_with_channel == Some(true),
             });
             retained += 1;
             units.push(id);
@@ -274,6 +291,41 @@ fn create(
         }
     }
     results
+}
+
+/// The unit vector from `from` toward `to` (cells), or along `rotation` (millidegrees,
+/// +Z forward) when they coincide.
+pub fn direction(from: Milli, to: Milli, rotation: i32) -> (f64, f64) {
+    let (dx, dy) = (f64::from(to.x - from.x), f64::from(to.y - from.y));
+    let length = (dx * dx + dy * dy).sqrt();
+    if length < 1.0 {
+        let yaw = (f64::from(rotation) / 1000.0).to_radians();
+        (crate::math::sin(yaw), crate::math::cos(yaw))
+    } else {
+        (dx / length, dy / length)
+    }
+}
+
+/// The summons a channel kept (`endsWithChannel`) go when `cast`'s channel ends (D215).
+pub fn end_channel(ctx: &mut Ctx, state: &mut State, source: EntityId, cast: u32) {
+    let doomed: Vec<EntityId> = state
+        .entities
+        .iter()
+        .filter(|e| {
+            actor::alive(e)
+                && e.links
+                    .as_ref()
+                    .and_then(|l| l.summoned.as_ref())
+                    .is_some_and(|s| s.channel && s.source == source && s.cast == cast)
+        })
+        .map(|e| e.id)
+        .collect();
+    for id in doomed {
+        if let Some(e) = state.entities.get_mut(id) {
+            e.hp = Some(0);
+            crate::combat::deaths::die(ctx, state, id);
+        }
+    }
 }
 
 /// Summon lifetimes and source links (old `SpellSummons.tick`): every dependent of a

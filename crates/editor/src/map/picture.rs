@@ -8,18 +8,6 @@
 use canopy_content::map::{MAP_HALO, UtcMap};
 use canopy_content::placement::Owner;
 
-/// Player colours for the start markers (1 to 8).
-const PLAYERS: [[u8; 3]; 8] = [
-    [220, 40, 40],
-    [40, 90, 230],
-    [30, 200, 170],
-    [140, 50, 200],
-    [240, 220, 40],
-    [240, 140, 30],
-    [40, 200, 40],
-    [240, 110, 190],
-];
-
 /// A material's colour from the words of its id.
 fn material(id: &str) -> [f32; 3] {
     let id = id.to_ascii_lowercase();
@@ -271,7 +259,7 @@ fn marks(out: &mut image::RgbImage, map: &UtcMap, scale: u32) {
         );
     }
     for s in &map.player_starts {
-        let colour = PLAYERS[(s.player as usize).saturating_sub(1) % 8];
+        let colour = super::preview::player_colour(s.player);
         let (x, z) = (s.x.floor() as i64, s.z.floor() as i64);
         fill(out, scale, x - 4, z - 4, 9, colour);
         ring(out, scale, s.x, s.z, 14.0, colour);

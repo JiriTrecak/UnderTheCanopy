@@ -1,0 +1,21 @@
+{
+  "id": "item.lanes.bloodsworn-boots-sworn",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-bloodsworn-boots",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 45,
+    "armor": 6,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": -50,
+      "attackSpeedPermille": 300,
+      "moveSpeedPermille": 167
+    },
+    "abilities": [
+      "ability.lanes.item-bloodsworn-boots-sworn"
+    ]
+  }
+}

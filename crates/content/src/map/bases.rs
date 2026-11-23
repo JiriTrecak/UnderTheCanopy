@@ -45,7 +45,7 @@ pub fn too_near_fruit(dx: f64, dz: f64, fruit: f64, drop_off: f64) -> bool {
 /// round the hall standing on it.
 pub const DECAL_SIZE: f64 = 13.0;
 /// Most main bases a map may have (the game's player limit).
-pub const MOST_MAIN_BASES: usize = 8;
+pub const MOST_MAIN_BASES: usize = crate::placement::MAX_PLAYERS as usize;
 
 /// Which side of its hall spot a base's fruit sits on: eight directions, north towards
 /// z = 0 (as ramps fall).
@@ -175,7 +175,7 @@ pub struct Base {
     /// Unique among the map's placements: its fruit site's placement id.
     pub id: String,
     pub kind: BaseKind,
-    /// A main base's player, 1 to 8; an expansion has none.
+    /// A main base's player, 1 to 32; an expansion has none.
     pub player: Option<u8>,
     /// The hall spot's middle in cells, on the building lattice.
     pub x: f64,

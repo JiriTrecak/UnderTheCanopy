@@ -1,0 +1,65 @@
+{
+  "id": "ability.lanes.item-ember-wand",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 120,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1400,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 400,
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-ember-wand",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-impact-fire-1",
+        "effect": "effect.lanes.fx.impact-fire-1",
+        "event": "released",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -11,6 +11,11 @@
   },
   "bounty": [],
   "garrison": {
-    "crew": "unit.lanes.east-tower-crew"
+    "crew": "unit.lanes.east-tower-crew",
+    "height": 3.73
+  },
+  "model": "asset.models.buildings.lanes-east-guard-tower",
+  "presentation": {
+    "effects": []
   }
 }

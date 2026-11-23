@@ -1,0 +1,85 @@
+{
+  "id": "ability.lanes.item-antlion-hook-passive",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "twinstrike",
+      "event": "weaponRelease",
+      "cooldownTicks": 240,
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 40,
+          "damageType": "melee"
+        },
+        {
+          "op": "status",
+          "id": "echoed",
+          "target": "target",
+          "amount": 32,
+          "polarity": "negative",
+          "dispel": true,
+          "modifiers": {
+            "moveSpeedPermille": -1000
+          }
+        }
+      ],
+      "weapon": "melee"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-antlion-hook",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "damaged-impact-amber-06",
+        "effect": "effect.lanes.fx.impact-amber-06",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -56,6 +56,38 @@ pub enum Order {
     },
     /// Walk to an item and take it (items).
     Pickup { target: EntityId },
+    /// Carry slot `slot`'s item (`item` when ordered) to a place or a unit and let it go
+    /// there: drop it, give it or sell it to a shop (items).
+    Deliver {
+        slot: u8,
+        item: crate::catalog::Def,
+        to: Handover,
+    },
+    /// A courier's round (D214, items): fetch its owner's stash, carry what it holds to its
+    /// owner's hero, come home.
+    Courier { stage: CourierStage },
+}
+
+/// Where an item is carried (`Order::Deliver`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Handover {
+    /// Dropped on the ground there.
+    Ground(Place),
+    /// Given to the unit, or sold to it when it is a shop.
+    Unit(EntityId),
+}
+
+/// Where a courier is in its round.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CourierStage {
+    /// To the nearest shop with a stash, to take what waits there.
+    Fetch,
+    /// To its owner's hero, to hand over what it carries.
+    Carry,
+    /// Back to the nearest shop with a stash.
+    Home,
 }
 
 impl Order {
@@ -68,6 +100,8 @@ impl Order {
                 | Self::Gather { .. }
                 | Self::Construct { .. }
                 | Self::Pickup { .. }
+                | Self::Deliver { .. }
+                | Self::Courier { .. }
         )
     }
 }

@@ -191,6 +191,7 @@ pub fn apply(
         }
         Action::Attack { target, force, .. } => {
             let force = force.unwrap_or(false);
+            let mut denied_early = false;
             let target = EntityId(*target);
             let valid = state.entities.get(target).is_some_and(|t| {
                 t.hp.is_some_and(|hp| hp > 0)
@@ -217,8 +218,15 @@ pub fn apply(
                 {
                     continue;
                 }
+                if crate::combat::deny_blocked(senses.catalog, state, senses.hostile(e, t), t) {
+                    denied_early = true;
+                    continue;
+                }
                 issue(state, id, Order::Attack { target, force }, append);
                 applied.push(id);
+            }
+            if applied.is_empty() && denied_early {
+                return Err("message.cannot-deny-yet".into());
             }
         }
         Action::Stop { .. } => {

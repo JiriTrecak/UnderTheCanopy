@@ -72,11 +72,17 @@ pub struct Modifiers {
     pub cooldown_reduction_permille: i64,
     pub lifesteal_permille: i64,
     pub melee_reflection_permille: i64,
+    pub spell_lifesteal_permille: i64,
+    /// World units.
+    pub attack_range: f64,
+    /// World units.
+    pub cast_range: f64,
+    pub area_permille: i64,
     pub rooted: bool,
     pub control_immune: bool,
     pub invulnerable: bool,
     /// Bit per key ([`Key`] order) that the declaration names.
-    pub present: u16,
+    pub present: u32,
 }
 
 /// Modifier keys, as bits of [`Modifiers::present`].
@@ -95,12 +101,16 @@ pub enum Key {
     CooldownReductionPermille,
     LifestealPermille,
     MeleeReflectionPermille,
+    SpellLifestealPermille,
+    AttackRange,
+    CastRange,
+    AreaPermille,
     Rooted,
     ControlImmune,
     Invulnerable,
 }
 
-const NUMERIC: [Key; 12] = [
+const NUMERIC: [Key; 16] = [
     Key::MaxHp,
     Key::MaxMana,
     Key::Damage,
@@ -113,6 +123,10 @@ const NUMERIC: [Key; 12] = [
     Key::CooldownReductionPermille,
     Key::LifestealPermille,
     Key::MeleeReflectionPermille,
+    Key::SpellLifestealPermille,
+    Key::AttackRange,
+    Key::CastRange,
+    Key::AreaPermille,
 ];
 
 impl Modifiers {
@@ -162,6 +176,13 @@ impl Modifiers {
             Key::MeleeReflectionPermille,
             m.melee_reflection_permille.map(f64::from),
         );
+        set(
+            Key::SpellLifestealPermille,
+            m.spell_lifesteal_permille.map(f64::from),
+        );
+        set(Key::AttackRange, m.attack_range);
+        set(Key::CastRange, m.cast_range);
+        set(Key::AreaPermille, m.area_permille.map(f64::from));
         if let Some(v) = m.rooted {
             out.rooted = v;
             out.mark(Key::Rooted);
@@ -194,6 +215,10 @@ impl Modifiers {
             Key::CooldownReductionPermille => self.cooldown_reduction_permille = int,
             Key::LifestealPermille => self.lifesteal_permille = int,
             Key::MeleeReflectionPermille => self.melee_reflection_permille = int,
+            Key::SpellLifestealPermille => self.spell_lifesteal_permille = int,
+            Key::AttackRange => self.attack_range = value,
+            Key::CastRange => self.cast_range = value,
+            Key::AreaPermille => self.area_permille = int,
             Key::Rooted => self.rooted = value != 0.0,
             Key::ControlImmune => self.control_immune = value != 0.0,
             Key::Invulnerable => self.invulnerable = value != 0.0,
@@ -214,6 +239,10 @@ impl Modifiers {
             Key::CooldownReductionPermille => self.cooldown_reduction_permille as f64,
             Key::LifestealPermille => self.lifesteal_permille as f64,
             Key::MeleeReflectionPermille => self.melee_reflection_permille as f64,
+            Key::SpellLifestealPermille => self.spell_lifesteal_permille as f64,
+            Key::AttackRange => self.attack_range,
+            Key::CastRange => self.cast_range,
+            Key::AreaPermille => self.area_permille as f64,
             Key::Rooted => f64::from(u8::from(self.rooted)),
             Key::ControlImmune => f64::from(u8::from(self.control_immune)),
             Key::Invulnerable => f64::from(u8::from(self.invulnerable)),
@@ -291,6 +320,14 @@ pub struct StatusDecl {
     pub taunt: bool,
     pub break_on_damage: bool,
     pub ethereal: bool,
+    /// Runs from its source and cannot act (D215); a stun to immunities.
+    pub fear: bool,
+    /// The holder's cooldowns stand still (D215).
+    pub freeze_cooldowns: bool,
+    /// Enemies' minimaps leave the holder out (D215).
+    pub minimap_hidden: bool,
+    /// Some `expired` trigger of the ability names this status (D215).
+    pub expires_with_trigger: bool,
     /// Control kinds it protects against (bits); `ALL` with the `controlImmune` modifier.
     pub control_immunity: u8,
     pub control_immunity_declared: bool,
@@ -316,7 +353,7 @@ impl StatusDecl {
     pub fn controls(&self, rank: u8) -> u8 {
         let m = &self.rank(rank).modifiers;
         let mut bits = 0;
-        if self.stun {
+        if self.stun || self.fear {
             bits |= control::STUN;
         }
         if self.disarm {
@@ -387,6 +424,8 @@ pub struct BindingDecl {
     pub controls: Vec<Control>,
     pub learning: Option<Vec<u32>>,
     pub ai: Option<AbilityAi>,
+    /// The binding as it is with an upgrade: the same with another ability.
+    pub upgrades: Vec<(String, BindingDecl)>,
 }
 
 impl BindingDecl {
@@ -463,14 +502,31 @@ impl Spells {
                         .bindings
                         .iter()
                         .filter_map(|b| {
-                            Some(BindingDecl {
+                            let decl = BindingDecl {
                                 id: b.id.clone(),
                                 ability: spells.find(b.ability.as_str())?,
                                 initial_rank: b.initial_rank as u8,
                                 controls: b.controls.clone(),
                                 learning: b.learning.as_ref().map(|l| l.required_levels.clone()),
                                 ai: b.ai.clone(),
-                            })
+                                upgrades: Vec::new(),
+                            };
+                            let upgrades = b
+                                .upgrades
+                                .iter()
+                                .flatten()
+                                .filter_map(|u| {
+                                    let ability = spells.find(u.ability.as_str())?;
+                                    Some((
+                                        u.by.clone(),
+                                        BindingDecl {
+                                            ability,
+                                            ..decl.clone()
+                                        },
+                                    ))
+                                })
+                                .collect();
+                            Some(BindingDecl { upgrades, ..decl })
                         })
                         .collect(),
                 })
@@ -482,15 +538,20 @@ impl Spells {
             .map(|d| {
                 d.item_effect
                     .iter()
-                    .flat_map(|e| e.abilities())
-                    .filter_map(|id| {
+                    .flat_map(|e| e.abilities().iter().map(move |id| (e, id)))
+                    .filter_map(|(e, id)| {
+                        let ability = spells.find(id.as_str())?;
+                        let passive = library[usize::from(ability.0)].activation
+                            == canopy_content::abilities::Activation::Passive;
                         Some(BindingDecl {
                             id: id.as_str().to_string(),
-                            ability: spells.find(id.as_str())?,
+                            ability,
                             initial_rank: 1,
                             controls: vec![Control::Player, Control::Ai, Control::Scenario],
                             learning: None,
-                            ai: None,
+                            // The item's `ai` is its use's (D207).
+                            ai: if passive { None } else { e.ai().cloned() },
+                            upgrades: Vec::new(),
                         })
                     })
                     .collect()
@@ -525,6 +586,11 @@ impl Spells {
 
     fn abilities_id(&self, index: u16) -> &str {
         &self.ids[usize::from(index)]
+    }
+
+    /// The content id of a compiled ability.
+    pub fn name(&self, id: AbilityId) -> &str {
+        self.abilities_id(id.0)
     }
 
     pub fn compiled(&self, id: AbilityId) -> &Compiled {
@@ -602,7 +668,7 @@ impl Spells {
             .flatten()
             .any(|t| t.while_status.as_deref() == Some(s.id.as_str()));
         let needs_source = a.triggers.iter().flatten().any(|t| {
-            t.event == TriggerEvent::Death
+            matches!(t.event, TriggerEvent::Death | TriggerEvent::Expired)
                 && t.executor.is_some()
                 && t.while_status.as_deref() == Some(s.id.as_str())
         });
@@ -618,6 +684,12 @@ impl Spells {
             taunt: s.taunt == Some(true),
             break_on_damage: s.break_on_damage == Some(true),
             ethereal: s.ethereal == Some(true),
+            fear: s.fear == Some(true),
+            freeze_cooldowns: s.freeze_cooldowns == Some(true),
+            minimap_hidden: s.minimap_hidden == Some(true),
+            expires_with_trigger: a.triggers.iter().flatten().any(|t| {
+                t.event == TriggerEvent::Expired && t.while_status.as_deref() == Some(s.id.as_str())
+            }),
             control_immunity: if fixed.control_immune {
                 control::ALL
             } else {
@@ -650,6 +722,8 @@ fn ranked_key(key: RankedModifier) -> Key {
         RankedModifier::MoveSpeedPermille => Key::MoveSpeedPermille,
         RankedModifier::LifestealPermille => Key::LifestealPermille,
         RankedModifier::MeleeReflectionPermille => Key::MeleeReflectionPermille,
+        RankedModifier::AttackRange => Key::AttackRange,
+        RankedModifier::CastRange => Key::CastRange,
     }
 }
 

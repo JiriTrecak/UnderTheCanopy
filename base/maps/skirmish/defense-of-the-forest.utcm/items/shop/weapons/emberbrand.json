@@ -1,0 +1,21 @@
+{
+  "id": "item.lanes.emberbrand",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-emberbrand",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 60,
+    "armor": 0,
+    "maxHp": 0,
+    "abilities": [
+      "ability.lanes.item-emberbrand-passive",
+      "ability.lanes.item-emberbrand-passive-2"
+    ]
+  },
+  "recipe": [
+    "item.lanes.fossil-stinger",
+    "item.lanes.mayfly-charm"
+  ]
+}

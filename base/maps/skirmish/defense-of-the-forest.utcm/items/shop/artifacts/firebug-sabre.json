@@ -1,0 +1,21 @@
+{
+  "id": "item.lanes.firebug-sabre",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-firebug-sabre",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 2
+    }
+  },
+  "recipe": [
+    "item.lanes.stagjaw",
+    "item.lanes.beetle-girdle",
+    "item.lanes.recipe-firebug-sabre"
+  ]
+}

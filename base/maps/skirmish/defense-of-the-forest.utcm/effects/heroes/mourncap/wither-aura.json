@@ -1,0 +1,200 @@
+{
+  "id": "effect.lanes.mourncap.wither-aura",
+  "name": "Wither aura",
+  "description": "A faint violet ring breathing round him.",
+  "durationTicks": 40,
+  "loop": false,
+  "layers": [],
+  "graphs": [
+    {
+      "id": "breath",
+      "name": "Shock ring",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "time": 0.0,
+              "life": [
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "shape1",
+            "kind": "shape",
+            "at": [
+              0.0,
+              150.0
+            ],
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                26.0,
+                26.0
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.85
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.95
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.1,
+                    "v": [
+                      0.715,
+                      0.505,
+                      1.15,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      0.42,
+                      0.14,
+                      1.0,
+                      0.85
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.084,
+                      0.028,
+                      0.2,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                0.08,
+                0.08
+              ],
+              "shift": [
+                0,
+                0.45,
+                0.2
+              ]
+            }
+          },
+          {
+            "id": "spin4",
+            "kind": "spin",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "billboard5",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.ring-wispy",
+              "blend": "additive",
+              "facing": "ground",
+              "soft": 0.5
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape1.in"
+          },
+          {
+            "from": "shape1.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "spin4.in"
+          },
+          {
+            "from": "spin4.out",
+            "to": "billboard5.in"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "id": "ability.lanes.rime-moth.dewfall",
+  "activation": "passive",
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject",
+    "filter": {
+      "heroes": true
+    }
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "dew",
+      "amount": 1,
+      "polarity": "positive",
+      "dispel": false,
+      "rankedModifiers": {
+        "manaRegenPerSecond": {
+          "rankParameter": "regen"
+        }
+      }
+    }
+  ],
+  "aura": {
+    "radius": 4096,
+    "meleeOnly": false
+  },
+  "ranks": [
+    {
+      "regen": 1
+    },
+    {
+      "regen": 1
+    },
+    {
+      "regen": 2
+    },
+    {
+      "regen": 2
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rime-moth-dewfall",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "dew",
+        "effect": "effect.lanes.rime-moth.dewfall",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "dew",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

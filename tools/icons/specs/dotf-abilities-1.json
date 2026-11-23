@@ -1,0 +1,293 @@
+{
+ "n": 2,
+ "items": [
+  {
+   "name": "dotf-gorgemaw-thorn-hook",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/gorgemaw-thorn-hook",
+   "id": "asset.icons.defense-of-the-forest.gorgemaw-thorn-hook",
+   "title": "Thorn Hook",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "THORN HOOK: one big barbed hook of polished bone-white thorn flying diagonally on a taut white silk line, a bead of crimson on the barb's point. Ivory thorn, white silk, a touch of crimson. Only the hook and its line: no hand, no caster. Energy colour: pale silk white."
+  },
+  {
+   "name": "dotf-gorgemaw-fester",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/gorgemaw-fester",
+   "id": "asset.icons.defense-of-the-forest.gorgemaw-fester",
+   "title": "Fester",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "FESTER: a churning cloud of thick dark plum-purple rot smoke rolling up from a cracked, oozing black beetle-shell plate, a few small magenta spore motes and dark fly specks in it, diagonal. Dark plum, black chitin, dull magenta. No green. Energy colour: dull magenta-violet."
+  },
+  {
+   "name": "dotf-gorgemaw-thick-hide",
+   "kind": "passive",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/gorgemaw-thick-hide",
+   "id": "asset.icons.defense-of-the-forest.gorgemaw-thick-hide",
+   "title": "Thick Hide",
+   "tags": [
+    "icon",
+    "passive"
+   ],
+   "subject": "THICK HIDE: one thick round black dung-beetle shell plate seen straight from the front, symmetric and level, patched and stitched with coarse white silk thread, a deep crimson glow pulsing through a seam at its centre. Glossy black chitin, white stitches, crimson."
+  },
+  {
+   "name": "dotf-gorgemaw-gulp",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/gorgemaw-gulp",
+   "id": "asset.icons.defense-of-the-forest.gorgemaw-gulp",
+   "title": "Gulp",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "GULP: a huge beetle maw open wide, jagged ivory mandibles about to snap shut, a dark wine-red throat and strings of drool, diagonal close-up. Ivory, black chitin, dark wine red. Only the jaws. Energy colour: dark wine red."
+  },
+  {
+   "name": "dotf-rime-moth-hoarfrost",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rime-moth-hoarfrost",
+   "id": "asset.icons.defense-of-the-forest.rime-moth-hoarfrost",
+   "title": "Hoarfrost",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "HOARFROST: a burst of jagged pale ice crystals exploding outward from one bright cold point, diagonal, a ring of frost mist at their roots. White ice and pale blue. Energy colour: cold blue-white."
+  },
+  {
+   "name": "dotf-rime-moth-frost-snare",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rime-moth-frost-snare",
+   "id": "asset.icons.defense-of-the-forest.rime-moth-frost-snare",
+   "title": "Frost Snare",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "FROST SNARE: a thick shackle of blue ice frozen shut around one slender dark insect leg, diagonal, frost sparkle on the ice. Pale blue ice, dark chitin leg. Only the leg and the ice. Energy colour: icy blue."
+  },
+  {
+   "name": "dotf-rime-moth-dewfall",
+   "kind": "passive",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rime-moth-dewfall",
+   "id": "asset.icons.defense-of-the-forest.rime-moth-dewfall",
+   "title": "Dewfall",
+   "tags": [
+    "icon",
+    "passive"
+   ],
+   "subject": "DEWFALL: one big round dew drop seen straight from the front, symmetric, glowing soft violet-blue from inside, with a ring of tiny falling droplets around it. Clear water, violet-blue light."
+  },
+  {
+   "name": "dotf-rime-moth-snowfall",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rime-moth-snowfall",
+   "id": "asset.icons.defense-of-the-forest.rime-moth-snowfall",
+   "title": "Snowfall",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "SNOWFALL: a heavy whirlwind of driving snow and falling ice shards spiralling down diagonally, a bright white cold glow at its heart. White and pale blue. Energy colour: white-blue."
+  },
+  {
+   "name": "dotf-rendhorn-bellow",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rendhorn-bellow",
+   "id": "asset.icons.defense-of-the-forest.rendhorn-bellow",
+   "title": "Bellow",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "BELLOW: two huge serrated stag-beetle jaw-horns flung wide open, red war-paint stripes on them, a crimson shockwave ring bursting from between them, diagonal. Dark red-brown chitin, crimson. Only the jaw-horns. Energy colour: crimson."
+  },
+  {
+   "name": "dotf-rendhorn-bloodthirst",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rendhorn-bloodthirst",
+   "id": "asset.icons.defense-of-the-forest.rendhorn-bloodthirst",
+   "title": "Bloodthirst",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "BLOODTHIRST: a dark chitin claw clenched around a dripping crimson blood drop, red droplets falling from it, diagonal. Black chitin, crimson. Energy colour: blood red."
+  },
+  {
+   "name": "dotf-rendhorn-horn-whirl",
+   "kind": "passive",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rendhorn-horn-whirl",
+   "id": "asset.icons.defense-of-the-forest.rendhorn-horn-whirl",
+   "title": "Horn Whirl",
+   "tags": [
+    "icon",
+    "passive"
+   ],
+   "subject": "HORN WHIRL: a heavy chitin war axe blade spinning into a perfect circle of steel-white motion arcs, seen from above, symmetric and centred, a small red spark at the hub. Steel white, dark chitin, red."
+  },
+  {
+   "name": "dotf-rendhorn-execution",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/rendhorn-execution",
+   "id": "asset.icons.defense-of-the-forest.rendhorn-execution",
+   "title": "Execution",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "EXECUTION: a heavy serrated chitin war axe chopping straight down from the upper left, its edge glowing hot crimson, a red slash trail behind it. Dark chitin, steel edge, crimson glow. Only the axe. Energy colour: crimson."
+  },
+  {
+   "name": "dotf-scythe-dancer-whirling-scythes",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/scythe-dancer-whirling-scythes",
+   "id": "asset.icons.defense-of-the-forest.scythe-dancer-whirling-scythes",
+   "title": "Whirling Scythes",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "WHIRLING SCYTHES: two curved ivory mantis scythe blades spinning in a tight whirlwind of pale orchid-white wind, diagonal. Ivory blades, orchid-white wind. Only the blades. Energy colour: pale orchid."
+  },
+  {
+   "name": "dotf-scythe-dancer-sap-totem",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/scythe-dancer-sap-totem",
+   "id": "asset.icons.defense-of-the-forest.scythe-dancer-sap-totem",
+   "title": "Sap Totem",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "SAP TOTEM: a small carved wooden totem stake topped with a round glowing golden sap bulb, golden motes rising from it, diagonal. Brown wood, warm golden sap. Energy colour: warm gold."
+  },
+  {
+   "name": "dotf-scythe-dancer-keen-edge",
+   "kind": "passive",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/scythe-dancer-keen-edge",
+   "id": "asset.icons.defense-of-the-forest.scythe-dancer-keen-edge",
+   "title": "Keen Edge",
+   "tags": [
+    "icon",
+    "passive"
+   ],
+   "subject": "KEEN EDGE: one long curved ivory mantis blade standing point-up, seen straight from the front, symmetric, a single bright white star glint on its edge. Ivory, steel white."
+  },
+  {
+   "name": "dotf-scythe-dancer-hundred-cuts",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/scythe-dancer-hundred-cuts",
+   "id": "asset.icons.defense-of-the-forest.scythe-dancer-hundred-cuts",
+   "title": "Hundred Cuts",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "HUNDRED CUTS: two bright white slash streaks crossing in an X over a flurry of fainter slash trails, orchid sparks where they cross, diagonal. White and pale orchid. Only the slashes. Energy colour: white-orchid."
+  },
+  {
+   "name": "dotf-emberwing-flame-wave",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/emberwing-flame-wave",
+   "id": "asset.icons.defense-of-the-forest.emberwing-flame-wave",
+   "title": "Flame Wave",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "FLAME WAVE: a long rolling wave of orange fire sweeping diagonally forward, a white-hot crest and flying embers. Orange and yellow-white fire. Energy colour: orange fire."
+  },
+  {
+   "name": "dotf-emberwing-flare-pillar",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/emberwing-flare-pillar",
+   "id": "asset.icons.defense-of-the-forest.emberwing-flare-pillar",
+   "title": "Flare Pillar",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "FLARE PILLAR: a tall narrow pillar of orange fire erupting straight up out of a glowing fiery ring, white-hot at its core. Orange fire, white-hot core. Energy colour: orange."
+  },
+  {
+   "name": "dotf-emberwing-kindle",
+   "kind": "passive",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/emberwing-kindle",
+   "id": "asset.icons.defense-of-the-forest.emberwing-kindle",
+   "title": "Kindle",
+   "tags": [
+    "icon",
+    "passive"
+   ],
+   "subject": "KINDLE: a firefly's round glowing lantern abdomen seen straight from the front, symmetric, burning bright orange-white inside its charcoal chitin bands, three small flames rising from it. Charcoal chitin, orange-white glow."
+  },
+  {
+   "name": "dotf-emberwing-sunlance",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/emberwing-sunlance",
+   "id": "asset.icons.defense-of-the-forest.emberwing-sunlance",
+   "title": "Sunlance",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "SUNLANCE: a blinding white-hot lance of light wrapped in a twisting orange fire sheath, striking diagonally down from the upper left. White, pale yellow and orange. Only the lance. Energy colour: white-hot orange."
+  },
+  {
+   "name": "dotf-longshot-burr-rain",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/longshot-burr-rain",
+   "id": "asset.icons.defense-of-the-forest.longshot-burr-rain",
+   "title": "Burr Rain",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "BURR RAIN: a spray of spiky brown burr seeds falling diagonally with short orange fiery trails, raining down. Brown burrs, orange trails. Energy colour: orange."
+  },
+  {
+   "name": "dotf-longshot-pinpoint",
+   "kind": "passive",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/longshot-pinpoint",
+   "id": "asset.icons.defense-of-the-forest.longshot-pinpoint",
+   "title": "Pinpoint",
+   "tags": [
+    "icon",
+    "passive"
+   ],
+   "subject": "PINPOINT: one spiky burr bullet striking the exact centre of a round target of concentric bark rings, seen straight from the front, symmetric, an orange spark at the hit. Bark brown, orange."
+  },
+  {
+   "name": "dotf-longshot-steady-aim",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/longshot-steady-aim",
+   "id": "asset.icons.defense-of-the-forest.longshot-steady-aim",
+   "title": "Steady Aim",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "STEADY AIM: a long reed rifle barrel pointing diagonally, a round brass sight ring at its muzzle glowing orange, a thin straight line of light ahead of it. Reed green-brown, brass, orange. Only the rifle barrel and sight. Energy colour: orange."
+  },
+  {
+   "name": "dotf-longshot-long-shot",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/longshot-long-shot",
+   "id": "asset.icons.defense-of-the-forest.longshot-long-shot",
+   "title": "Long Shot",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "LONG SHOT: a single glowing white-orange slug flying diagonally with a long straight fiery tracer and a thread of smoke behind it. White-hot, orange, grey smoke. Energy colour: white-hot orange."
+  }
+ ]
+}

@@ -157,7 +157,7 @@ pub struct Seat {
     /// Absent from servers before lobby seats: then a named seat is a human's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<SeatKind>,
-    /// 1 to 8; every seat its own team by default.
+    /// 1 to 32; every seat its own team by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team: Option<u8>,
     /// Palette colour (index into `config/players.json`).
@@ -293,7 +293,7 @@ pub struct CreateRoom {
     pub name: String,
     pub map_id: String,
     pub map_revision: String,
-    /// 2 to 8 seats (the server clamps).
+    /// 2 to 32 seats (the server clamps).
     pub slot_count: u32,
     pub guest_name: String,
     pub player_id: String,

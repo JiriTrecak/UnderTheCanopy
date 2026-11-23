@@ -1,0 +1,75 @@
+{
+  "id": "ability.lanes.item-bane-shroud",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 17,
+    "outOfRange": "reject",
+    "radius": 9
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 880,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "frail",
+      "target": "target",
+      "amount": 640,
+      "polarity": "negative",
+      "dispel": true,
+      "filter": {
+        "heroes": true
+      },
+      "damageTakenPermille": {
+        "spell": 1180
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-bane-shroud",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-debuff-violet-frail",
+        "effect": "effect.lanes.fx.debuff-violet",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "frail"
+      }
+    ]
+  }
+}

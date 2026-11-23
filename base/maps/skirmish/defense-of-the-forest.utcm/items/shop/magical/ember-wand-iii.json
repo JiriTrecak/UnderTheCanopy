@@ -1,0 +1,27 @@
+{
+  "id": "item.lanes.ember-wand-iii",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-ember-wand-iii",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 175,
+    "modifiers": {
+      "maxMana": 325
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-ember-wand-iii"
+    ]
+  },
+  "recipe": [
+    "item.lanes.ember-wand-ii",
+    "item.lanes.recipe-ember-wand-iii"
+  ]
+}

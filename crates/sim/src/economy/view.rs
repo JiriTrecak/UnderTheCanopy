@@ -114,6 +114,10 @@ pub struct Colony {
     /// What the owner may not build, train or research in this mission (a campaign's
     /// tech, `crate::campaign`), sorted.
     pub locked: Vec<Id>,
+    /// What waits in the owner's stash (D214), oldest first.
+    pub stash: Vec<crate::items::stash::Stashed>,
+    /// The owner's last hits and denies (D221).
+    pub farm: crate::state::Farm,
 }
 
 /// Per-view work data computed once: gathering assignments and base workforces.
@@ -601,6 +605,8 @@ pub fn colony(state: &State, catalog: &Catalog, economy: &Economy, owner: Owner)
         population: supply::population(state, catalog, index, owner),
         research: state.economy.researched(owner).to_vec(),
         locked: crate::campaign::locked(state, owner),
+        stash: state.stashes.get(&owner).cloned().unwrap_or_default(),
+        farm: state.farm.get(&owner).copied().unwrap_or_default(),
     }
 }
 

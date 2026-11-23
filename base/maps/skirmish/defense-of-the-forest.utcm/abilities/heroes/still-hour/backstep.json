@@ -1,0 +1,105 @@
+{
+  "id": "ability.lanes.still-hour.backstep",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "cooldown": 960
+    },
+    {
+      "cooldown": 720
+    },
+    {
+      "cooldown": 480
+    },
+    {
+      "cooldown": 240
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally",
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 40,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "pull",
+      "target": "caster",
+      "amount": 1000,
+      "toward": "point",
+      "minDistance": 0,
+      "durationTicks": 9
+    },
+    {
+      "op": "heal",
+      "target": "caster",
+      "amount": 0,
+      "scale": {
+        "source": "caster",
+        "stat": "damageTaken",
+        "ticks": 80,
+        "permille": 1000
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.still-hour-backstep",
+    "animations": {
+      "prepare": "backstep",
+      "release": "backstep",
+      "recover": "backstep",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-backstep-out",
+        "effect": "effect.lanes.still-hour.backstep-out",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "released-backstep-in",
+        "effect": "effect.lanes.still-hour.backstep-in",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "healed-backstep-rewind",
+        "effect": "effect.lanes.still-hour.backstep-rewind",
+        "event": "healed",
+        "anchor": "target"
+      }
+    ]
+  }
+}

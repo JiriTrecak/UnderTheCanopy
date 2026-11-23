@@ -1,0 +1,79 @@
+{
+  "id": "ability.lanes.item-wayfarer-wings-ii",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 4096,
+    "outOfRange": "reject",
+    "includeBuildings": true
+  },
+  "cast": {
+    "prepareTicks": 80,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 8,
+      "destination": "target",
+      "preserveOffset": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-wayfarer-wings-ii",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "accepted-channel-gold-20",
+        "effect": "effect.lanes.fx.channel-gold-20",
+        "event": "accepted",
+        "anchor": "caster"
+      },
+      {
+        "id": "released-blink-out-gold",
+        "effect": "effect.lanes.fx.blink-out-gold",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "teleported-blink-in-gold",
+        "effect": "effect.lanes.fx.blink-in-gold",
+        "event": "teleported",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "item.lanes.shifting-treads",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-shifting-treads",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 250,
+      "moveSpeedPermille": 150
+    },
+    "abilities": [
+      "ability.lanes.item-shifting-treads"
+    ]
+  },
+  "recipe": [
+    "item.lanes.hopper-shoes",
+    "item.lanes.gnatwing-gloves",
+    "item.lanes.beetle-girdle"
+  ]
+}

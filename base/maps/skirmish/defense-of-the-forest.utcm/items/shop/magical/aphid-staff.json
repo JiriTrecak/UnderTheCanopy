@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.aphid-staff",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-aphid-staff",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 4
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-aphid-staff"
+    ]
+  },
+  "recipe": [
+    "item.lanes.inkcap-rod",
+    "item.lanes.moonpetal-tiara",
+    "item.lanes.recipe-aphid-staff"
+  ]
+}

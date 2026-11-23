@@ -137,9 +137,18 @@ pub enum Action {
         target: Actor,
         append: Option<bool>,
     },
+    /// Lets a slot's item go (Warcraft III's right-click on an item): at the hero's feet;
+    /// carried to `position` and dropped there; carried to `target` and given to it (a unit
+    /// of an ally's with an inventory) or sold to it (a shop, for half its price); or moved
+    /// to the hero's own slot `toSlot`, swapping with what is there. At most one of the
+    /// three (protocol 4).
+    #[serde(rename_all = "camelCase")]
     DropItem {
         actor: Actor,
         slot: u32,
+        position: Option<CellPoint>,
+        target: Option<Actor>,
+        to_slot: Option<u32>,
     },
     UseItem {
         actor: Actor,
@@ -367,6 +376,25 @@ impl Action {
             Self::DropItem { slot, .. } | Self::UseItem { slot, .. } if *slot > 11 => {
                 Some("item slot out of range")
             }
+            Self::DropItem {
+                position,
+                target,
+                to_slot,
+                ..
+            } => {
+                let given = usize::from(position.is_some())
+                    + usize::from(target.is_some())
+                    + usize::from(to_slot.is_some());
+                if given > 1 {
+                    Some("an item goes to one place")
+                } else if to_slot.is_some_and(|s| s > 11) {
+                    Some("item slot out of range")
+                } else if position.as_ref().is_some_and(|p| !cell(p)) {
+                    Some("point outside the map range")
+                } else {
+                    None
+                }
+            }
             Self::Move { destination, .. } | Self::Patrol { destination, .. }
                 if !cell(destination) =>
             {
@@ -401,11 +429,13 @@ impl Action {
             | Self::Upgrade { actor }
             | Self::CancelUpgrade { actor }
             | Self::LearnAbility { actor, .. }
-            | Self::DropItem { actor, .. }
             | Self::UseItem { actor, .. }
             | Self::Produce { actor, .. }
             | Self::Pause { actor, .. }
             | Self::Clicked { actor } => ids.push(*actor),
+            Self::DropItem { actor, target, .. } => {
+                ids.extend([Some(*actor), *target].into_iter().flatten())
+            }
             Self::CastAbility { actor, target, .. } => {
                 ids.push(*actor);
                 if let CastTarget::Unit { entity } = target {

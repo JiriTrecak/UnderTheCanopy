@@ -1,0 +1,128 @@
+{
+  "id": "ability.lanes.hexbeetle.bone-ward-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "waves": 32,
+      "mana": 200,
+      "cooldown": 2240
+    },
+    {
+      "waves": 32,
+      "mana": 250,
+      "cooldown": 1960
+    },
+    {
+      "waves": 32,
+      "mana": 300,
+      "cooldown": 1680
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 9,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 14,
+    "recoverTicks": 10,
+    "channel": {
+      "waves": {
+        "rankParameter": "waves"
+      },
+      "intervalTicks": 10
+    },
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "summon",
+      "target": "point",
+      "amount": 1,
+      "definition": {
+        "byRank": [
+          "unit.lanes.hexbeetle-bone-ward-1",
+          "unit.lanes.hexbeetle-bone-ward-2",
+          "unit.lanes.hexbeetle-bone-ward-3"
+        ]
+      },
+      "maxActive": 1,
+      "replace": false,
+      "radius": 1,
+      "endsWithCaster": true,
+      "endsWithChannel": true,
+      "grants": [
+        "warded"
+      ]
+    }
+  ],
+  "statuses": [
+    {
+      "op": "status",
+      "id": "warded",
+      "target": "target",
+      "amount": 0,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "untilDeath",
+      "modifiers": {
+        "invulnerable": true
+      },
+      "spellImmunity": "all"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.hexbeetle-bone-ward",
+    "animations": {
+      "prepare": "plant",
+      "release": "plant",
+      "recover": "plant",
+      "fallback": "cast",
+      "channel": "chant"
+    },
+    "effects": [
+      {
+        "id": "rise",
+        "effect": "effect.lanes.hexbeetle.ward-rise",
+        "event": "summoned",
+        "anchor": "target"
+      },
+      {
+        "id": "ward",
+        "effect": "effect.lanes.hexbeetle.ward-loop",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "warded",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

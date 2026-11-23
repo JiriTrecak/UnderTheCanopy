@@ -1,0 +1,102 @@
+{
+  "id": "ability.lanes.stormfly.thunderfall-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blow": 420,
+      "mana": 225,
+      "cooldown": 3640
+    },
+    {
+      "blow": 560,
+      "mana": 325,
+      "cooldown": 3500
+    },
+    {
+      "blow": 700,
+      "mana": 425,
+      "cooldown": 3360
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 4096,
+        "relations": [
+          "enemy"
+        ]
+      },
+      "filter": {
+        "heroes": true
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.stormfly-thunderfall",
+    "animations": {
+      "prepare": "call",
+      "release": "call",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 10,
+    "effects": [
+      {
+        "id": "call",
+        "effect": "effect.lanes.stormfly.thunderfall-call",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "strike",
+        "effect": "effect.lanes.stormfly.thunderfall",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

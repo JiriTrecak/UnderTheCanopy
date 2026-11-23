@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     error::Error,
-    placement::{Camp, Placement, Point},
+    placement::{Camp, MAX_PLAYERS, Placement, Point},
 };
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -231,7 +231,7 @@ fn known_nulls(report: &mut Report, location: &str, fields: &Map<String, Value>,
 
 /// Every rule `readUtcMap` applies to the typed document.
 /// The bases' own rules (D167), checked before loading adds their starts and fruit:
-/// unique ids, a main base's player (1 to 8, once each, none beside a start of their own),
+/// unique ids, a main base's player (1 to 32, once each, none beside a start of their own),
 /// none for an expansion, hall spots on the building lattice and inside the map, Nectar
 /// above nothing. Which players a map must have is validation's to say.
 pub(super) fn bases(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
@@ -266,7 +266,12 @@ pub(super) fn bases(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
         r.text(&format!("{at}.fruit"), base.fruit.as_str(), 1, 160);
         match (base.kind, base.player) {
             (BaseKind::Main, Some(p)) => {
-                r.range(&format!("{at}.player"), f64::from(p), 1.0, 8.0);
+                r.range(
+                    &format!("{at}.player"),
+                    f64::from(p),
+                    1.0,
+                    f64::from(MAX_PLAYERS),
+                );
                 r.expect(
                     !map.player_starts.iter().any(|s| s.player == p),
                     format!("{at}.player"),
@@ -356,7 +361,11 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
     );
     // How few starts a map may have is validation's to say (`validate`, "Place Player 1
     // and Player 2"): a map being edited may lack them for a while.
-    let most = if map.sandbox { 1 } else { 8 };
+    let most = if map.sandbox {
+        1
+    } else {
+        usize::from(MAX_PLAYERS)
+    };
     r.count("playerStarts", map.player_starts.len(), 0, most);
     for (i, start) in map.player_starts.iter().enumerate() {
         player_start(r, &format!("playerStarts[{i}]"), start, map.size);
@@ -436,7 +445,12 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
 }
 
 fn player_start(r: &mut Report, at: &str, start: &PlayerStart, size: u32) {
-    r.range(&format!("{at}.player"), f64::from(start.player), 1.0, 8.0);
+    r.range(
+        &format!("{at}.player"),
+        f64::from(start.player),
+        1.0,
+        f64::from(MAX_PLAYERS),
+    );
     for (axis, value) in [("x", start.x), ("z", start.z)] {
         let location = format!("{at}.{axis}");
         r.expect(half_step(value), &location, "must be a multiple of 0.5");

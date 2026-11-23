@@ -229,7 +229,7 @@ pub struct Memory {
     pub trace: Vec<Trace>,
     /// Hero play, for a seat without a colony (D198).
     #[serde(default)]
-    pub heroes: super::heroes::HeroPlay,
+    pub heroes: super::bots::HeroPlay,
 }
 
 impl Memory {

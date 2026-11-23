@@ -1,0 +1,24 @@
+{
+  "id": "item.lanes.stilling-disc",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-stilling-disc",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 250,
+    "modifiers": {
+      "maxMana": 250
+    },
+    "abilities": [
+      "ability.lanes.item-stilling-disc-passive"
+    ]
+  },
+  "recipe": [
+    "item.lanes.royal-jelly",
+    "item.lanes.violet-comb",
+    "item.lanes.recipe-stilling-disc"
+  ]
+}

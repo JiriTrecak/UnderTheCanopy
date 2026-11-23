@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.antlion-hook",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-antlion-hook",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 18,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 2.25
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-antlion-hook-passive",
+      "ability.lanes.item-antlion-hook"
+    ]
+  },
+  "recipe": [
+    "item.lanes.chirp-blade",
+    "item.lanes.dragonfly-lance"
+  ]
+}

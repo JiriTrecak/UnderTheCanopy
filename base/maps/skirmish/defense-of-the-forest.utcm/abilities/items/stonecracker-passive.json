@@ -1,0 +1,91 @@
+{
+  "id": "ability.lanes.item-stonecracker-passive",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "bash",
+      "event": "weaponHit",
+      "chancePermille": 250,
+      "cooldownTicks": 92,
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 70,
+          "damageType": "spell"
+        },
+        {
+          "op": "status",
+          "target": "target",
+          "id": "bashed",
+          "amount": 60,
+          "polarity": "negative",
+          "dispel": false,
+          "stun": true
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-stonecracker",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "damaged-impact-gold-06",
+        "effect": "effect.lanes.fx.impact-gold-06",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-stun-gold-bashed",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "bashed",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

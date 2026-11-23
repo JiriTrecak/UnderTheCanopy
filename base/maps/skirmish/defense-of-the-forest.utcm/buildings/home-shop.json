@@ -5,6 +5,7 @@
   "icon": "asset.portraits.buildings.neutral-snail-market",
   "shop": {
     "range": 26,
+    "stash": 6,
     "wares": [
       {
         "item": "item.lanes.homeward-seed",
@@ -16,7 +17,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.lavender-tea",
@@ -28,7 +29,7 @@
         ],
         "stock": 5,
         "restockTicks": 4800,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.sunberry",
@@ -40,7 +41,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.spore-veil",
@@ -52,14 +53,14 @@
         ],
         "stock": 4,
         "restockTicks": 13200,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.watcher-bloom",
         "price": [],
         "stock": 4,
         "restockTicks": 5400,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.vigil-moth",
@@ -71,7 +72,7 @@
         ],
         "stock": 8,
         "restockTicks": 2800,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.duskplum",
@@ -83,7 +84,7 @@
         ],
         "stock": 4,
         "restockTicks": 4800,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.sap-poultice",
@@ -95,7 +96,7 @@
         ],
         "stock": 5,
         "restockTicks": 4800,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.bark-grubs",
@@ -107,7 +108,7 @@
         ],
         "stock": 10,
         "restockTicks": 4800,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.bloodburr",
@@ -119,7 +120,7 @@
         ],
         "stock": 3,
         "restockTicks": 6000,
-        "tab": "supplies"
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.telltale-pollen",
@@ -131,7 +132,43 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "supplies"
+        "tab": "basics.consumables"
+      },
+      {
+        "item": "item.lanes.dew-gourd",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 675
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.consumables"
+      },
+      {
+        "item": "item.lanes.rainbeads",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 225
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.consumables"
+      },
+      {
+        "item": "item.lanes.elder-scale",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.consumables"
       },
       {
         "item": "item.lanes.hazel-twig",
@@ -143,7 +180,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.chitin-mitts",
@@ -155,7 +192,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.grass-slippers",
@@ -167,7 +204,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.petal-cowl",
@@ -179,7 +216,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.briar-loop",
@@ -191,7 +228,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.beetle-girdle",
@@ -203,7 +240,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.wasp-band",
@@ -215,7 +252,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.mothwing-robe",
@@ -227,7 +264,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.acorn-cap",
@@ -239,7 +276,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.stagjaw",
@@ -251,7 +288,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.mantis-sickle",
@@ -263,7 +300,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.toadstool-staff",
@@ -275,7 +312,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.brass-coronet",
@@ -287,7 +324,7 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
         "item": "item.lanes.cicada-husk",
@@ -299,127 +336,2832 @@
         ],
         "stock": 99,
         "restockTicks": 40,
-        "tab": "attributes"
+        "tab": "basics.attributes"
       },
       {
-        "item": "item.resin-salve",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 75
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.moon-dew",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 75
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.restoration-draught",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 250
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.thornband",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 150
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.barkguard",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 150
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.heartseed",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 175
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.mossweave-wraps",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 150
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.firefly-pendant",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 150
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.quickstep-spurs",
-        "price": [
-          {
-            "item": "item.nectar",
-            "amount": 150
-          }
-        ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
-      },
-      {
-        "item": "item.scout-whistle",
+        "item": "item.lanes.termite-jaw",
         "price": [
           {
             "item": "item.nectar",
             "amount": 100
           }
         ],
-        "stock": 3,
-        "restockTicks": 2400,
-        "tab": "forest"
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.shieldbug-ring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 175
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.hornet-barbs",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.rime-bead",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.gnatwing-gloves",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.woodlouse-mail",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 550
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.chitin-sword",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.acid-drop",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.reed-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 875
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.pillbug-plate",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.longhorn-sword",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.venom-sac",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 275
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.snap-knuckles",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.weevil-helm",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 975
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.brass-maul",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.equipment"
+      },
+      {
+        "item": "item.lanes.sap-ring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 175
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.moth-mask",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 175
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.thistledown",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.spark-reed",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.bumble-cap",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.bellflower-hat",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.hopper-shoes",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.bone-mask",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.gossamer-shawl",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.nightshade-charm",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.compound-eye",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 900
+          }
+        ],
+        "stock": 1,
+        "restockTicks": 12000,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.tick-fang",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 900
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.oakleaf-cloak",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.ripple-stone",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.fleaspring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "basics.miscellaneous"
+      },
+      {
+        "item": "item.lanes.spark-flute",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 460
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.might-cuff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 505
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.swift-band",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 505
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.mind-charm",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 505
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.shifting-treads",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.bloodbone-ring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 805
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.blister-bead",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 830
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.burr-sling",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.mist-slippers",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.robberfly-knife",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1125
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.twinroot",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.nightreed-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1625
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.wayfarer-wings",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.frenzy-mask",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1775
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.gilding-claw",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.moon-sliver",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories"
+      },
+      {
+        "item": "item.lanes.lilac-ring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 425
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.daisy-wreath",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 425
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.ashen-urn",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 880
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.dewfoot-sandals",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 925
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.wellspring-boots",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.mending-bell",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1775
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.copper-still",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.cicada-drum",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1550
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.gust-fan",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.haven-greaves",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5050
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.ghostlight-jar",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2780
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.cadence-boots",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4275
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.twinwing-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.sun-locket",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.glasswing-cape",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.elmbark-pipe",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3725
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.support"
+      },
+      {
+        "item": "item.lanes.bane-shroud",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1725
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.snaresilk-rod",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.maple-whirl",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2725
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.comet-mallet",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.blood-amber",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5025
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.spinners-web",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5750
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.storm-whirl",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6825
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.comet-forge",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.farsight-lens",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2275
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.silk-cocoon",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2650
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.ember-wand",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.hushbloom",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3275
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.elder-sigil",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.bone-crook",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4900
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.hive-core",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5275
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.bloodbloom",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6275
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.elder-blessing",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.second-spring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.wisp-blade",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4650
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.aphid-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical"
+      },
+      {
+        "item": "item.lanes.capshield",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 375
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.birchleaf-shield",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.snailback",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.gorger-band",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.bloodsip-totem",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2150
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.sunwing-brooch",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2625
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.ladybug-shield",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3725
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.bloodsworn-boots",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.bloodsip-altar",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.bristlemail",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.hivemind-helm",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.hallowed-silks",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.greatcomb",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.stilling-disc",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.mirror-lily",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3850
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.ebon-mace",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4050
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.hoarfrost-plate",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5175
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.dew-bubble",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.legion-cuirass",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5125
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.titan-heart",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.armor"
+      },
+      {
+        "item": "item.lanes.needle-sword",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.stonecracker",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.thunderbug-blade",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.nightshade-edge",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.grand-needle",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.gloomcleaver",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.thunderbug-hammer",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.moonshade-edge",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.hexbane-dirk",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2925
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.hornbeam-glaive",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.acidfang",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.woodsplitter",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.unmaker",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4750
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.hornbeam-lance",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 7200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.mirrorwing",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4650
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.emberbrand",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.stickbug-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4975
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.crimson-maw",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5050
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.swallowtail",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4975
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.sunsting",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.weapons"
+      },
+      {
+        "item": "item.lanes.firebug-sabre",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2050
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.hoverfly-sabre",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2050
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.inkmoth-quill",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2050
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.dragonfly-lance",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1900
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.firebug-quill",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.twin-sabres",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.hoverfly-quill",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.gale-pike",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.chirp-blade",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.mosquito-dirk",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.widow-fang",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.splitseed-bow",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.antlion-hook",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.mosquito-blade",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.black-widow",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.myriapod-bow",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.mighty-fleaspring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.swift-fleaspring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.arcane-fleaspring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.snowmoth-eye",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5850
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.artifacts"
+      },
+      {
+        "item": "item.lanes.wayfarer-wings-ii",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 4500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.accessories",
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.ember-wand-ii",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 3950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical",
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.ember-wand-iii",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 5200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical",
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.ember-wand-iv",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 6450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical",
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.ember-wand-v",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 7700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "tab": "upgrades.magical",
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-spark-flute",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 150
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-might-cuff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 210
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-swift-band",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 210
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-mind-charm",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 210
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-bloodbone-ring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-burr-sling",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 495
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-robberfly-knife",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-wayfarer-wings",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-gilding-claw",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1750
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-lilac-ring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-daisy-wreath",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ashen-urn",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 375
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-wellspring-boots",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 25
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-mending-bell",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-copper-still",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 120
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-cicada-drum",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 425
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-gust-fan",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 950
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-haven-greaves",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1875
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ghostlight-jar",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 900
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-twinwing-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 750
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-sun-locket",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1340
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-glasswing-cape",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-elmbark-pipe",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 625
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-bane-shroud",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 325
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-snaresilk-rod",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-maple-whirl",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 775
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-comet-mallet",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-spinners-web",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 900
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-storm-whirl",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-comet-forge",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-farsight-lens",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 775
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-silk-cocoon",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ember-wand",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hushbloom",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-bone-crook",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 100
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hive-core",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 175
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-bloodbloom",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1375
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-elder-blessing",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1300
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-second-spring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-wisp-blade",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-aphid-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-capshield",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-birchleaf-shield",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 525
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-gorger-band",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 625
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-sunwing-brooch",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 425
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ladybug-shield",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 675
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-bloodsworn-boots",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-bristlemail",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hivemind-helm",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 575
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hallowed-silks",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-stilling-disc",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-mirror-lily",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ebon-mace",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hoarfrost-plate",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1725
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-dew-bubble",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-legion-cuirass",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-titan-heart",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-needle-sword",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 150
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-stonecracker",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 650
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-thunderbug-blade",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 900
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-grand-needle",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 850
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-gloomcleaver",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1650
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-thunderbug-hammer",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 500
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-moonshade-edge",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 400
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hornbeam-glaive",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1225
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-woodsplitter",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hornbeam-lance",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 650
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-mirrorwing",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-stickbug-staff",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 900
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-firebug-sabre",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-hoverfly-sabre",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-inkmoth-quill",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 600
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-dragonfly-lance",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 450
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-gale-pike",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 350
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-mosquito-dirk",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1050
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-widow-fang",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 425
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-splitseed-bow",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 700
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-mosquito-blade",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 800
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-black-widow",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1200
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-myriapod-bow",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1125
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-mighty-fleaspring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1750
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-swift-fleaspring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1750
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-arcane-fleaspring",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1750
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-wayfarer-wings-ii",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 2000
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ember-wand-ii",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ember-wand-iii",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ember-wand-iv",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
+      },
+      {
+        "item": "item.lanes.recipe-ember-wand-v",
+        "price": [
+          {
+            "item": "item.nectar",
+            "amount": 1250
+          }
+        ],
+        "stock": 99,
+        "restockTicks": 40,
+        "hidden": true
       }
     ]
   }

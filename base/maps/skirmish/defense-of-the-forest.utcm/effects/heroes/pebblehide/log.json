@@ -1,0 +1,435 @@
+{
+  "id": "effect.lanes.pebblehide.log",
+  "name": "Log swing",
+  "description": "A heavy log in his fist, bark crumbs falling off it.",
+  "durationTicks": 80,
+  "loop": true,
+  "layers": [
+    {
+      "id": "log",
+      "shape": "mesh",
+      "colour": "#ffffff",
+      "accent": "#ffffff",
+      "durationTicks": 80,
+      "count": 1,
+      "size": 0.6,
+      "height": 0,
+      "blend": "normal",
+      "sustain": true,
+      "follow": true,
+      "model": {
+        "asset": "asset.models.environment.woodland-drift-log",
+        "role": "geometry",
+        "index": 1,
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "attachment": {
+        "socket": "socket_hand_r",
+        "fallback": "origin",
+        "inheritRotation": true
+      }
+    }
+  ],
+  "graphs": [
+    {
+      "id": "crumbs",
+      "name": "Bark crumbs",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 6,
+              "duration": 0.0,
+              "delay": 0.0,
+              "life": [
+                0.6,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "shape1",
+            "kind": "shape",
+            "at": [
+              0.0,
+              150.0
+            ],
+            "inputs": {
+              "shape": "sphere",
+              "offset": [
+                0.0,
+                3.5,
+                0.0
+              ],
+              "radius": 1.4,
+              "inner": 0.0,
+              "height": 0.0,
+              "fill": "volume"
+            }
+          },
+          {
+            "id": "physics2",
+            "kind": "physics",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "gravity": [
+                0.0,
+                -12,
+                0.0
+              ],
+              "drag": 0.2
+            }
+          },
+          {
+            "id": "sizeOverLife3",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "size": [
+                0.4,
+                0.6
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin4",
+            "kind": "spin",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "angle": [
+                0,
+                360
+              ],
+              "speed": [
+                -400,
+                400
+              ]
+            }
+          },
+          {
+            "id": "flipbook5",
+            "kind": "flipbook",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "columns": 2,
+              "rows": 2,
+              "first": 0,
+              "last": 3,
+              "play": "random",
+              "fps": 30.0,
+              "start": "first"
+            }
+          },
+          {
+            "id": "colourOverLife6",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.36,
+                      0.24,
+                      0.14,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.8,
+                    "v": [
+                      0.36,
+                      0.24,
+                      0.14,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.36,
+                      0.24,
+                      0.14,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.0,
+                1.0
+              ],
+              "shift": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "billboard7",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              1050.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.vfx.chunk",
+              "blend": "alpha",
+              "facing": "camera"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape1.in"
+          },
+          {
+            "from": "shape1.out",
+            "to": "physics2.in"
+          },
+          {
+            "from": "physics2.out",
+            "to": "sizeOverLife3.in"
+          },
+          {
+            "from": "sizeOverLife3.out",
+            "to": "spin4.in"
+          },
+          {
+            "from": "spin4.out",
+            "to": "flipbook5.in"
+          },
+          {
+            "from": "flipbook5.out",
+            "to": "colourOverLife6.in"
+          },
+          {
+            "from": "colourOverLife6.out",
+            "to": "billboard7.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "held",
+      "name": "Halo",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "stream",
+              "rate": 0.9,
+              "duration": 0.0,
+              "delay": 0.0,
+              "life": [
+                1.6,
+                1.6
+              ]
+            }
+          },
+          {
+            "id": "shape1",
+            "kind": "shape",
+            "at": [
+              0.0,
+              150.0
+            ],
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                5.2,
+                5.2
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.8076923076923077
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.5,
+                      0.95,
+                      0.45,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.3,
+                    "v": [
+                      1.5,
+                      0.95,
+                      0.45,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.6,
+                      0.38,
+                      0.18,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                0.7200000000000001,
+                0.7200000000000001
+              ],
+              "shift": [
+                0,
+                0.4,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "spin4",
+            "kind": "spin",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "billboard5",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.ring-wispy",
+              "blend": "additive",
+              "facing": "ground",
+              "soft": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape1.in"
+          },
+          {
+            "from": "shape1.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "spin4.in"
+          },
+          {
+            "from": "spin4.out",
+            "to": "billboard5.in"
+          }
+        ]
+      }
+    }
+  ]
+}

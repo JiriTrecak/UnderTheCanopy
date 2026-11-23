@@ -1,0 +1,84 @@
+{
+  "id": "ability.lanes.item-burr-sling",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 13,
+    "outOfRange": "reject",
+    "radius": 4
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 50,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 560,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 120,
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "id": "burred",
+      "target": "target",
+      "amount": 120,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -250
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-burr-sling",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-blast-amber-4",
+        "effect": "effect.lanes.fx.blast-amber-4",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-debuff-amber-burred",
+        "effect": "effect.lanes.fx.debuff-amber",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "burred"
+      }
+    ]
+  }
+}

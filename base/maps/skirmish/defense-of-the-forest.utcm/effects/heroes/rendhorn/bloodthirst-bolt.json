@@ -1,0 +1,342 @@
+{
+  "id": "effect.lanes.rendhorn.bloodthirst-bolt",
+  "name": "Bloodthirst: the hunger leaps",
+  "description": "",
+  "durationTicks": 20,
+  "loop": false,
+  "layers": [],
+  "graphs": [
+    {
+      "id": "bolt",
+      "name": "Blood bolt",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "time": 0.0,
+              "life": [
+                0.16,
+                0.16
+              ]
+            }
+          },
+          {
+            "id": "path2",
+            "kind": "path",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "from": "caster",
+              "fromOffset": [
+                0,
+                2.6,
+                0
+              ],
+              "to": "target",
+              "toOffset": [
+                0,
+                1.8,
+                0
+              ],
+              "arc": 0.25
+            }
+          },
+          {
+            "id": "streak",
+            "kind": "emit",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "when": "distance",
+              "interval": 0.25,
+              "count": [
+                1,
+                1
+              ],
+              "chance": 1.0
+            }
+          },
+          {
+            "id": "sizeOverLife4",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "size": [
+                1.6,
+                1.6
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife5",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      2.0,
+                      0.5,
+                      0.4,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.05,
+                    "v": [
+                      2.0,
+                      0.5,
+                      0.4,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      2.0,
+                      0.5,
+                      0.4,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      2.0,
+                      0.5,
+                      0.4,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.5,
+                1.5
+              ],
+              "shift": [
+                0,
+                0.2,
+                1.5
+              ]
+            }
+          },
+          {
+            "id": "billboard6",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-wide",
+              "blend": "additive",
+              "facing": "camera",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "path2.in"
+          },
+          {
+            "from": "path2.out",
+            "to": "streak.in"
+          },
+          {
+            "from": "streak.out",
+            "to": "sizeOverLife4.in"
+          },
+          {
+            "from": "sizeOverLife4.out",
+            "to": "colourOverLife5.in"
+          },
+          {
+            "from": "colourOverLife5.out",
+            "to": "billboard6.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "streak",
+      "name": "Streak",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "event",
+              "layer": "bolt",
+              "event": "streak",
+              "life": [
+                0.2,
+                0.3
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                1.1,
+                1.4
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.2
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.05,
+                    "v": [
+                      1.6,
+                      0.18,
+                      0.12,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      1.1199999999999999,
+                      0.099,
+                      0.072,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.4,
+                      0.018,
+                      0.018,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.2,
+                1.8
+              ],
+              "shift": [
+                0,
+                0.25,
+                1.8
+              ]
+            }
+          },
+          {
+            "id": "billboard4",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-wide",
+              "blend": "additive",
+              "facing": "camera",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "billboard4.in"
+          }
+        ]
+      }
+    }
+  ]
+}

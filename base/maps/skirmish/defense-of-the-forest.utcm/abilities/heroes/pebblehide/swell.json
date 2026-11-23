@@ -1,0 +1,98 @@
+{
+  "id": "ability.lanes.pebblehide.swell",
+  "activation": "passive",
+  "ranks": [
+    {
+      "damage": 50,
+      "armor": 6,
+      "slower": -200
+    },
+    {
+      "damage": 100,
+      "armor": 10,
+      "slower": -250
+    },
+    {
+      "damage": 150,
+      "armor": 14,
+      "slower": -300
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "innate": [
+    {
+      "op": "status",
+      "id": "swollen",
+      "target": "caster",
+      "amount": 0,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "untilDeath",
+      "form": {
+        "scale": 1.25
+      },
+      "rankedModifiers": {
+        "damage": {
+          "rankParameter": "damage"
+        },
+        "armor": {
+          "rankParameter": "armor"
+        },
+        "attackSpeedPermille": {
+          "rankParameter": "slower"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.pebblehide-swell",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "grow",
+        "effect": "effect.lanes.pebblehide.swell",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "swollen"
+      }
+    ]
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "id": "ability.lanes.mourncap.wither-aura",
+  "activation": "passive",
+  "ranks": [
+    {
+      "share": 8
+    },
+    {
+      "share": 12
+    },
+    {
+      "share": 16
+    },
+    {
+      "share": 20
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "wither",
+      "event": "interval",
+      "intervalTicks": 40,
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 0,
+          "damageType": "spell",
+          "query": {
+            "center": "caster",
+            "radius": 13,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          },
+          "scale": {
+            "source": "recipient",
+            "stat": "maxHealth",
+            "permille": {
+              "rankParameter": "share"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.mourncap-wither-aura",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "tick",
+        "effect": "effect.lanes.mourncap.wither-tick",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "aura",
+        "effect": "effect.lanes.mourncap.wither-aura",
+        "event": "interval",
+        "anchor": "caster"
+      }
+    ]
+  }
+}

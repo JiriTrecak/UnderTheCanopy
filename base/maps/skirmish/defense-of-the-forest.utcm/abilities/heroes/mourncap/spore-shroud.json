@@ -1,0 +1,151 @@
+{
+  "id": "ability.lanes.mourncap.spore-shroud",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "duration": 120,
+      "regen": 4,
+      "slow": -100,
+      "mana": 50,
+      "cooldown": 880
+    },
+    {
+      "duration": 140,
+      "regen": 6,
+      "slow": -150,
+      "mana": 50,
+      "cooldown": 800
+    },
+    {
+      "duration": 160,
+      "regen": 8,
+      "slow": -200,
+      "mana": 50,
+      "cooldown": 720
+    },
+    {
+      "duration": 180,
+      "regen": 10,
+      "slow": -250,
+      "mana": 50,
+      "cooldown": 640
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "shroud",
+      "target": "caster",
+      "amount": {
+        "rankParameter": "duration"
+      },
+      "polarity": "positive",
+      "dispel": true,
+      "ethereal": true,
+      "damageTakenPermille": {
+        "spell": 1200
+      },
+      "rankedModifiers": {
+        "healthRegenPerSecond": {
+          "rankParameter": "regen"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "chill",
+      "event": "interval",
+      "intervalTicks": 10,
+      "whileStatus": "shroud",
+      "operations": [
+        {
+          "op": "status",
+          "id": "shrouded",
+          "target": "target",
+          "amount": 20,
+          "polarity": "negative",
+          "dispel": true,
+          "query": {
+            "center": "caster",
+            "radius": 9,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          },
+          "rankedModifiers": {
+            "moveSpeedPermille": {
+              "rankParameter": "slow"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.mourncap-spore-shroud",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "shroud",
+        "effect": "effect.lanes.mourncap.shroud",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "shroud",
+        "lifetime": "status"
+      },
+      {
+        "id": "slow",
+        "effect": "effect.lanes.mourncap.shrouded-slow",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "shrouded",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

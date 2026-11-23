@@ -1,0 +1,103 @@
+{
+  "id": "ability.lanes.stormfly.forked-spark-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "chain",
+    "bounces": {
+      "rankParameter": "jumps"
+    },
+    "radius": 7,
+    "intervalTicks": 10,
+    "retentionPermille": 1000
+  },
+  "ranks": [
+    {
+      "blow": 126,
+      "jumps": 5,
+      "mana": 80
+    },
+    {
+      "blow": 168,
+      "jumps": 7,
+      "mana": 85
+    },
+    {
+      "blow": 210,
+      "jumps": 9,
+      "mana": 90
+    },
+    {
+      "blow": 252,
+      "jumps": 15,
+      "mana": 95
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 12,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 14,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 45,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.stormfly-forked-spark",
+    "animations": {
+      "prepare": "spark",
+      "release": "spark",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "cast",
+        "effect": "effect.lanes.stormfly.spark-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hop",
+        "effect": "effect.lanes.stormfly.spark-hop",
+        "event": "impact",
+        "anchor": "target"
+      }
+    ]
+  }
+}

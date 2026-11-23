@@ -1,0 +1,73 @@
+{
+  "id": "ability.lanes.item-fleaspring",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 17,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 0,
+      "destination": "point",
+      "preserveOffset": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-fleaspring",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-blink-out-violet",
+        "effect": "effect.lanes.fx.blink-out-violet",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "teleported-blink-in-violet",
+        "effect": "effect.lanes.fx.blink-in-violet",
+        "event": "teleported",
+        "anchor": "target"
+      }
+    ]
+  }
+}

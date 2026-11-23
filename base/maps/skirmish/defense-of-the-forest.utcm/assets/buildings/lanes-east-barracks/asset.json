@@ -1,0 +1,64 @@
+{
+  "id": "asset.models.buildings.lanes-east-barracks",
+  "name": "East Barracks",
+  "kind": "building",
+  "tags": [
+    "beetles",
+    "tripo",
+    "team-mask",
+    "barracks",
+    "defense-of-the-forest"
+  ],
+  "race": "beetles",
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "teamColor": {
+      "mode": "mask",
+      "slots": [
+        "TC_lanes-east-barracks"
+      ]
+    },
+    "blocker": {
+      "shape": "box",
+      "size": [
+        16.0,
+        16.0
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    },
+    "vegetationClearance": 8.0,
+    "groundContact": {
+      "mode": "pivot"
+    }
+  },
+  "display": {
+    "scale": 0.5,
+    "healthHeight": 5.2
+  },
+  "shading": "building",
+  "license": "Generated with Tripo (image to 3D, Retopo) from an ImageGen (gpt-image-2) concept for Under the Canopy; made game-ready by tools/buildings/dotf_buildings.py."
+}

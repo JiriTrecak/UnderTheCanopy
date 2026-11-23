@@ -240,6 +240,9 @@ pub const POP_TICKS: u32 = 48;
 /// A delivery's text colour for an item that declares none (`#rrggbb`).
 const POP_INK: u32 = 0xf2dfb1;
 
+/// The colour of a deny's jeer (sRGB).
+const DENY_INK: u32 = 0xff786e;
+
 /// Goods arriving in the viewer's own stock, shown as a "+N" rising where they arrived:
 /// a worker's load at the drop-off, a building's income above it.
 #[derive(Debug, Clone, PartialEq)]
@@ -251,6 +254,8 @@ pub struct Pop {
     pub color: [f32; 3],
     /// The presented tick it arrived on.
     pub tick: u32,
+    /// Its size against a delivery's.
+    pub size: f32,
 }
 
 /// A rally point (cells) of a producer.
@@ -319,6 +324,8 @@ pub struct Body {
     pub resource_color: Option<[f32; 3]>,
     /// A building that needs power stands outside its owner's network (D66).
     pub unpowered: bool,
+    /// An enemy kept off the viewer's minimap (a `minimapHidden` status, D215).
+    pub unmapped: bool,
 }
 
 /// Resource colours by building id: each harvested item's colour on the deposits it is
@@ -2627,6 +2634,20 @@ impl Presenter {
                 text: format!("+{}", d.amount),
                 color,
                 tick,
+                size: 1.0,
+            });
+        }
+        // A unit denied (D221) where the viewer saw it fall: a small jeer over its body.
+        for d in &view.denies {
+            let Some(corpse) = self.corpses.get(&d.unit) else {
+                continue;
+            };
+            self.pops.push(Pop {
+                position: corpse.actor.position + Vec3::Y * 1.1,
+                text: self.content.text.text("play.denied").to_string(),
+                color: crate::world_ui::linear(DENY_INK),
+                tick,
+                size: 0.7,
             });
         }
     }
@@ -2666,6 +2687,7 @@ impl Presenter {
                 text: self.content.text.say(text),
                 color: color.map(srgb),
                 tick,
+                size: 1.0,
             });
         }
         self.script_text = Some(newest);
@@ -2775,6 +2797,8 @@ impl Presenter {
             deposit: e.public.resource.as_ref().is_some_and(|r| r.amount > 0),
             resource_color: self.resource_colors.get(d.id.as_str()).copied(),
             unpowered: !e.remembered && e.work.as_ref().is_some_and(|w| w.unpowered),
+            unmapped: e.relation == canopy_sim::teams::Relation::Enemy
+                && magic.is_some_and(|m| m.minimap_hidden),
         }
     }
 

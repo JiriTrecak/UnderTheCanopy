@@ -1,0 +1,12 @@
+{
+  "unit.lanes.twigshade.name": "Twigshade",
+  "unit.lanes.twigshade.description": "Rogue. Unseen, strikes from behind and vanishes again.",
+  "ability.lanes.twigshade.pollen-cloud.name": "Pollen Cloud",
+  "ability.lanes.twigshade.pollen-cloud.description": "A cloud that silences foes, slows them and makes them miss.",
+  "ability.lanes.twigshade.twig-step.name": "Twig Step",
+  "ability.lanes.twigshade.twig-step.description": "Blinks behind a unit and strikes it.",
+  "ability.lanes.twigshade.flurry.name": "Flurry",
+  "ability.lanes.twigshade.flurry.description": "Vanishes and strikes random foes around him.",
+  "ability.lanes.twigshade.stillness.name": "Stillness",
+  "ability.lanes.twigshade.stillness.description": "Always invisible. Backstabs deal bonus damage by agility."
+}

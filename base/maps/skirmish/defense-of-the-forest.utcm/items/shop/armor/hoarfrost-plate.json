@@ -1,0 +1,27 @@
+{
+  "id": "item.lanes.hoarfrost-plate",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-hoarfrost-plate",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 15,
+    "maxHp": 0,
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-hoarfrost-plate-passive",
+      "ability.lanes.item-hoarfrost-plate"
+    ]
+  },
+  "recipe": [
+    "item.lanes.rhino-plate",
+    "item.lanes.pillbug-plate",
+    "item.lanes.ripple-stone",
+    "item.lanes.recipe-hoarfrost-plate"
+  ]
+}

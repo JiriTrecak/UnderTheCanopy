@@ -1,0 +1,55 @@
+{
+  "id": "unit.lanes.hexbeetle-bone-ward-1",
+  "model": "asset.models.environment.meadow-stick-a",
+  "icon": "asset.portraits.units.lanes-hexbeetle",
+  "creation": null,
+  "body": {
+    "maxHp": 100,
+    "armor": 0,
+    "armorType": "light"
+  },
+  "vision": 12,
+  "behaviorSets": [],
+  "behaviors": {
+    "combat": {
+      "damage": 90,
+      "damageType": "hero",
+      "range": 8.6,
+      "cooldownTicks": 9,
+      "aggroRange": 10,
+      "attack": {
+        "windupTicks": 2,
+        "recoveryTicks": 2,
+        "rangeBuffer": 0.375
+      },
+      "projectile": {
+        "speed": 22
+      },
+      "targets": [
+        "ground",
+        "air"
+      ]
+    }
+  },
+  "level": 1,
+  "supplyCost": 0,
+  "bounty": [],
+  "experienceYield": 0,
+  "dimensions": {
+    "radius": 0.4,
+    "height": 3.0,
+    "formationSpacing": 1.0
+  },
+  "modelScale": 2.0,
+  "presentation": {
+    "launchEffect": "effect.lanes.hexbeetle.ward-bolt",
+    "impactEffect": "effect.lanes.hexbeetle.ward-hit",
+    "sounds": [
+      {
+        "sound": "sound.combat.magic",
+        "on": "impact"
+      }
+    ]
+  },
+  "selectable": false
+}

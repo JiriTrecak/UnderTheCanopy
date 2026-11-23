@@ -1,0 +1,82 @@
+{
+  "id": "unit.lanes.courier",
+  "base": "unit.ants.winglancer",
+  "creation": null,
+  "supplyCost": 0,
+  "hero": false,
+  "model": "asset.models.units.lanes-courier",
+  "modelScale": 0.75,
+  "icon": "asset.portraits.units.lanes-courier",
+  "body": {
+    "maxHp": 150,
+    "armor": 0,
+    "armorType": "light"
+  },
+  "vision": 6,
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 50
+    }
+  ],
+  "experienceYield": 0,
+  "behaviors": {
+    "combat": null,
+    "movement": {
+      "speed": 7.5
+    },
+    "inventory": {
+      "slots": 6,
+      "pickupRange": 1.5,
+      "stashOnDeath": true
+    },
+    "abilities": {
+      "maxMana": 1,
+      "manaRegenPerSecond": 0,
+      "bindings": [
+        {
+          "id": "deliver",
+          "ability": "ability.lanes.courier-deliver",
+          "initialRank": 1,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "D",
+            "column": 1
+          }
+        },
+        {
+          "id": "home",
+          "ability": "ability.lanes.courier-home",
+          "initialRank": 1,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "R",
+            "column": 2
+          }
+        },
+        {
+          "id": "burst",
+          "ability": "ability.lanes.courier-burst",
+          "initialRank": 1,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "B",
+            "column": 3
+          }
+        }
+      ]
+    }
+  }
+}

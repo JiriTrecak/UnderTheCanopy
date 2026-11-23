@@ -1,0 +1,166 @@
+{
+  "id": "ability.lanes.frostweaver.frost-mantle",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "guard": 600,
+      "bite": 20,
+      "mana": 100,
+      "cooldown": 800
+    },
+    {
+      "guard": 550,
+      "bite": 30,
+      "mana": 110,
+      "cooldown": 720
+    },
+    {
+      "guard": 500,
+      "bite": 40,
+      "mana": 120,
+      "cooldown": 640
+    },
+    {
+      "guard": 450,
+      "bite": 50,
+      "mana": 130,
+      "cooldown": 560
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 14,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "mantle",
+      "target": "target",
+      "amount": 240,
+      "polarity": "positive",
+      "dispel": true,
+      "damageTakenPermille": {
+        "melee": {
+          "rankParameter": "guard"
+        },
+        "piercing": {
+          "rankParameter": "guard"
+        },
+        "hero": {
+          "rankParameter": "guard"
+        },
+        "siege": {
+          "rankParameter": "guard"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "bite",
+      "event": "weaponDamaged",
+      "whileStatus": "mantle",
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "bite"
+          },
+          "damageType": "spell"
+        },
+        {
+          "op": "status",
+          "id": "bitten",
+          "target": "target",
+          "amount": 80,
+          "polarity": "negative",
+          "dispel": true,
+          "modifiers": {
+            "moveSpeedPermille": -300,
+            "attackSpeedPermille": -200
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.frostweaver-frost-mantle",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "cast",
+        "effect": "effect.lanes.frostweaver.cast-frost",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "form",
+        "effect": "effect.lanes.frostweaver.mantle-on",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "mantle"
+      },
+      {
+        "id": "mantle",
+        "effect": "effect.lanes.frostweaver.mantle",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "mantle",
+        "lifetime": "status"
+      },
+      {
+        "id": "bite",
+        "effect": "effect.lanes.frostweaver.mantle-bite",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "bitten",
+        "effect": "effect.lanes.frostweaver.chilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "bitten",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

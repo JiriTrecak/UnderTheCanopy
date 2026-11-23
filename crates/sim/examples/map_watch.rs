@@ -4,6 +4,15 @@
 //! experience), buildings and goods, and the script's error if it has one; at the end the
 //! outcome. `MAP_WATCH_PRESS=<node path>` has player 1 press a node of the map's interface
 //! every minute (from 0:30) and prints the interface's lists after each press.
+//! `MAP_WATCH_CASTS=1` counts every ability released in the match and prints the tally at
+//! the end, by ability (to see which spells the heroes actually cast).
+//! `MAP_WATCH_SCORE=1` prints a scoreboard at the end: each seat's hero kills and deaths
+//! (the map's `kills.p<n>`/`deaths.p<n>`), its bounties (last hits on creeps and camps), its
+//! last hits and denies as the match counts them (`State.farm`) and
+//! the structures each side still has standing; with `MAP_WATCH_DEATHS=1` also each hero's
+//! death as it happens (when, whose, what struck the blow, where, its AI's latest reasons).
+//! `MAP_WATCH_REASONS=1` samples every computer seat's latest order reason every five
+//! seconds and prints the tally at the end (where its time goes).
 //!
 //! ```text
 //! cargo run --release -p canopy-sim --example map_watch -- --data . --map <id> \
@@ -124,6 +133,16 @@ fn main() -> Result<(), String> {
     let mut last_error = None;
     let mut last_line = 0;
     let press = std::env::var("MAP_WATCH_PRESS").ok();
+    let tally_casts = std::env::var("MAP_WATCH_CASTS").is_ok();
+    let mut casts: BTreeMap<String, u32> = BTreeMap::new();
+    let score = std::env::var("MAP_WATCH_SCORE").is_ok();
+    let deaths_log = score && std::env::var("MAP_WATCH_DEATHS").is_ok();
+    let reasons = std::env::var("MAP_WATCH_REASONS").is_ok();
+    let mut reason_tally: BTreeMap<String, u32> = BTreeMap::new();
+    let mut bounties: BTreeMap<Owner, u32> = BTreeMap::new();
+    let mut next_fact = 0;
+    let mut causes: BTreeMap<(Owner, &'static str), u32> = BTreeMap::new();
+    let mut next_death = 0;
     while world.tick() < end && world.state().outcome.is_none() {
         if let Some(node) = &press
             && world.tick() % (60 * ticks_per_second) == 30 * ticks_per_second
@@ -143,7 +162,82 @@ fn main() -> Result<(), String> {
                 .map_err(|e| format!("{e:?}"))?;
         }
         world.step();
+        if tally_casts {
+            for e in world.drain_events() {
+                if e.kind == canopy_sim::abilities::EventKind::Released {
+                    *casts
+                        .entry(world.catalog().spells.name(e.ability).to_string())
+                        .or_default() += 1;
+                }
+            }
+        }
+        if score {
+            for f in world.state().facts.iter().filter(|f| f.id >= next_fact) {
+                if f.message == "Bounty" {
+                    *bounties.entry(f.owner).or_default() += 1;
+                }
+            }
+            next_fact = world.state().counters.fact;
+            // Heroes' deaths by what struck the blow: a hero (or its summon), a lane creep,
+            // a tower (a crew in its lookout), a camp creature, or other.
+            let since = next_death;
+            for d in world.events().deaths().filter(|d| d.sequence > since) {
+                next_death = d.sequence;
+                if !world.catalog().get(d.definition).is_hero() {
+                    continue;
+                }
+                let source = d.source.and_then(|s| world.state().entities.get(s));
+                let cause = match (source, d.killer) {
+                    (Some(e), _)
+                        if e.unit
+                            .as_ref()
+                            .is_some_and(|u| u.contained.is_some() || u.garrison.is_some()) =>
+                    {
+                        "tower"
+                    }
+                    (Some(e), _) if e.unit.is_none() => "tower",
+                    (Some(e), _) if world.catalog().get(e.definition).is_hero() => "hero",
+                    (_, None) | (_, Some(Owner::Nobody)) => "neutral or none",
+                    (_, Some(Owner::Player(p))) if p < 6 => "hero side",
+                    _ => "lane creep",
+                };
+                *causes.entry((d.owner, cause)).or_default() += 1;
+                if deaths_log {
+                    let (x, y) = world
+                        .state()
+                        .entities
+                        .get(d.entity)
+                        .map_or((0, 0), |e| e.position.cell());
+                    // What the seat's AI last ordered (its latest reasons).
+                    let seat = match d.owner {
+                        Owner::Player(p) => Some(p),
+                        Owner::Nobody => None,
+                    };
+                    let why: Vec<String> = world
+                        .ai_summaries()
+                        .into_iter()
+                        .filter(|s| Some(s.player) == seat)
+                        .flat_map(|s| s.trace.into_iter().rev().take(3))
+                        .map(|t| t.reason)
+                        .collect();
+                    println!(
+                        "  death [{}] {:?} by {cause} at {x},{y}: {}",
+                        clock(world.tick()),
+                        d.owner,
+                        why.join(" / ")
+                    );
+                }
+            }
+        }
         let tick = world.tick();
+        // Every five seconds, what each computer seat last ordered.
+        if reasons && tick % (5 * ticks_per_second) == 0 {
+            for s in world.ai_summaries() {
+                if let Some(t) = s.trace.last() {
+                    *reason_tally.entry(t.reason.clone()).or_default() += 1;
+                }
+            }
+        }
         if press.is_some() && tick % (60 * ticks_per_second) == 32 * ticks_per_second {
             let view = world.view(Owner::Player(0));
             for s in view.mission.iter().flat_map(|m| m.ui.iter()) {
@@ -187,6 +281,27 @@ fn main() -> Result<(), String> {
         }
     }
     report(&world);
+    if tally_casts {
+        println!("casts:");
+        for (ability, n) in &casts {
+            println!("  {n:5}  {ability}");
+        }
+    }
+    if reasons {
+        println!("latest orders, sampled every five seconds:");
+        let mut rows: Vec<_> = reason_tally.into_iter().collect();
+        rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        for (reason, n) in rows {
+            println!("  {n:5}  {reason}");
+        }
+    }
+    if score {
+        scoreboard(&world, &bounties);
+        println!("hero deaths by cause:");
+        for ((owner, cause), n) in &causes {
+            println!("  {owner:?} {cause}: {n}");
+        }
+    }
     match &world.state().outcome {
         Some(o) => println!(
             "outcome at {}: winner {:?}, defeated {:?}",
@@ -197,6 +312,40 @@ fn main() -> Result<(), String> {
         None => println!("no outcome after {}", clock(world.tick())),
     }
     Ok(())
+}
+
+/// Each seat's hero kills, deaths and bounties; each owner's structures standing.
+fn scoreboard(world: &World, bounties: &BTreeMap<Owner, u32>) {
+    let store = world.state().mission.as_ref().map(|m| &m.store);
+    let stored = |key: String| {
+        store
+            .and_then(|s| s.get(&key))
+            .map_or_else(|| "0".to_string(), |v| format!("{v:?}"))
+    };
+    println!("score:");
+    for (owner, n) in bounties {
+        if let Owner::Player(p) = owner {
+            let farm = world.state().farm.get(owner).copied().unwrap_or_default();
+            println!(
+                "  {owner:?}: kills {} deaths {} bounties {n} last hits {} denies {}",
+                stored(format!("kills.p{}", p + 1)),
+                stored(format!("deaths.p{}", p + 1)),
+                farm.last_hits,
+                farm.denies,
+            );
+        }
+    }
+    let mut standing: BTreeMap<(Owner, String), u32> = BTreeMap::new();
+    for e in world.state().entities.iter() {
+        if e.unit.is_none() && e.hp.is_some_and(|hp| hp > 0) && e.owner != Owner::Nobody {
+            let id = world.catalog().id(e.definition).as_str();
+            let kind = id.rsplit('.').next().unwrap_or(id).to_string();
+            *standing.entry((e.owner, kind)).or_default() += 1;
+        }
+    }
+    for ((owner, kind), n) in standing {
+        println!("  {owner:?} {kind}: {n}");
+    }
 }
 
 fn clock(tick: u32) -> String {
@@ -321,8 +470,15 @@ fn report(world: &World) {
                     .join(", ")
             })
             .unwrap_or_default();
+        let farm = state
+            .farm
+            .get(&owner)
+            .filter(|f| f.last_hits + f.denies > 0)
+            .map_or(String::new(), |f| {
+                format!(", last hits {} denies {}", f.last_hits, f.denies)
+            });
         println!(
-            "  {owner:?}: {} units, {} buildings{}{}",
+            "  {owner:?}: {} units, {} buildings{}{farm}{}",
             t.units,
             t.buildings,
             if goods.is_empty() {

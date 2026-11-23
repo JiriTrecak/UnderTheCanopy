@@ -1,0 +1,91 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/rime-moth.glb",
+  "name": "lanes-rime-moth",
+  "title": "Rime Moth",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-rime-moth",
+  "race": "neutral",
+  "tags": [
+    "defense-of-the-forest",
+    "hero"
+  ],
+  "height": 1.0,
+  "displayScale": 1,
+  "healthHeight": 0.65,
+  "keepViolet": true,
+  "clips": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "attack": "staff upright",
+    "hit": "hit_to_body",
+    "death": "fall",
+    "cast": "cast_a_spell",
+    "snare": "freezing spell",
+    "channel": "channels a blizzard"
+  },
+  "loops": [
+    "idle",
+    "walk",
+    "run",
+    "channel"
+  ],
+  "trimAttack": false,
+  "trim": {
+    "attack": [
+      0,
+      52,
+      16
+    ],
+    "cast": [
+      40,
+      124,
+      76
+    ],
+    "snare": [
+      0,
+      58,
+      28
+    ],
+    "channel": [
+      20,
+      50,
+      20
+    ]
+  },
+  "events": {
+    "snare": [
+      {
+        "name": "release",
+        "frame": 28
+      }
+    ]
+  },
+  "stretch": {
+    "cast": 0.75
+  },
+  "attackEvent": {
+    "name": "release"
+  },
+  "pin": [
+    "attack",
+    "hit",
+    "cast",
+    "snare",
+    "channel"
+  ],
+  "equipment": [
+    {
+      "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/rime-moth-staff.glb",
+      "name": "dew_staff",
+      "bone": "RightHand",
+      "socket": "socket_hand_r",
+      "length": 0.85,
+      "grip": 0.22,
+      "upright": [
+        10,
+        0,
+        0
+      ]
+    }
+  ]
+}

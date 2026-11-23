@@ -126,7 +126,7 @@ impl<'a> Sight<'a> {
         let size = i64::from(self.terrain.size());
         // Sensors that do not share their sight with `owner` cannot answer; with a team,
         // that is exactly those without its bit (a sensor's teams include its owner's).
-        let shared = self.vision.sight_teams().index(owner).map(|t| 1u16 << t);
+        let shared = self.vision.sight_teams().index(owner).map(|t| 1u32 << t);
         self.vision.index.any(query, shared, |key| {
             let (Some(sensor), SensorKey::Entity(id)) = (self.vision.sensor(key), key) else {
                 return false;

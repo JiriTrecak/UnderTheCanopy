@@ -1,0 +1,154 @@
+{
+  "id": "ability.lanes.silkbow.hunters-eye-awakened",
+  "activation": "passive",
+  "ranks": [
+    {
+      "damage": 15,
+      "haste": 150,
+      "pierce": 84
+    },
+    {
+      "damage": 25,
+      "haste": 250,
+      "pierce": 98
+    },
+    {
+      "damage": 35,
+      "haste": 350,
+      "pierce": 112
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "watch",
+      "event": "interval",
+      "intervalTicks": 10,
+      "operations": [
+        {
+          "op": "branch",
+          "condition": {
+            "kind": "count",
+            "query": {
+              "center": "caster",
+              "radius": 6,
+              "relations": [
+                "enemy"
+              ]
+            },
+            "filter": {
+              "heroes": true
+            },
+            "comparison": "eq",
+            "value": 0
+          },
+          "then": [
+            {
+              "op": "status",
+              "target": "caster",
+              "id": "hunt",
+              "amount": 12,
+              "polarity": "positive",
+              "dispel": false,
+              "rankedModifiers": {
+                "damage": {
+                  "rankParameter": "damage"
+                },
+                "attackSpeedPermille": {
+                  "rankParameter": "haste"
+                }
+              },
+              "combatModifiers": {
+                "trueStrike": true
+              }
+            }
+          ],
+          "else": [
+            {
+              "op": "removeStatus",
+              "target": "caster",
+              "amount": 1,
+              "statuses": [
+                "hunt"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pierce",
+      "event": "weaponHit",
+      "whileStatus": "hunt",
+      "chancePermille": 500,
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "pierce"
+          },
+          "damageType": "spell"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.silkbow-hunters-eye",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "hunt",
+        "effect": "effect.lanes.silkbow.hunt",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "hunt"
+      },
+      {
+        "id": "pierce",
+        "effect": "effect.lanes.silkbow.needle-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

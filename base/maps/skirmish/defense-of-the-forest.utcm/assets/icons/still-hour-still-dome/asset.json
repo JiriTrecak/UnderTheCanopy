@@ -1,0 +1,26 @@
+{
+  "id": "asset.icons.defense-of-the-forest.still-hour-still-dome",
+  "name": "Still Dome",
+  "kind": "icon",
+  "tags": [
+    "ability"
+  ],
+  "resources": [
+    {
+      "role": "image",
+      "index": 1,
+      "format": "png"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "png"
+    },
+    {
+      "role": "generation",
+      "index": 1,
+      "format": "json"
+    }
+  ],
+  "license": "Original artwork for Under the Canopy: GPT Image from the game's own concept art (docs/art-direction.md#icons)."
+}

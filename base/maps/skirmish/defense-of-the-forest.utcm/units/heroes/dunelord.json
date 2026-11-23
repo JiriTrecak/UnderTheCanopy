@@ -1,0 +1,506 @@
+{
+  "id": "unit.lanes.dunelord",
+  "base": "unit.ants.marshal",
+  "hero": true,
+  "selectionClass": "army",
+  "vision": 18,
+  "creation": null,
+  "supplyCost": 0,
+  "level": 1,
+  "modelScale": 4.5,
+  "behaviorSets": [
+    "behavior-set.ground-army"
+  ],
+  "behaviors": {
+    "progression": {
+      "experienceRadius": 20,
+      "levels": [
+        {
+          "experience": 0,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 250,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 650,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 1200,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 2000,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 2850,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 3775,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 4825,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 5975,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 7200,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 8500,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 9875,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 11325,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 12850,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 14450,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 16125,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 17875,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 19700,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 21600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 23600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 25800,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 28200,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 30800,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 33600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 36600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 40600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 45600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 51600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 58600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        },
+        {
+          "experience": 66600,
+          "maxHp": 120,
+          "damage": 34,
+          "armor": 0,
+          "maxMana": 75,
+          "cooldownTicks": 68,
+          "healthRegenPerSecond": 0.5,
+          "manaRegenPerSecond": 0.0
+        }
+      ]
+    },
+    "inventory": {
+      "slots": 6,
+      "pickupRange": 0.75
+    },
+    "combat": {
+      "damage": 34,
+      "damageType": "hero",
+      "range": 0.4,
+      "cooldownTicks": 68,
+      "aggroRange": 10,
+      "attack": {
+        "windupTicks": 21,
+        "recoveryTicks": 14,
+        "rangeBuffer": 0.3
+      }
+    },
+    "movement": {
+      "speed": 8.0
+    },
+    "abilities": {
+      "maxMana": 75,
+      "manaRegenPerSecond": 0.0,
+      "bindings": [
+        {
+          "id": "sand-lunge",
+          "ability": "ability.lanes.dunelord.sand-lunge",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "Q",
+            "column": 1
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5,
+              7
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20
+          },
+          "upgrades": [
+            {
+              "by": "scale",
+              "ability": "ability.lanes.dunelord.sand-lunge-awakened"
+            }
+          ]
+        },
+        {
+          "id": "dust-veil",
+          "ability": "ability.lanes.dunelord.dust-veil",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "W",
+            "column": 2
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5,
+              7
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 40,
+            "threatRadius": 6
+          }
+        },
+        {
+          "id": "venom-burst",
+          "ability": "ability.lanes.dunelord.venom-burst",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "E",
+            "column": 3
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5,
+              7
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 40
+          }
+        },
+        {
+          "id": "pit-quake",
+          "ability": "ability.lanes.dunelord.pit-quake",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "R",
+            "column": 4
+          },
+          "learning": {
+            "requiredLevels": [
+              6,
+              12,
+              18
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 40,
+            "threatRadius": 7
+          },
+          "upgrades": [
+            {
+              "by": "sigil",
+              "ability": "ability.lanes.dunelord.pit-quake-awakened"
+            }
+          ]
+        },
+        {
+          "id": "attribute-bonus",
+          "ability": "ability.lanes.attribute-bonus",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "learning": {
+            "requiredLevels": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "model": "asset.models.units.lanes-dunelord",
+  "presentation": {
+    "castContact": 0.5384615384615384,
+    "impactEffect": "effect.ants.kit.hit-heavy",
+    "sounds": [
+      {
+        "sound": "sound.combat.blade",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
+  },
+  "icon": "asset.portraits.units.lanes-dunelord",
+  "body": {
+    "maxHp": 120,
+    "armor": 0,
+    "armorType": "hero"
+  },
+  "bounty": []
+}

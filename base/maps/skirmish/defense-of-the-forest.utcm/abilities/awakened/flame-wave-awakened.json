@@ -1,0 +1,110 @@
+{
+  "id": "ability.lanes.emberwing.flame-wave-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "line",
+    "speed": 17.1,
+    "length": 15.4,
+    "width": 1.7
+  },
+  "ranks": [
+    {
+      "damage": 119,
+      "mana": 100,
+      "cooldown": 252
+    },
+    {
+      "damage": 224,
+      "mana": 115,
+      "cooldown": 224
+    },
+    {
+      "damage": 329,
+      "mana": 130,
+      "cooldown": 196
+    },
+    {
+      "damage": 434,
+      "mana": 145,
+      "cooldown": 168
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 15,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 18,
+    "recoverTicks": 30,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.emberwing-flame-wave",
+    "animations": {
+      "prepare": "wave",
+      "release": "wave",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 7,
+    "effects": [
+      {
+        "id": "cast",
+        "effect": "effect.lanes.emberwing.flame-wave-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "wave",
+        "effect": "effect.lanes.emberwing.flame-wave",
+        "event": "projectile",
+        "anchor": "caster",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "burn",
+        "effect": "effect.lanes.emberwing.flame-wave-burn",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "unit.lanes.scythe-dancer-totem-1",
+  "base": "unit.neutral.willow-wisp",
+  "creation": null,
+  "hero": false,
+  "selectionClass": "army",
+  "body": {
+    "maxHp": 150,
+    "armor": 0,
+    "armorType": "light"
+  },
+  "vision": 7,
+  "supplyCost": 0,
+  "level": 1,
+  "bounty": [],
+  "experienceYield": 0,
+  "modelScale": 1.6,
+  "behaviorSets": [],
+  "behaviors": {
+    "combat": null,
+    "movement": {
+      "speed": 11
+    },
+    "abilities": {
+      "maxMana": 1,
+      "manaRegenPerSecond": 0,
+      "bindings": [
+        {
+          "id": "mend",
+          "ability": "ability.lanes.scythe-dancer.sap-totem-mend",
+          "initialRank": 1,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ]
+        }
+      ]
+    }
+  }
+}

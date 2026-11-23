@@ -764,7 +764,7 @@ pub struct MapPlaceArgs {
     pub z: f64,
     /// camp: easy, medium or hard.
     pub tier: Option<String>,
-    /// main-base: its player, 1 to 8 (the next free one when absent; a player's main base
+    /// main-base: its player, 1 to 32 (the next free one when absent; a player's main base
     /// that is there already moves here).
     pub player: Option<u8>,
     /// A base: the side of its hall the fruit sits on, n ne e se s sw w nw (north is

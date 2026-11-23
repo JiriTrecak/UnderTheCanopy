@@ -364,8 +364,10 @@ struct Cue {
     cast: Option<u32>,
     /// The anchored entity.
     entity: Option<u32>,
-    /// The event's caster and target: a graph layer's two ends follow them.
+    /// The units at the event's origin and target: a graph layer's two ends follow them.
     ends: (Option<u32>, Option<u32>),
+    /// The event's caster (a graph layer's team colour is its owner's).
+    caster: Option<u32>,
     /// Status cues: holder and status name hash.
     holder: Option<(u32, u64)>,
     /// `revivalStarted` cues: the hero.
@@ -528,6 +530,8 @@ struct Trigger {
     seed: u32,
     tick: f64,
     caster: Option<u32>,
+    /// The unit standing at `origin` (a graph layer's near end follows it).
+    source: Option<u32>,
     target: Option<u32>,
     origin: Vec3,
     point: Vec3,
@@ -783,11 +787,14 @@ impl EffectDirector {
                     .map(|t| (t, hash(trigger.status.as_deref().unwrap_or(""))))
             })
             .flatten();
+        // A status shows once on its holder however often it is applied again (a passive
+        // refreshing it every few ticks is a new cast each time).
         if status_lifetime
             && recipe.is_some()
-            && self.cues.iter().any(|c| {
-                c.holder == holder && c.recipe == recipe.map(|r| r as u32) && c.cast == trigger.cast
-            })
+            && self
+                .cues
+                .iter()
+                .any(|c| c.holder == holder && c.recipe == recipe.map(|r| r as u32))
         {
             return None;
         }
@@ -934,7 +941,8 @@ impl EffectDirector {
             ability: trigger.ability,
             cast: trigger.cast,
             entity,
-            ends: (trigger.caster, trigger.target),
+            ends: (trigger.source, trigger.target),
+            caster: trigger.caster,
             holder,
             hero: (trigger.event == EffectEvent::RevivalStarted)
                 .then_some(trigger.target)
@@ -975,6 +983,7 @@ impl EffectDirector {
             seed: play.seed,
             tick: play.tick,
             caster: None,
+            source: None,
             target: None,
             origin: play.from.unwrap_or(play.at),
             point: play.at,
@@ -1007,6 +1016,7 @@ impl EffectDirector {
             seed: play.seed,
             tick: play.tick,
             caster: None,
+            source: None,
             target,
             origin: play.from.unwrap_or(play.at),
             point: play.at,
@@ -1063,6 +1073,7 @@ impl EffectDirector {
             seed: play.seed,
             tick: play.tick,
             caster: None,
+            source: None,
             target: None,
             origin: play.from.unwrap_or(play.at),
             point: play.at,
@@ -1334,6 +1345,7 @@ impl EffectDirector {
                 seed: event.cast,
                 tick: f64::from(event.tick),
                 caster: Some(event.caster.0),
+                source: Some(event.source.0),
                 target: event.target.map(|t| t.0),
                 origin: event_point(event.origin.x, event.origin.y, event.origin.height),
                 point: event_point(event.point.x, event.point.y, event.point.height),
@@ -1382,6 +1394,7 @@ impl EffectDirector {
                     seed: s.started ^ s.source.wrapping_mul(31),
                     tick: f64::from(start),
                     caster: Some(s.source),
+                    source: Some(s.source),
                     target: Some(s.entity),
                     origin: s.at,
                     point: s.at,
@@ -1446,6 +1459,7 @@ impl EffectDirector {
                     seed: d.cast,
                     tick: f64::from(tick),
                     caster: None,
+                    source: None,
                     target: None,
                     origin: d.position,
                     point: d.position,
@@ -1510,6 +1524,7 @@ impl EffectDirector {
                     seed: r.started ^ r.hero,
                     tick: f64::from(r.started),
                     caster: Some(r.hero),
+                    source: Some(r.hero),
                     target: Some(r.hero),
                     origin: at,
                     point: at,
@@ -1611,7 +1626,7 @@ impl EffectDirector {
                 if let Some(a) = c.ends.1.and_then(|e| scene.anchor(e)) {
                     c.view.destination = a + lift;
                 }
-                c.view.team = c.ends.0.or(c.entity).and_then(|e| scene.team(e));
+                c.view.team = c.caster.or(c.entity).and_then(|e| scene.team(e));
             }
             if c.travels {
                 // Missiles home on their anchored unit (at the cue's own height: a riding

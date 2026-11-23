@@ -1,0 +1,203 @@
+{
+  "id": "ability.lanes.groundbreaker.quake-echo",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "slam": 100,
+      "echo": 55000,
+      "heroEcho": 110000,
+      "mana": 145
+    },
+    {
+      "slam": 140,
+      "echo": 80000,
+      "heroEcho": 160000,
+      "mana": 205
+    },
+    {
+      "slam": 180,
+      "echo": 105000,
+      "heroEcho": 210000,
+      "mana": 265
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 4400,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "slam"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 9,
+        "relations": [
+          "enemy"
+        ]
+      },
+      "filter": {
+        "heroes": true
+      },
+      "record": "heroes"
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "slam"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 9,
+        "relations": [
+          "enemy"
+        ]
+      },
+      "filter": {
+        "heroes": false
+      },
+      "record": "others"
+    },
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "result",
+        "id": "heroes",
+        "stat": "count",
+        "comparison": "gte",
+        "value": 1
+      },
+      "then": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 0,
+          "damageType": "spell",
+          "query": {
+            "center": "caster",
+            "radius": 9,
+            "relations": [
+              "enemy"
+            ]
+          },
+          "scale": {
+            "source": "result",
+            "id": "heroes",
+            "stat": "count",
+            "permille": {
+              "rankParameter": "heroEcho"
+            }
+          }
+        }
+      ],
+      "else": [
+        {
+          "op": "mana",
+          "target": "caster",
+          "amount": 0
+        }
+      ]
+    },
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "result",
+        "id": "others",
+        "stat": "count",
+        "comparison": "gte",
+        "value": 1
+      },
+      "then": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 0,
+          "damageType": "spell",
+          "query": {
+            "center": "caster",
+            "radius": 9,
+            "relations": [
+              "enemy"
+            ]
+          },
+          "scale": {
+            "source": "result",
+            "id": "others",
+            "stat": "count",
+            "permille": {
+              "rankParameter": "echo"
+            }
+          }
+        }
+      ],
+      "else": [
+        {
+          "op": "mana",
+          "target": "caster",
+          "amount": 0
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.groundbreaker-quake-echo",
+    "animations": {
+      "prepare": "quake",
+      "release": "quake",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 12,
+    "effects": [
+      {
+        "id": "slam",
+        "effect": "effect.lanes.groundbreaker.quake-echo",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "echo",
+        "effect": "effect.lanes.groundbreaker.echo-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

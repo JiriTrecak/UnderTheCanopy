@@ -139,6 +139,29 @@ pub fn advance(motion: &mut Motion, state: &mut State, senses: &Senses, work: Wo
                     target: target.0,
                     append: None,
                 },
+                Order::Deliver { slot, to, .. } => Action::DropItem {
+                    actor: id.0,
+                    slot: u32::from(*slot),
+                    position: match to {
+                        crate::orders::Handover::Ground(p) => Some(point(p)),
+                        crate::orders::Handover::Unit(_) => None,
+                    },
+                    target: match to {
+                        crate::orders::Handover::Unit(t) => Some(t.0),
+                        crate::orders::Handover::Ground(_) => None,
+                    },
+                    to_slot: None,
+                },
+                Order::Courier { .. } => {
+                    let accepted = super::issue(state, id, order.clone(), false);
+                    if let Some(u) = state.entities.get_mut(id).and_then(|e| e.unit.as_mut()) {
+                        u.order_queue = remaining;
+                    }
+                    if accepted {
+                        break;
+                    }
+                    continue;
+                }
                 Order::Construct { target } => {
                     // Activated directly while the site still takes this builder.
                     let valid = construct_target(state, work.catalog, id, *target);

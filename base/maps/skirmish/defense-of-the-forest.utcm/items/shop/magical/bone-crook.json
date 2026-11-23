@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.bone-crook",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-bone-crook",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 425,
+    "modifiers": {
+      "maxMana": 425
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-bone-crook"
+    ]
+  },
+  "recipe": [
+    "item.lanes.cicada-husk",
+    "item.lanes.greatcomb",
+    "item.lanes.recipe-bone-crook"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "ability.lanes.longshot.burr-rain.description": "Burrs rain on an area for 10 seconds: 25/40/55/70 damage a second and 12/18/24/30% slower.",
+  "ability.lanes.longshot.burr-rain.name": "Burr Rain",
+  "ability.lanes.longshot.long-shot.description": "Aims for 2 seconds, then shoots an enemy hero from afar for 320/485/650 damage.",
+  "ability.lanes.longshot.long-shot.name": "Long Shot",
+  "ability.lanes.longshot.pinpoint.description": "40% chance to strike for 20/50/80/110 more, knock the target back and slow it.",
+  "ability.lanes.longshot.pinpoint.name": "Pinpoint",
+  "ability.lanes.longshot.steady-aim.description": "More attack range. Cast for even more range for 4 seconds, moving slower.",
+  "ability.lanes.longshot.steady-aim.name": "Steady Aim",
+  "unit.lanes.longshot.description": "Marksman. Peppers ground, outranges all, snipes heroes.",
+  "unit.lanes.longshot.name": "Longshot"
+}

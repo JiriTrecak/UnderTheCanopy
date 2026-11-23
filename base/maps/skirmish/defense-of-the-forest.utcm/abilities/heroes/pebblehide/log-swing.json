@@ -1,0 +1,146 @@
+{
+  "id": "ability.lanes.pebblehide.log-swing",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "bonus": 150,
+      "splash": 400,
+      "mana": 40,
+      "cooldown": 640
+    },
+    {
+      "bonus": 200,
+      "splash": 600,
+      "mana": 40,
+      "cooldown": 560
+    },
+    {
+      "bonus": 250,
+      "splash": 800,
+      "mana": 40,
+      "cooldown": 480
+    },
+    {
+      "bonus": 300,
+      "splash": 1000,
+      "mana": 40,
+      "cooldown": 400
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "log",
+      "target": "caster",
+      "amount": 600,
+      "polarity": "positive",
+      "dispel": false,
+      "form": {
+        "combatProfile": "unit.lanes.pebblehide-log",
+        "scale": 1.0
+      },
+      "rankedModifiers": {
+        "damagePermille": {
+          "rankParameter": "bonus"
+        }
+      },
+      "combatModifiers": {
+        "cleave": {
+          "damagePermille": {
+            "rankParameter": "splash"
+          },
+          "radius": 5,
+          "arcDegrees": 120,
+          "maxTargets": 8
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "worn",
+      "event": "weaponHit",
+      "whileStatus": "log",
+      "every": 5,
+      "operations": [
+        {
+          "op": "removeStatus",
+          "target": "caster",
+          "amount": 1,
+          "statuses": [
+            "log"
+          ]
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.pebblehide-log-swing",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "grab",
+        "effect": "effect.lanes.pebblehide.log-grab",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "log"
+      },
+      {
+        "id": "log",
+        "effect": "effect.lanes.pebblehide.log",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "log",
+        "lifetime": "status"
+      },
+      {
+        "id": "cleave",
+        "effect": "effect.lanes.pebblehide.log-hit",
+        "event": "cleaved",
+        "anchor": "target"
+      }
+    ]
+  }
+}

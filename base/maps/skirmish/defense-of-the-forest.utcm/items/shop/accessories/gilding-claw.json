@@ -1,0 +1,27 @@
+{
+  "id": "item.lanes.gilding-claw",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-gilding-claw",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 300
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-gilding-claw"
+    ]
+  },
+  "recipe": [
+    "item.lanes.gnatwing-gloves",
+    "item.lanes.recipe-gilding-claw"
+  ]
+}

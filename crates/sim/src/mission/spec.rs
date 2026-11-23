@@ -105,7 +105,7 @@ pub const FUNCTIONS: &[Function] = &[
         Q,
         "number: integer",
         "Player",
-        "Player 1 to 8.",
+        "Player 1 to 32.",
     ),
     f("Player.None", Q, "", "Player", "Nobody: the neutral owner."),
     f(
@@ -120,7 +120,7 @@ pub const FUNCTIONS: &[Function] = &[
         Q,
         "player: Player",
         "integer",
-        "1 to 8 (0 for nobody).",
+        "1 to 32 (0 for nobody).",
     ),
     f(
         "Player.GetTeam",
@@ -176,7 +176,7 @@ pub const FUNCTIONS: &[Function] = &[
         Q,
         "player: Player",
         "{Unit}",
-        "The player's heroes, fallen ones too.",
+        "The player's heroes, fallen ones too (never images).",
     ),
     f(
         "Player.CountUnits",
@@ -318,7 +318,7 @@ pub const FUNCTIONS: &[Function] = &[
         Q,
         "unit: Unit",
         "boolean",
-        "Whether it is a hero.",
+        "Whether it is a hero (an image of one is not).",
     ),
     f(
         "Unit.IsBuilding",
@@ -510,6 +510,20 @@ pub const FUNCTIONS: &[Function] = &[
         "unit: Unit, item: id, count: integer",
         "",
         "How many of a ware a shop has left; 0 sells it out until it restocks.",
+    ),
+    f(
+        "Unit.GetItemCharges",
+        Q,
+        "unit: Unit, item: id",
+        "integer",
+        "The charges shown on an item a hero carries; nil without.",
+    ),
+    f(
+        "Unit.SetItemCharges",
+        S,
+        "unit: Unit, item: id, charges?: integer",
+        "",
+        "Sets the charges shown on an item a hero carries (nil clears them); a script's own count, such as Spark Reed's.",
     ),
     f(
         "Unit.HasItem",
@@ -1292,11 +1306,11 @@ pub const EVENTS: &[(&str, &str)] = &[
     ("ChatMessage", "player: Player, text: string"),
     (
         "UnitDamaged",
-        "unit: Unit, owner: Player, definition: id, amount: integer, source?: Unit, sourceOwner?: Player",
+        "unit: Unit, owner: Player, definition: id, amount: integer, source?: Unit, sourceOwner?: Player, attack: boolean",
     ),
     (
         "AbilityCast",
-        "unit: Unit, owner: Player, ability: id, target?: Unit, x: number, y: number",
+        "unit: Unit, owner: Player, ability: id, target?: Unit, x: number, y: number, item?: id",
     ),
     (
         "ResearchCompleted",

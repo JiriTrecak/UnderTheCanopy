@@ -1,8 +1,0 @@
-{
-  "id": "item.lanes.stormstep-spurs",
-  "base": "item.stormwing-spurs",
-  "recipe": [
-    "item.quickstep-spurs",
-    "item.thornband"
-  ]
-}

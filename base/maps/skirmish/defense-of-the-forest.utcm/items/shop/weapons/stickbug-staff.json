@@ -1,0 +1,25 @@
+{
+  "id": "item.lanes.stickbug-staff",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-stickbug-staff",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 50,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 450
+    },
+    "abilities": [
+      "ability.lanes.item-stickbug-staff-passive"
+    ]
+  },
+  "recipe": [
+    "item.lanes.centipede-fang",
+    "item.lanes.snap-knuckles",
+    "item.lanes.reed-staff",
+    "item.lanes.recipe-stickbug-staff"
+  ]
+}

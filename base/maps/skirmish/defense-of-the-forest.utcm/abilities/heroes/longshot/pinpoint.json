@@ -1,0 +1,107 @@
+{
+  "id": "ability.lanes.longshot.pinpoint",
+  "activation": "passive",
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "ranks": [
+    {
+      "bonus": 20
+    },
+    {
+      "bonus": 50
+    },
+    {
+      "bonus": 80
+    },
+    {
+      "bonus": 110
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pin",
+      "event": "weaponHit",
+      "chancePermille": 400,
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "bonus"
+          },
+          "damageType": "hero"
+        },
+        {
+          "op": "pull",
+          "target": "target",
+          "amount": 50,
+          "toward": "caster",
+          "away": true,
+          "durationTicks": 4,
+          "minDistance": 0
+        },
+        {
+          "op": "status",
+          "target": "target",
+          "id": "staggered",
+          "amount": 20,
+          "polarity": "negative",
+          "dispel": true,
+          "modifiers": {
+            "moveSpeedPermille": -500
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.longshot-pinpoint",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "hit",
+        "effect": "effect.lanes.longshot.pinpoint-hit",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "staggered"
+      }
+    ]
+  }
+}

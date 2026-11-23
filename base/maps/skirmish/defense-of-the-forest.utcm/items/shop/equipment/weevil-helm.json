@@ -1,0 +1,16 @@
+{
+  "id": "item.lanes.weevil-helm",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-weevil-helm",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 6,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 5
+    }
+  }
+}

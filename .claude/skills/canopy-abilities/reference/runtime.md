@@ -99,6 +99,9 @@ Every tick, before combat, each living passive holder applies its aura statuses 
 | `weaponRelease` | the holder commits an ordinary attack on a hostile unit (counts misses and evasions, not cancelled windups) | FIFO |
 | `kill` | the holder lands the lethal hit on a hostile unit while alive and still the damage owner | FIFO |
 | `death` | the holder dies (captured before cleanup) | FIFO |
+| `expired` | the `whileStatus` status runs out on its holder (not dispelled, not at death) (D215) | FIFO |
+| `released` | the holder releases a spell of its own, any aim, not an item's use (D215) | no |
+| `weaponDamaged` | the holder takes damage > 0 from a weapon, melee or ranged (D215) | no |
 | `interval` | every `intervalTicks`, first one full interval after learning/application | FIFO |
 
 - Holders: a passive trigger (no `whileStatus`) belongs to units that learned the ability. A trigger with `whileStatus` belongs to whoever currently holds that status of this ability, at the status rank, including units the spell created (`grants`) or buffed. This is how one spell gives other units reactions, timers and death effects.
@@ -132,6 +135,15 @@ A unit gets abilities through `behaviors.abilities` in its definition: `{maxMana
 - Passives need a binding with rank ≥1 to work; they have no button unless a command is given. Hidden AI abilities use the same definitions as player ones.
 - A map or mod overriding `behaviors.abilities` replaces the `bindings` list whole (lists never merge): restate every binding the unit keeps.
 
+## Motion, fear and time (D215)
+
+- **Motion**: a `pull` with `durationTicks` saves a motion on the unit (`Links::motion`): every tick (lifecycle, after statuses) it takes `amount / durationTicks` hundredths of a world unit toward its anchor (a unit's current position, or a point), over ground it could stand on, ignoring other bodies. It ends when the distance is covered, at `minDistance`, or when blocked. While it lasts the unit counts as stunned whatever its immunities (no orders, attacks, movement or casting); its unreleased cast was cancelled ("Displaced") unless it pulls itself.
+- **Fear**: a unit holding a `fear` status it is not stun-immune to runs straight away from the newest fear's source at its move speed each tick and cannot act (fear is a stun to immunities and casts).
+- **Frozen cooldowns**: each tick, a holder of `freezeCooldowns` has every running cooldown pushed back a tick, so its remaining time stands still.
+- **Recent damage**: every point of health lost (spells, weapons, periodic damage) is remembered per unit for 400 ticks (`AbilityWorld::recent`), for `damageTaken` scales.
+- **Innate statuses** are applied in the aura pass when missing or at another rank, and removed when their ability is no longer learned.
+- **Damage from behind** compares the source's position with the holder's facing (`rotation`) at the moment of the hit; backstabs compare the attacker with the victim's facing at the weapon's release.
+
 ## Limits
 
 | Limit | Value |
@@ -148,4 +160,4 @@ A unit gets abilities through `behaviors.abilities` in its definition: `{maxMana
 
 ## Out of scope
 
-Terrain or destructible changes, resource/economy rewards, modifying other abilities' costs or cooldowns, charges/shared cooldown groups, temporary possession, siege weapon casts, nested branches, arbitrary expressions or scripts. Do not approximate these with visuals.
+Terrain or destructible changes, resource/economy rewards, modifying other abilities' costs, casting another ability from a program, shared cooldown groups, temporary possession, siege weapon casts, nested branches, freezing projectiles or status timers, arbitrary expressions or scripts. Do not approximate these with visuals. (Cooldowns can be shortened or reset with the `cooldown` operation and frozen with `freezeCooldowns`, D215; item charges are D213.)

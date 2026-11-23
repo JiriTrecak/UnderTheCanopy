@@ -1,0 +1,65 @@
+{
+ "body": "unit.ants.marshal",
+ "base": [
+  29,
+  1
+ ],
+ "combat": {
+  "attack": {
+   "windupTicks": 24,
+   "recoveryTicks": 14,
+   "rangeBuffer": 0.3
+  }
+ },
+ "speed": 8.1,
+ "modelScale": 4.7,
+ "attributes": {
+  "primary": "str",
+  "str": [
+   22,
+   3.5
+  ],
+  "agi": [
+   15,
+   1.5
+  ],
+  "int": [
+   18,
+   1.7
+  ]
+ },
+ "presentation": {
+  "impactEffect": "effect.ants.kit.hit-heavy",
+  "castContact": 0.44,
+  "sounds": [
+   {
+    "sound": "sound.combat.blunt",
+    "on": "impact"
+   },
+   {
+    "sound": "sound.combat.death-large",
+    "on": "death"
+   }
+  ]
+ },
+ "abilities": [
+  "ability.lanes.undertow.splash",
+  "ability.lanes.undertow.hard-shell",
+  "ability.lanes.undertow.clamp-smash",
+  "ability.lanes.undertow.pond-surge"
+ ],
+ "ai": {
+  "ability.lanes.undertow.splash": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  },
+  "ability.lanes.undertow.clamp-smash": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  },
+  "ability.lanes.undertow.pond-surge": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  }
+ }
+}

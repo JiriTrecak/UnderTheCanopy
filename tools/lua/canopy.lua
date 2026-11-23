@@ -157,6 +157,7 @@ Enum = {
 ---@field amount integer
 ---@field source Unit?
 ---@field sourceOwner Player?
+---@field attack boolean
 
 ---@class AbilityCastEvent
 ---@field unit Unit
@@ -165,6 +166,7 @@ Enum = {
 ---@field target Unit?
 ---@field x number
 ---@field y number
+---@field item string?
 
 ---@class ResearchCompletedEvent
 ---@field player Player
@@ -227,7 +229,7 @@ function Match.GetDifficulty() end
 ---@class Player
 Player = {}
 
---- Player 1 to 8.
+--- Player 1 to 32.
 ---@param number integer
 ---@return Player
 function Player.Get(number) end
@@ -240,7 +242,7 @@ function Player.None() end
 ---@return Player[]
 function Player.GetAll() end
 
---- 1 to 8 (0 for nobody).
+--- 1 to 32 (0 for nobody).
 ---@param self Player
 ---@return integer
 function Player.GetNumber(self) end
@@ -285,7 +287,7 @@ function Player.SetStock(self, item, amount) end
 ---@return boolean
 function Player.IsComputer(self) end
 
---- The player's heroes, fallen ones too.
+--- The player's heroes, fallen ones too (never images).
 ---@param self Player
 ---@return Unit[]
 function Player.GetHeroes(self) end
@@ -403,7 +405,7 @@ function Unit.IsValid(self) end
 ---@return boolean
 function Unit.IsAlive(self) end
 
---- Whether it is a hero.
+--- Whether it is a hero (an image of one is not).
 ---@param self Unit
 ---@return boolean
 function Unit.IsHero(self) end
@@ -563,6 +565,18 @@ function Unit.GetWareStock(self, item) end
 ---@param item string
 ---@param count integer
 function Unit.SetWareStock(self, item, count) end
+
+--- The charges shown on an item a hero carries; nil without.
+---@param self Unit
+---@param item string
+---@return integer
+function Unit.GetItemCharges(self, item) end
+
+--- Sets the charges shown on an item a hero carries (nil clears them); a script's own count, such as Spark Reed's.
+---@param self Unit
+---@param item string
+---@param charges? integer
+function Unit.SetItemCharges(self, item, charges) end
 
 --- Whether a hero carries the item.
 ---@param self Unit

@@ -179,6 +179,8 @@ pub struct Extra {
     pub until_death: bool,
     pub spawned: Vec<EntityId>,
     pub origin: Option<EventPoint>,
+    /// The unit it comes from when not the caster (a chain's hop leaves its last victim).
+    pub source: Option<EntityId>,
     /// The centre of the area an operation struck, for its recipients' events.
     pub centre: Option<Milli>,
 }
@@ -307,6 +309,7 @@ pub fn emit(
         y: caster.position.y,
         height: actor_height(ctx, caster),
     });
+    let source = extra.source.unwrap_or(caster.id);
     let point = point_of(ctx, state, target);
     ctx.events.push(AbilityEvent {
         id: 0,
@@ -317,6 +320,7 @@ pub fn emit(
         caster: caster.id,
         target: target.id,
         origin,
+        source,
         point,
         viewers,
         amount: extra.amount,

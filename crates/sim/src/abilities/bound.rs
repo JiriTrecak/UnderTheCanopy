@@ -31,11 +31,35 @@ fn item_slot(id: &str) -> Option<usize> {
     id.strip_prefix("item-")?.parse().ok()
 }
 
+/// The ability upgrades `e` has: those of the items it carries, then those it keeps.
+pub fn upgrades<'a>(catalog: &'a Catalog, e: &'a Entity) -> Vec<&'a str> {
+    let Some(q) = e.equipment.as_ref() else {
+        return Vec::new();
+    };
+    q.slots
+        .iter()
+        .flatten()
+        .filter_map(|&d| catalog.get(d).item_effect.as_ref())
+        .flat_map(|effect| effect.upgrades())
+        .chain(&q.upgrades)
+        .map(String::as_str)
+        .collect()
+}
+
+/// `decl` as `e`'s upgrades make it: its first upgrade `e` has, or itself.
+fn upgraded<'a>(decl: &'a BindingDecl, upgrades: &[&str]) -> &'a BindingDecl {
+    decl.upgrades
+        .iter()
+        .find(|(by, _)| upgrades.contains(&by.as_str()))
+        .map_or(decl, |(_, d)| d)
+}
+
 /// Every binding of `e`, the definition's first (with their learned ranks), then its items'.
 pub fn all<'a>(catalog: &'a Catalog, e: &Entity) -> Vec<Bound<'a>> {
     let Some(c) = e.caster.as_ref() else {
         return Vec::new();
     };
+    let have = upgrades(catalog, e);
     let mut out: Vec<Bound<'a>> = catalog
         .spells
         .caster(e.definition)
@@ -45,7 +69,7 @@ pub fn all<'a>(catalog: &'a Catalog, e: &Entity) -> Vec<Bound<'a>> {
                 .enumerate()
                 .map(|(i, decl)| Bound {
                     index: i as u8,
-                    decl,
+                    decl: upgraded(decl, &have),
                     rank: c.ranks.get(i).copied().unwrap_or(0),
                     slot: None,
                 })
@@ -80,11 +104,14 @@ pub fn items<'a>(spells: &'a Spells, e: &Entity) -> impl Iterator<Item = Bound<'
 /// The binding at `index`.
 pub fn at<'a>(catalog: &'a Catalog, e: &Entity, index: u8) -> Option<Bound<'a>> {
     if index < ITEM_BINDINGS {
-        let decl = catalog
-            .spells
-            .caster(e.definition)?
-            .bindings
-            .get(usize::from(index))?;
+        let decl = upgraded(
+            catalog
+                .spells
+                .caster(e.definition)?
+                .bindings
+                .get(usize::from(index))?,
+            &upgrades(catalog, e),
+        );
         let rank = e.caster.as_ref()?.ranks.get(usize::from(index)).copied()?;
         return Some(Bound {
             index,

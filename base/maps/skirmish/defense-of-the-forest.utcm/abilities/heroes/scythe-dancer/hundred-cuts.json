@@ -1,0 +1,142 @@
+{
+  "id": "ability.lanes.scythe-dancer.hundred-cuts",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "chain",
+    "bounces": {
+      "rankParameter": "cuts"
+    },
+    "radius": 6.1,
+    "intervalTicks": 14,
+    "retentionPermille": 1000,
+    "repeatTargets": true
+  },
+  "ranks": [
+    {
+      "cuts": 6,
+      "bonus": 20,
+      "mana": 200,
+      "cooldown": 5600
+    },
+    {
+      "cuts": 9,
+      "bonus": 40,
+      "mana": 275,
+      "cooldown": 4800
+    },
+    {
+      "cuts": 12,
+      "bonus": 60,
+      "mana": 350,
+      "cooldown": 4000
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 5,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 5,
+      "destination": "target",
+      "preserveOffset": false
+    },
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "untouchable",
+      "amount": 20,
+      "polarity": "positive",
+      "dispel": false,
+      "modifiers": {
+        "invulnerable": true
+      }
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "bonus"
+      },
+      "damageType": "hero",
+      "scale": {
+        "source": "caster",
+        "stat": "attackDamage",
+        "permille": 1000
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.scythe-dancer-hundred-cuts",
+    "animations": {
+      "prepare": "dash",
+      "release": "dash",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "push": 6,
+    "effects": [
+      {
+        "id": "start",
+        "effect": "effect.lanes.scythe-dancer.cuts-start",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "slash",
+        "effect": "effect.lanes.scythe-dancer.cuts-slash",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "blink",
+        "effect": "effect.lanes.scythe-dancer.cuts-blink",
+        "event": "teleported",
+        "anchor": "target"
+      },
+      {
+        "id": "trail",
+        "effect": "effect.lanes.scythe-dancer.cuts-trail",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "untouchable",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

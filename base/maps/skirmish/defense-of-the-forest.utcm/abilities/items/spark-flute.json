@@ -1,0 +1,79 @@
+{
+  "id": "ability.lanes.item-spark-flute",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 520,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "heal",
+      "target": "caster",
+      "amount": 0,
+      "scale": {
+        "source": "item",
+        "stat": "charges",
+        "permille": 15000
+      }
+    },
+    {
+      "op": "mana",
+      "target": "caster",
+      "amount": 0,
+      "scale": {
+        "source": "item",
+        "stat": "charges",
+        "permille": 15000
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-spark-flute",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-heal-gold",
+        "effect": "effect.lanes.fx.heal-gold",
+        "event": "released",
+        "anchor": "caster"
+      }
+    ]
+  }
+}

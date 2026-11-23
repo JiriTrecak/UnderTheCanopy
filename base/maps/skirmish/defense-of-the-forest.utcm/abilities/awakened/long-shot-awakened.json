@@ -1,0 +1,121 @@
+{
+  "id": "ability.lanes.longshot.long-shot-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "projectile",
+    "speed": 35.7
+  },
+  "ranks": [
+    {
+      "damage": 448,
+      "mana": 175,
+      "cooldown": 560
+    },
+    {
+      "damage": 679,
+      "mana": 225,
+      "cooldown": 420
+    },
+    {
+      "damage": 910,
+      "mana": 275,
+      "cooldown": 280
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 43,
+    "outOfRange": "reject",
+    "filter": {
+      "heroes": true
+    }
+  },
+  "cast": {
+    "prepareTicks": 80,
+    "recoverTicks": 30,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "shaken",
+      "amount": 8,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.longshot-long-shot",
+    "animations": {
+      "prepare": "snipe",
+      "release": "snipe",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "push": 12,
+    "effects": [
+      {
+        "id": "aim",
+        "effect": "effect.lanes.longshot.long-shot-aim",
+        "event": "accepted",
+        "anchor": "caster"
+      },
+      {
+        "id": "muzzle",
+        "effect": "effect.lanes.longshot.long-shot-muzzle",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "flight",
+        "effect": "effect.lanes.longshot.long-shot-flight",
+        "event": "projectile",
+        "anchor": "caster",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "blast",
+        "effect": "effect.lanes.longshot.long-shot-blast",
+        "event": "impact",
+        "anchor": "target"
+      }
+    ]
+  }
+}

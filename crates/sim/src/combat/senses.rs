@@ -11,7 +11,7 @@ use crate::{
     terrain::{SurfacePoint, Terrain},
     vision::{Sight, SightRules, Vision},
 };
-use canopy_content::placement::Owner;
+use canopy_content::placement::{MAX_PLAYERS, Owner};
 use std::cell::{Cell, RefCell};
 
 /// Remembers `visible(owner, target)` answers for one planning pass, where positions and
@@ -19,7 +19,7 @@ use std::cell::{Cell, RefCell};
 #[derive(Debug, Default)]
 pub struct SightCache {
     pass: Cell<u32>,
-    /// Per owner slot (players 0..8), per entity id: pass number × 2 + answer.
+    /// Per player (0 to [`MAX_PLAYERS`]), per entity id: pass number × 2 + answer.
     stamps: RefCell<Vec<u32>>,
     width: Cell<usize>,
     /// The entity id counter when the pass began, and the ids by owner slot (nobody, then
@@ -33,7 +33,7 @@ impl SightCache {
         let mut stamps = self.stamps.borrow_mut();
         if self.width.get() < ids || self.pass.get() >= u32::MAX / 2 - 1 {
             let width = ids.next_power_of_two().max(64);
-            *stamps = vec![0; width * 8];
+            *stamps = vec![0; width * usize::from(MAX_PLAYERS)];
             self.width.set(width);
             self.pass.set(0);
         }
@@ -185,9 +185,16 @@ impl<'a> Senses<'a> {
         crate::abilities::forms::weapon_def(self.catalog, e)
     }
 
-    /// `e`'s weapon (its form's, if a form gives one).
-    pub fn weapon(&self, e: &Entity) -> Option<&super::rules::Weapon> {
-        self.combat.weapon(self.weapon_def(e))
+    /// `e`'s weapon (its form's, if a form gives one), a ranged one reaching as far as
+    /// its holder's attack range bonus takes it.
+    pub fn weapon(&self, e: &Entity) -> Option<super::rules::Weapon> {
+        let mut w = *self.combat.weapon(self.weapon_def(e))?;
+        if w.ranged() {
+            let bonus =
+                crate::stats::total(self.catalog, e, crate::abilities::library::Key::AttackRange);
+            w.range = (w.range + bonus).max(0.0);
+        }
+        Some(w)
     }
 
     /// Whether `e` flies now.

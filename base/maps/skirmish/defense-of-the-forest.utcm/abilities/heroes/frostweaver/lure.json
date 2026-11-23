@@ -1,0 +1,147 @@
+{
+  "id": "ability.lanes.frostweaver.lure",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "waves": 16,
+      "drag": 14,
+      "drain": 4,
+      "mana": 75,
+      "cooldown": 1200,
+      "range": 6
+    },
+    {
+      "waves": 19,
+      "drag": 14,
+      "drain": 6,
+      "mana": 85,
+      "cooldown": 1040,
+      "range": 7
+    },
+    {
+      "waves": 22,
+      "drag": 15,
+      "drain": 8,
+      "mana": 95,
+      "cooldown": 880,
+      "range": 7
+    },
+    {
+      "waves": 25,
+      "drag": 15,
+      "drain": 10,
+      "mana": 105,
+      "cooldown": 720,
+      "range": 8
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": {
+      "rankParameter": "range"
+    },
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ],
+    "channel": {
+      "waves": {
+        "rankParameter": "waves"
+      },
+      "intervalTicks": 4,
+      "tetherRange": 10
+    }
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "lured",
+      "target": "target",
+      "amount": 8,
+      "polarity": "negative",
+      "dispel": false,
+      "stun": true
+    },
+    {
+      "op": "pull",
+      "target": "target",
+      "amount": {
+        "rankParameter": "drag"
+      },
+      "toward": "caster",
+      "minDistance": 2.5
+    },
+    {
+      "op": "drain",
+      "target": "target",
+      "resource": "mana",
+      "amount": 0,
+      "restoreCaster": true,
+      "damageType": "spell",
+      "scale": {
+        "source": "recipient",
+        "stat": "maxMana",
+        "permille": {
+          "rankParameter": "drain"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.frostweaver-lure",
+    "animations": {
+      "prepare": "channel_pull",
+      "release": "channel_pull",
+      "recover": "idle",
+      "fallback": "cast",
+      "channel": "channel_pull"
+    },
+    "effects": [
+      {
+        "id": "gaze",
+        "effect": "effect.lanes.frostweaver.lure-gaze",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "lured",
+        "lifetime": "status"
+      },
+      {
+        "id": "lured",
+        "effect": "effect.lanes.frostweaver.lured",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "lured",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

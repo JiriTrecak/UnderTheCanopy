@@ -100,9 +100,20 @@ pub enum Delivery {
         radius: f64,
         interval_ticks: u32,
         retention_permille: u32,
+        /// A bounce may return to a unit hit before, never the one it leaves (D215).
+        repeat_targets: Option<bool>,
     },
     #[serde(rename_all = "camelCase")]
-    Line { speed: f64, length: f64, width: f64 },
+    Line {
+        speed: f64,
+        length: f64,
+        width: f64,
+        /// The line ends once it has hit this many units, nearest along its path first
+        /// (a hook, an arrow: 1; D215).
+        max_targets: Option<u32>,
+        /// Each later victim gets this share of the one before's power (D215).
+        retention_permille: Option<u32>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -257,6 +268,24 @@ pub enum TriggerEvent {
     Damaged,
     Death,
     Kill,
+    /// An enemy's spell aimed at the holder reaches it; the operations' target is the
+    /// spell's caster.
+    Targeted,
+    /// The holder releases a spell aimed at an enemy unit; the operations' target is it.
+    Cast,
+    /// An enemy hero releases a spell within the trigger's `radius` of the holder; the
+    /// operations' target is that hero (D213).
+    NearbyCast,
+    /// An enemy hero dies within the trigger's `radius` of the holder; the operations run
+    /// at the holder (D213).
+    NearbyDeath,
+    /// The holder releases a spell of its own, any aim, not an item's use; the target is
+    /// the aimed unit, else the holder (D215).
+    Released,
+    /// A weapon blow, melee or ranged, hurts the holder; the target is the attacker (D215).
+    WeaponDamaged,
+    /// The `whileStatus` status ran out on its holder (D215); like death, at a point.
+    Expired,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -305,6 +334,18 @@ pub struct Trigger {
     pub every: u32,
     #[serde(default)]
     pub mana_cost: Amount,
+    /// `nearbyCast` and `nearbyDeath` only: how far from the holder, world units.
+    pub radius: Option<f64>,
+    /// Fires only while this holds, the holder as caster and the other unit as target
+    /// (hit, damage, targeted and cast triggers); checked before the cooldown starts.
+    pub condition: Option<AbilityCondition>,
+    /// Targeted triggers only: the spell does nothing to the holder.
+    pub block: Option<bool>,
+    /// Targeted triggers only: the spell is cast back at its caster.
+    pub reflect: Option<bool>,
+    /// Damage triggers only: fires once the damage taken since it last fired reaches this
+    /// much (D215).
+    pub threshold: Option<Amount>,
     pub operations: Vec<Operation>,
 }
 
@@ -333,6 +374,12 @@ pub struct Ability {
     #[serde(default, with = "super::operations::status_templates")]
     #[schemars(with = "Option<Vec<super::operations::status_templates::Owned>>")]
     pub statuses: Option<Vec<StatusEffect>>,
+    /// Statuses its holder keeps on itself while it has the ability learned, at its rank
+    /// (D215): a hero's resistance, range, size or always-on concealment, the passive half
+    /// of an active ability.
+    #[serde(default, with = "super::operations::status_templates")]
+    #[schemars(with = "Option<Vec<super::operations::status_templates::Owned>>")]
+    pub innate: Option<Vec<StatusEffect>>,
     pub on_release: Vec<Operation>,
     pub triggers: Option<Vec<Trigger>>,
     /// How it looks and sounds (never read by the simulation).
@@ -343,7 +390,12 @@ impl Ability {
     /// Every operation the ability can run: status templates, release (both branch arms)
     /// and triggers, in that order.
     pub fn all_effects(&self) -> Vec<StatusOrEffect<'_>> {
-        let templates = self.statuses.iter().flatten().map(StatusOrEffect::Template);
+        let templates = self
+            .statuses
+            .iter()
+            .flatten()
+            .chain(self.innate.iter().flatten())
+            .map(StatusOrEffect::Template);
         let programs = self
             .on_release
             .iter()
@@ -498,6 +550,17 @@ pub struct AbilityBinding {
     pub command: Option<AbilityCommand>,
     pub learning: Option<Learning>,
     pub ai: Option<AbilityAi>,
+    /// The ability cast instead while the unit has an upgrade (an item's `upgrades`); the
+    /// first that applies wins.
+    pub upgrades: Option<Vec<BindingUpgrade>>,
+}
+
+/// An upgraded ability of a binding.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BindingUpgrade {
+    pub by: String,
+    pub ability: Id,
 }
 
 /// `behaviors.abilities`: the unit's mana pool and abilities.

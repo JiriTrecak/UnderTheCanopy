@@ -1,0 +1,132 @@
+{
+  "id": "ability.lanes.rendhorn.bloodthirst",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "bite": 8,
+      "mana": 50,
+      "cooldown": 800
+    },
+    {
+      "bite": 12,
+      "mana": 60,
+      "cooldown": 640
+    },
+    {
+      "bite": 16,
+      "mana": 70,
+      "cooldown": 480
+    },
+    {
+      "bite": 20,
+      "mana": 80,
+      "cooldown": 320
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 11,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "hunger",
+      "amount": 480,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -120
+      },
+      "periodic": {
+        "intervalTicks": 20,
+        "damage": {
+          "rankParameter": "bite"
+        },
+        "damageType": "spell"
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "sated",
+      "event": "kill",
+      "whileStatus": "hunger",
+      "operations": [
+        {
+          "op": "removeStatus",
+          "target": "caster",
+          "amount": 1,
+          "statuses": [
+            "hunger"
+          ]
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rendhorn-bloodthirst",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "bolt",
+        "effect": "effect.lanes.rendhorn.bloodthirst-bolt",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "mark",
+        "effect": "effect.lanes.rendhorn.bloodthirst-mark",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "hunger"
+      },
+      {
+        "id": "hunger",
+        "effect": "effect.lanes.rendhorn.hunger",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "hunger",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

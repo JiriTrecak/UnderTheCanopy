@@ -1,0 +1,84 @@
+{
+  "id": "unit.lanes.catapult",
+  "model": "asset.models.units.lanes-catapult",
+  "icon": "asset.portraits.units.lanes-catapult",
+  "selectionClass": "army",
+  "body": {
+    "maxHp": 935,
+    "armor": 0,
+    "armorType": "heavy"
+  },
+  "vision": 16,
+  "bounty": [
+    {
+      "item": "item.nectar",
+      "amount": 66
+    }
+  ],
+  "experienceYield": 88,
+  "behaviorSets": [
+    "behavior-set.ground-army"
+  ],
+  "behaviors": {
+    "combat": {
+      "damage": 40,
+      "damageType": "siege",
+      "range": 11,
+      "cooldownTicks": 120,
+      "aggroRange": 11,
+      "attack": {
+        "windupTicks": 30,
+        "recoveryTicks": 40,
+        "rangeBuffer": 0.375
+      },
+      "shell": {
+        "flightTicks": 36,
+        "radius": 1,
+        "slowPermille": 0,
+        "slowTicks": 0
+      },
+      "targets": [
+        "ground"
+      ]
+    },
+    "movement": {
+      "speed": 7
+    }
+  },
+  "level": 1,
+  "supplyCost": 0,
+  "unitNature": "mechanical",
+  "dimensions": {
+    "size": "large",
+    "height": 3.0
+  },
+  "modelScale": 1.5,
+  "presentation": {
+    "projectile": "effect.lanes.catapult.shot",
+    "projectileSocket": "socket_projectile",
+    "launchEffect": "effect.lanes.catapult.trail",
+    "impactEffect": "effect.lanes.catapult.impact",
+    "effects": [
+      {
+        "effect": "effect.lanes.catapult.launch",
+        "event": "release",
+        "socket": "socket_projectile"
+      },
+      {
+        "effect": "effect.lanes.catapult.wreck",
+        "event": "break",
+        "socket": "socket_deck"
+      }
+    ],
+    "sounds": [
+      {
+        "sound": "sound.combat.shell",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-machine",
+        "on": "death"
+      }
+    ]
+  }
+}

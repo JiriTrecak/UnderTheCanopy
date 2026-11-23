@@ -117,7 +117,39 @@ pub fn award(
     dead: EntityId,
     owner: Owner,
 ) {
-    if owner == Owner::Nobody {
+    award_share(state, catalog, teams, limits, dead, owner, false, 1000);
+}
+
+/// Pays the foes of `dead`'s owner near it `permille` of its experience: it was denied
+/// (killed by its own side, D221).
+pub fn award_denied(
+    state: &mut State,
+    catalog: &Catalog,
+    teams: &Teams,
+    limits: Limits,
+    dead: EntityId,
+    permille: u32,
+) {
+    let Some(owner) = state.entities.get(dead).map(|e| e.owner) else {
+        return;
+    };
+    award_share(state, catalog, teams, limits, dead, owner, true, permille);
+}
+
+/// Pays `permille` of `dead`'s experience to the heroes allied with `owner`, or with
+/// `foes` to the heroes hostile to `owner`.
+#[allow(clippy::too_many_arguments)]
+fn award_share(
+    state: &mut State,
+    catalog: &Catalog,
+    teams: &Teams,
+    limits: Limits,
+    dead: EntityId,
+    owner: Owner,
+    foes: bool,
+    permille: u32,
+) {
+    if owner == Owner::Nobody || permille == 0 {
         return;
     }
     let Some(victim) = state.entities.get(dead) else {
@@ -144,8 +176,9 @@ pub fn award(
     } else {
         base
     };
-    let reward =
-        (u64::from(reward) * u64::from(state.reward_rates.experience_permille) / 1000) as u32;
+    let reward = (u64::from(reward) * u64::from(state.reward_rates.experience_permille) / 1000
+        * u64::from(permille)
+        / 1000) as u32;
     if reward == 0 {
         return;
     }
@@ -180,7 +213,11 @@ pub fn award(
                 .is_some_and(|p| p.experience < ceiling(e))
             && e.owner != Owner::Nobody
             && !crate::abilities::actor::summoned(e)
-            && teams.allied(e.owner, owner)
+            && if foes {
+                !teams.allied(e.owner, owner)
+            } else {
+                teams.allied(e.owner, owner)
+            }
     };
     let candidates: Vec<EntityId> = state
         .entities
@@ -208,7 +245,7 @@ pub fn award(
         .collect();
     let heroes = if !nearby.is_empty() {
         nearby
-    } else if policy.global_fallback {
+    } else if policy.global_fallback && !foes {
         candidates
             .into_iter()
             .filter(|&id| state.entities.get(id).is_some_and(|e| e.owner == owner))

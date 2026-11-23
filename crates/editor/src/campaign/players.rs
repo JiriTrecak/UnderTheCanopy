@@ -10,7 +10,7 @@ use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
 use crate::widgets::eyebrow;
-use canopy_content::Content;
+use canopy_content::{Content, placement::MAX_PLAYERS};
 use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Stroke, Ui, vec2};
 use serde_json::{Value, json};
 
@@ -502,16 +502,18 @@ pub fn show(
             );
         }
     }
-    let free = (2..=8).rev().find(|n| !taken.contains(n));
+    let free = (2..=u64::from(MAX_PLAYERS))
+        .rev()
+        .find(|n| !taken.contains(n));
     let free = if link.is_some() {
-        (2..=8).find(|n| !taken.contains(n))
+        (2..=u64::from(MAX_PLAYERS)).find(|n| !taken.contains(n))
     } else {
         free
     };
     if ui
         .add_enabled(free.is_some(), egui::Button::new("+ Add player"))
         .on_hover_text("A computer player: an enemy base of the campaign's race")
-        .on_disabled_hover_text("Players 2 to 8 are all in the mission")
+        .on_disabled_hover_text("Players 2 to 32 are all in the mission")
         .clicked()
         && let Some(n) = free
     {

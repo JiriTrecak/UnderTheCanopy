@@ -1,0 +1,114 @@
+{
+  "id": "ability.lanes.duskreaper.dusk-ring",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 75,
+      "damage": 90,
+      "stack": 50000
+    },
+    {
+      "mana": 80,
+      "damage": 160,
+      "stack": 60000
+    },
+    {
+      "mana": 85,
+      "damage": 230,
+      "stack": 70000
+    },
+    {
+      "mana": 90,
+      "damage": 300,
+      "stack": 80000
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject",
+    "radius": 4
+  },
+  "cast": {
+    "prepareTicks": 22,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 400,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "scale": {
+        "source": "stacks",
+        "status": "dusk",
+        "permille": {
+          "rankParameter": "stack"
+        }
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "dusk",
+      "amount": 320,
+      "polarity": "negative",
+      "dispel": true,
+      "stacking": {
+        "max": 8,
+        "scope": "ability"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.duskreaper-dusk-ring",
+    "animations": {
+      "prepare": "slam",
+      "release": "slam",
+      "recover": "slam",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-dusk-ring-blast",
+        "effect": "effect.lanes.duskreaper.dusk-ring-blast",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "damaged-dusk-ring-hit",
+        "effect": "effect.lanes.duskreaper.dusk-ring-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

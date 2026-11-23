@@ -70,6 +70,8 @@ pub struct Spec {
     pub definitions: Vec<Value>,
     /// Loot pools by id.
     pub loot_pools: serde_json::Map<String, Value>,
+    /// The experience rules' denies (D221), when the test wants them.
+    pub deny: Option<Value>,
 }
 
 /// A binding with every control.
@@ -297,7 +299,7 @@ pub fn game(spec: &Spec) -> Value {
             "heroStunDurationPermille": 500,
             "experience": {"unitRewards": [20, 40, 60], "heroRewards": [100, 150, 200], "neutralLevelCap": 3,
                 "neutralMultipliersPermille": [1000, 700], "summonMultiplierPermille": 500, "globalFallback": true,
-                "soloHeroTierBonusPermille": [0, 100, 250]},
+                "soloHeroTierBonusPermille": [0, 100, 250], "deny": spec.deny},
             "damageMultipliers": {
                 "damage.blade": {"armor.light": 1000, "armor.heavy": 600, "armor.structure": 400},
                 "damage.pierce": {"armor.light": 1200, "armor.heavy": 500, "armor.structure": 300},
@@ -706,6 +708,18 @@ fn mutate(world: &mut World, placement: &str, values: &Value) {
     }
     if let Some(v) = values.get("mana") {
         e.caster.as_mut().expect("caster").mana = v.as_u64().expect("mana") as u32;
+    }
+    // `{"rotation": 90000}`: facing, millidegrees (+Z forward, 90000 east).
+    if let Some(v) = values.get("rotation") {
+        e.rotation = v.as_i64().expect("rotation") as i32;
+    }
+    // `{"stats": {"agi": 20}}`: the map's own stats (D206) a script would set.
+    if let Some(stats) = values.get("stats").and_then(Value::as_object) {
+        let scripted = e.scripted.get_or_insert_with(Default::default);
+        for (stat, value) in stats {
+            let value = value.as_i64().expect("stat") as i32;
+            scripted.stats.insert(stat.clone(), (value, 0));
+        }
     }
     if let Some(v) = values.get("experience") {
         e.progression.as_mut().expect("progression").experience =

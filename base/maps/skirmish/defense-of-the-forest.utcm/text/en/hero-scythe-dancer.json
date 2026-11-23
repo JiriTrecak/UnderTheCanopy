@@ -1,0 +1,22 @@
+{
+  "ability.lanes.scythe-dancer.hundred-cuts.description": "Leaps between enemies 6/9/12 times, striking each with full attack damage. Untouchable while it lasts.",
+  "ability.lanes.scythe-dancer.hundred-cuts.name": "Hundred Cuts",
+  "ability.lanes.scythe-dancer.keen-edge.description": "20/25/30/35% chance to strike for 180% damage.",
+  "ability.lanes.scythe-dancer.keen-edge.name": "Keen Edge",
+  "ability.lanes.scythe-dancer.sap-totem-mend.description": "Allies near the totem heal a share of their health every second.",
+  "ability.lanes.scythe-dancer.sap-totem-mend.name": "Sap Mending",
+  "ability.lanes.scythe-dancer.sap-totem.description": "Plants a moving totem for 25 seconds. Allies near it heal 2/3/4/5% of their health a second.",
+  "ability.lanes.scythe-dancer.sap-totem.name": "Sap Totem",
+  "ability.lanes.scythe-dancer.whirling-scythes.description": "Spins for 5 seconds, immune to enemy spells, dealing 85/110/135/160 a second to all around.",
+  "ability.lanes.scythe-dancer.whirling-scythes.name": "Whirling Scythes",
+  "unit.lanes.scythe-dancer-totem-1.description": "Heals allies near it.",
+  "unit.lanes.scythe-dancer-totem-1.name": "Sap Totem",
+  "unit.lanes.scythe-dancer-totem-2.description": "Heals allies near it.",
+  "unit.lanes.scythe-dancer-totem-2.name": "Sap Totem",
+  "unit.lanes.scythe-dancer-totem-3.description": "Heals allies near it.",
+  "unit.lanes.scythe-dancer-totem-3.name": "Sap Totem",
+  "unit.lanes.scythe-dancer-totem-4.description": "Heals allies near it.",
+  "unit.lanes.scythe-dancer-totem-4.name": "Sap Totem",
+  "unit.lanes.scythe-dancer.description": "Duelist. Spins through spells and cuts a hundred times.",
+  "unit.lanes.scythe-dancer.name": "Scythe Dancer"
+}

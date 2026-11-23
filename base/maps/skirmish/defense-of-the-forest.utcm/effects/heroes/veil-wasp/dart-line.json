@@ -1,0 +1,351 @@
+{
+  "id": "effect.lanes.veil-wasp.dart-line",
+  "name": "Dart Strike dash",
+  "description": "A violet streak where she darted.",
+  "durationTicks": 20,
+  "loop": false,
+  "layers": [],
+  "graphs": [
+    {
+      "id": "dart",
+      "name": "Dart",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "time": 0.0,
+              "life": [
+                0.1,
+                0.1
+              ]
+            }
+          },
+          {
+            "id": "shape2",
+            "kind": "shape",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0.0,
+                1.6,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "path3",
+            "kind": "path",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "from": "emitter",
+              "fromOffset": [
+                0,
+                0,
+                0
+              ],
+              "to": "target",
+              "toOffset": [
+                0,
+                1.6,
+                0
+              ],
+              "arc": 0.0
+            }
+          },
+          {
+            "id": "streak",
+            "kind": "emit",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "when": "distance",
+              "interval": 0.3
+            }
+          },
+          {
+            "id": "sizeOverLife5",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              750.0
+            ],
+            "inputs": {
+              "size": [
+                2.0,
+                2.0
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife6",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              900.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.05,
+                    "v": [
+                      3.0,
+                      3.0,
+                      3.1,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.3,
+                    "v": [
+                      1.6,
+                      1.5,
+                      1.9,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.3,
+                      0.2,
+                      0.6,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.5,
+                1.5
+              ],
+              "shift": [
+                0,
+                0.1,
+                2.0
+              ]
+            }
+          },
+          {
+            "id": "billboard7",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              1050.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-wide"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "shape2.in"
+          },
+          {
+            "from": "shape2.out",
+            "to": "path3.in"
+          },
+          {
+            "from": "path3.out",
+            "to": "streak.in"
+          },
+          {
+            "from": "streak.out",
+            "to": "sizeOverLife5.in"
+          },
+          {
+            "from": "sizeOverLife5.out",
+            "to": "colourOverLife6.in"
+          },
+          {
+            "from": "colourOverLife6.out",
+            "to": "billboard7.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "streak",
+      "name": "Streak",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawner0",
+            "kind": "spawner",
+            "at": [
+              0.0,
+              0.0
+            ],
+            "inputs": {
+              "mode": "event",
+              "layer": "dart",
+              "event": "streak",
+              "life": [
+                0.25,
+                0.35
+              ]
+            }
+          },
+          {
+            "id": "sizeOverLife2",
+            "kind": "sizeOverLife",
+            "at": [
+              0.0,
+              300.0
+            ],
+            "inputs": {
+              "size": [
+                1.4,
+                1.8
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.3
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colourOverLife3",
+            "kind": "colourOverLife",
+            "at": [
+              0.0,
+              450.0
+            ],
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.06,
+                    "v": [
+                      2.0,
+                      1.5,
+                      2.6,
+                      1
+                    ]
+                  },
+                  {
+                    "t": 0.3,
+                    "v": [
+                      0.9,
+                      0.35,
+                      1.7,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.2,
+                      0.03,
+                      0.5,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                1.2,
+                1.8
+              ],
+              "shift": [
+                0,
+                0.25,
+                2.0
+              ]
+            }
+          },
+          {
+            "id": "billboard4",
+            "kind": "billboard",
+            "at": [
+              0.0,
+              600.0
+            ],
+            "inputs": {
+              "texture": "asset.effects.fx.soft-dot-wide"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawner0.out",
+            "to": "sizeOverLife2.in"
+          },
+          {
+            "from": "sizeOverLife2.out",
+            "to": "colourOverLife3.in"
+          },
+          {
+            "from": "colourOverLife3.out",
+            "to": "billboard4.in"
+          }
+        ]
+      }
+    }
+  ]
+}

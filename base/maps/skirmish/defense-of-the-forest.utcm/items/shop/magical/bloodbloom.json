@@ -1,0 +1,30 @@
+{
+  "id": "item.lanes.bloodbloom",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-bloodbloom",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 20,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 2.2,
+      "attackSpeedPermille": 700
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-bloodbloom-passive",
+      "ability.lanes.item-bloodbloom"
+    ]
+  },
+  "recipe": [
+    "item.lanes.hushbloom",
+    "item.lanes.nightreed-staff",
+    "item.lanes.recipe-bloodbloom"
+  ]
+}

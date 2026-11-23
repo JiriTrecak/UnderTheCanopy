@@ -1,0 +1,164 @@
+{
+  "id": "ability.lanes.dunelord.sand-lunge",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "dash": 800,
+      "damage": 80,
+      "stun": 64,
+      "mana": 110,
+      "cooldown": 440,
+      "range": 8
+    },
+    {
+      "dash": 900,
+      "damage": 140,
+      "stun": 72,
+      "mana": 120,
+      "cooldown": 400,
+      "range": 9
+    },
+    {
+      "dash": 900,
+      "damage": 200,
+      "stun": 80,
+      "mana": 130,
+      "cooldown": 360,
+      "range": 9
+    },
+    {
+      "dash": 1000,
+      "damage": 260,
+      "stun": 88,
+      "mana": 140,
+      "cooldown": 320,
+      "range": 10
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": {
+      "rankParameter": "range"
+    },
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "pull",
+      "target": "caster",
+      "amount": {
+        "rankParameter": "dash"
+      },
+      "toward": "point",
+      "minDistance": 0,
+      "durationTicks": 10
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": {
+          "rankParameter": "range"
+        },
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32,
+        "width": 2.0
+      }
+    },
+    {
+      "op": "status",
+      "id": "stun",
+      "target": "target",
+      "amount": {
+        "rankParameter": "stun"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": {
+          "rankParameter": "range"
+        },
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32,
+        "width": 2.0
+      },
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.dunelord-sand-lunge",
+    "animations": {
+      "prepare": "burrow",
+      "release": "burrow",
+      "recover": "burrow",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "lunge",
+        "effect": "effect.lanes.dunelord.lunge",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.dunelord.lunge-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "stun",
+        "effect": "effect.lanes.dunelord.stunned",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "stun",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

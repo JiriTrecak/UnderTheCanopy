@@ -1,0 +1,70 @@
+{
+  "id": "ability.lanes.item-bloodbloom",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 13,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "hushed",
+      "target": "target",
+      "amount": 200,
+      "polarity": "negative",
+      "dispel": true,
+      "silence": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-bloodbloom",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-silence-violet-hushed",
+        "effect": "effect.lanes.fx.silence-violet",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "hushed",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

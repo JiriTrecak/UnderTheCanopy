@@ -1,0 +1,11 @@
+{
+  "id": "item.lanes.recipe-daisy-wreath",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-recipe",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "consumable",
+    "heal": 0
+  }
+}

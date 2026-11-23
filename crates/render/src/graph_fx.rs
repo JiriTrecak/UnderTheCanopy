@@ -813,6 +813,17 @@ impl GraphFx {
         }
     }
 
+    /// Runs the frame's clears and steps now, drawing nothing: its particles move on as a
+    /// drawn frame would move them.
+    pub fn simulate_now(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &GraphFrame) {
+        self.compute.prepare(device, queue, frame);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("graph fx steps"),
+        });
+        self.compute.simulate(&mut encoder);
+        queue.submit([encoder.finish()]);
+    }
+
     pub fn has_draws(&self) -> bool {
         !self.draws.is_empty()
     }

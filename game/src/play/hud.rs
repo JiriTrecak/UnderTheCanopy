@@ -106,8 +106,19 @@ struct Nodes {
     shop: NodeId,
     shop_title: NodeId,
     shop_hint: NodeId,
-    shop_tabs: NodeId,
+    shop_groups: NodeId,
     shop_wares: NodeId,
+    shop_empty: NodeId,
+    shop_tree: NodeId,
+    shop_above: NodeId,
+    shop_center: NodeId,
+    shop_below: NodeId,
+    shop_info: NodeId,
+    shop_name: NodeId,
+    shop_price: NodeId,
+    shop_text: NodeId,
+    shop_note: NodeId,
+    shop_help: NodeId,
 }
 
 impl Nodes {
@@ -131,8 +142,19 @@ impl Nodes {
             shop: find(ui, "hud/shop")?,
             shop_title: find(ui, "hud/shop/title")?,
             shop_hint: find(ui, "hud/shop/hint")?,
-            shop_tabs: find(ui, "hud/shop/tabs")?,
+            shop_groups: find(ui, "hud/shop/groups")?,
             shop_wares: find(ui, "hud/shop/wares")?,
+            shop_empty: find(ui, "hud/shop/detail/empty")?,
+            shop_tree: find(ui, "hud/shop/detail/tree")?,
+            shop_above: find(ui, "hud/shop/detail/tree/above/cells")?,
+            shop_center: find(ui, "hud/shop/detail/tree/center")?,
+            shop_below: find(ui, "hud/shop/detail/tree/below/cells")?,
+            shop_info: find(ui, "hud/shop/detail/info")?,
+            shop_name: find(ui, "hud/shop/detail/info/name")?,
+            shop_price: find(ui, "hud/shop/detail/info/price")?,
+            shop_text: find(ui, "hud/shop/detail/info/text")?,
+            shop_note: find(ui, "hud/shop/detail/info/note")?,
+            shop_help: find(ui, "hud/shop/help")?,
             task: find(ui, "hud/dock/selection/copy/task")?,
             task_image: find(ui, "hud/dock/selection/copy/task/icon/image")?,
             task_meter: find(ui, "hud/dock/selection/copy/task/meter")?,
@@ -202,9 +224,12 @@ pub struct Hud {
     /// The map's own stats (D206), shown after damage and armour for units a script gave
     /// them.
     pub map_stats: Vec<canopy_content::map::MapStat>,
-    /// The shop panel's tabs and its wares' shop and item, as drawn (D207).
-    shop_tabs: Vec<String>,
+    /// The shop panel's tabs by group and its wares' shop and item, as drawn (D207).
+    shop_tabs: Vec<Vec<String>>,
     shop_wares: Vec<(u32, canopy_content::Id)>,
+    /// The build tree's items, as drawn: what the shown item builds into, itself, and its
+    /// parts.
+    shop_tree: [Vec<canopy_content::Id>; 3],
     /// Map size, for minimap clicks.
     /// The minimap's square on the map: x, z of its corner, its side (cells).
     pub minimap_area: [f32; 3],
@@ -327,6 +352,7 @@ impl Hud {
             players: Vec::new(),
             map_stats: Vec::new(),
             shop_tabs: Vec::new(),
+            shop_tree: Default::default(),
             shop_wares: Vec::new(),
             minimap_area: [0.0, 0.0, 1.0],
             minimap_look: false,
@@ -439,8 +465,11 @@ impl Hud {
         self.nodes = Some(n);
     }
 
-    /// The shop panel (D207): a selected shop whose wares have tabs, one tab at a time as a
-    /// grid of its wares with their prices; a click buys for the player's nearest hero.
+    /// The shop panel (D207): a selected shop whose wares have tabs, in Dota's way. Tabs
+    /// named `<group>.<tab>` sit in labelled rows by group (`shop-group.<group>`); a tab
+    /// shows its wares as a grid with their prices. A left click on a ware shows it on the
+    /// right with its build tree: what it builds into above, its parts below, each one a
+    /// click away; a right click buys it for the player's nearest hero.
     fn shop(&mut self, ui: &mut Ui, n: &Nodes, play: &Play, k: &Knowledge) {
         let focus = play
             .selection
@@ -454,48 +483,118 @@ impl Hud {
             ui.set_visible(n.shop, false);
             self.shop_tabs.clear();
             self.shop_wares.clear();
+            self.shop_tree = Default::default();
             return;
         };
         ui.set_visible(n.shop, true);
         ui.set_text(n.shop_title, &k.def(focus).name);
-        let mut tabs: Vec<String> = Vec::new();
-        for w in wares {
-            let tab = w.tab.clone().unwrap_or_default();
-            if !tabs.contains(&tab) {
-                tabs.push(tab);
+        ui.set_text(n.shop_help, &tr!("hud.shop-help"));
+        // Tabs by group, in the order their wares come.
+        let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+        for tab in wares
+            .iter()
+            .filter(|w| !w.hidden)
+            .filter_map(|w| w.tab.as_ref())
+        {
+            let group = tab.split_once('.').map_or("", |(g, _)| g).to_string();
+            let at = match groups.iter().position(|(g, _)| *g == group) {
+                Some(at) => at,
+                None => {
+                    groups.push((group, Vec::new()));
+                    groups.len() - 1
+                }
+            };
+            if !groups[at].1.contains(tab) {
+                groups[at].1.push(tab.clone());
             }
         }
         let current = play
             .shop_tab
             .clone()
-            .filter(|t| tabs.contains(t))
-            .unwrap_or_else(|| tabs[0].clone());
-        ui.set_count(n.shop_tabs, tabs.len());
-        for (i, tab) in tabs.iter().enumerate() {
-            let Some(cell) = ui.child(n.shop_tabs, i) else {
+            .filter(|t| groups.iter().any(|(_, tabs)| tabs.contains(t)))
+            .unwrap_or_else(|| groups[0].1[0].clone());
+        ui.set_count(n.shop_groups, groups.len());
+        for (g, (group, tabs)) in groups.iter().enumerate() {
+            let Some(row) = ui.child(n.shop_groups, g) else {
                 continue;
             };
-            if let Some(label) = ui.find_in(cell, "label") {
-                ui.set_text(label, k.content.text.text(&format!("shop-tab.{tab}")));
+            if let Some(name) = ui.find_in(row, "name") {
+                ui.set_visible(name, !group.is_empty());
+                ui.set_text(name, k.content.text.text(&format!("shop-group.{group}")));
             }
-            ui.set_checked(cell, *tab == current);
+            let Some(list) = ui.find_in(row, "tabs") else {
+                continue;
+            };
+            ui.set_count(list, tabs.len());
+            for (i, tab) in tabs.iter().enumerate() {
+                let Some(cell) = ui.child(list, i) else {
+                    continue;
+                };
+                let short = tab.split_once('.').map_or(tab.as_str(), |(_, t)| t);
+                if let Some(label) = ui.find_in(cell, "label") {
+                    ui.set_text(label, k.content.text.text(&format!("shop-tab.{short}")));
+                }
+                ui.set_checked(cell, *tab == current);
+            }
         }
-        let near_hero = card::unit_at_shop(k, focus, false);
+        self.shop_tabs = groups.into_iter().map(|(_, tabs)| tabs).collect();
+        let buyer = card::buyer_at_shop(k, focus, false);
+        let stash = buyer.is_none() && card::stash_open(k, focus);
+        let near_hero = buyer.is_some() || stash;
         let near_unit = card::unit_at_shop(k, focus, true);
         let own = k.owner().is_some();
+        // A shop with a stash sends what is bought from afar home to wait (D214).
+        let waiting: Vec<&str> = card::stash_items(k)
+            .iter()
+            .map(|s| k.catalog.get(s.item).name.as_str())
+            .collect();
         ui.set_text(
             n.shop_hint,
-            &if !own || near_hero {
+            &if !own {
+                String::new()
+            } else if stash {
+                if waiting.is_empty() {
+                    tr!("hud.shop-to-stash")
+                } else {
+                    tr!("hud.shop-stash", items = &waiting.join(", "))
+                }
+            } else if near_hero {
                 String::new()
             } else {
                 tr!("card.hero-near-shop")
             },
         );
+        // What a ware costs the buyer here and why it can't be bought, if it can't.
+        let offer =
+            |def: canopy_sim::catalog::Def| -> (Vec<canopy_content::game::Cost>, Option<String>) {
+                let Some(ware) = wares.iter().find(|w| w.item == def) else {
+                    let listed = card::listed_price(k, def);
+                    let reason = own.then(|| tr!("hud.shop-elsewhere"));
+                    return (listed, reason);
+                };
+                let hire = k.catalog.get(def).kind == canopy_content::game::Kind::Unit;
+                let cost = card::ware_price(k, wares, ware, buyer);
+                let reason = if own {
+                    card::ware_reason(
+                        k,
+                        ware,
+                        &cost,
+                        hire,
+                        if hire { near_unit } else { near_hero },
+                    )
+                } else {
+                    Some(String::new())
+                };
+                (cost, reason)
+            };
+        let selected = play
+            .shop_item
+            .as_ref()
+            .and_then(|id| k.catalog.find(id.as_str()));
         let shown: Vec<&canopy_sim::neutrals::WareView> = wares
             .iter()
-            .filter(|w| w.tab.as_deref().unwrap_or_default() == current)
+            .filter(|w| !w.hidden && w.tab.as_ref() == Some(&current))
             .collect();
-        self.shop_tabs = tabs;
         self.shop_wares.clear();
         ui.set_count(n.shop_wares, shown.len());
         for (i, ware) in shown.iter().enumerate() {
@@ -504,17 +603,12 @@ impl Hud {
             };
             let item = k.catalog.get(ware.item);
             self.shop_wares.push((focus.id().0, item.id.clone()));
-            let hire = item.kind == canopy_content::game::Kind::Unit;
-            let reason = if own {
-                card::ware_reason(k, ware, hire, if hire { near_unit } else { near_hero })
-            } else {
-                Some(String::new())
-            };
+            let (cost, reason) = offer(ware.item);
             if let Some(icon) = ui.find_in(cell, "icon") {
                 let key = self.image(ui, k, item.icon.as_str());
                 ui.set_image(icon, key);
             }
-            let price: u32 = ware.price.iter().map(|c| c.amount).sum();
+            let price: u32 = cost.iter().map(|c| c.amount).sum();
             if let Some(label) = ui.find_in(cell, "price") {
                 ui.set_text(label, &price.to_string());
             }
@@ -532,29 +626,108 @@ impl Hud {
                     _ => ui.set_visible(cd, false),
                 }
             }
-            ui.set_enabled(cell, reason.is_none());
-            let recipe = item.recipe.as_ref().map(|parts| {
-                let names: Vec<&str> = parts
-                    .iter()
-                    .filter_map(|p| k.content.definition(p.as_str()))
-                    .map(|d| d.name.as_str())
-                    .collect();
-                tr!("hud.shop-recipe", parts = &names.join(" + "))
-            });
-            let costs = self.cost_rows(ui, k, &card::item_costs(k, &ware.price));
-            ui.set_tooltip(
-                cell,
-                Some(Tooltip {
-                    title: item.name.clone(),
-                    costs,
-                    body: match recipe {
-                        Some(r) => format!("{}\n{r}", item.description),
-                        None => item.description.clone(),
-                    },
-                    note: reason.filter(|r| !r.is_empty()),
-                    ..Tooltip::default()
-                }),
-            );
+            // Dimmed, not disabled: a left click still shows its tree.
+            ui.set_opacity(cell, if reason.is_none() { 1.0 } else { 0.5 });
+            ui.set_checked(cell, selected == Some(ware.item));
+            let tip = self.shop_tooltip(ui, k, ware.item, &cost, reason);
+            ui.set_tooltip(cell, Some(tip));
+        }
+        // The shown item's build tree and its text.
+        let Some(item) = selected else {
+            ui.set_visible(n.shop_empty, true);
+            ui.set_text(n.shop_empty, &tr!("hud.shop-pick"));
+            ui.set_visible(n.shop_tree, false);
+            ui.set_visible(n.shop_info, false);
+            self.shop_tree = Default::default();
+            return;
+        };
+        ui.set_visible(n.shop_empty, false);
+        ui.set_visible(n.shop_tree, true);
+        ui.set_visible(n.shop_info, true);
+        let def = k.catalog.get(item);
+        let parts: Vec<canopy_content::Id> = def.recipe.clone().unwrap_or_default();
+        let into: Vec<canopy_content::Id> = k
+            .content
+            .definitions
+            .iter()
+            .filter(|d| d.recipe.as_ref().is_some_and(|r| r.contains(&def.id)))
+            .map(|d| d.id.clone())
+            .collect();
+        let rows = [into, vec![def.id.clone()], parts];
+        let nodes = [n.shop_above, n.shop_center, n.shop_below];
+        for (r, (ids, node)) in rows.iter().zip(nodes).enumerate() {
+            ui.set_count(node, ids.len());
+            for (i, id) in ids.iter().enumerate() {
+                let Some(cell) = ui.child(node, i) else {
+                    continue;
+                };
+                let Some(d) = k.catalog.find(id.as_str()) else {
+                    continue;
+                };
+                let (cost, reason) = offer(d);
+                // Stubs run toward the middle row, and from it to whichever rows show.
+                let (up, down) = match r {
+                    0 => (false, true),
+                    1 => (!rows[0].is_empty(), !rows[2].is_empty()),
+                    _ => (true, false),
+                };
+                if let Some(stub) = ui.find_in(cell, "up") {
+                    ui.set_visible(stub, up);
+                }
+                if let Some(stub) = ui.find_in(cell, "down") {
+                    ui.set_visible(stub, down);
+                }
+                let Some(button) = ui.find_in(cell, "button") else {
+                    continue;
+                };
+                if let Some(icon) = ui.find_in(button, "icon") {
+                    let key = self.image(ui, k, k.catalog.get(d).icon.as_str());
+                    ui.set_image(icon, key);
+                }
+                if let Some(label) = ui.find_in(button, "price") {
+                    let price: u32 = cost.iter().map(|c| c.amount).sum();
+                    ui.set_text(label, &price.to_string());
+                }
+                ui.set_checked(button, r == 1);
+                ui.set_opacity(button, if reason.is_none() { 1.0 } else { 0.6 });
+                let tip = self.shop_tooltip(ui, k, d, &cost, reason);
+                ui.set_tooltip(button, Some(tip));
+            }
+        }
+        if let Some(above) = ui.find("hud/shop/detail/tree/above") {
+            ui.set_visible(above, !rows[0].is_empty());
+        }
+        if let Some(below) = ui.find("hud/shop/detail/tree/below") {
+            ui.set_visible(below, !rows[2].is_empty());
+        }
+        let (cost, reason) = offer(item);
+        ui.set_text(n.shop_name, &def.name);
+        let price: u32 = cost.iter().map(|c| c.amount).sum();
+        ui.set_text(n.shop_price, &price.to_string());
+        ui.set_text(n.shop_text, &def.description);
+        let note = reason.filter(|r| !r.is_empty());
+        ui.set_visible(n.shop_note, note.is_some());
+        ui.set_text(n.shop_note, note.as_deref().unwrap_or(""));
+        self.shop_tree = rows;
+    }
+
+    /// A shop item's tooltip: its name, price, text and why it can't be bought now.
+    fn shop_tooltip(
+        &mut self,
+        ui: &mut Ui,
+        k: &Knowledge,
+        item: canopy_sim::catalog::Def,
+        cost: &[canopy_content::game::Cost],
+        reason: Option<String>,
+    ) -> Tooltip {
+        let d = k.catalog.get(item);
+        let costs = self.cost_rows(ui, k, &card::item_costs(k, cost));
+        Tooltip {
+            title: d.name.clone(),
+            costs,
+            body: d.description.clone(),
+            note: reason.filter(|r| !r.is_empty()),
+            ..Tooltip::default()
         }
     }
 
@@ -649,8 +822,30 @@ impl Hud {
             ui.set_count(n.resources, 0);
             return;
         };
-        let count = colony.goods.len() + 1;
+        // Where denies count (D221, a lane map), last hits and denies follow the supply.
+        let farm = k.content.rules.experience.deny.is_some();
+        let count = colony.goods.len() + 1 + usize::from(farm);
         ui.set_count(n.resources, count);
+        if farm && let Some(cell) = ui.child(n.resources, count - 1) {
+            if let Some(icon) = ui.find_in(cell, "icon") {
+                let attack = k.content.actions.actions.get("attack");
+                let key = self.image(ui, k, attack.map_or("", |a| a.icon.as_str()));
+                ui.set_image(icon, key);
+            }
+            if let Some(value) = ui.find_in(cell, "value") {
+                let f = colony.farm;
+                ui.set_text(value, &format!("{} / {}", f.last_hits, f.denies));
+            }
+            ui.set_tooltip(
+                cell,
+                Some(Tooltip {
+                    title: tr!("hud.farm"),
+                    body: tr!("hud.farm-tip"),
+                    ..Tooltip::default()
+                }),
+            );
+        }
+        let count = colony.goods.len() + 1;
         for (i, g) in colony.goods.iter().enumerate() {
             let Some(cell) = ui.child(n.resources, i) else {
                 continue;
@@ -2031,13 +2226,41 @@ impl Hud {
                     }
                 }
                 ("shop-tab", ActionKind::Click { .. }) => {
-                    if let Some(tab) = self.shop_tabs.get(index) {
+                    let group = a
+                        .path
+                        .as_deref()
+                        .and_then(|p| path_index(p, "groups"))
+                        .unwrap_or(0);
+                    if let Some(tab) = self.shop_tabs.get(group).and_then(|t| t.get(index)) {
                         play.shop_tab = Some(tab.clone());
                     }
                 }
-                ("shop-ware", ActionKind::Click { .. }) => {
+                // A left click shows the item and its build tree; a right click buys it.
+                ("shop-ware", ActionKind::Click { button, .. }) => {
                     if let Some((shop, item)) = self.shop_wares.get(index).cloned() {
-                        play.buy(shop, item);
+                        if *button == PointerButton::Secondary {
+                            play.buy(shop, item);
+                        } else {
+                            play.shop_item = Some(item);
+                        }
+                    }
+                }
+                ("shop-node", ActionKind::Click { button, .. }) => {
+                    let path = a.path.as_deref().unwrap_or("");
+                    let row = if path.contains("/above/") {
+                        0
+                    } else if path.contains("/below/") {
+                        2
+                    } else {
+                        1
+                    };
+                    let shop = play.selection.focus();
+                    if let Some(item) = self.shop_tree[row].get(index).cloned() {
+                        match (*button == PointerButton::Secondary, shop) {
+                            (true, Some(shop)) => play.buy(shop, item),
+                            (true, None) => {}
+                            (false, _) => play.shop_item = Some(item),
+                        }
                     }
                 }
                 ("item", ActionKind::Click { button, .. }) => {
@@ -2213,6 +2436,33 @@ fn describe_order(
                 d.map_or_else(|| tr!("hud.unknown"), |d| d.name.clone()),
             )
         }
+        // An item carried somewhere (right-click on an item): its icon and where it goes.
+        Order::Deliver { item, to, .. } => {
+            let icon = k.catalog.get(*item).icon.to_string();
+            match to {
+                canopy_sim::orders::Handover::Ground(p) => (tr!("hud.order-drop"), icon, place(p)),
+                canopy_sim::orders::Handover::Unit(t) => {
+                    let shop = k.entity(t.0).is_some_and(|e| k.def(e).shop.is_some());
+                    let verb = if shop {
+                        tr!("hud.order-sell")
+                    } else {
+                        tr!("hud.order-give")
+                    };
+                    let name = target(*t).map_or_else(|| tr!("hud.unknown"), |d| d.name.clone());
+                    (verb, icon, name)
+                }
+            }
+        }
+        // A courier's round (D214): what it is doing, with Move's icon.
+        Order::Courier { stage } => {
+            let (_, icon) = meta("move");
+            let verb = match stage {
+                canopy_sim::orders::CourierStage::Fetch => tr!("hud.order-courier-fetch"),
+                canopy_sim::orders::CourierStage::Carry => tr!("hud.order-courier-carry"),
+                canopy_sim::orders::CourierStage::Home => tr!("hud.order-courier-home"),
+            };
+            (verb, icon, String::new())
+        }
         // Old `orderQueue`: the spell's name and its presentation's icon, else Move's.
         Order::CastAbility { binding, .. } => {
             let spell = caster
@@ -2293,6 +2543,11 @@ fn modifier_text(m: &canopy_content::items::ItemModifiers) -> String {
         "hud.modifier-melee-reflection",
         true,
     );
+    number(
+        m.spell_lifesteal_permille.map(f64::from),
+        "hud.modifier-spell-lifesteal",
+        true,
+    );
     for (on, key) in [
         (m.rooted, "hud.rooted"),
         (m.control_immune, "hud.control-immune"),
@@ -2360,6 +2615,14 @@ fn set_mana(ui: &mut Ui, cell: NodeId, e: &EntityView) {
         let mana = magic.and_then(|m| m.caster.as_ref()).map_or(0, |c| c.mana);
         ui.set_value(bar, mana as f32 / max as f32);
     }
+}
+
+/// The repeat index right after `list` in a node path (`hud/shop/groups/1/tabs/2` gives 1
+/// for `groups`).
+fn path_index(path: &str, list: &str) -> Option<usize> {
+    let mut parts = path.split('/');
+    parts.find(|p| *p == list)?;
+    parts.next()?.parse().ok()
 }
 
 #[cfg(test)]

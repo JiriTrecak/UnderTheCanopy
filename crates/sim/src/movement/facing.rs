@@ -38,8 +38,14 @@ pub fn turn_toward(rotation: &mut i32, from: (f64, f64), target: (f64, f64), ste
 
 /// Whether a unit at `from` with `rotation` faces `target` within a degree.
 pub fn facing(rotation: i32, from: (f64, f64), target: (f64, f64)) -> bool {
+    facing_within(rotation, from, target, 1.0)
+}
+
+/// Whether a unit at `from` facing `rotation` (millidegrees) has `target` within
+/// `degrees` of straight ahead.
+pub fn facing_within(rotation: i32, from: (f64, f64), target: (f64, f64), degrees: f64) -> bool {
     let current = f64::from(rotation) / 1000.0;
-    turn_difference(current, heading(from, target, current)).abs() <= 1.0
+    turn_difference(current, heading(from, target, current)).abs() <= degrees
 }
 
 #[cfg(test)]

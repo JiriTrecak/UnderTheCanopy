@@ -184,7 +184,7 @@
                 "repeat": "pick-card",
                 "style": {
                   "display": "grid",
-                  "grid-template-columns": "repeat(6, 104px)",
+                  "grid-template-columns": "repeat(9, 104px)",
                   "gap": "10px"
                 }
               },

@@ -58,6 +58,13 @@
       "recover": "idle",
       "fallback": "idle"
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "visionCreated-ward-violet",
+        "effect": "effect.lanes.fx.ward-violet",
+        "event": "visionCreated",
+        "anchor": "target"
+      }
+    ]
   }
 }

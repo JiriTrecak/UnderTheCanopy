@@ -69,16 +69,18 @@ pub fn accepts(spell: &Ability, target: &Actor, side: Side) -> bool {
 /// The release operations a target would receive (old `releaseEffects`).
 pub fn release_effects<'a>(
     spell: &'a Ability,
+    rank: u8,
     side: Side,
     caster: &Actor,
     target: &Actor,
 ) -> Vec<&'a Effect> {
     let mut out = Vec::new();
+    let judge = actor::Judge::ranked(library::parameters(spell, rank));
     for op in &spell.on_release {
         match op {
             Operation::Effect(e) => out.push(e),
             Operation::Branch(b) => {
-                let arm = if actor::condition(&b.condition, side, caster, target) {
+                let arm = if actor::condition_with(&b.condition, side, caster, target, &judge) {
                     &b.then
                 } else {
                     &b.otherwise
@@ -120,7 +122,10 @@ pub fn eligibility(
     {
         return Err("message.too-many-active-spell-deliveries");
     }
-    let range = library::value(spell, rank, &spell.targeting.range).max(0) * 1000;
+    let range = library::value(spell, rank, &spell.targeting.range).max(0) * 1000
+        + state.entities.get(caster.id).map_or(0, |e| {
+            (crate::stats::cast_range(ctx.catalog(), e) * 1000.0).round() as i64
+        });
     if spell.targeting.kind == TargetingKind::Caster {
         if aim != Aim::Unit(caster.id) {
             return Err("message.this-ability-targets-its-caster");
@@ -179,7 +184,7 @@ pub fn eligibility(
     if !accepts(spell, &target, side) {
         return Err("message.target-is-immune-to-this-spell");
     }
-    let effects = release_effects(spell, side, caster, &target);
+    let effects = release_effects(spell, rank, side, caster, &target);
     if accepting
         && !effects.is_empty()
         && effects.iter().all(|e| matches!(e, Effect::Heal(_)))
@@ -267,6 +272,10 @@ pub fn reason_as(
     let Some(e) = state.entities.get(caster) else {
         return Err("message.cannot-cast-this-ability");
     };
+    // Images cast nothing and use no items (D212).
+    if actor::illusion(e).is_some() {
+        return Err("message.cannot-cast-this-ability");
+    }
     let Some(bound) = super::bound::find(ctx.catalog(), e, binding) else {
         return Err("message.cannot-cast-this-ability");
     };
@@ -280,6 +289,11 @@ pub fn reason_as(
     }
     if bound.slot.is_some() && super::statuses::item_blocked(ctx.catalog(), e) {
         return Err("message.cannot-use-items-while-busy-or");
+    }
+    if let Some(slot) = bound.slot
+        && !crate::items::effects::charged_enough(ctx.catalog(), e, usize::from(slot))
+    {
+        return Err("message.no-charges-remaining");
     }
     let rank = bound.rank;
     if library::parameters(spell, rank).is_none() {
@@ -483,6 +497,7 @@ pub fn cast(
         phase: Phase::Preparing,
         escrow,
         cooldown_ticks,
+        item_charges: None,
     };
     {
         let c = state
@@ -607,6 +622,9 @@ pub fn cancel(ctx: &mut Ctx, state: &mut State, id: EntityId, reason: &str) {
         c.mana = max_mana.min(c.mana + pending.escrow);
     }
     c.pending = None;
+    if pending.phase == Phase::Channeling {
+        super::summons::end_channel(ctx, state, id, pending.id);
+    }
     let mark = mark_of(ctx, state, &pending, &access.actor);
     let kind = if pending.phase == Phase::Recovering {
         EventKind::Finished
@@ -815,6 +833,16 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
                 cancel(ctx, state, id, "message.cannot-cast-this-ability");
                 continue;
             }
+            // Its charges as it is released, for uses that scale with them (D213).
+            if let Some(Some(slot)) = item_slot {
+                let e = state.entities.get(id).expect("caster");
+                if !crate::items::effects::charged_enough(ctx.catalog(), e, usize::from(slot)) {
+                    cancel(ctx, state, id, "message.no-charges-remaining");
+                    continue;
+                }
+                p.item_charges =
+                    crate::items::effects::charges(ctx.catalog(), e, usize::from(slot));
+            }
             p.phase = if p.channel.is_some() {
                 Phase::Channeling
             } else {
@@ -829,13 +857,25 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
                     .expect("caster");
                 c.cooldowns.insert(p.ability, tick + p.cooldown_ticks);
             }
+            // The item whose use this is, before a consumable's last charge takes it.
+            let item = item_slot.flatten().and_then(|slot| {
+                let e = state.entities.get(id)?;
+                let def = e
+                    .equipment
+                    .as_ref()?
+                    .slots
+                    .get(usize::from(slot))
+                    .copied()
+                    .flatten()?;
+                Some(ctx.catalog().id(def).clone())
+            });
             if let Some(Some(slot)) = item_slot {
                 crate::items::effects::spend(ctx, state, id, usize::from(slot));
             }
             set_pending(state, id, p.clone());
             if ctx.suppress == 0 {
                 let ability = &ctx.ability(p.ability).id;
-                crate::mission::record_cast(state, id, ability, p.target, p.point);
+                crate::mission::record_cast(state, id, ability, p.target, p.point, item);
             }
             let mark = mark_of(ctx, state, &p, &access.actor);
             super::emit(
@@ -849,6 +889,25 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
                 Extra::default(),
                 None,
             );
+            // A spell aimed at an enemy unit wakes the caster's cast triggers.
+            if spell.targeting.kind == TargetingKind::Unit
+                && let Some(t) = p.target
+                && let Some(victim) = actor::get(&ctx.senses, state, t)
+                && actor::relation(&ctx.senses, &access.actor, &victim) == Side::Enemy
+            {
+                super::reactions::spell_cast(ctx, state, id, t);
+            }
+            // A hero's own spell (not an item's use) charges its enemies' nearby triggers
+            // and wakes its own released triggers (D215).
+            if p.binding < super::bound::ITEM_BINDINGS {
+                super::reactions::released(ctx, state, id, p.target);
+                super::reactions::nearby(
+                    ctx,
+                    state,
+                    id,
+                    canopy_content::abilities::TriggerEvent::NearbyCast,
+                );
+            }
             if p.channel.is_some() {
                 super::emit(
                     ctx,
@@ -900,6 +959,7 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
             if c.next_wave_tick >= c.end_tick {
                 p.phase = Phase::Recovering;
                 set_pending(state, id, p.clone());
+                super::summons::end_channel(ctx, state, id, p.id);
             } else {
                 c.next_wave_tick += interval;
                 set_pending(state, id, p.clone());
@@ -941,6 +1001,11 @@ pub fn resolve_casters(ctx: &mut Ctx, state: &mut State) {
 
 /// Runs the release program against the cast's aim (old `apply`).
 fn apply(ctx: &mut Ctx, state: &mut State, caster: &Actor, p: &Pending) {
+    if let Some(t) = p.target
+        && !super::reactions::spell_lands(ctx, state, caster, t, p.ability, p.rank)
+    {
+        return;
+    }
     let aim = aim_of(ctx, state, p, caster);
     let spell = ctx.ability(p.ability);
     program::run(
@@ -959,6 +1024,8 @@ fn apply(ctx: &mut Ctx, state: &mut State, caster: &Actor, p: &Pending) {
             origin_viewers: None,
             visual_origin: None,
             creation_grant: false,
+            item_charges: p.item_charges,
+            origin: None,
             carry: None,
             live: None,
         },

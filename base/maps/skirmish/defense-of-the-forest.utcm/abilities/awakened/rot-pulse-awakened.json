@@ -1,0 +1,131 @@
+{
+  "id": "ability.lanes.mourncap.rot-pulse-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "damage": 112,
+      "heal": 84,
+      "mana": 100,
+      "cooldown": 224
+    },
+    {
+      "damage": 168,
+      "heal": 112,
+      "mana": 120,
+      "cooldown": 196
+    },
+    {
+      "damage": 224,
+      "heal": 140,
+      "mana": 140,
+      "cooldown": 168
+    },
+    {
+      "damage": 280,
+      "heal": 168,
+      "mana": 160,
+      "cooldown": 140
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 7,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32
+      }
+    },
+    {
+      "op": "heal",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 7,
+        "relations": [
+          "ally"
+        ],
+        "allowSelf": true,
+        "maxTargets": 32
+      },
+      "amount": {
+        "rankParameter": "heal"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.mourncap-rot-pulse",
+    "animations": {
+      "prepare": "pulse",
+      "release": "pulse",
+      "recover": "pulse",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "pulse",
+        "effect": "effect.lanes.mourncap.pulse",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.mourncap.rot-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "mend",
+        "effect": "effect.lanes.mourncap.rot-mend",
+        "event": "healed",
+        "anchor": "target"
+      }
+    ]
+  }
+}

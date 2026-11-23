@@ -373,7 +373,13 @@
             "preference": "wounded-ally",
             "intervalTicks": 40,
             "threatRadius": 10
-          }
+          },
+          "upgrades": [
+            {
+              "by": "scale",
+              "ability": "ability.ants.trail-awakened"
+            }
+          ]
         },
         {
           "id": "alarm",
@@ -448,6 +454,33 @@
           "ai": {
             "preference": "enemy",
             "intervalTicks": 20
+          },
+          "upgrades": [
+            {
+              "by": "sigil",
+              "ability": "ability.ants.guard-awakened"
+            }
+          ]
+        },
+        {
+          "id": "attribute-bonus",
+          "ability": "ability.lanes.attribute-bonus",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "learning": {
+            "requiredLevels": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14
+            ]
           }
         }
       ]

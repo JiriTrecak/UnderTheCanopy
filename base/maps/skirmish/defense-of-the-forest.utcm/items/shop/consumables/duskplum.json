@@ -1,0 +1,21 @@
+{
+  "id": "item.lanes.duskplum",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-duskplum",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "consumable",
+    "heal": 0,
+    "active": {
+      "cooldownTicks": 0,
+      "target": "self",
+      "radius": 0,
+      "mana": 100
+    },
+    "modifiers": {
+      "healthRegenPerSecond": 0.4
+    },
+    "stacks": true
+  }
+}

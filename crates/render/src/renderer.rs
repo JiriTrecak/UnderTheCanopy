@@ -842,7 +842,12 @@ impl Renderer {
             &environment.grade,
         );
         let mut effects = EffectsGpu::new(device, queue, gpu.features, &frame_layout);
-        effects.bind_depth(device, &targets.linear, &targets.scene_copy);
+        effects.bind_depth(
+            device,
+            &targets.linear,
+            &targets.linear_copy,
+            &targets.scene_copy,
+        );
         let world_ui = WorldUiGpu::new(device, queue, &frame_layout);
         let mut renderer = Self {
             graph,
@@ -960,8 +965,12 @@ impl Renderer {
         if scene != self.targets.size {
             self.targets = Targets::new(&gpu.device, scene);
             self.bind_water_behind(&gpu.device);
-            self.effects
-                .bind_depth(&gpu.device, &self.targets.linear, &self.targets.scene_copy);
+            self.effects.bind_depth(
+                &gpu.device,
+                &self.targets.linear,
+                &self.targets.linear_copy,
+                &self.targets.scene_copy,
+            );
         }
         self.fit_shadow_map(gpu);
         self.rebuild(gpu);
@@ -1593,6 +1602,24 @@ impl Renderer {
         self.effects.load_curves(&gpu.device, &gpu.queue, curves);
     }
 
+    /// Steps the effect graphs of the effects set since the last frame without drawing one.
+    /// A capture that simulates many ticks between its pictures sets each tick's effects
+    /// and steps them, as the window's frames would: steps left to wait for a frame are
+    /// clipped to one frame's budget and lost.
+    pub fn simulate_effects(&mut self, gpu: &Gpu) {
+        let graph = &mut self.effect_frame.graph;
+        if graph.steps.is_empty() && graph.clear_pool.is_empty() && graph.clear_parts.is_empty() {
+            return;
+        }
+        self.effects
+            .graphs
+            .simulate_now(&gpu.device, &gpu.queue, graph);
+        graph.steps.clear();
+        graph.clear_pool.clear();
+        graph.clear_parts.clear();
+        self.effect_frame_rendered = true;
+    }
+
     /// The effects of the next frame (particles, decals, ribbons, lights). Effect meshes
     /// are live models with a tint ([`Renderer::set_actors`]).
     pub fn set_effects(&mut self, frame: &mut EffectFrame) {
@@ -1910,8 +1937,12 @@ impl Renderer {
         self.output_size = size;
         self.targets = Targets::new(&gpu.device, self.quality.scene_size(size));
         self.bind_water_behind(&gpu.device);
-        self.effects
-            .bind_depth(&gpu.device, &self.targets.linear, &self.targets.scene_copy);
+        self.effects.bind_depth(
+            &gpu.device,
+            &self.targets.linear,
+            &self.targets.linear_copy,
+            &self.targets.scene_copy,
+        );
         self.rebuild(gpu);
     }
 
@@ -2751,7 +2782,10 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        report.draws += self.effects.draw(&mut rp, &self.frame_group);
+                        // The forward pass kept the depth under the water when it drew any.
+                        let water =
+                            self.without & crate::audit::NO_WATER == 0 && self.water.is_some();
+                        report.draws += self.effects.draw(&mut rp, &self.frame_group, water);
                     }
                 }
                 (passes::BLOOM, PassKind::Render) => {

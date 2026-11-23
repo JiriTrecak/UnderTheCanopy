@@ -478,13 +478,21 @@ pub enum Targeting {
         binding: String,
         unit: bool,
     },
+    /// Let an item go (Warcraft III's right-click on an item): on the ground, to a unit
+    /// (given) or a shop (sold).
+    Item {
+        actor: u32,
+        slot: u32,
+    },
 }
 
 impl Targeting {
     /// The old hint's noun.
     pub fn wants(&self) -> String {
         match self {
-            Self::Attack { .. } | Self::Follow { .. } => tr!("play.wants-target-or-ground"),
+            Self::Attack { .. } | Self::Follow { .. } | Self::Item { .. } => {
+                tr!("play.wants-target-or-ground")
+            }
             Self::Cast { unit: true, .. } => tr!("play.wants-target"),
             _ => tr!("play.wants-ground"),
         }
@@ -585,6 +593,39 @@ pub fn complete(
                 *marker = None;
             }
             (out, false)
+        }
+        Targeting::Item { actor, slot } => {
+            let unit = visible.filter(|t| {
+                t.id != *actor
+                    && k.entity(t.id).is_some_and(|e| {
+                        k.alive(e)
+                            && k.catalog.kind(e.definition()) != canopy_content::game::Kind::Item
+                    })
+            });
+            let drop = |position, target| Action::DropItem {
+                actor: *actor,
+                slot: *slot,
+                position,
+                target,
+                to_slot: None,
+            };
+            match (unit, ground) {
+                (Some(t), _) => (
+                    vec![(
+                        drop(None, Some(t.id)),
+                        Some(target_marker(k, MarkerKind::Move, t)),
+                    )],
+                    false,
+                ),
+                (None, Some(g)) => (
+                    vec![(
+                        drop(Some(g.clone()), None),
+                        Some(point_marker(MarkerKind::Move, g)),
+                    )],
+                    false,
+                ),
+                _ => (Vec::new(), true),
+            }
         }
         Targeting::Cast {
             actor,

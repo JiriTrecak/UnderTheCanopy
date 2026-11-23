@@ -1,0 +1,113 @@
+{
+  "id": "ability.lanes.quillback.spined-back",
+  "activation": "passive",
+  "ranks": [
+    {
+      "back": 840,
+      "spray": 25
+    },
+    {
+      "back": 760,
+      "spray": 45
+    },
+    {
+      "back": 680,
+      "spray": 65
+    },
+    {
+      "back": 600,
+      "spray": 85
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "combatModifiers": {
+    "fromBehind": {
+      "arcDegrees": 140,
+      "damageTakenPermille": {
+        "rankParameter": "back"
+      }
+    }
+  },
+  "triggers": [
+    {
+      "id": "spray",
+      "event": "damaged",
+      "threshold": 250,
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "spray"
+          },
+          "damageType": "spell",
+          "query": {
+            "center": "caster",
+            "radius": 10,
+            "relations": [
+              "enemy"
+            ],
+            "allowSelf": false,
+            "maxTargets": 32
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.quillback-spined-back",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "spray",
+        "effect": "effect.lanes.quillback.spray",
+        "event": "damaged",
+        "anchor": "caster"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.quillback.quill-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -254,6 +254,8 @@ pub fn resurrect(
                 split: None,
                 link: None,
                 reanimated_from: Some(corpse.id),
+                illusion: None,
+                channel: false,
             });
         }
         consume(state, corpse.id);

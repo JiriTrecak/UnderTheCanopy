@@ -1,0 +1,127 @@
+{
+  "id": "ability.lanes.emberwing.flare-pillar",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 20,
+    "intervalTicks": 20,
+    "anchor": "point",
+    "delayTicks": 20
+  },
+  "ranks": [
+    {
+      "damage": 80,
+      "stun": 64,
+      "mana": 100,
+      "cooldown": 280
+    },
+    {
+      "damage": 120,
+      "stun": 76,
+      "mana": 110,
+      "cooldown": 280
+    },
+    {
+      "damage": 160,
+      "stun": 88,
+      "mana": 120,
+      "cooldown": 280
+    },
+    {
+      "damage": 200,
+      "stun": 100,
+      "mana": 130,
+      "cooldown": 280
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 9,
+    "outOfRange": "reject",
+    "radius": 4
+  },
+  "cast": {
+    "prepareTicks": 20,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "flared",
+      "amount": {
+        "rankParameter": "stun"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.emberwing-flare-pillar",
+    "animations": {
+      "prepare": "pillar",
+      "release": "pillar",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 10,
+    "effects": [
+      {
+        "id": "warn",
+        "effect": "effect.lanes.emberwing.flare-pillar-warn",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "blast",
+        "effect": "effect.lanes.emberwing.flare-pillar-blast",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "stunned",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "flared",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "ability.lanes.rime-moth.dewfall.description": "Aura. Allied heroes everywhere regain 1/1/2/2 more mana a second.",
+  "ability.lanes.rime-moth.dewfall.name": "Dewfall",
+  "ability.lanes.rime-moth.frost-snare.description": "Ice holds an enemy in place, unable to attack, and bites 100/150/200/250 over 1.5/2/2.5/3 seconds. Holds creeps for 10.",
+  "ability.lanes.rime-moth.frost-snare.name": "Frost Snare",
+  "ability.lanes.rime-moth.hoarfrost.description": "Frost bursts at a point: 130/170/210/260 damage, and enemies move and attack 20/30/40/50% slower for 4.5 seconds.",
+  "ability.lanes.rime-moth.hoarfrost.name": "Hoarfrost",
+  "ability.lanes.rime-moth.snowfall.description": "Channel. Ice blasts fall around the Rime Moth for 10 seconds, 23/37/55 each; enemies near are slowed.",
+  "ability.lanes.rime-moth.snowfall.name": "Snowfall",
+  "unit.lanes.rime-moth.description": "Support. Freezes, roots and buries foes in snow.",
+  "unit.lanes.rime-moth.name": "Rime Moth"
+}

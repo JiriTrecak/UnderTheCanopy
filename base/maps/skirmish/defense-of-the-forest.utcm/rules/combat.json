@@ -1,0 +1,10 @@
+{
+  "damageMultipliers": {
+    "siege": {
+      "light": 1000,
+      "heavy": 1000,
+      "hero": 750,
+      "structure": 1500
+    }
+  }
+}

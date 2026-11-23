@@ -1,0 +1,116 @@
+{
+  "id": "ability.lanes.still-hour.slow-hours",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "duration": 280,
+      "slow": -200,
+      "burn": 10
+    },
+    {
+      "duration": 320,
+      "slow": -250,
+      "burn": 16
+    },
+    {
+      "duration": 360,
+      "slow": -300,
+      "burn": 22
+    },
+    {
+      "duration": 400,
+      "slow": -350,
+      "burn": 28
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 4,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": 75,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 720,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "dilated",
+      "amount": {
+        "rankParameter": "duration"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "freezeCooldowns": true,
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        }
+      },
+      "periodic": {
+        "intervalTicks": 40,
+        "damage": {
+          "rankParameter": "burn"
+        },
+        "damageType": "spell"
+      },
+      "query": {
+        "center": "caster",
+        "radius": 11,
+        "relations": [
+          "enemy"
+        ]
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.still-hour-slow-hours",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "cast",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-slow-hours-wave",
+        "effect": "effect.lanes.still-hour.slow-hours-wave",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "statusApplied-slow-hours-mark",
+        "effect": "effect.lanes.still-hour.slow-hours-mark",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "dilated"
+      }
+    ]
+  }
+}

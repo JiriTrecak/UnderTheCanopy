@@ -336,6 +336,2063 @@
     "item"
    ],
    "subject": "CICADA HUSK: an empty, translucent cicada molt split down the back, glowing pale cyan inside, diagonal. Clear amber shell and pale cyan."
+  },
+  {
+   "name": "dotf-item-termite-jaw",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/termite-jaw",
+   "id": "asset.icons.defense-of-the-forest.item-termite-jaw",
+   "title": "Termite Jaw",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TERMITE JAW: a small hooked termite jaw with a bark-bound handle, diagonal. Pale cream chitin and brown bark."
+  },
+  {
+   "name": "dotf-item-shieldbug-ring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/shieldbug-ring",
+   "id": "asset.icons.defense-of-the-forest.item-shieldbug-ring",
+   "title": "Shieldbug Ring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SHIELDBUG RING: a ring capped by a tiny shield-shaped bug shell, diagonal. Steel-white shell and dark bronze band."
+  },
+  {
+   "name": "dotf-item-hornet-barbs",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hornet-barbs",
+   "id": "asset.icons.defense-of-the-forest.item-hornet-barbs",
+   "title": "Hornet Barbs",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HORNET BARBS: a pair of short crossed hornet stingers with silk grips, diagonal. Amber-orange barbs and black bands."
+  },
+  {
+   "name": "dotf-item-rime-bead",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/rime-bead",
+   "id": "asset.icons.defense-of-the-forest.item-rime-bead",
+   "title": "Rime Bead",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "RIME BEAD: a round bead of frosted dew cupped in a curled dry leaf, frost feathers on its surface, diagonal. Ice white and pale blue."
+  },
+  {
+   "name": "dotf-item-gnatwing-gloves",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/gnatwing-gloves",
+   "id": "asset.icons.defense-of-the-forest.item-gnatwing-gloves",
+   "title": "Gnatwing Gloves",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GNATWING GLOVES: a pair of light silk gloves with tiny buzzing gnat wings at the cuffs, diagonal. Off-white silk and clear wings."
+  },
+  {
+   "name": "dotf-item-woodlouse-mail",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/woodlouse-mail",
+   "id": "asset.icons.defense-of-the-forest.item-woodlouse-mail",
+   "title": "Woodlouse Mail",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WOODLOUSE MAIL: a short vest of overlapping woodlouse plates laced with silk, diagonal. Slate grey and steel-white."
+  },
+  {
+   "name": "dotf-item-chitin-sword",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/chitin-sword",
+   "id": "asset.icons.defense-of-the-forest.item-chitin-sword",
+   "title": "Chitin Sword",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CHITIN SWORD: a broad straight blade of polished black chitin with a bark grip, diagonal. Glossy black and brown."
+  },
+  {
+   "name": "dotf-item-acid-drop",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/acid-drop",
+   "id": "asset.icons.defense-of-the-forest.item-acid-drop",
+   "title": "Acid Drop",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ACID DROP: a teardrop vial of bubbling orange acid sealed with wax, diagonal. Hot orange and yellow wax."
+  },
+  {
+   "name": "dotf-item-reed-staff",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/reed-staff",
+   "id": "asset.icons.defense-of-the-forest.item-reed-staff",
+   "title": "Reed Staff",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "REED STAFF: a long jointed reed staff wrapped with silk bands, diagonal. Straw gold and white silk."
+  },
+  {
+   "name": "dotf-item-pillbug-plate",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/pillbug-plate",
+   "id": "asset.icons.defense-of-the-forest.item-pillbug-plate",
+   "title": "Pillbug Plate",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "PILLBUG PLATE: a curved breastplate of rolled pillbug segments, diagonal. Dark steel grey and silver edges."
+  },
+  {
+   "name": "dotf-item-longhorn-sword",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/longhorn-sword",
+   "id": "asset.icons.defense-of-the-forest.item-longhorn-sword",
+   "title": "Longhorn Sword",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "LONGHORN SWORD: a long two-handed blade cut from a longhorn beetle's banded antenna, diagonal. Banded black and white."
+  },
+  {
+   "name": "dotf-item-venom-sac",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/venom-sac",
+   "id": "asset.icons.defense-of-the-forest.item-venom-sac",
+   "title": "Venom Sac",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "VENOM SAC: a swollen translucent venom sac fixed to a bone needle, diagonal. Mustard yellow venom and bone white."
+  },
+  {
+   "name": "dotf-item-snap-knuckles",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/snap-knuckles",
+   "id": "asset.icons.defense-of-the-forest.item-snap-knuckles",
+   "title": "Snap Knuckles",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SNAP KNUCKLES: knuckle-dusters made from click-beetle hinges, orange sparks at the joints, diagonal. Dark brown chitin and orange sparks."
+  },
+  {
+   "name": "dotf-item-weevil-helm",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/weevil-helm",
+   "id": "asset.icons.defense-of-the-forest.item-weevil-helm",
+   "title": "Weevil Helm",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WEEVIL HELM: a round helm of weevil shell with a long curved snout crest, diagonal. Burnished bronze and cream."
+  },
+  {
+   "name": "dotf-item-brass-maul",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/brass-maul",
+   "id": "asset.icons.defense-of-the-forest.item-brass-maul",
+   "title": "Brass Maul",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BRASS MAUL: a heavy beetle-brass hammer head on a heartwood shaft, diagonal. Bright brass and dark wood."
+  },
+  {
+   "name": "dotf-item-sap-ring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/sap-ring",
+   "id": "asset.icons.defense-of-the-forest.item-sap-ring",
+   "title": "Sap Ring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SAP RING: a ring of hardened golden sap with a bubble trapped inside, diagonal. Honey gold and clear amber."
+  },
+  {
+   "name": "dotf-item-moth-mask",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/moth-mask",
+   "id": "asset.icons.defense-of-the-forest.item-moth-mask",
+   "title": "Moth Mask",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MOTH MASK: a small half-mask shaped like moth wings with violet eye spots, diagonal. Pale beige and violet."
+  },
+  {
+   "name": "dotf-item-thistledown",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/thistledown",
+   "id": "asset.icons.defense-of-the-forest.item-thistledown",
+   "title": "Thistledown",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "THISTLEDOWN: a puff of white thistle seed tied with a fluttering silk ribbon, diagonal. Fluffy white and sky blue."
+  },
+  {
+   "name": "dotf-item-bumble-cap",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bumble-cap",
+   "id": "asset.icons.defense-of-the-forest.item-bumble-cap",
+   "title": "Bumble Cap",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BUMBLE CAP: a round fuzzy cap of golden bumblebee fur with a black crown band, diagonal. Golden yellow and black."
+  },
+  {
+   "name": "dotf-item-bellflower-hat",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bellflower-hat",
+   "id": "asset.icons.defense-of-the-forest.item-bellflower-hat",
+   "title": "Bellflower Hat",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BELLFLOWER HAT: a pointed hat made of one upturned violet bellflower, diagonal. Deep violet and pale stem."
+  },
+  {
+   "name": "dotf-item-hopper-shoes",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hopper-shoes",
+   "id": "asset.icons.defense-of-the-forest.item-hopper-shoes",
+   "title": "Hopper Shoes",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HOPPER SHOES: a pair of bark-soled shoes with springy cricket-leg heels, diagonal. Brown bark and rust-red chitin."
+  },
+  {
+   "name": "dotf-item-gossamer-shawl",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/gossamer-shawl",
+   "id": "asset.icons.defense-of-the-forest.item-gossamer-shawl",
+   "title": "Gossamer Shawl",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GOSSAMER SHAWL: a light draped shawl of spider silk, dew beads on its threads, diagonal. Silver-white and pale cyan."
+  },
+  {
+   "name": "dotf-item-nightshade-charm",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/nightshade-charm",
+   "id": "asset.icons.defense-of-the-forest.item-nightshade-charm",
+   "title": "Nightshade Charm",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "NIGHTSHADE CHARM: a black nightshade berry hung on a silk cord, a dark violet sheen, diagonal. Ink black and dark violet."
+  },
+  {
+   "name": "dotf-item-compound-eye",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/compound-eye",
+   "id": "asset.icons.defense-of-the-forest.item-compound-eye",
+   "title": "Compound Eye",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "COMPOUND EYE: a dragonfly's faceted compound eye set in a brass clasp, diagonal. Iridescent blue facets and brass."
+  },
+  {
+   "name": "dotf-item-tick-fang",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/tick-fang",
+   "id": "asset.icons.defense-of-the-forest.item-tick-fang",
+   "title": "Tick Fang",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TICK FANG: a pair of hooked tick mouthparts on a cord, a drop of red at each tip, diagonal. Dark brown and blood red."
+  },
+  {
+   "name": "dotf-item-oakleaf-cloak",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/oakleaf-cloak",
+   "id": "asset.icons.defense-of-the-forest.item-oakleaf-cloak",
+   "title": "Oakleaf Cloak",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "OAKLEAF CLOAK: a cloak of layered dry oak leaves clasped with a seed button, diagonal. Russet orange and brown."
+  },
+  {
+   "name": "dotf-item-fleaspring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/fleaspring",
+   "id": "asset.icons.defense-of-the-forest.item-fleaspring",
+   "title": "Fleaspring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "FLEASPRING: a single coiled flea hind leg, glossy and spring-loaded, cyan motion sparks at its foot, diagonal. Glossy mahogany and cyan."
+  },
+  {
+   "name": "dotf-item-honey-ring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/honey-ring",
+   "id": "asset.icons.defense-of-the-forest.item-honey-ring",
+   "title": "Honey Ring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HONEY RING: a beeswax ring set with a large glistening drop of golden honey, diagonal. Pale beeswax and gold."
+  },
+  {
+   "name": "dotf-item-dusk-vial",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/dusk-vial",
+   "id": "asset.icons.defense-of-the-forest.item-dusk-vial",
+   "title": "Dusk Vial",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "DUSK VIAL: a slim corked glass vial of swirling violet liquid, diagonal. Clear glass and deep violet."
+  },
+  {
+   "name": "dotf-item-mayfly-charm",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mayfly-charm",
+   "id": "asset.icons.defense-of-the-forest.item-mayfly-charm",
+   "title": "Mayfly Charm",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MAYFLY CHARM: a delicate mayfly wing pinned to a bone ring, diagonal. Translucent white and bone."
+  },
+  {
+   "name": "dotf-item-rhino-plate",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/rhino-plate",
+   "id": "asset.icons.defense-of-the-forest.item-rhino-plate",
+   "title": "Rhino Plate",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "RHINO PLATE: a heavy breastplate shaped from a rhinoceros beetle's thorax, a horn ridge at the collar, diagonal. Steel-white and dark iron."
+  },
+  {
+   "name": "dotf-item-titan-spiral",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/titan-spiral",
+   "id": "asset.icons.defense-of-the-forest.item-titan-spiral",
+   "title": "Titan Spiral",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TITAN SPIRAL: a thick ring cut from a giant snail shell's spiral, warm gold glowing in its grooves, diagonal. Cream shell and gold."
+  },
+  {
+   "name": "dotf-item-moonpetal-tiara",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/moonpetal-tiara",
+   "id": "asset.icons.defense-of-the-forest.item-moonpetal-tiara",
+   "title": "Moonpetal Tiara",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MOONPETAL TIARA: a slender tiara of pale moon petals with a violet dew bead at its peak, diagonal. Moon white, cyan glow and violet."
+  },
+  {
+   "name": "dotf-item-amber-wasp",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/amber-wasp",
+   "id": "asset.icons.defense-of-the-forest.item-amber-wasp",
+   "title": "Amber Wasp",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "AMBER WASP: a polished amber bead with a tiny wasp trapped inside, glowing orange, diagonal. Deep amber and orange."
+  },
+  {
+   "name": "dotf-item-centipede-fang",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/centipede-fang",
+   "id": "asset.icons.defense-of-the-forest.item-centipede-fang",
+   "title": "Centipede Fang",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CENTIPEDE FANG: a huge curved centipede fang worn as a blade, diagonal. Red-brown chitin and black tip."
+  },
+  {
+   "name": "dotf-item-royal-jelly",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/royal-jelly",
+   "id": "asset.icons.defense-of-the-forest.item-royal-jelly",
+   "title": "Royal Jelly",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ROYAL JELLY: a single wax cell brimming with glowing royal jelly, diagonal. Pale wax and warm gold."
+  },
+  {
+   "name": "dotf-item-violet-comb",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/violet-comb",
+   "id": "asset.icons.defense-of-the-forest.item-violet-comb",
+   "title": "Violet Comb",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "VIOLET COMB: a chunk of wax honeycomb whose cells drip violet honey, diagonal. Golden wax and violet."
+  },
+  {
+   "name": "dotf-item-mingled-honey",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mingled-honey",
+   "id": "asset.icons.defense-of-the-forest.item-mingled-honey",
+   "title": "Mingled Honey",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MINGLED HONEY: a small clay jar split down the middle, half gold honey, half violet, diagonal. Terracotta, gold and violet."
+  },
+  {
+   "name": "dotf-item-fossil-stinger",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/fossil-stinger",
+   "id": "asset.icons.defense-of-the-forest.item-fossil-stinger",
+   "title": "Fossil Stinger",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "FOSSIL STINGER: a giant stone-grey fossil stinger bound in gold wire, diagonal. Weathered stone and gold."
+  },
+  {
+   "name": "dotf-item-goliath-horn",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/goliath-horn",
+   "id": "asset.icons.defense-of-the-forest.item-goliath-horn",
+   "title": "Goliath Horn",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GOLIATH HORN: a massive forked goliath-beetle horn with a cracked base, diagonal. Black-brown chitin and orange cracks."
+  },
+  {
+   "name": "dotf-item-hawkmoth-wing",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hawkmoth-wing",
+   "id": "asset.icons.defense-of-the-forest.item-hawkmoth-wing",
+   "title": "Hawkmoth Wing",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HAWKMOTH WING: a long sleek hawkmoth wing with knife-sharp edges, diagonal. Rose pink and taupe."
+  },
+  {
+   "name": "dotf-item-inkcap-rod",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/inkcap-rod",
+   "id": "asset.icons.defense-of-the-forest.item-inkcap-rod",
+   "title": "Inkcap Rod",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "INKCAP ROD: a tall shaggy inkcap mushroom on a rod, its cap dripping violet ink, diagonal. Grey-white cap and violet ink."
+  },
+  {
+   "name": "dotf-item-primeval-seed",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/primeval-seed",
+   "id": "asset.icons.defense-of-the-forest.item-primeval-seed",
+   "title": "Primeval Seed",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "PRIMEVAL SEED: a large round seed with veins of gold, orange and violet glowing under its husk, diagonal. Dark husk with gold, orange and violet."
+  },
+  {
+   "name": "dotf-item-might-cuff",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/might-cuff",
+   "id": "asset.icons.defense-of-the-forest.item-might-cuff",
+   "title": "Might Cuff",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MIGHT CUFF: a thick chitin cuff with a red-orange stone stud, diagonal. Dark brown and red-orange."
+  },
+  {
+   "name": "dotf-item-swift-band",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/swift-band",
+   "id": "asset.icons.defense-of-the-forest.item-swift-band",
+   "title": "Swift Band",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SWIFT BAND: a twisted band of pale bone with a small yellow wing charm, diagonal. Bone white and bright yellow."
+  },
+  {
+   "name": "dotf-item-mind-charm",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mind-charm",
+   "id": "asset.icons.defense-of-the-forest.item-mind-charm",
+   "title": "Mind Charm",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MIND CHARM: a round violet petal charm on a silver silk loop, diagonal. Violet and silver."
+  },
+  {
+   "name": "dotf-item-bloodbone-ring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bloodbone-ring",
+   "id": "asset.icons.defense-of-the-forest.item-bloodbone-ring",
+   "title": "Bloodbone Ring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLOODBONE RING: a carved bone ring with a crimson bead, diagonal. Ivory bone and crimson."
+  },
+  {
+   "name": "dotf-item-blister-bead",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/blister-bead",
+   "id": "asset.icons.defense-of-the-forest.item-blister-bead",
+   "title": "Blister Bead",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLISTER BEAD: a lumpy bead, half frosted white, half bubbling orange, diagonal. Ice white and orange."
+  },
+  {
+   "name": "dotf-item-mist-slippers",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mist-slippers",
+   "id": "asset.icons.defense-of-the-forest.item-mist-slippers",
+   "title": "Mist Slippers",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MIST SLIPPERS: a pair of silk slippers trailing pale mist from their heels, diagonal. Pearl white and pale blue mist."
+  },
+  {
+   "name": "dotf-item-robberfly-knife",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/robberfly-knife",
+   "id": "asset.icons.defense-of-the-forest.item-robberfly-knife",
+   "title": "Robberfly Knife",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ROBBERFLY KNIFE: a short hooked knife shaped like a robber fly's beak, diagonal. Grey chitin and orange grip."
+  },
+  {
+   "name": "dotf-item-twinroot",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/twinroot",
+   "id": "asset.icons.defense-of-the-forest.item-twinroot",
+   "title": "Twinroot",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TWINROOT: two root tips braided together, one glowing gold, one violet, diagonal. Brown root, gold and violet."
+  },
+  {
+   "name": "dotf-item-nightreed-staff",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/nightreed-staff",
+   "id": "asset.icons.defense-of-the-forest.item-nightreed-staff",
+   "title": "Nightreed Staff",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "NIGHTREED STAFF: a dark reed staff topped with a violet cattail head, diagonal. Black-brown reed and violet."
+  },
+  {
+   "name": "dotf-item-wayfarer-wings",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/wayfarer-wings",
+   "id": "asset.icons.defense-of-the-forest.item-wayfarer-wings",
+   "title": "Wayfarer Wings",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WAYFARER WINGS: a pair of anklets with small dragonfly wings, cyan glowing along the veins, diagonal. Clear wings, cyan and silver."
+  },
+  {
+   "name": "dotf-item-frenzy-mask",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/frenzy-mask",
+   "id": "asset.icons.defense-of-the-forest.item-frenzy-mask",
+   "title": "Frenzy Mask",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "FRENZY MASK: a mantis-face mask with slanted, glowing red eye slits, diagonal. Bone tan and red."
+  },
+  {
+   "name": "dotf-item-moon-sliver",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/moon-sliver",
+   "id": "asset.icons.defense-of-the-forest.item-moon-sliver",
+   "title": "Moon Sliver",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MOON SLIVER: a thin crescent sliver of moonglass glowing cyan, diagonal. Pale cyan and silver."
+  },
+  {
+   "name": "dotf-item-lilac-ring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/lilac-ring",
+   "id": "asset.icons.defense-of-the-forest.item-lilac-ring",
+   "title": "Lilac Ring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "LILAC RING: a silver ring wreathed in tiny lilac blossoms, diagonal. Silver and lilac."
+  },
+  {
+   "name": "dotf-item-daisy-wreath",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/daisy-wreath",
+   "id": "asset.icons.defense-of-the-forest.item-daisy-wreath",
+   "title": "Daisy Wreath",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "DAISY WREATH: a small wreath of white daisies with golden centres, diagonal. White and gold."
+  },
+  {
+   "name": "dotf-item-dewfoot-sandals",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/dewfoot-sandals",
+   "id": "asset.icons.defense-of-the-forest.item-dewfoot-sandals",
+   "title": "Dewfoot Sandals",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "DEWFOOT SANDALS: a pair of leaf sandals beaded with golden dew drops, diagonal. Tan leaf and gold."
+  },
+  {
+   "name": "dotf-item-wellspring-boots",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/wellspring-boots",
+   "id": "asset.icons.defense-of-the-forest.item-wellspring-boots",
+   "title": "Wellspring Boots",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WELLSPRING BOOTS: a pair of tall indigo silk boots with violet drops spilling from their cuffs, diagonal. Indigo and violet."
+  },
+  {
+   "name": "dotf-item-mending-bell",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mending-bell",
+   "id": "asset.icons.defense-of-the-forest.item-mending-bell",
+   "title": "Mending Bell",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MENDING BELL: a pale silver bell shaped like a bellflower, ringing out warm gold light, diagonal. Silver-white and gold."
+  },
+  {
+   "name": "dotf-item-cicada-drum",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/cicada-drum",
+   "id": "asset.icons.defense-of-the-forest.item-cicada-drum",
+   "title": "Cicada Drum",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CICADA DRUM: a small drum made of a cicada shell stretched with silk, diagonal. Amber-brown shell and cream silk."
+  },
+  {
+   "name": "dotf-item-haven-greaves",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/haven-greaves",
+   "id": "asset.icons.defense-of-the-forest.item-haven-greaves",
+   "title": "Haven Greaves",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HAVEN GREAVES: a pair of armored greaves of steel-white shell with gold trim, softly glowing, diagonal. Steel-white and gold."
+  },
+  {
+   "name": "dotf-item-cadence-boots",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/cadence-boots",
+   "id": "asset.icons.defense-of-the-forest.item-cadence-boots",
+   "title": "Cadence Boots",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CADENCE BOOTS: tall marching boots with a tiny cicada drum on each cuff, diagonal. Amber-brown and red."
+  },
+  {
+   "name": "dotf-item-glasswing-cape",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/glasswing-cape",
+   "id": "asset.icons.defense-of-the-forest.item-glasswing-cape",
+   "title": "Glasswing Cape",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GLASSWING CAPE: a cape cut from a glasswing butterfly's clear wings with dark veins, diagonal. Clear glass and black veins."
+  },
+  {
+   "name": "dotf-item-elmbark-pipe",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/elmbark-pipe",
+   "id": "asset.icons.defense-of-the-forest.item-elmbark-pipe",
+   "title": "Elmbark Pipe",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ELMBARK PIPE: a carved bark pipe puffing steel-white smoke rings, diagonal. Brown bark and steel-white smoke."
+  },
+  {
+   "name": "dotf-item-snaresilk-rod",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/snaresilk-rod",
+   "id": "asset.icons.defense-of-the-forest.item-snaresilk-rod",
+   "title": "Snaresilk Rod",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SNARESILK ROD: a slim rod spooled with sticky white silk, a loose strand trailing, diagonal. Pale wood and white silk."
+  },
+  {
+   "name": "dotf-item-maple-whirl",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/maple-whirl",
+   "id": "asset.icons.defense-of-the-forest.item-maple-whirl",
+   "title": "Maple Whirl",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MAPLE WHIRL: a staff crowned with a ring of spinning maple seeds, wind swirling around them, diagonal. Russet seeds and pale blue wind."
+  },
+  {
+   "name": "dotf-item-storm-whirl",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/storm-whirl",
+   "id": "asset.icons.defense-of-the-forest.item-storm-whirl",
+   "title": "Storm Whirl",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "STORM WHIRL: a tall staff with a spinning ring of maple seeds and crackling cyan wind, diagonal. Russet seeds, cyan and white."
+  },
+  {
+   "name": "dotf-item-ember-wand",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ember-wand",
+   "id": "asset.icons.defense-of-the-forest.item-ember-wand",
+   "title": "Ember Wand",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "EMBER WAND: a short heartwood wand tipped with one glowing orange ember, diagonal. Dark heartwood and orange."
+  },
+  {
+   "name": "dotf-item-hushbloom",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hushbloom",
+   "id": "asset.icons.defense-of-the-forest.item-hushbloom",
+   "title": "Hushbloom",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HUSHBLOOM: a drooping black lily on a staff, its petals tipped in violet, diagonal. Black and violet."
+  },
+  {
+   "name": "dotf-item-hive-core",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hive-core",
+   "id": "asset.icons.defense-of-the-forest.item-hive-core",
+   "title": "Hive Core",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HIVE CORE: a hexagonal wax core glowing gold and violet in its cells, diagonal. Gold and violet."
+  },
+  {
+   "name": "dotf-item-bloodbloom",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bloodbloom",
+   "id": "asset.icons.defense-of-the-forest.item-bloodbloom",
+   "title": "Bloodbloom",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLOODBLOOM: a crimson lily on a spiked stalk, its centre glowing red, diagonal. Crimson and black."
+  },
+  {
+   "name": "dotf-item-second-spring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/second-spring",
+   "id": "asset.icons.defense-of-the-forest.item-second-spring",
+   "title": "Second Spring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SECOND SPRING: a fresh vine coiled into a ring around a glowing bud, diagonal. Pale tan vine and cyan light."
+  },
+  {
+   "name": "dotf-item-wisp-blade",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/wisp-blade",
+   "id": "asset.icons.defense-of-the-forest.item-wisp-blade",
+   "title": "Wisp Blade",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WISP BLADE: a translucent curved blade with a pale cyan wisp coiling along it, diagonal. Frosted clear and cyan."
+  },
+  {
+   "name": "dotf-item-aphid-staff",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/aphid-staff",
+   "id": "asset.icons.defense-of-the-forest.item-aphid-staff",
+   "title": "Aphid Staff",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "APHID STAFF: a staff topped with a fat aphid sealed in an amber bead, diagonal. Amber and pale wood."
+  },
+  {
+   "name": "dotf-item-capshield",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/capshield",
+   "id": "asset.icons.defense-of-the-forest.item-capshield",
+   "title": "Capshield",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CAPSHIELD: a small round shield made of a brown mushroom cap, diagonal. Tan cap and cream gills."
+  },
+  {
+   "name": "dotf-item-birchleaf-shield",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/birchleaf-shield",
+   "id": "asset.icons.defense-of-the-forest.item-birchleaf-shield",
+   "title": "Birchleaf Shield",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BIRCHLEAF SHIELD: a broad silver-backed birch leaf stiffened into a shield with a twig rim, diagonal. Silver and pale gold."
+  },
+  {
+   "name": "dotf-item-bloodsip-totem",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bloodsip-totem",
+   "id": "asset.icons.defense-of-the-forest.item-bloodsip-totem",
+   "title": "Bloodsip Totem",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLOODSIP TOTEM: a small carved totem topped with a mosquito, a red drop at its proboscis, diagonal. Grey wood and red."
+  },
+  {
+   "name": "dotf-item-sunwing-brooch",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/sunwing-brooch",
+   "id": "asset.icons.defense-of-the-forest.item-sunwing-brooch",
+   "title": "Sunwing Brooch",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SUNWING BROOCH: a gold brooch shaped like spread butterfly wings with a sunburst at its centre, diagonal. Gold and orange."
+  },
+  {
+   "name": "dotf-item-bristlemail",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bristlemail",
+   "id": "asset.icons.defense-of-the-forest.item-bristlemail",
+   "title": "Bristlemail",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BRISTLEMAIL: a vest covered in stiff orange caterpillar bristles, diagonal. Orange and black."
+  },
+  {
+   "name": "dotf-item-hivemind-helm",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hivemind-helm",
+   "id": "asset.icons.defense-of-the-forest.item-hivemind-helm",
+   "title": "Hivemind Helm",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HIVEMIND HELM: a round helm with a pair of feathery antennae and a glowing cyan eye on its brow, diagonal. Dark bronze and cyan."
+  },
+  {
+   "name": "dotf-item-greatcomb",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/greatcomb",
+   "id": "asset.icons.defense-of-the-forest.item-greatcomb",
+   "title": "Greatcomb",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GREATCOMB: a large slab of honeycomb dripping both gold and violet honey, diagonal. Gold wax and violet."
+  },
+  {
+   "name": "dotf-item-ebon-mace",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ebon-mace",
+   "id": "asset.icons.defense-of-the-forest.item-ebon-mace",
+   "title": "Ebon Mace",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "EBON MACE: a black heartwood mace bound with gold bands, diagonal. Black wood and gold."
+  },
+  {
+   "name": "dotf-item-legion-cuirass",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/legion-cuirass",
+   "id": "asset.icons.defense-of-the-forest.item-legion-cuirass",
+   "title": "Legion Cuirass",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "LEGION CUIRASS: a heavy cuirass of stag-beetle plates with a gold crest, diagonal. Dark bronze and gold."
+  },
+  {
+   "name": "dotf-item-titan-heart",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/titan-heart",
+   "id": "asset.icons.defense-of-the-forest.item-titan-heart",
+   "title": "Titan Heart",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TITAN HEART: a giant snail's heart, heavy and red, wrapped in a broken shell spiral, diagonal. Deep red and cream."
+  },
+  {
+   "name": "dotf-item-needle-sword",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/needle-sword",
+   "id": "asset.icons.defense-of-the-forest.item-needle-sword",
+   "title": "Needle Sword",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "NEEDLE SWORD: a slender needle-thin blade with a silk-wrapped hilt, diagonal. Steel-white and red silk."
+  },
+  {
+   "name": "dotf-item-stonecracker",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/stonecracker",
+   "id": "asset.icons.defense-of-the-forest.item-stonecracker",
+   "title": "Stonecracker",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "STONECRACKER: a heartwood club tipped with a heavy river pebble, diagonal. Dark wood and grey stone."
+  },
+  {
+   "name": "dotf-item-thunderbug-blade",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/thunderbug-blade",
+   "id": "asset.icons.defense-of-the-forest.item-thunderbug-blade",
+   "title": "Thunderbug Blade",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "THUNDERBUG BLADE: a short blade with a firefly in its pommel, white-blue arcs along the edge, diagonal. Black chitin and white-blue lightning."
+  },
+  {
+   "name": "dotf-item-nightshade-edge",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/nightshade-edge",
+   "id": "asset.icons.defense-of-the-forest.item-nightshade-edge",
+   "title": "Nightshade Edge",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "NIGHTSHADE EDGE: a dark blade with a nightshade berry pommel, diagonal. Ink black and dark violet."
+  },
+  {
+   "name": "dotf-item-grand-needle",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/grand-needle",
+   "id": "asset.icons.defense-of-the-forest.item-grand-needle",
+   "title": "Grand Needle",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GRAND NEEDLE: a long needle sword with a gold basket guard, diagonal. Steel-white and gold."
+  },
+  {
+   "name": "dotf-item-gloomcleaver",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/gloomcleaver",
+   "id": "asset.icons.defense-of-the-forest.item-gloomcleaver",
+   "title": "Gloomcleaver",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GLOOMCLEAVER: a heavy dark chitin cleaver with a deep red edge, diagonal. Black and dark red."
+  },
+  {
+   "name": "dotf-item-thunderbug-hammer",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/thunderbug-hammer",
+   "id": "asset.icons.defense-of-the-forest.item-thunderbug-hammer",
+   "title": "Thunderbug Hammer",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "THUNDERBUG HAMMER: a brass hammer with a firefly lantern at its head, arcs crackling around it, diagonal. Brass and white-blue lightning."
+  },
+  {
+   "name": "dotf-item-moonshade-edge",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/moonshade-edge",
+   "id": "asset.icons.defense-of-the-forest.item-moonshade-edge",
+   "title": "Moonshade Edge",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MOONSHADE EDGE: a silver curved blade glowing cyan along its spine, diagonal. Silver and cyan."
+  },
+  {
+   "name": "dotf-item-hornbeam-glaive",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hornbeam-glaive",
+   "id": "asset.icons.defense-of-the-forest.item-hornbeam-glaive",
+   "title": "Hornbeam Glaive",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HORNBEAM GLAIVE: a long glaive with a pale hornbeam haft and a curved chitin head, diagonal. Pale wood and steel-white."
+  },
+  {
+   "name": "dotf-item-acidfang",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/acidfang",
+   "id": "asset.icons.defense-of-the-forest.item-acidfang",
+   "title": "Acidfang",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ACIDFANG: a curved fang blade dripping hot orange acid, diagonal. Black chitin and orange acid."
+  },
+  {
+   "name": "dotf-item-woodsplitter",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/woodsplitter",
+   "id": "asset.icons.defense-of-the-forest.item-woodsplitter",
+   "title": "Woodsplitter",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WOODSPLITTER: a broad double-headed axe of stag-beetle horn, diagonal. Rust-red chitin and brown wood."
+  },
+  {
+   "name": "dotf-item-unmaker",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/unmaker",
+   "id": "asset.icons.defense-of-the-forest.item-unmaker",
+   "title": "Unmaker",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "UNMAKER: a pale stinger-tipped baton wrapped with white silk, diagonal. Ash grey and white."
+  },
+  {
+   "name": "dotf-item-emberbrand",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/emberbrand",
+   "id": "asset.icons.defense-of-the-forest.item-emberbrand",
+   "title": "Emberbrand",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "EMBERBRAND: a broad sword whose blade glows ember orange from within, diagonal. Dark iron and blazing orange."
+  },
+  {
+   "name": "dotf-item-stickbug-staff",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/stickbug-staff",
+   "id": "asset.icons.defense-of-the-forest.item-stickbug-staff",
+   "title": "Stickbug Staff",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "STICKBUG STAFF: a long jointed stick-insect staff with gold rings at its ends, diagonal. Brown twig and gold."
+  },
+  {
+   "name": "dotf-item-crimson-maw",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/crimson-maw",
+   "id": "asset.icons.defense-of-the-forest.item-crimson-maw",
+   "title": "Crimson Maw",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CRIMSON MAW: a pair of huge curved red jaws on a handle, diagonal. Blood red and black."
+  },
+  {
+   "name": "dotf-item-swallowtail",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/swallowtail",
+   "id": "asset.icons.defense-of-the-forest.item-swallowtail",
+   "title": "Swallowtail",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SWALLOWTAIL: a pair of swallowtail butterfly wings sharpened like blades, diagonal. Yellow and black with blue spots."
+  },
+  {
+   "name": "dotf-item-sunsting",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/sunsting",
+   "id": "asset.icons.defense-of-the-forest.item-sunsting",
+   "title": "Sunsting",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SUNSTING: a long stinger blade glowing white-gold, diagonal. White gold and pale yellow."
+  },
+  {
+   "name": "dotf-item-firebug-sabre",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/firebug-sabre",
+   "id": "asset.icons.defense-of-the-forest.item-firebug-sabre",
+   "title": "Firebug Sabre",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "FIREBUG SABRE: a curved sabre with a red-and-black firebug shell guard, diagonal. Red and black."
+  },
+  {
+   "name": "dotf-item-hoverfly-sabre",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hoverfly-sabre",
+   "id": "asset.icons.defense-of-the-forest.item-hoverfly-sabre",
+   "title": "Hoverfly Sabre",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HOVERFLY SABRE: a light curved sabre with yellow-banded hoverfly wings as its guard, diagonal. Yellow and silver."
+  },
+  {
+   "name": "dotf-item-inkmoth-quill",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/inkmoth-quill",
+   "id": "asset.icons.defense-of-the-forest.item-inkmoth-quill",
+   "title": "Inkmoth Quill",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "INKMOTH QUILL: a long moth-feather quill dipped in violet ink, diagonal. Grey-brown feather and violet ink."
+  },
+  {
+   "name": "dotf-item-dragonfly-lance",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/dragonfly-lance",
+   "id": "asset.icons.defense-of-the-forest.item-dragonfly-lance",
+   "title": "Dragonfly Lance",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "DRAGONFLY LANCE: a slim lance whose shaft is a dragonfly body, wings at the grip, diagonal. Metallic blue and clear wings."
+  },
+  {
+   "name": "dotf-item-firebug-quill",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/firebug-quill",
+   "id": "asset.icons.defense-of-the-forest.item-firebug-quill",
+   "title": "Firebug Quill",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "FIREBUG QUILL: a quill with red-and-black barbs dripping violet ink, diagonal. Red, black and violet."
+  },
+  {
+   "name": "dotf-item-twin-sabres",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/twin-sabres",
+   "id": "asset.icons.defense-of-the-forest.item-twin-sabres",
+   "title": "Twin Sabres",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TWIN SABRES: two crossed curved sabres, one red-guarded, one yellow-guarded, diagonal. Red, yellow and silver."
+  },
+  {
+   "name": "dotf-item-hoverfly-quill",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hoverfly-quill",
+   "id": "asset.icons.defense-of-the-forest.item-hoverfly-quill",
+   "title": "Hoverfly Quill",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HOVERFLY QUILL: a quill with yellow-banded wing barbs and a violet ink tip, diagonal. Yellow and violet."
+  },
+  {
+   "name": "dotf-item-mighty-fleaspring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mighty-fleaspring",
+   "id": "asset.icons.defense-of-the-forest.item-mighty-fleaspring",
+   "title": "Mighty Fleaspring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MIGHTY FLEASPRING: a thick armored flea leg with orange impact cracks, diagonal. Mahogany and orange."
+  },
+  {
+   "name": "dotf-item-swift-fleaspring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/swift-fleaspring",
+   "id": "asset.icons.defense-of-the-forest.item-swift-fleaspring",
+   "title": "Swift Fleaspring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SWIFT FLEASPRING: a slender flea leg streaming yellow speed lines, diagonal. Mahogany and yellow."
+  },
+  {
+   "name": "dotf-item-arcane-fleaspring",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/arcane-fleaspring",
+   "id": "asset.icons.defense-of-the-forest.item-arcane-fleaspring",
+   "title": "Arcane Fleaspring",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ARCANE FLEASPRING: a flea leg wrapped in ribbons of glowing violet liquid, diagonal. Mahogany and violet."
+  },
+  {
+   "name": "dotf-item-snowmoth-eye",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/snowmoth-eye",
+   "id": "asset.icons.defense-of-the-forest.item-snowmoth-eye",
+   "title": "Snowmoth Eye",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SNOWMOTH EYE: a white moth wing with a large frosted eye spot glowing pale blue, diagonal. Snow white and ice blue."
+  },
+  {
+   "name": "dotf-item-wayfarer-wings-ii",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/wayfarer-wings-ii",
+   "id": "asset.icons.defense-of-the-forest.item-wayfarer-wings-ii",
+   "title": "Wayfarer Wings II",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WAYFARER WINGS II: a pair of anklets with larger double dragonfly wings, bright cyan veins, diagonal. Clear wings, cyan and gold."
+  },
+  {
+   "name": "dotf-item-ember-wand-ii",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ember-wand-ii",
+   "id": "asset.icons.defense-of-the-forest.item-ember-wand-ii",
+   "title": "Ember Wand II",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "EMBER WAND II: a heartwood wand tipped with two glowing orange embers, diagonal. Dark heartwood and orange."
+  },
+  {
+   "name": "dotf-item-ember-wand-iii",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ember-wand-iii",
+   "id": "asset.icons.defense-of-the-forest.item-ember-wand-iii",
+   "title": "Ember Wand III",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "EMBER WAND III: a heartwood wand tipped with three orange embers and a small flame, diagonal. Dark heartwood, orange and yellow."
+  },
+  {
+   "name": "dotf-item-ember-wand-iv",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ember-wand-iv",
+   "id": "asset.icons.defense-of-the-forest.item-ember-wand-iv",
+   "title": "Ember Wand IV",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "EMBER WAND IV: a brass-banded heartwood wand crowned with a cluster of blazing embers, diagonal. Heartwood, brass and orange."
+  },
+  {
+   "name": "dotf-item-ember-wand-v",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ember-wand-v",
+   "id": "asset.icons.defense-of-the-forest.item-ember-wand-v",
+   "title": "Ember Wand V",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "EMBER WAND V: a brass-banded heartwood wand crowned with a roaring orange flame, diagonal. Heartwood, brass and blazing orange-white."
+  },
+  {
+   "name": "dotf-item-recipe",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/recipe",
+   "id": "asset.icons.defense-of-the-forest.item-recipe",
+   "title": "Recipe",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "RECIPE: a small rolled scroll of pale curled birch bark tied with a single gold silk thread, diagonal. Cream bark and gold thread; no writing."
+  },
+  {
+   "name": "dotf-item-dew-gourd",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/dew-gourd",
+   "id": "asset.icons.defense-of-the-forest.item-dew-gourd",
+   "title": "Dew Gourd",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "DEW GOURD: a hollow bottle gourd with a carved bark stopper, half full of shimmering water, diagonal. Pale tan gourd and sky blue."
+  },
+  {
+   "name": "dotf-item-spark-reed",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/spark-reed",
+   "id": "asset.icons.defense-of-the-forest.item-spark-reed",
+   "title": "Spark Reed",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SPARK REED: a short hollow reed tube, violet and gold sparks crackling from its open end, diagonal. Tan reed, violet and gold."
+  },
+  {
+   "name": "dotf-item-bone-mask",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bone-mask",
+   "id": "asset.icons.defense-of-the-forest.item-bone-mask",
+   "title": "Bone Mask",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BONE MASK: a pale beetle-skull mask with glowing violet eye holes, diagonal. Bone white and violet."
+  },
+  {
+   "name": "dotf-item-spark-flute",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/spark-flute",
+   "id": "asset.icons.defense-of-the-forest.item-spark-flute",
+   "title": "Spark Flute",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SPARK FLUTE: a reed flute with finger holes, violet and gold sparks spilling from them, diagonal. Polished tan reed, violet and gold."
+  },
+  {
+   "name": "dotf-item-burr-sling",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/burr-sling",
+   "id": "asset.icons.defense-of-the-forest.item-burr-sling",
+   "title": "Burr Sling",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BURR SLING: a silk sling loaded with a spiky crimson burr, diagonal. White silk and dark red."
+  },
+  {
+   "name": "dotf-item-gilding-claw",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/gilding-claw",
+   "id": "asset.icons.defense-of-the-forest.item-gilding-claw",
+   "title": "Gilding Claw",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GILDING CLAW: a single beetle claw dipped in molten gold at its tip, diagonal. Dark chitin and bright gold."
+  },
+  {
+   "name": "dotf-item-ashen-urn",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ashen-urn",
+   "id": "asset.icons.defense-of-the-forest.item-ashen-urn",
+   "title": "Ashen Urn",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ASHEN URN: a small clay urn with a wisp of grey smoke rising from its lid, diagonal. Charcoal clay and ash grey."
+  },
+  {
+   "name": "dotf-item-copper-still",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/copper-still",
+   "id": "asset.icons.defense-of-the-forest.item-copper-still",
+   "title": "Copper Still",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "COPPER STILL: a tiny copper still with a coiled tube dripping golden essence, diagonal. Copper and honey gold."
+  },
+  {
+   "name": "dotf-item-gust-fan",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/gust-fan",
+   "id": "asset.icons.defense-of-the-forest.item-gust-fan",
+   "title": "Gust Fan",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GUST FAN: a fan of dragonfly wings on a short stick, swirling air lines around it, diagonal. Iridescent clear wings and pale wood."
+  },
+  {
+   "name": "dotf-item-ghostlight-jar",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ghostlight-jar",
+   "id": "asset.icons.defense-of-the-forest.item-ghostlight-jar",
+   "title": "Ghostlight Jar",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GHOSTLIGHT JAR: a stoppered glass jar holding a pale cyan wisp, diagonal. Clear glass and cyan."
+  },
+  {
+   "name": "dotf-item-sun-locket",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/sun-locket",
+   "id": "asset.icons.defense-of-the-forest.item-sun-locket",
+   "title": "Sun Locket",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SUN LOCKET: a round golden locket with a sunburst lid, warm light spilling from its seam, diagonal. Gold and amber."
+  },
+  {
+   "name": "dotf-item-bane-shroud",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bane-shroud",
+   "id": "asset.icons.defense-of-the-forest.item-bane-shroud",
+   "title": "Bane Shroud",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BANE SHROUD: a tattered violet silk shroud with a ragged hem, diagonal. Dark violet and black."
+  },
+  {
+   "name": "dotf-item-comet-mallet",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/comet-mallet",
+   "id": "asset.icons.defense-of-the-forest.item-comet-mallet",
+   "title": "Comet Mallet",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "COMET MALLET: a stone mallet with a blazing orange comet stone set in its head, diagonal. Grey stone and hot orange."
+  },
+  {
+   "name": "dotf-item-blood-amber",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/blood-amber",
+   "id": "asset.icons.defense-of-the-forest.item-blood-amber",
+   "title": "Blood Amber",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLOOD AMBER: a large heart-shaped lump of red amber with a slow pulse of light, diagonal. Deep red and amber."
+  },
+  {
+   "name": "dotf-item-comet-forge",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/comet-forge",
+   "id": "asset.icons.defense-of-the-forest.item-comet-forge",
+   "title": "Comet Forge",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "COMET FORGE: a brass anvil-headed hammer with a blazing comet trailing orange fire, diagonal. Brass and orange flame."
+  },
+  {
+   "name": "dotf-item-bone-crook",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bone-crook",
+   "id": "asset.icons.defense-of-the-forest.item-bone-crook",
+   "title": "Bone Crook",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BONE CROOK: a shepherd's crook of curved pale bone with a cyan wisp hanging from its hook, diagonal. Bone white and cyan."
+  },
+  {
+   "name": "dotf-item-bloodsip-altar",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bloodsip-altar",
+   "id": "asset.icons.defense-of-the-forest.item-bloodsip-altar",
+   "title": "Bloodsip Altar",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLOODSIP ALTAR: a small stone altar crowned with a mosquito over a pool of red, diagonal. Grey stone and red."
+  },
+  {
+   "name": "dotf-item-hexbane-dirk",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hexbane-dirk",
+   "id": "asset.icons.defense-of-the-forest.item-hexbane-dirk",
+   "title": "Hexbane Dirk",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HEXBANE DIRK: a short dirk with a violet-stained edge and a bone guard, diagonal. Bone white and violet."
+  },
+  {
+   "name": "dotf-item-hornbeam-lance",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hornbeam-lance",
+   "id": "asset.icons.defense-of-the-forest.item-hornbeam-lance",
+   "title": "Hornbeam Lance",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HORNBEAM LANCE: a tall lance of pale hornbeam with a gold-banded chitin tip, diagonal. Pale wood, gold and steel-white."
+  },
+  {
+   "name": "dotf-item-chirp-blade",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/chirp-blade",
+   "id": "asset.icons.defense-of-the-forest.item-chirp-blade",
+   "title": "Chirp Blade",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "CHIRP BLADE: a ridged cricket-wing blade with a file-like edge, diagonal. Brown chitin and amber."
+  },
+  {
+   "name": "dotf-item-mosquito-dirk",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mosquito-dirk",
+   "id": "asset.icons.defense-of-the-forest.item-mosquito-dirk",
+   "title": "Mosquito Dirk",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MOSQUITO DIRK: a long thin proboscis dirk with a violet drop at its tip, diagonal. Grey-brown and violet."
+  },
+  {
+   "name": "dotf-item-widow-fang",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/widow-fang",
+   "id": "asset.icons.defense-of-the-forest.item-widow-fang",
+   "title": "Widow Fang",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "WIDOW FANG: a black spider-fang dagger with a red hourglass on its guard, diagonal. Glossy black and red."
+  },
+  {
+   "name": "dotf-item-antlion-hook",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/antlion-hook",
+   "id": "asset.icons.defense-of-the-forest.item-antlion-hook",
+   "title": "Antlion Hook",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ANTLION HOOK: a barbed antlion-jaw hook on a coil of silk line, diagonal. Sand tan and white silk."
+  },
+  {
+   "name": "dotf-item-mosquito-blade",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mosquito-blade",
+   "id": "asset.icons.defense-of-the-forest.item-mosquito-blade",
+   "title": "Mosquito Blade",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MOSQUITO BLADE: a long curved blade shaped like a mosquito proboscis with violet veins, diagonal. Silver-grey and violet."
+  },
+  {
+   "name": "dotf-item-black-widow",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/black-widow",
+   "id": "asset.icons.defense-of-the-forest.item-black-widow",
+   "title": "Black Widow",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLACK WIDOW: a curved black fang sword with a glowing red hourglass, diagonal. Black and red glow."
+  },
+  {
+   "name": "dotf-item-snailback",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/snailback",
+   "id": "asset.icons.defense-of-the-forest.item-snailback",
+   "title": "Snailback",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SNAILBACK: a heavy spiral snail-shell shield, diagonal. Cream and caramel bands."
+  },
+  {
+   "name": "dotf-item-ladybug-shield",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ladybug-shield",
+   "id": "asset.icons.defense-of-the-forest.item-ladybug-shield",
+   "title": "Ladybug Shield",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "LADYBUG SHIELD: a domed red shield with black spots, diagonal. Bright red and black."
+  },
+  {
+   "name": "dotf-item-rainbeads",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/rainbeads",
+   "id": "asset.icons.defense-of-the-forest.item-rainbeads",
+   "title": "Rainbeads",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "RAINBEADS: a short string of three clear raindrop beads, a violet glint in each, diagonal. Glassy blue and violet."
+  },
+  {
+   "name": "dotf-item-elder-scale",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/elder-scale",
+   "id": "asset.icons.defense-of-the-forest.item-elder-scale",
+   "title": "Elder Scale",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ELDER SCALE: a single iridescent moth-wing scale edged in gold, glowing at its root, diagonal. Pearl sheen and gold."
+  },
+  {
+   "name": "dotf-item-ripple-stone",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/ripple-stone",
+   "id": "asset.icons.defense-of-the-forest.item-ripple-stone",
+   "title": "Ripple Stone",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "RIPPLE STONE: a flat river pebble carved with glowing concentric rings, diagonal. Slate blue and soft orange glow."
+  },
+  {
+   "name": "dotf-item-shifting-treads",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/shifting-treads",
+   "id": "asset.icons.defense-of-the-forest.item-shifting-treads",
+   "title": "Shifting Treads",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SHIFTING TREADS: a pair of sturdy beetle-shell boots with red, yellow and violet plates, diagonal. Red, yellow and violet chitin."
+  },
+  {
+   "name": "dotf-item-twinwing-staff",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/twinwing-staff",
+   "id": "asset.icons.defense-of-the-forest.item-twinwing-staff",
+   "title": "Twinwing Staff",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "TWINWING STAFF: a white wood staff with two moth wings spread at its head, diagonal. White wood and violet wings."
+  },
+  {
+   "name": "dotf-item-spinners-web",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/spinners-web",
+   "id": "asset.icons.defense-of-the-forest.item-spinners-web",
+   "title": "Spinner's Web",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SPINNER'S WEB: a round wooden hoop strung with a glistening spider web, diagonal. Dark wood and silver silk."
+  },
+  {
+   "name": "dotf-item-farsight-lens",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/farsight-lens",
+   "id": "asset.icons.defense-of-the-forest.item-farsight-lens",
+   "title": "Farsight Lens",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "FARSIGHT LENS: a round moonglass lens in a bark frame, glinting cyan, diagonal. Pale cyan glass and brown bark."
+  },
+  {
+   "name": "dotf-item-silk-cocoon",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/silk-cocoon",
+   "id": "asset.icons.defense-of-the-forest.item-silk-cocoon",
+   "title": "Silk Cocoon",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SILK COCOON: a white silk cocoon with a violet glow seeping through, diagonal. White silk and violet."
+  },
+  {
+   "name": "dotf-item-elder-sigil",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/elder-sigil",
+   "id": "asset.icons.defense-of-the-forest.item-elder-sigil",
+   "title": "Elder Sigil",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ELDER SIGIL: a tall carved heartwood rod ringed with three glowing gold runes under an amber crown, diagonal. Heartwood, gold and amber."
+  },
+  {
+   "name": "dotf-item-elder-blessing",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/elder-blessing",
+   "id": "asset.icons.defense-of-the-forest.item-elder-blessing",
+   "title": "Elder Blessing",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "ELDER BLESSING: a scroll of golden leaf rolled around a glowing amber seal, diagonal. Gold leaf and amber."
+  },
+  {
+   "name": "dotf-item-gorger-band",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/gorger-band",
+   "id": "asset.icons.defense-of-the-forest.item-gorger-band",
+   "title": "Gorger Band",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GORGER BAND: a thick armlet of dark red chitin with one big swollen crimson gem bulging at its centre, diagonal. Dark red, black and a crimson glow."
+  },
+  {
+   "name": "dotf-item-bloodsworn-boots",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/bloodsworn-boots",
+   "id": "asset.icons.defense-of-the-forest.item-bloodsworn-boots",
+   "title": "Bloodsworn Boots",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "BLOODSWORN BOOTS: heavy chitin boots with dark red veins pulsing at the shins, diagonal. Black chitin and blood red."
+  },
+  {
+   "name": "dotf-item-hallowed-silks",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hallowed-silks",
+   "id": "asset.icons.defense-of-the-forest.item-hallowed-silks",
+   "title": "Hallowed Silks",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HALLOWED SILKS: a bundle of white silk wraps with gold-stitched hems, diagonal. White and gold."
+  },
+  {
+   "name": "dotf-item-stilling-disc",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/stilling-disc",
+   "id": "asset.icons.defense-of-the-forest.item-stilling-disc",
+   "title": "Stilling Disc",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "STILLING DISC: a flat disc of moonglass ringed in brass, a calm cyan ripple across it, diagonal. Cyan and brass."
+  },
+  {
+   "name": "dotf-item-mirror-lily",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mirror-lily",
+   "id": "asset.icons.defense-of-the-forest.item-mirror-lily",
+   "title": "Mirror Lily",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MIRROR LILY: a pale water lily with mirror-bright petals, diagonal. Silver-white and pale pink."
+  },
+  {
+   "name": "dotf-item-hoarfrost-plate",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/hoarfrost-plate",
+   "id": "asset.icons.defense-of-the-forest.item-hoarfrost-plate",
+   "title": "Hoarfrost Plate",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "HOARFROST PLATE: a chestplate of frosted beetle shell bristling with ice feathers, diagonal. Ice white and pale blue."
+  },
+  {
+   "name": "dotf-item-dew-bubble",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/dew-bubble",
+   "id": "asset.icons.defense-of-the-forest.item-dew-bubble",
+   "title": "Dew Bubble",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "DEW BUBBLE: a perfect clear dew bubble held in a brass ring, light bending inside, diagonal. Clear blue and brass."
+  },
+  {
+   "name": "dotf-item-mirrorwing",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/mirrorwing",
+   "id": "asset.icons.defense-of-the-forest.item-mirrorwing",
+   "title": "Mirrorwing",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MIRRORWING: a pair of butterfly wings with mirrored blue patterns, diagonal. Sky blue and black."
+  },
+  {
+   "name": "dotf-item-gale-pike",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/gale-pike",
+   "id": "asset.icons.defense-of-the-forest.item-gale-pike",
+   "title": "Gale Pike",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "GALE PIKE: a long pike with a dragonfly-wing fan head trailing swirling wind, diagonal. Metallic blue and white wind."
+  },
+  {
+   "name": "dotf-item-splitseed-bow",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/splitseed-bow",
+   "id": "asset.icons.defense-of-the-forest.item-splitseed-bow",
+   "title": "Splitseed Bow",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "SPLITSEED BOW: a short bent-twig bow with a cluster of split-seed arrows, diagonal. Pale wood and tan seeds."
+  },
+  {
+   "name": "dotf-item-myriapod-bow",
+   "kind": "item",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/items/myriapod-bow",
+   "id": "asset.icons.defense-of-the-forest.item-myriapod-bow",
+   "title": "Myriapod Bow",
+   "tags": [
+    "icon",
+    "item"
+   ],
+   "subject": "MYRIAPOD BOW: a long segmented bow shaped like a curled millipede, diagonal. Dark orange and black segments."
+  },
+  {
+   "name": "dotf-courier-deliver",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/courier-deliver",
+   "id": "asset.icons.defense-of-the-forest.courier-deliver",
+   "title": "Deliver",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "DELIVER: a small leather satchel tied with silk cord, flying on a pair of translucent ant wings, diagonal, a soft golden glow around it. Brown leather, gold and pale wings. Energy colour: warm gold."
+  },
+  {
+   "name": "dotf-courier-home",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/courier-home",
+   "id": "asset.icons.defense-of-the-forest.courier-home",
+   "title": "Return Home",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "RETURN HOME: a curved arrow of glowing amber light sweeping back toward a small round burrow door, diagonal. Amber and dark wood. Energy colour: amber."
+  },
+  {
+   "name": "dotf-courier-burst",
+   "kind": "ability",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/courier-burst",
+   "id": "asset.icons.defense-of-the-forest.courier-burst",
+   "title": "Speed Burst",
+   "tags": [
+    "icon",
+    "ability"
+   ],
+   "subject": "SPEED BURST: a single blurred insect wing streaking forward with three pale wind trails behind it, diagonal. Pale cyan wind and silver wing. Energy colour: pale cyan."
+  },
+  {
+   "name": "dotf-courier-portrait",
+   "kind": "unit",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-courier",
+   "id": "asset.portraits.units.lanes-courier",
+   "title": "Courier Moth",
+   "tags": [
+    "portrait",
+    "unit"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-courier/courier-moth-2.png"
+   ],
+   "refnote": "Draw this moth's head only.",
+   "subject": "the COURIER MOTH: its round fluffy cream head with big dark glossy eyes and two feathery brown antennae, a royal-blue scarf tied over its chin and chest, the rounded tip of a cream wing with a royal-blue diamond mark behind it. Three-quarter view."
   }
  ]
 }

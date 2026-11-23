@@ -77,6 +77,11 @@ pub struct Run<'a> {
     pub visual_origin: Option<EventPoint>,
     /// Statuses granted to a unit the spell just created bypass spell immunity.
     pub creation_grant: bool,
+    /// The charges of the item whose use this run is (D213), for `scale.source: item`.
+    pub item_charges: Option<u32>,
+    /// Where the spell set out (a delivery's launch point), for `distance` scales (D215);
+    /// the caster's position without one.
+    pub origin: Option<Milli>,
     pub carry: Option<&'a mut Cargo>,
     /// Snapshots the caller has just taken and knows to be current, so the run need not
     /// take them again (checked in debug builds).
@@ -125,9 +130,35 @@ pub(crate) struct Record {
     max_health: i64,
     mana: i64,
     max_mana: i64,
+    kills: i64,
+}
+
+impl Record {
+    fn stat(&self, stat: ResultStat) -> i64 {
+        match stat {
+            ResultStat::Applied => self.applied,
+            ResultStat::Count => self.count,
+            ResultStat::Health => self.health,
+            ResultStat::MaxHealth => self.max_health,
+            ResultStat::Mana => self.mana,
+            ResultStat::MaxMana => self.max_mana,
+            ResultStat::Kills => self.kills,
+        }
+    }
+}
+
+/// A recorded result's stat, 0 without the record.
+pub(crate) fn result_of(results: &[(String, Record)], id: &str, stat: ResultStat) -> i64 {
+    results
+        .iter()
+        .find(|(n, _)| n == id)
+        .map_or(0, |(_, r)| r.stat(stat))
 }
 
 const MILLION: i64 = 1_000_000;
+
+/// The record an item's use carries its charges in; no authored record can take the name.
+const ITEM_RECORD: &str = "@item";
 
 fn bounded(n: i64) -> i64 {
     n.clamp(0, MILLION)
@@ -157,7 +188,24 @@ fn pools(a: Option<&Actor>) -> Pools {
     }
 }
 
-fn unit_stat(p: &Pools, stat: UnitStat) -> i64 {
+/// What scales read beyond the units' snapshots (D215): the world, the ability and where
+/// the spell set out.
+pub(crate) struct Scaling<'s> {
+    pub state: &'s State,
+    pub catalog: &'s crate::catalog::Catalog,
+    pub ability: AbilityId,
+    pub origin: Milli,
+}
+
+fn unit_stat(
+    sc: &Scaling,
+    spell: &Ability,
+    rank: u8,
+    a: Option<&Actor>,
+    stat: UnitStat,
+    ticks: Option<&canopy_content::abilities::Amount>,
+) -> i64 {
+    let p = pools(a);
     match stat {
         UnitStat::Health => p.health,
         UnitStat::MaxHealth => p.max_health,
@@ -165,11 +213,46 @@ fn unit_stat(p: &Pools, stat: UnitStat) -> i64 {
         UnitStat::Mana => p.mana,
         UnitStat::MaxMana => p.max_mana,
         UnitStat::MissingMana => (p.max_mana - p.mana).max(0),
+        UnitStat::AttackDamage => a.map_or(0, |a| bounded(i64::from(a.damage))),
+        UnitStat::DamageTaken => a.map_or(0, |a| {
+            let window = ticks.map_or(0, |t| library::value(spell, rank, t).max(0) as u32);
+            i64::from(sc.state.abilities.taken(sc.state.tick, a.id, window))
+        }),
     }
 }
 
+/// A unit's value of one of the map's stats (D206), 0 without.
+fn map_stat(state: &State, a: Option<&Actor>, stat: &str) -> i64 {
+    a.and_then(|a| state.entities.get(a.id))
+        .and_then(|e| e.scripted.as_ref())
+        .and_then(|s| s.stats.get(stat))
+        .map_or(0, |&(value, _)| i64::from(value).max(0))
+}
+
+/// The stacks `a` holds of `status` of `ability` (every source's together).
+pub(crate) fn stacks(
+    state: &State,
+    catalog: &crate::catalog::Catalog,
+    ability: AbilityId,
+    status: &str,
+    a: EntityId,
+) -> i64 {
+    let Some(key) = catalog.spells.status_named(ability, status) else {
+        return 0;
+    };
+    state.entities.get(a).map_or(0, |e| {
+        e.statuses
+            .iter()
+            .filter(|s| s.key == key && s.expires > state.tick)
+            .map(|s| i64::from(s.stacks.unwrap_or(1)))
+            .sum()
+    })
+}
+
 /// An operation's amount with its scale (old `effectMagnitude`).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn magnitude(
+    sc: &Scaling,
     spell: &Ability,
     rank: u8,
     effect: &Effect,
@@ -178,31 +261,71 @@ pub(crate) fn magnitude(
     recipient: Option<&Actor>,
     results: &[(String, Record)],
 ) -> i64 {
-    let base = library::value(spell, rank, &effect.amount());
-    let Some(scale) = effect.scale() else {
+    scaled(
+        sc,
+        spell,
+        rank,
+        &effect.amount(),
+        effect.scale(),
+        caster,
+        target,
+        recipient,
+        results,
+    )
+}
+
+/// An amount and a scale over it (operations, periodic damage, attack bonuses).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn scaled(
+    sc: &Scaling,
+    spell: &Ability,
+    rank: u8,
+    amount: &canopy_content::abilities::Amount,
+    scale: Option<&AmountScale>,
+    caster: Option<&Actor>,
+    target: Option<&Actor>,
+    recipient: Option<&Actor>,
+    results: &[(String, Record)],
+) -> i64 {
+    let base = library::value(spell, rank, amount);
+    let Some(scale) = scale else {
         return bounded(base);
     };
-    let stat = match scale {
-        AmountScale::Result { id, stat, .. } => {
-            let r = results
-                .iter()
-                .find(|(n, _)| n == id)
-                .map(|(_, r)| *r)
-                .unwrap_or_default();
-            match stat {
-                ResultStat::Applied => r.applied,
-                ResultStat::Count => r.count,
-                ResultStat::Health => r.health,
-                ResultStat::MaxHealth => r.max_health,
-                ResultStat::Mana => r.mana,
-                ResultStat::MaxMana => r.max_mana,
-            }
-        }
-        AmountScale::Caster { stat, .. } => unit_stat(&pools(caster), *stat),
-        AmountScale::Target { stat, .. } => unit_stat(&pools(target), *stat),
-        AmountScale::Recipient { stat, .. } => unit_stat(&pools(recipient), *stat),
-    };
     let permille = library::value(spell, rank, scale.permille());
+    if let AmountScale::Distance { .. } = scale {
+        // Milli-cells, so the thousandths of a world unit count too.
+        let far = recipient.map_or(0.0, |r| (r.distance2(sc.origin) as f64).sqrt().floor());
+        return bounded(base + (far * permille as f64 / 1_000_000.0).floor() as i64);
+    }
+    let stat = match scale {
+        AmountScale::Distance { .. } => 0,
+        AmountScale::Stacks { status, .. } => recipient.map_or(0, |r| {
+            stacks(sc.state, sc.catalog, sc.ability, status, r.id)
+        }),
+        AmountScale::MapStat { of, stat, .. } => {
+            use canopy_content::abilities::ScaleSubject;
+            let unit = match of {
+                ScaleSubject::Caster => caster,
+                ScaleSubject::Target => target,
+                ScaleSubject::Recipient => recipient,
+            };
+            map_stat(sc.state, unit, stat)
+        }
+        AmountScale::Result { id, stat, .. } => result_of(results, id, *stat),
+        AmountScale::Item { .. } => results
+            .iter()
+            .find(|(n, _)| n == ITEM_RECORD)
+            .map_or(0, |(_, r)| r.count),
+        AmountScale::Caster { stat, ticks, .. } => {
+            unit_stat(sc, spell, rank, caster, *stat, ticks.as_ref())
+        }
+        AmountScale::Target { stat, ticks, .. } => {
+            unit_stat(sc, spell, rank, target, *stat, ticks.as_ref())
+        }
+        AmountScale::Recipient { stat, ticks, .. } => {
+            unit_stat(sc, spell, rank, recipient, *stat, ticks.as_ref())
+        }
+    };
     bounded(base + (stat as f64 * permille as f64 / 1000.0).floor() as i64)
 }
 
@@ -212,6 +335,7 @@ pub(crate) fn record(
     effect: &Effect,
     before: Option<&Actor>,
     applied: i64,
+    killed: bool,
 ) {
     let Some(name) = effect.record() else {
         return;
@@ -234,6 +358,7 @@ pub(crate) fn record(
     r.max_health = bounded(r.max_health + p.max_health);
     r.mana = bounded(r.mana + p.mana);
     r.max_mana = bounded(r.max_mana + p.max_mana);
+    r.kills += i64::from(killed);
 }
 
 /// A recipient: a unit snapshot, or a point.
@@ -376,7 +501,7 @@ pub fn recipients(
     let filter = effect.filter();
     if let Some(q) = effect.query() {
         let center = query_centre(state, q.center, caster, aim, pool);
-        let radius = library::value(spell, rank, &q.radius).max(0) * 1000;
+        let radius = library::value(spell, rank, &q.radius).max(0) * area(ctx, state, caster);
         let near;
         let candidates: &[Actor] = match pool {
             Some(list) => list,
@@ -393,6 +518,8 @@ pub fn recipients(
                 &near
             }
         };
+        let direction = (q.arc_degrees.is_some() || q.width.is_some())
+            .then(|| aim_direction(state, caster, aim));
         return query(
             ctx,
             candidates,
@@ -404,6 +531,7 @@ pub fn recipients(
             radius,
             filter,
             &side,
+            direction,
         );
     }
     if effect.target() == Anchor::Caster {
@@ -414,7 +542,7 @@ pub fn recipients(
         };
     }
     if area_defaults && let Some(radius) = &spell.targeting.radius {
-        let radius = library::value(spell, rank, radius).max(0) * 1000;
+        let radius = library::value(spell, rank, radius).max(0) * area(ctx, state, caster);
         let center = aim.position();
         let max = spell.targeting.max_targets.unwrap_or(128) as usize;
         return defaults
@@ -448,6 +576,14 @@ pub fn recipients(
     }
 }
 
+/// Milli-cells a cell of `caster`'s spell areas spans: 1000, more with an area bonus.
+fn area(ctx: &Ctx, state: &State, caster: &Actor) -> i64 {
+    state
+        .entities
+        .get(caster.id)
+        .map_or(1000, |e| crate::stats::area_permille(ctx.catalog(), e))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn query(
     _ctx: &Ctx,
@@ -460,6 +596,7 @@ fn query(
     radius: i64,
     filter: Option<&canopy_content::conditions::TargetFilter>,
     side: &dyn Fn(&Actor) -> Side,
+    direction: Option<(f64, f64)>,
 ) -> Vec<Recipient> {
     let mut chosen: Vec<&Actor> = candidates
         .iter()
@@ -474,6 +611,7 @@ fn query(
                 && s.is(&q.relations)
                 && actor::matches(*t, filter)
                 && actor::within(t.position, center, radius)
+                && direction.is_none_or(|d| shaped(q, center, d, t.position))
         })
         .collect();
     chosen.sort_by(|a, b| {
@@ -486,12 +624,106 @@ fn query(
             .then(a.distance2(center).cmp(&b.distance2(center)))
             .then(a.id.cmp(&b.id))
     });
+    // A random pick is drawn by the run, from everyone (D215).
+    let most = if q.order == RecipientOrder::Random {
+        usize::MAX
+    } else {
+        q.max_targets as usize
+    };
     chosen
         .into_iter()
-        .take(q.max_targets as usize)
+        .take(most)
         .cloned()
         .map(Recipient::Unit)
         .collect()
+}
+
+/// The direction a spell's cones and strips point (D215): from the caster toward its aim,
+/// or the caster's facing for self aims and an aim where it stands.
+pub fn aim_direction(state: &State, caster: &Actor, aim: &Aim) -> (f64, f64) {
+    let from = state
+        .entities
+        .get(caster.id)
+        .map_or(caster.position, |e| e.position);
+    let rotation = state.entities.get(caster.id).map_or(0, |e| e.rotation);
+    let to = match aim {
+        Aim::Unit(a) if a.id == caster.id => from,
+        Aim::Unit(a) => state.entities.get(a.id).map_or(a.position, |e| e.position),
+        Aim::Point(p) => *p,
+    };
+    super::summons::direction(from, to, rotation)
+}
+
+/// Whether `at` lies in a query's cone and strip from `center` along `direction` (D215).
+fn shaped(q: &RecipientQuery, center: Milli, direction: (f64, f64), at: Milli) -> bool {
+    let (vx, vy) = (f64::from(at.x - center.x), f64::from(at.y - center.y));
+    let along = vx * direction.0 + vy * direction.1;
+    if let Some(width) = q.width {
+        let across = (vx * direction.1 - vy * direction.0).abs();
+        if along < 0.0 || across > width * 1000.0 {
+            return false;
+        }
+    }
+    if let Some(arc) = q.arc_degrees
+        && arc < 360.0
+    {
+        let length = (vx * vx + vy * vy).sqrt();
+        // A unit where the cone starts is inside it.
+        if length >= 1.0 && along / length < crate::math::cos((arc / 2.0).to_radians()) - 1e-9 {
+            return false;
+        }
+    }
+    true
+}
+
+/// Keeps `max` of a random query's recipients, drawn on the state's generator (D215).
+fn draw(state: &mut State, mut list: Vec<Recipient>, max: usize) -> Vec<Recipient> {
+    for i in (1..list.len()).rev() {
+        let j = crate::camps::random_below(state, i as u32 + 1) as usize;
+        list.swap(i, j);
+    }
+    list.truncate(max);
+    list
+}
+
+/// How many units a counting condition's query finds (D215).
+fn counted(
+    ctx: &Ctx,
+    state: &State,
+    spell: &Ability,
+    rank: u8,
+    caster: &Actor,
+    aim: &Aim,
+    n: &canopy_content::conditions::CountCondition,
+) -> i64 {
+    let q = &n.query;
+    let center = query_centre(state, q.center, caster, aim, None);
+    let radius = library::value(spell, rank, &q.radius).max(0) * area(ctx, state, caster);
+    let primary = aim.id();
+    let near = bodies_near_where(ctx, state, center, radius, |e| {
+        actor::targetable(e)
+            && (e.unit.is_some() || q.include_buildings)
+            && (q.allow_self || e.id != caster.id)
+            && (!q.exclude_primary || Some(e.id) != primary)
+            && related(ctx, caster, e, &q.relations)
+    });
+    let direction =
+        (q.arc_degrees.is_some() || q.width.is_some()).then(|| aim_direction(state, caster, aim));
+    let side = |t: &Actor| actor::relation(&ctx.senses, caster, t);
+    let found = query(
+        ctx,
+        &near,
+        q,
+        spell,
+        caster,
+        primary,
+        center,
+        radius,
+        n.filter.as_ref(),
+        &side,
+        direction,
+    );
+    found.len().min(q.max_targets as usize) as i64
 }
 
 /// The event kind of an operation's recipients.
@@ -528,7 +760,18 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
         return;
     }
     let caster = run.caster.clone();
+    let origin = run.origin.unwrap_or(caster.position);
     let mut results: Vec<(String, Record)> = Vec::new();
+    // An item's use reads its charges through `scale.source: item` (D213).
+    if let Some(charges) = run.item_charges {
+        results.push((
+            ITEM_RECORD.to_string(),
+            Record {
+                count: i64::from(charges),
+                ..Record::default()
+            },
+        ));
+    }
     let take_target = |ctx: &Ctx, state: &State| {
         run.aim
             .id()
@@ -552,7 +795,7 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
     // following ward.
     let defaults: Vec<Actor> = match (&spell.targeting.radius, run.area_defaults) {
         (Some(radius), true) => {
-            let radius = library::value(spell, rank, radius).max(0) * 1000;
+            let radius = library::value(spell, rank, radius).max(0) * area(ctx, state, &caster);
             // What the default area's every use tests of the entity alone (`recipients`).
             let t = &spell.targeting;
             bodies_near_where(ctx, state, run.aim.position(), radius, |e| {
@@ -622,7 +865,7 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
             } else {
                 &caster
             };
-            let targets = recipients(
+            let mut targets = recipients(
                 ctx,
                 state,
                 effect,
@@ -635,6 +878,11 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                 run.area_defaults,
                 None,
             );
+            if let Some(q) = effect.query()
+                && q.order == RecipientOrder::Random
+            {
+                targets = draw(state, targets, q.max_targets as usize);
+            }
             let centre = area_centre(state, effect, spell, selector, &run.aim, run.area_defaults);
             for target in targets {
                 let live = target
@@ -651,18 +899,28 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                                 &caster,
                                 live.as_ref().unwrap_or(&caster),
                             );
+                            let judging = branch_caster.as_ref().expect("branch");
+                            let count = |n: &canopy_content::conditions::CountCondition| {
+                                counted(ctx, state, spell, rank, judging, &run.aim, n)
+                            };
+                            let result = |r: &canopy_content::conditions::ResultCondition| {
+                                result_of(&results, &r.id, r.stat)
+                            };
+                            let judge = actor::Judge {
+                                rank: library::parameters(spell, rank),
+                                count: Some(&count),
+                                result: Some(&result),
+                            };
                             let d = match &live {
-                                Some(t) => actor::condition(
+                                Some(t) => {
+                                    actor::condition_with(&b.condition, side, judging, t, &judge)
+                                }
+                                None => actor::condition_with(
                                     &b.condition,
                                     side,
-                                    branch_caster.as_ref().expect("branch"),
-                                    t,
-                                ),
-                                None => actor::condition(
-                                    &b.condition,
-                                    side,
-                                    branch_caster.as_ref().expect("branch"),
+                                    judging,
                                     &actor::Nothing,
+                                    &judge,
                                 ),
                             };
                             decisions.push((target.id(), d));
@@ -722,6 +980,12 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                     continue;
                 }
                 let amount = magnitude(
+                    &Scaling {
+                        state,
+                        catalog: ctx.catalog(),
+                        ability: run.ability,
+                        origin,
+                    },
                     spell,
                     rank,
                     effect,
@@ -949,7 +1213,12 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                         }
                     }
                 }
-                record(&mut results, effect, live.as_ref(), applied);
+                // A blow that leaves its recipient dead counts as a kill (D215).
+                let killed = matches!(effect, Effect::Damage(_) | Effect::Drain(_))
+                    && applied > 0
+                    && target_id
+                        .is_some_and(|t| state.entities.get(t).is_none_or(|e| !actor::alive(e)));
+                record(&mut results, effect, live.as_ref(), applied, killed);
                 if matches!(effect, Effect::ReleaseContained(_) | Effect::Split(_)) {
                     continue;
                 }
@@ -961,7 +1230,13 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                         | Effect::Sacrifice(_)
                 );
                 // Pulls move units a little every pulse; they report no events.
-                if run.aura || (zero_skips && applied == 0) || matches!(effect, Effect::Pull(_)) {
+                if run.aura
+                    || (zero_skips && applied == 0)
+                    || matches!(
+                        effect,
+                        Effect::Pull(_) | Effect::RemoveStatus(_) | Effect::Cooldown(_)
+                    )
+                {
                     continue;
                 }
                 let moved = match effect {
@@ -1096,6 +1371,8 @@ pub fn grant(
                 origin_viewers: Some(viewers.to_vec()),
                 visual_origin,
                 creation_grant: true,
+                item_charges: None,
+                origin: None,
                 carry: None,
                 live: None,
             },
@@ -1156,6 +1433,8 @@ pub fn template(
             origin_viewers: Some(audience),
             visual_origin: Some(origin),
             creation_grant: false,
+            item_charges: None,
+            origin: None,
             carry: None,
             live: None,
         },
@@ -1207,6 +1486,8 @@ pub fn script_status(
             origin_viewers: None,
             visual_origin: None,
             creation_grant: true,
+            item_charges: None,
+            origin: None,
             carry: None,
             live: None,
         },

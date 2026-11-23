@@ -12,6 +12,8 @@ use crate::{
     state::State,
 };
 
+/// How far ahead (seconds of its travel) a chaser aims at a target on the move.
+const LEAD_SECONDS: f64 = 0.75;
 /// Detour destinations remembered while looking for a direct approach.
 const DETOURS: usize = 8;
 /// Penalty in cells for a cell an ally already heads to.
@@ -142,6 +144,13 @@ pub fn route_to_attack(
     let ranged = senses.weapon(e).is_some_and(|w| w.ranged());
     // Rings are round units; buildings keep the spot search.
     let round = t.unit.is_some();
+    // A unit on the move is chased straight at until the attacker is close: a spot or a
+    // ring place by where it stood is stale before it is reached, and walking to one after
+    // another trails it at its own pace, never in reach.
+    if round && running_from(senses, spatial, e, t) {
+        return direct(spatial, state, actor, target)
+            || route_to_spot(senses, spatial, state, actor, target);
+    }
     match spatial.tuning.approach {
         Approach::Spots => route_to_spot(senses, spatial, state, actor, target),
         Approach::Ring if round && !ranged => {
@@ -156,17 +165,41 @@ pub fn route_to_attack(
     }
 }
 
-/// StarCraft II's approach: walk at the target; the unit stops once in reach.
+/// Whether `t` is walking away from `e` (its next waypoint lies further from `e`'s side)
+/// and `e` cannot hit it yet: chased straight at, aimed ahead of, rather than at a spot or
+/// a ring place. A unit coming at `e` is met where it stands.
+fn running_from(
+    senses: &Senses,
+    spatial: &Spatial,
+    e: &crate::entity::Entity,
+    t: &crate::entity::Entity,
+) -> bool {
+    let Some(weapon) = senses.weapon(e) else {
+        return false;
+    };
+    let Some(&next) = t.unit.as_ref().and_then(|u| u.route.first()) else {
+        return false;
+    };
+    let p = spatial.point(next);
+    let (ax, ay) = (
+        f64::from(t.position.x - e.position.x),
+        f64::from(t.position.y - e.position.y),
+    );
+    let (mx, my) = (f64::from(p.x - t.position.x), f64::from(p.y - t.position.y));
+    ax * mx + ay * my > 0.0 && spatial.body_range(e, t) > weapon.range * weapon.range
+}
+
+/// StarCraft II's approach: walk at the target; the unit stops once in reach. A target on
+/// the move is aimed ahead of, where it will be in a moment: the way there runs straight
+/// through it, so the chaser closes at its full speed (the cell it stands on is taken, and
+/// one beside or behind it would send the chaser off at an angle).
 fn direct(spatial: &mut Spatial, state: &mut State, actor: EntityId, target: EntityId) -> bool {
     let Some(t) = state.entities.get(target) else {
         return false;
     };
     let deck = spatial.deck_of(t);
-    let spot = Spot::new(
-        (f64::from(t.position.x) / 1000.0).round() as i32,
-        (f64::from(t.position.y) / 1000.0).round() as i32,
-        deck,
-    );
+    let (x, y) = ahead(spatial, t, LEAD_SECONDS);
+    let spot = Spot::new(x.round() as i32, y.round() as i32, deck);
     let e = state.entities.get_mut(actor).expect("actor");
     spatial.route(e, spot, false)
 }

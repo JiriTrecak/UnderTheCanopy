@@ -1,0 +1,12 @@
+{
+  "unit.lanes.moonleap.name": "Moonleap",
+  "unit.lanes.moonleap.description": "Hunter. Leaps in, calls down stars, hides her allies in moonlight.",
+  "ability.lanes.moonleap.moonfall.name": "Moonfall",
+  "ability.lanes.moonleap.moonfall.description": "Stars fall on nearby foes. A second strikes the closest.",
+  "ability.lanes.moonleap.moon-arrow.name": "Moon Arrow",
+  "ability.lanes.moonleap.moon-arrow.description": "A long arrow. Stuns longer the farther it flies.",
+  "ability.lanes.moonleap.leap.name": "Leap",
+  "ability.lanes.moonleap.leap.description": "Leaps ahead. Nearby allies attack and move faster.",
+  "ability.lanes.moonleap.night-veil.name": "Night Veil",
+  "ability.lanes.moonleap.night-veil.description": "All allied heroes turn invisible and move faster."
+}

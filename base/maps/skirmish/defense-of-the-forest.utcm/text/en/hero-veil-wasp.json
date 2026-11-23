@@ -1,0 +1,12 @@
+{
+  "ability.lanes.veil-wasp.dart-strike.description": "Blinks to a unit. Attacks faster for 2 seconds.",
+  "ability.lanes.veil-wasp.dart-strike.name": "Dart Strike",
+  "ability.lanes.veil-wasp.death-sting.description": "Attacks may strike for massive critical damage.",
+  "ability.lanes.veil-wasp.death-sting.name": "Death Sting",
+  "ability.lanes.veil-wasp.haze.description": "Evades attacks. Active: vanishes from enemy minimaps.",
+  "ability.lanes.veil-wasp.haze.name": "Haze",
+  "ability.lanes.veil-wasp.stinger-throw.description": "Throws a stinger. Deals damage and slows.",
+  "ability.lanes.veil-wasp.stinger-throw.name": "Stinger Throw",
+  "unit.lanes.veil-wasp.description": "Assassin. Strikes from the haze, kills in one blow.",
+  "unit.lanes.veil-wasp.name": "Veil Wasp"
+}

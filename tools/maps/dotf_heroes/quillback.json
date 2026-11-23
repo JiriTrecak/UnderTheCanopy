@@ -1,0 +1,56 @@
+{
+  "body": "unit.ants.marshal",
+  "base": [
+    28,
+    1
+  ],
+  "speed": 7.7,
+  "modelScale": 4.5,
+  "combat": {
+    "attack": {
+      "windupTicks": 12,
+      "recoveryTicks": 16,
+      "rangeBuffer": 0.3
+    }
+  },
+  "attributes": {
+    "primary": "str",
+    "str": [
+      22,
+      3.0
+    ],
+    "agi": [
+      17,
+      1.8
+    ],
+    "int": [
+      14,
+      2.8
+    ]
+  },
+  "abilities": [
+    "ability.lanes.quillback.slime-gob",
+    "ability.lanes.quillback.quill-burst",
+    "ability.lanes.quillback.spined-back",
+    "ability.lanes.quillback.bristling-rage"
+  ],
+  "ai": {
+    "ability.lanes.quillback.slime-gob": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "ability.lanes.quillback.quill-burst": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "ability.lanes.quillback.spined-back": {
+      "preference": "enemy",
+      "intervalTicks": 40
+    },
+    "ability.lanes.quillback.bristling-rage": {
+      "preference": "enemy",
+      "intervalTicks": 40
+    }
+  },
+  "presentation": {}
+}

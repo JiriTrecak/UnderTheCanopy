@@ -1,0 +1,116 @@
+{
+  "id": "ability.lanes.mourncap.last-bloom",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "reap": 700,
+      "mana": 200,
+      "cooldown": 4000
+    },
+    {
+      "reap": 800,
+      "mana": 350,
+      "cooldown": 3400
+    },
+    {
+      "reap": 900,
+      "mana": 500,
+      "cooldown": 2800
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 20,
+    "recoverTicks": 40,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "doomed",
+      "target": "target",
+      "amount": 60,
+      "polarity": "negative",
+      "dispel": false,
+      "stun": true
+    }
+  ],
+  "piercesSpellImmunity": true,
+  "persistent": {
+    "durationTicks": 61,
+    "intervalTicks": 60,
+    "anchor": "target",
+    "endsWithCaster": false,
+    "pulse": [
+      {
+        "op": "damage",
+        "target": "target",
+        "amount": 0,
+        "damageType": "spell",
+        "scale": {
+          "source": "recipient",
+          "stat": "missingHealth",
+          "permille": {
+            "rankParameter": "reap"
+          }
+        }
+      }
+    ]
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.mourncap-last-bloom",
+    "animations": {
+      "prepare": "reap",
+      "release": "reap",
+      "recover": "reap",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "mark",
+        "effect": "effect.lanes.mourncap.bloom-mark",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "doomed",
+        "lifetime": "status"
+      },
+      {
+        "id": "reap",
+        "effect": "effect.lanes.mourncap.bloom-reap",
+        "event": "wave",
+        "anchor": "target"
+      }
+    ]
+  }
+}

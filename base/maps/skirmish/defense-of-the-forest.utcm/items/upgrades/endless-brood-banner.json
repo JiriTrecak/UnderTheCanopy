@@ -1,7 +1,0 @@
-{
-  "id": "item.endless-brood-banner",
-  "recipe": [
-    "item.warcaller-standard",
-    "item.lanes.stormstep-spurs"
-  ]
-}

@@ -1,0 +1,24 @@
+{
+  "id": "item.lanes.capshield",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-capshield",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 2,
+    "maxHp": 0,
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "armor": 2
+      }
+    }
+  },
+  "recipe": [
+    "item.lanes.shieldbug-ring",
+    "item.lanes.recipe-capshield"
+  ]
+}

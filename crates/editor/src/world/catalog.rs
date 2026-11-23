@@ -239,7 +239,7 @@ impl Catalog {
         // Bases (D167): each player's main base, and expansions.
         let starts = Group {
             name: "Bases".into(),
-            entries: (1..=8u8)
+            entries: (1..=canopy_content::placement::MAX_PLAYERS)
                 .map(|n| Entry {
                     preview: Some(crate::previews::base("main")),
                     tag: Some(Tag::new(format!("P{n}"), egui::Color32::WHITE)),

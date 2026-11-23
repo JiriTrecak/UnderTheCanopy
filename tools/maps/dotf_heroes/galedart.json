@@ -1,0 +1,75 @@
+{
+  "body": "unit.ants.royal-alchemist",
+  "base": [
+    30,
+    0
+  ],
+  "combat": {
+    "range": 8.6,
+    "projectile": {
+      "speed": 18
+    },
+    "attack": {
+      "windupTicks": 16,
+      "recoveryTicks": 12,
+      "rangeBuffer": 0.375
+    }
+  },
+  "speed": 7.7,
+  "modelScale": 4.5,
+  "attributes": {
+    "primary": "int",
+    "str": [
+      18,
+      3.0
+    ],
+    "agi": [
+      17,
+      1.4
+    ],
+    "int": [
+      18,
+      3.6
+    ]
+  },
+  "abilities": [
+    "ability.lanes.galedart.snare-shot",
+    "ability.lanes.galedart.piercing-gust",
+    "ability.lanes.galedart.tailwind",
+    "ability.lanes.galedart.hail-of-darts"
+  ],
+  "ai": {
+    "ability.lanes.galedart.snare-shot": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "ability.lanes.galedart.piercing-gust": {
+      "preference": "enemy",
+      "intervalTicks": 24
+    },
+    "ability.lanes.galedart.tailwind": {
+      "preference": "enemy",
+      "intervalTicks": 20,
+      "threatRadius": 10
+    },
+    "ability.lanes.galedart.hail-of-darts": {
+      "preference": "enemy",
+      "intervalTicks": 30
+    }
+  },
+  "presentation": {
+    "projectile": "effect.weapon.arrow",
+    "launchEffect": "effect.weapons.thorn-flight",
+    "impactEffect": "effect.weapons.splinter-hit",
+    "sounds": [
+      {
+        "sound": "sound.combat.pierce",
+        "on": "impact"
+      },
+      {
+        "sound": "sound.combat.death-large",
+        "on": "death"
+      }
+    ]
+  }
+}

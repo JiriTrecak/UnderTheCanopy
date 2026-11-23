@@ -1,0 +1,18 @@
+{
+  "id": "asset.effects.lanes.catapult-debris",
+  "name": "Catapult debris",
+  "kind": "texture",
+  "tags": [
+    "effect",
+    "particle",
+    "defense-of-the-forest"
+  ],
+  "resources": [
+    {
+      "role": "image",
+      "index": 1,
+      "format": "png"
+    }
+  ],
+  "license": "Original artwork for Under the Canopy: gpt-image-2.5 on a transparent background (2 × 2: a twig splinter, a wood chunk, a bark chip, an oak leaf), alpha-blended debris."
+}

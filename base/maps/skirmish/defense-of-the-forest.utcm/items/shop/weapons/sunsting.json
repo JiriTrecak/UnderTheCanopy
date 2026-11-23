@@ -1,0 +1,17 @@
+{
+  "id": "item.lanes.sunsting",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-sunsting",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 330,
+    "armor": 0,
+    "maxHp": 0
+  },
+  "recipe": [
+    "item.lanes.fossil-stinger",
+    "item.lanes.centipede-fang"
+  ]
+}

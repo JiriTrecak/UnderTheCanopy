@@ -9,7 +9,7 @@ use super::{
     events::EventKind,
     library::{self, AbilityId},
     program::{self, Recipient},
-    state::{Containment, HeroReturn, Split, Summoned, UNTIL_DEATH},
+    state::{Containment, HeroReturn, Motion, Split, Summoned, Toward, UNTIL_DEATH},
     status_ops::Apply,
 };
 use crate::{
@@ -342,7 +342,8 @@ pub fn validate_aim(
         }
         if let Operation::Branch(b) = first {
             let side = actor::relation(&ctx.senses, &caster_actor, &target);
-            let arm = if actor::condition(&b.condition, side, &caster_actor, &target) {
+            let judge = actor::Judge::ranked(library::parameters(spell, rank));
+            let arm = if actor::condition_with(&b.condition, side, &caster_actor, &target, &judge) {
                 &b.then
             } else {
                 &b.otherwise
@@ -465,6 +466,10 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
             hold(ctx, state, a.source, t, a.ability, a.rank, a.cast, k)
         }
         Effect::ReleaseContained(_) => target.map_or(0, |t| release_hosted(ctx, state, t)),
+        Effect::ReplaceItem(r) => replace_item(ctx, state, a.source, a.ability, r.into.as_str()),
+        Effect::ItemCharges(_) => item_charges(ctx, state, a.source, a.ability, a.amount),
+        Effect::Courier(c) => crate::items::courier::start(state, a.source, c.task),
+        Effect::Illusion(op) => target.map_or(0, |t| illusions(ctx, state, a, t, op)),
         Effect::Found(f) => {
             if a.owner == Owner::Nobody {
                 return 0;
@@ -518,10 +523,27 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
             if e.unit.is_none() || !alive(e) || held(e) {
                 return 0;
             }
-            let (aim, aim_surface) = match a.aim {
+            let (mut aim, aim_surface) = match a.aim {
                 program::Aim::Unit(u) => (u.position, u.surface.clone()),
                 program::Aim::Point(p) => (*p, None),
             };
+            // Behind the target: past its back, bodies apart (D215).
+            if op.behind == Some(true)
+                && op.destination == Anchor::Target
+                && let program::Aim::Unit(u) = a.aim
+                && let Some(victim) = state.entities.get(u.id)
+            {
+                let yaw = (f64::from(victim.rotation) / 1000.0).to_radians();
+                let gap = ctx.spatial.body_of(victim).radius + ctx.spatial.body_of(e).radius + 0.5;
+                aim = Milli {
+                    x: victim.position.x
+                        - crate::terrain::round_half_up(crate::math::sin(yaw) * gap * 1000.0)
+                            as i32,
+                    y: victim.position.y
+                        - crate::terrain::round_half_up(crate::math::cos(yaw) * gap * 1000.0)
+                            as i32,
+                };
+            }
             let Some(to) = landing(
                 ctx,
                 state,
@@ -567,7 +589,8 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
 }
 
 /// Drags `t` one step toward the pull's anchor over ground it could stand on, never
-/// closer than the minimum distance; returns 1 when it moved.
+/// closer than the minimum distance; returns 1 when it moved. With a duration it sets the
+/// unit in motion instead (D215).
 fn pull(
     ctx: &mut Ctx,
     state: &mut State,
@@ -578,34 +601,100 @@ fn pull(
     let Some(e) = state.entities.get(t) else {
         return 0;
     };
-    if e.unit.is_none() || !alive(e) || held(e) || t == a.source {
+    // A caster may be pulled toward anything but itself (a gust, a reeling hook).
+    if e.unit.is_none() || !alive(e) || held(e) || (t == a.source && op.toward == Anchor::Caster) {
         return 0;
     }
-    let anchor = match (op.toward, a.aim) {
-        (Anchor::Caster, _) => state
-            .entities
-            .get(a.source)
-            .map_or(a.origin.position, |c| c.position),
-        (Anchor::Target, program::Aim::Unit(u)) => {
-            state.entities.get(u.id).map_or(u.position, |x| x.position)
-        }
-        (_, aim) => aim.position(),
+    let toward = match (op.toward, a.aim) {
+        (Anchor::Caster, _) => Toward::Unit(
+            a.source,
+            state
+                .entities
+                .get(a.source)
+                .map_or(a.origin.position, |c| c.position),
+        ),
+        (Anchor::Target, program::Aim::Unit(u)) => Toward::Unit(
+            u.id,
+            state.entities.get(u.id).map_or(u.position, |x| x.position),
+        ),
+        (_, aim) => Toward::Point(aim.position()),
     };
-    let dx = f64::from(anchor.x - e.position.x);
-    let dy = f64::from(anchor.y - e.position.y);
+    let away = op.away == Some(true);
+    let keep = (op.min_distance * 1000.0).round() as u32;
+    let amount = a.amount.max(0) as u32;
+    let spell = ctx.ability(a.ability);
+    let ticks = op
+        .duration_ticks
+        .as_ref()
+        .map_or(0, |d| library::value(spell, a.rank, d).max(0) as u32);
+    if ticks > 0 {
+        if amount == 0 {
+            return 0;
+        }
+        if t != a.source {
+            cast::cancel(ctx, state, t, "Displaced");
+        }
+        crate::economy::interrupt(state, t, None);
+        let tick = state.tick;
+        let e = state.entities.get_mut(t).expect("unit");
+        if let Some(u) = e.unit.as_mut() {
+            discard_navigation(u);
+            u.combat.attack = None;
+            u.combat.pursuit = None;
+            u.last_moved_tick = None;
+        }
+        super::links(e).motion = Some(Motion {
+            toward,
+            away,
+            step: amount.div_ceil(ticks).max(1),
+            left: amount,
+            keep,
+            ends: tick + ticks + 1,
+        });
+        return 1;
+    }
+    let anchor = match toward {
+        Toward::Unit(_, at) | Toward::Point(at) => at,
+    };
+    i64::from(drag(ctx, state, t, anchor, away, amount, keep))
+}
+
+/// Moves `t` up to `amount` hundredths of a world unit toward `anchor` (away from it with
+/// `away`) over ground it could stand on, never closer than `keep` milli-cells; whether
+/// it moved.
+fn drag(
+    ctx: &mut Ctx,
+    state: &mut State,
+    t: EntityId,
+    anchor: Milli,
+    away: bool,
+    amount: u32,
+    keep: u32,
+) -> bool {
+    let Some(e) = state.entities.get(t) else {
+        return false;
+    };
+    let sign = if away { -1.0 } else { 1.0 };
+    let dx = f64::from(anchor.x - e.position.x) * sign;
+    let dy = f64::from(anchor.y - e.position.y) * sign;
     let distance = (dx * dx + dy * dy).sqrt();
-    let keep = op.min_distance * 1000.0;
-    if distance <= keep || distance <= 0.0 {
-        return 0;
+    let keep = f64::from(keep);
+    if (!away && distance <= keep) || distance <= 0.0 {
+        return false;
     }
     // Hundredths of a world unit per application; positions are thousandths.
-    let step = (a.amount.max(0) as f64 * 10.0).min(distance - keep);
+    let full = f64::from(amount) * 10.0;
+    let step = if away {
+        full
+    } else {
+        full.min(distance - keep)
+    };
     let to = Milli {
         x: e.position.x + crate::terrain::round_half_up(dx * step / distance) as i32,
         y: e.position.y + crate::terrain::round_half_up(dy * step / distance) as i32,
     };
     if to == e.position {
-        return 0;
+        return false;
     }
     let body = ctx.spatial.body_of(e);
     let spot = Spot::new(
@@ -618,7 +707,7 @@ fn pull(
         .spatial
         .free(spot, Some(t), Some(&body), Some(&|_| false))
     {
-        return 0;
+        return false;
     }
     let e = state.entities.get_mut(t).expect("unit");
     let u = e.unit.as_mut().expect("unit");
@@ -627,7 +716,74 @@ fn pull(
     u.last_moved_tick = None;
     e.position = to;
     ctx.spatial.update_body(e);
-    1
+    true
+}
+
+/// Units in motion take their step; feared units run from their fear (D215).
+pub fn tick_motions(ctx: &mut Ctx, state: &mut State) {
+    let tick = state.tick;
+    let catalog = ctx.catalog();
+    let moving: Vec<EntityId> = state
+        .entities
+        .iter()
+        .filter(|e| super::statuses::moving(e))
+        .map(|e| e.id)
+        .collect();
+    for id in moving {
+        let e = state.entities.get(id).expect("moving");
+        let mut m = e.links.as_ref().and_then(|l| l.motion).expect("motion");
+        let anchor = match &mut m.toward {
+            Toward::Unit(unit, at) => {
+                if let Some(u) = state.entities.get(*unit) {
+                    *at = u.position;
+                }
+                *at
+            }
+            Toward::Point(at) => *at,
+        };
+        let step = m.step.min(m.left);
+        let moved = alive(e) && !held(e) && drag(ctx, state, id, anchor, m.away, step, m.keep);
+        m.left -= step;
+        let e = state.entities.get_mut(id).expect("moving");
+        let links = super::links(e);
+        links.motion = (moved && m.left > 0 && tick < m.ends).then_some(m);
+        super::tidy(e);
+    }
+    let feared: Vec<(EntityId, EntityId)> = state
+        .entities
+        .iter()
+        .filter(|e| e.unit.is_some() && !e.statuses.is_empty() && alive(e) && !held(e))
+        .filter_map(|e| Some((e.id, super::statuses::fear_source(catalog, e, tick)?)))
+        .collect();
+    for (id, source) in feared {
+        let Some(from) = state.entities.get(source).map(|s| s.position) else {
+            continue;
+        };
+        let e = state.entities.get(id).expect("feared");
+        let Some(speed) = catalog
+            .get(e.definition)
+            .behaviors
+            .movement
+            .as_ref()
+            .map(|m| m.speed)
+        else {
+            continue;
+        };
+        let permille =
+            crate::stats::move_speed_permille(catalog, e, crate::stats::research(state, e.owner));
+        // Cells a second to hundredths of a world unit a tick.
+        let step = (speed * f64::from(permille) / 1000.0 * 100.0 / 40.0).round() as u32;
+        let at = e.position;
+        if drag(ctx, state, id, from, true, step.max(1), 0) {
+            let e = state.entities.get_mut(id).expect("feared");
+            let heading = crate::movement::facing::heading(
+                (f64::from(from.x), f64::from(from.y)),
+                (f64::from(at.x), f64::from(at.y)),
+                f64::from(e.rotation) / 1000.0,
+            );
+            e.rotation = crate::terrain::round_half_up(heading * 1000.0) as i32;
+        }
+    }
 }
 
 /// Holds `victim` inside `host` (old `SpellContainments.hold`).
@@ -1055,6 +1211,8 @@ fn enter_split(
             split: Some(op.id.clone()),
             link: None,
             reanimated_from: None,
+            illusion: None,
+            channel: false,
         });
         members.push(id);
     }
@@ -1592,4 +1750,149 @@ fn revival_outcome(ctx: &mut Ctx, state: &State, id: EntityId, record: &HeroRetu
         Extra::default(),
         Some(viewers),
     );
+}
+
+/// The carried item whose abilities include `ability` becomes `into`, in its slot, keeping
+/// its charges; 1 when one did.
+fn replace_item(
+    ctx: &mut Ctx,
+    state: &mut State,
+    holder: EntityId,
+    ability: AbilityId,
+    into: &str,
+) -> i64 {
+    let catalog = ctx.senses.catalog;
+    let Some(def) = catalog.find(into) else {
+        return 0;
+    };
+    let Some(q) = state
+        .entities
+        .get_mut(holder)
+        .and_then(|e| e.equipment.as_mut())
+    else {
+        return 0;
+    };
+    let Some(slot) = q.slots.iter().position(|s| {
+        s.is_some_and(|d| catalog.spells.item(d).iter().any(|b| b.ability == ability))
+    }) else {
+        return 0;
+    };
+    q.slots[slot] = Some(def);
+    super::clamp_pools(ctx, state, holder);
+    1
+}
+
+/// Adds `amount` charges to the carried item whose abilities include `ability` (D213), up to
+/// its most; the charges added.
+fn item_charges(
+    ctx: &mut Ctx,
+    state: &mut State,
+    holder: EntityId,
+    ability: AbilityId,
+    amount: i64,
+) -> i64 {
+    let catalog = ctx.senses.catalog;
+    let Some(e) = state.entities.get_mut(holder) else {
+        return 0;
+    };
+    let Some(slot) = e.equipment.as_ref().and_then(|q| {
+        q.slots.iter().position(|s| {
+            s.is_some_and(|d| catalog.spells.item(d).iter().any(|b| b.ability == ability))
+        })
+    }) else {
+        return 0;
+    };
+    i64::from(crate::items::effects::add_charges(
+        catalog,
+        e,
+        slot,
+        amount.clamp(0, i64::from(u32::MAX)) as u32,
+    ))
+}
+
+/// `a.amount` images of `target` around it for the caster's owner (D212): its definition,
+/// level, health, items and script bonus, dealing and taking the operation's shares of
+/// damage; they cast nothing and vanish when their time is up. Returns how many were made.
+fn illusions(
+    ctx: &mut Ctx,
+    state: &mut State,
+    a: &Apply,
+    target: EntityId,
+    op: &canopy_content::abilities::Illusion,
+) -> i64 {
+    let spell = ctx.ability(a.ability);
+    let value = |amount| library::value(spell, a.rank, amount).max(0) as u32;
+    let (duration, dealt, taken) = (
+        value(&op.duration_ticks).max(1),
+        value(&op.damage_dealt_permille),
+        value(&op.damage_taken_permille),
+    );
+    let count = a.amount.clamp(0, 8) as usize;
+    let Some(t) = state.entities.get(target) else {
+        return 0;
+    };
+    if t.unit.is_none() || !alive(t) || actor::illusion(t).is_some() {
+        return 0;
+    }
+    let (def, rotation, center, hp) = (t.definition, t.rotation, t.position, t.hp);
+    let progression = t.progression.clone();
+    let scripted = t.scripted.clone();
+    let mana = t.caster.as_ref().map(|c| c.mana);
+    let items = t.equipment.as_ref().map(|q| crate::items::Equipment {
+        slots: q.slots.clone(),
+        runtime: q.runtime.clone(),
+        bonuses: q.bonuses,
+        upgrades: q.upgrades.clone(),
+        ..Default::default()
+    });
+    let body = ctx.spatial.profiles.get(def).body;
+    let mut made = 0;
+    for i in 0..count {
+        let angle = i as f64 * 2.0 * std::f64::consts::PI / count as f64;
+        let origin = Spot::new(
+            crate::terrain::round_half_up(
+                f64::from(center.x) / 1000.0 + crate::math::cos(angle) * op.radius,
+            ) as i32,
+            crate::terrain::round_half_up(
+                f64::from(center.y) / 1000.0 + crate::math::sin(angle) * op.radius,
+            ) as i32,
+            None,
+        );
+        let reach = (op.radius.floor() as i32).max(2);
+        let Some(at) = ctx
+            .spatial
+            .nearest(origin, reach, None, Some(&body), None, None)
+        else {
+            continue;
+        };
+        let id = super::summons::spawn(ctx, state, def, a.owner, at, rotation);
+        let now = state.tick;
+        let e = state.entities.get_mut(id).expect("image");
+        e.progression = progression.clone();
+        e.scripted = scripted.clone();
+        e.equipment = items.clone().map(Box::new);
+        e.hp = hp;
+        if let (Some(c), Some(m)) = (e.caster.as_mut(), mana) {
+            c.mana = m;
+        }
+        super::links(e).summoned = Some(Summoned {
+            source: a.source,
+            ability: a.ability,
+            rank: a.rank,
+            cast: a.cast,
+            started: now,
+            expires: now.saturating_add(duration),
+            split: None,
+            link: None,
+            reanimated_from: None,
+            illusion: Some(super::state::Illusion {
+                damage_dealt_permille: dealt,
+                damage_taken_permille: taken,
+            }),
+            channel: false,
+        });
+        super::clamp_pools(ctx, state, id);
+        made += 1;
+    }
+    made
 }

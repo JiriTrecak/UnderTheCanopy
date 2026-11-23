@@ -1,0 +1,99 @@
+{
+  "id": "ability.lanes.nullfang.mana-sever",
+  "activation": "passive",
+  "ranks": [
+    {
+      "burn": 25,
+      "share": 16
+    },
+    {
+      "burn": 30,
+      "share": 24
+    },
+    {
+      "burn": 35,
+      "share": 32
+    },
+    {
+      "burn": 40,
+      "share": 40
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "sever",
+      "event": "weaponHit",
+      "operations": [
+        {
+          "op": "drain",
+          "target": "target",
+          "resource": "mana",
+          "amount": {
+            "rankParameter": "burn"
+          },
+          "scale": {
+            "source": "target",
+            "stat": "maxMana",
+            "permille": {
+              "rankParameter": "share"
+            }
+          },
+          "restoreCaster": false,
+          "damageType": "hero",
+          "damagePerDrainedPermille": 500
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.nullfang-mana-sever",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "drained-mana-sever-burn",
+        "effect": "effect.lanes.nullfang.mana-sever-burn",
+        "event": "drained",
+        "anchor": "target"
+      }
+    ]
+  }
+}

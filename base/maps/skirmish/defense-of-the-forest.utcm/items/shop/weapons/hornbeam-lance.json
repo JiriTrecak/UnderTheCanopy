@@ -1,0 +1,31 @@
+{
+  "id": "item.lanes.hornbeam-lance",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-hornbeam-lance",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 6,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 7
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-hornbeam-lance-passive",
+      "ability.lanes.item-hornbeam-lance-passive-2",
+      "ability.lanes.item-hornbeam-lance"
+    ]
+  },
+  "recipe": [
+    "item.lanes.hornbeam-glaive",
+    "item.lanes.firebug-sabre",
+    "item.lanes.mayfly-charm",
+    "item.lanes.recipe-hornbeam-lance"
+  ]
+}

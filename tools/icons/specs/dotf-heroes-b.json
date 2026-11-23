@@ -1,0 +1,209 @@
+{
+ "n": 2,
+ "items": [
+  {
+   "name": "dotf-hero-galedart",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-galedart",
+   "id": "asset.portraits.units.lanes-galedart",
+   "title": "Galedart",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/galedart-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the GALEDART: a dragonfly archer's head with two huge glossy plum-violet compound eyes and a short beak-like face of bronze-brown chitin, a royal-blue hood framing it, the tips of two glassy veined wings rising behind. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-moonleap",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-moonleap",
+   "id": "asset.portraits.units.lanes-moonleap",
+   "title": "Moonleap",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/moonleap-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the MOONLEAP: a cricket huntress's smooth ivory-white head with big dark almond eyes and two short swept-back antennae, a royal-blue hood with a pale crescent moon mark on the brow. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-duskreaper",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-duskreaper",
+   "id": "asset.portraits.units.lanes-duskreaper",
+   "title": "Duskreaper",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/duskreaper-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the DUSKREAPER: a menacing near-black hornet head with heavy mandibles and glowing violet eyes, two thick antennae, big pointed royal-blue shoulder plates rising beside it. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-nullfang",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-nullfang",
+   "id": "asset.portraits.units.lanes-nullfang",
+   "title": "Nullfang",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/nullfang-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the NULLFANG: a sleek bullet-ant duelist's long glossy chestnut-brown head with bone-white jaws and fierce violet eyes, under a royal-blue cloth hood, the tip of a curved bone mandible blade raised beside the cheek. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-still-hour",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-still-hour",
+   "id": "asset.portraits.units.lanes-still-hour",
+   "title": "Still Hour",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/still-hour-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the STILL HOUR: an ancient cicada warrior's blunt head hidden behind a flat ash-grey bark mask with two pale violet glowing eye slits, a cracked royal-blue domed shell rising behind the head. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-twigshade",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-twigshade",
+   "id": "asset.portraits.units.lanes-twigshade",
+   "title": "Twigshade",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/twigshade-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the TWIGSHADE: a gaunt stick-insect rogue's long narrow bark-brown head with small dark eyes peering out of a deep royal-blue hood, a twig dagger held up beside the face. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-hexbeetle",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-hexbeetle",
+   "id": "asset.portraits.units.lanes-hexbeetle",
+   "title": "Hexbeetle",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/hexbeetle-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the HEXBEETLE: a hunched scarab witch doctor's head under a tall headdress with a big bleached bone mask on the brow and two round dried gourds at the sides, glossy black chitin, the edge of his royal-blue domed shell behind. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-frostweaver",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-frostweaver",
+   "id": "asset.portraits.units.lanes-frostweaver",
+   "title": "Frostweaver",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/frostweaver-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the FROSTWEAVER: an old frost spider sorcerer's round pale bone-white head with a cluster of eight glowing cold violet eyes and two chunky fangs, a royal-blue hood, frost-white spider legs curving up behind like a crown. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-quillback",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-quillback",
+   "id": "asset.portraits.units.lanes-quillback",
+   "title": "Quillback",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/quillback-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the QUILLBACK: a stout caterpillar brawler's round grinning face with dark stripes under a dented acorn-cap helmet, a crest of thick royal-blue quills with cream tips bristling behind. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-dunelord",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-dunelord",
+   "id": "asset.portraits.units.lanes-dunelord",
+   "title": "Dunelord",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/dunelord-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the DUNELORD: an armoured antlion king's huge wide head with two giant curved ivory sickle jaws, small fierce eyes, a rough crown of sandstone ridges, sandy-tan chitin, royal-blue plates on the head behind the crown. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-pebblehide",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-pebblehide",
+   "id": "asset.portraits.units.lanes-pebblehide",
+   "title": "Pebblehide",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/pebblehide-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the PEBBLEHIDE: a stony pill-bug colossus's small rocky head sunk between huge slate-grey stone shoulders, the overlapping segment plates of its back rising behind in royal blue, one gigantic rock fist raised beside it. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-mourncap",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-mourncap",
+   "id": "asset.portraits.units.lanes-mourncap",
+   "title": "Mourncap",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/mourncap-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the MOURNCAP: a grim mushroom necromancer's wide drooping royal-blue mushroom cap with pale spots, two glowing violet eyes in the shadow under it, pale gills and a bone-white stem face, the curved bone blade of a scythe beside it. Three-quarter view."
+  }
+ ]
+}

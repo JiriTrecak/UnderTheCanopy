@@ -1,0 +1,150 @@
+{
+  "id": "ability.lanes.still-hour.still-dome",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 150,
+      "cooldown": 5600,
+      "duration": 160
+    },
+    {
+      "mana": 225,
+      "cooldown": 5000,
+      "duration": 180
+    },
+    {
+      "mana": 300,
+      "cooldown": 4400,
+      "duration": 200
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy",
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject",
+    "radius": 7
+  },
+  "cast": {
+    "prepareTicks": 14,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "stilled",
+      "amount": 10,
+      "polarity": "negative",
+      "dispel": false,
+      "stun": true,
+      "freezeCooldowns": true,
+      "lifetime": "instance",
+      "query": {
+        "center": "point",
+        "radius": 7,
+        "relations": [
+          "enemy",
+          "ally"
+        ]
+      }
+    },
+    {
+      "op": "vision",
+      "id": "dome",
+      "target": "point",
+      "amount": {
+        "rankParameter": "duration"
+      },
+      "radius": 8,
+      "ignoreTerrain": false,
+      "endsWithCaster": false
+    }
+  ],
+  "persistent": {
+    "durationTicks": {
+      "rankParameter": "duration"
+    },
+    "intervalTicks": 4,
+    "anchor": "point",
+    "pulse": [
+      {
+        "op": "status",
+        "target": "target",
+        "id": "stilled",
+        "amount": 10,
+        "polarity": "negative",
+        "dispel": false,
+        "stun": true,
+        "freezeCooldowns": true,
+        "lifetime": "instance",
+        "query": {
+          "center": "point",
+          "radius": 7,
+          "relations": [
+            "enemy",
+            "ally"
+          ]
+        }
+      }
+    ]
+  },
+  "piercesSpellImmunity": true,
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.still-hour-still-dome",
+    "animations": {
+      "prepare": "slam",
+      "release": "slam",
+      "recover": "slam",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-still-dome-form",
+        "effect": "effect.lanes.still-hour.still-dome-form",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "released-still-dome",
+        "effect": "effect.lanes.still-hour.still-dome",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "finished-still-dome-end",
+        "effect": "effect.lanes.still-hour.still-dome-end",
+        "event": "finished",
+        "anchor": "target"
+      }
+    ]
+  }
+}

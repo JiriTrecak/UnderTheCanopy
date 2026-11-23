@@ -1,0 +1,37 @@
+{
+  "id": "item.lanes.ladybug-shield",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-ladybug-shield",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 8,
+    "maxHp": 250,
+    "modifiers": {
+      "healthRegenPerSecond": 11.5
+    },
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "armor": 2
+      }
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-ladybug-shield-passive",
+      "ability.lanes.item-ladybug-shield"
+    ]
+  },
+  "recipe": [
+    "item.lanes.snailback",
+    "item.lanes.capshield",
+    "item.lanes.weevil-helm",
+    "item.lanes.recipe-ladybug-shield"
+  ]
+}

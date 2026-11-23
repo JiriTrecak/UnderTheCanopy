@@ -1,0 +1,12 @@
+{
+  "ability.lanes.gorgemaw.fester.description": "Toggle. A rot cloud burns Gorgemaw and nearby enemies for 30/60/90/120 a second and slows them.",
+  "ability.lanes.gorgemaw.fester.name": "Fester",
+  "ability.lanes.gorgemaw.gulp.description": "Holds an enemy and chews it for 3 seconds: 80/100/120 damage a second, more with strength.",
+  "ability.lanes.gorgemaw.gulp.name": "Gulp",
+  "ability.lanes.gorgemaw.thick-hide.description": "Takes 8/12/16/20% less spell damage. Each enemy hero dying nearby adds 26/35/44/53 health for good.",
+  "ability.lanes.gorgemaw.thick-hide.name": "Thick Hide",
+  "ability.lanes.gorgemaw.thorn-hook.description": "Hurls a hook that drags the first unit hit back. Enemies take 90/180/270/360 damage.",
+  "ability.lanes.gorgemaw.thorn-hook.name": "Thorn Hook",
+  "unit.lanes.gorgemaw.description": "Butcher. Hooks prey from afar and chews it whole.",
+  "unit.lanes.gorgemaw.name": "Gorgemaw"
+}

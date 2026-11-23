@@ -58,6 +58,13 @@
       "recover": "idle",
       "fallback": "idle"
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "visionCreated-ward-gold",
+        "effect": "effect.lanes.fx.ward-gold",
+        "event": "visionCreated",
+        "anchor": "target"
+      }
+    ]
   }
 }

@@ -25,7 +25,7 @@ use canopy_content::{
     Id,
     game::{Definition, Kind},
     map::Objective,
-    placement::{Activation, Owner, Placement},
+    placement::{Activation, MAX_PLAYERS, Owner, Placement},
 };
 use std::{borrow::Cow, collections::BTreeMap};
 
@@ -912,13 +912,22 @@ fn player_or_first(raw: &Scalar) -> Result<Owner, String> {
     let number = match raw {
         Scalar::Nil => Some(1),
         Scalar::Integer(n) => u8::try_from(*n).ok(),
-        Scalar::String(s) => s.strip_prefix("player.").and_then(|n| n.parse::<u8>().ok()),
+        Scalar::String(s) => s.strip_prefix("player.").and_then(player_number),
         _ => None,
     };
     number
-        .filter(|n| (1..=8).contains(n))
+        .filter(|n| (1..=MAX_PLAYERS).contains(n))
         .map(|n| Owner::Player(n - 1))
-        .ok_or_else(|| "Expected a player: 1 to 8 or player.1 to player.8".into())
+        .ok_or_else(|| {
+            format!("Expected a player: 1 to {MAX_PLAYERS} or player.1 to player.{MAX_PLAYERS}")
+        })
+}
+
+/// `n` of `player.n`, written plainly (no sign, no leading zero) and 1 to [`MAX_PLAYERS`].
+fn player_number(n: &str) -> Option<u8> {
+    n.parse::<u8>()
+        .ok()
+        .filter(|v| (1..=MAX_PLAYERS).contains(v) && v.to_string() == n)
 }
 
 fn owner(raw: &Scalar) -> Result<Owner, String> {
@@ -926,15 +935,17 @@ fn owner(raw: &Scalar) -> Result<Owner, String> {
         Scalar::String(s) if s == "none" => Some(Owner::Nobody),
         Scalar::String(s) => s
             .strip_prefix("player.")
-            .filter(|n| n.len() == 1)
-            .and_then(|n| n.parse::<u8>().ok())
-            .filter(|n| (1..=8).contains(n))
+            .and_then(player_number)
             .map(|n| Owner::Player(n - 1)),
         // As `owner`, `players` and the events give them.
-        Scalar::Integer(n) if (1..=8).contains(n) => Some(Owner::Player(*n as u8 - 1)),
+        Scalar::Integer(n) if (1..=i64::from(MAX_PLAYERS)).contains(n) => {
+            Some(Owner::Player(*n as u8 - 1))
+        }
         _ => None,
     };
-    parsed.ok_or_else(|| "Expected an owner: none, 1 to 8 or player.1 to player.8".into())
+    parsed.ok_or_else(|| {
+        format!("Expected an owner: none, 1 to {MAX_PLAYERS} or player.1 to player.{MAX_PLAYERS}")
+    })
 }
 
 /// Half up, as the old game's `Math.round`.

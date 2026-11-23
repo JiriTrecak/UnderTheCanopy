@@ -1,0 +1,145 @@
+{
+  "id": "ability.lanes.quillback.quill-burst",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "base": 25,
+      "per": 28000,
+      "mana": 35,
+      "cooldown": 120
+    },
+    {
+      "base": 45,
+      "per": 30000,
+      "mana": 35,
+      "cooldown": 120
+    },
+    {
+      "base": 65,
+      "per": 32000,
+      "mana": 35,
+      "cooldown": 120
+    },
+    {
+      "base": 85,
+      "per": 34000,
+      "mana": 35,
+      "cooldown": 120
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "base"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 10,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32
+      },
+      "scale": {
+        "source": "stacks",
+        "status": "quills",
+        "permille": {
+          "rankParameter": "per"
+        }
+      }
+    },
+    {
+      "op": "status",
+      "id": "quills",
+      "target": "target",
+      "amount": 560,
+      "polarity": "negative",
+      "dispel": false,
+      "query": {
+        "center": "caster",
+        "radius": 10,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32
+      },
+      "stacking": {
+        "max": 10,
+        "scope": "source"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.quillback-quill-burst",
+    "animations": {
+      "prepare": "quill_burst",
+      "release": "quill_burst",
+      "recover": "quill_burst",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "burst",
+        "effect": "effect.lanes.quillback.quill-burst",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.quillback.quill-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "quilled",
+        "effect": "effect.lanes.quillback.quilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "quills",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

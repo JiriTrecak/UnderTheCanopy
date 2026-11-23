@@ -101,9 +101,9 @@ impl Api<'_> {
         let owner = match raw {
             Scalar::Integer(n) => u8::try_from(*n)
                 .ok()
-                .filter(|n| (1..=8).contains(n))
+                .filter(|n| (1..=canopy_content::placement::MAX_PLAYERS).contains(n))
                 .map(|n| Owner::Player(n - 1))
-                .ok_or("Expected a player 1 to 8")?,
+                .ok_or("Expected a player 1 to 32")?,
             raw => owner(raw)?,
         };
         if owner == Owner::Nobody || !self.script.seats(owner) {
@@ -237,6 +237,7 @@ impl Api<'_> {
             .entities
             .iter()
             .filter(|e| e.owner == owner && (e.unit.is_some() || self.systems.fallen(e)))
+            .filter(|e| crate::abilities::actor::illusion(e).is_none())
             .filter(|e| {
                 self.catalog
                     .get(e.definition)

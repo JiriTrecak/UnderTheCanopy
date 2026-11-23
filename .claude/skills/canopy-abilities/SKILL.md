@@ -22,6 +22,7 @@ When this skill and the code disagree, the code wins; fix the skill.
 - **The id is inside the file**; the loader never reads ids from paths. Abilities are `ability.<scope>.<name>` by convention; effect ids must start with `effect.` (`effect.<scope>.<name>[.<part>]`). File names follow the end of the id.
 - To find an ability, search its id (`rg -l '"id": "ability.marshal.rally"' base/abilities`) or the unit that binds it (`rg ability.marshal.rally base/units`).
 - A map or mod package adds or overrides abilities and effects the same way, under its own `abilities/` and `effects/`. An override holds only the fields it changes, but **lists replace whole**: to change one operation of `onRelease` or one binding of `presentation.effects`, restate the whole list.
+- Every package's effects are cooked into the one effect table the game plays from (D212), so a map's or campaign's own effects take ids of their own (`effect.<map scope>.…`); don't override a base effect from a map.
 - There is no `schemaVersion`, no separate presentation document or presentation id, no `published.json` and no folder registry.
 
 ## An ability file
@@ -82,8 +83,10 @@ The caster's unit definition binds abilities in `behaviors.abilities` (a fragmen
 
 - `initialRank` 0 means the ability must be learned; `learning: {"requiredLevels": [...]}` (one increasing hero level per rank) needs hero progression.
 - `command` (needs `player` control) puts a button in `column` 1–4, unique per unit; `command.icon` overrides the ability's icon. Passives work without a command but need rank ≥ 1.
+- A binding with `learning` and `player` control but no `command` is learn-only: it shows in the hero's skills menu (K) after the column entries, taking its cell's grid key, and never on the card (Dota's Attribute Bonus: a 7-rank passive whose only policy is `"combatModifiers": {"evasionPermille": 0}`, a no-op, that the map's script reads with `Unit.GetAbilityRank`).
 - `ai` (needs `ai` control): `preference` `wounded-ally` or `enemy`, optional `intent` `escape`, `reinforce` or `scout` (each requires a matching ability shape). Autocast also needs `ai` control.
 - A map overriding `behaviors.abilities.bindings` replaces the whole list.
+- `upgrades: [{"by": "<upgrade>", "ability": "<id>"}]` casts another ability in the binding's place while the unit has that upgrade (an item's `upgrades`, D212); it keeps the binding's ranks and activation.
 
 ## Effects
 
@@ -134,18 +137,29 @@ Capability map (details in the reference):
 | Units and corpses | `summon` (+`corpses`, `grants`), `resurrect`, `revive`, `split` |
 | World/ownership | `teleport`, `vision`, `convert`, `contain`/`releaseContained`, `sacrifice` |
 | Values derived from pools or earlier results | `scale` + `record` |
+| Hooks, arrows that stop at the first unit; falling-off lines | line `maxTargets`, `retentionPermille` (D215) |
+| Drags, knock backs, leaps, dashes, throws over time | `pull` with `durationTicks` (D215) |
+| Cones, strips, random picks, whole-map queries | query `arcDegrees`, `width`, `order: random`, radius 4096 (D215) |
+| Executes, "if it killed", "if someone stands behind" | ranked condition values, `result` and `count` conditions in branches (D215) |
+| Cooldown resets and freezes, time-stop zones | `cooldown` op, `freezeCooldowns` status (D215) |
+| Rewinds, echoes of damage, scaling by distance, stacks, attack damage, map stats | scale `damageTaken`, `distance`, `stacks`, `attackDamage`, `mapStat` (D215) |
+| Back armour, backstabs, blinds, true strike | `combatModifiers.fromBehind`, `attackBonus.fromBehindDegrees`, `missPermille`, `trueStrike` (D215) |
+| Always-on hero passives (resistance, range, size, invisibility) | innate statuses: a passive without an aura, `status` on the caster (D215) |
+| Souls kept through death, fear, minimap hiding | `lifetime: permanent` + `lossOnDeathPermille`, `fear`, `minimapHidden` (D215) |
+| On own spell, on weapon blows, every N damage, when a status runs out | trigger `released`, `weaponDamaged`, `threshold`, `expired` (D215) |
+| Walls, wards kept while channelling, blink behind | `summon.line`, `summon.endsWithChannel`, `teleport.behind` (D215) |
 
 Rules that most often decide validity:
 
 - Point aims need `targeting.radius` (except with a `line` delivery); their `target: "target"` operations hit the default area. Unit and self aims express areas with an operation `query`. Queries do not inherit `targeting.filter`/`condition`; repeat them as the operation `filter`.
 - Amount literals are non-negative; negative ranked modifiers (slows, armour loss) come from negative rank parameter values. Fixed `modifiers` accept signed literals.
-- Operations run in order and see earlier results; a branch decides once per recipient; only the first operation is checked before costs; later failures do not roll back earlier ones.
+- Operations run in order and see earlier results; a branch decides once per recipient (for an operation on the caster its condition's `target` is the caster: branch on a recorded `result` to act on the caster because of the target); only the first operation is checked before costs; later failures do not roll back earlier ones.
 - Statuses refresh by ability + status id. Aura statuses use amount 1. `lifetime: instance` needs `persistent`; `untilDeath` needs amount 0 and no `heroDuration`.
 - Triggers on targeted abilities need `whileStatus`; whoever holds that status (including units the spell creates) runs the trigger. Death and kill operations target `caster`, `point` or a query, never the dead unit.
 - Delivery pairs: projectile/chain/charge need unit aims, line a point aim, swarm a self aim; none combine with channels, persistent or passives.
 - `resurrect`, `revive` and `vision` parse with a `query` field but the rules reject it. `revive` only runs inside a `death` trigger; `split` must be the only `onRelease` operation of a self spell.
 - Referenced units, assets, effects and damage types (`rules/combat.json`) must exist. `split` members must be controllable, zero-supply, non-hero units; summoned units are ordinary unit definitions (skill **canopy-definitions**).
-- Out of scope: terrain/destructible changes, economy rewards, modifying other abilities' costs/cooldowns, charges, temporary possession, siege weapon casts, nested branches, scripts. Say so instead of faking them with visuals.
+- Out of scope: terrain/destructible changes, economy rewards, modifying other abilities' costs, casting another ability from a program, shared cooldown groups, temporary possession, siege weapon casts, nested branches, freezing projectiles or status timers, scripts. Say so instead of faking them with visuals.
 
 ## Validate
 

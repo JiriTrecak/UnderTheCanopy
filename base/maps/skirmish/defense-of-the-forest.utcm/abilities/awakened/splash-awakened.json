@@ -1,0 +1,124 @@
+{
+  "id": "ability.lanes.undertow.splash-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "projectile",
+    "speed": 36
+  },
+  "ranks": [
+    {
+      "blow": 154,
+      "armour": -4,
+      "mana": 90
+    },
+    {
+      "blow": 224,
+      "armour": -5,
+      "mana": 100
+    },
+    {
+      "blow": 294,
+      "armour": -6,
+      "mana": 110
+    },
+    {
+      "blow": 364,
+      "armour": -7,
+      "mana": 120
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 336,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "soaked",
+      "amount": 160,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -400
+      },
+      "rankedModifiers": {
+        "armor": {
+          "rankParameter": "armour"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.undertow-splash",
+    "animations": {
+      "prepare": "splash",
+      "release": "splash",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 6,
+    "effects": [
+      {
+        "id": "flight",
+        "effect": "effect.lanes.undertow.splash-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "impact",
+        "effect": "effect.lanes.undertow.splash-impact",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "soaked",
+        "effect": "effect.lanes.undertow.soaked",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "soaked"
+      }
+    ]
+  }
+}

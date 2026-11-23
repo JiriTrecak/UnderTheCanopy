@@ -1,0 +1,18 @@
+{
+  "unit.lanes.hexbeetle.name": "Hexbeetle",
+  "unit.lanes.hexbeetle.description": "Support. Stuns in chains, mends, curses, plants a deadly ward.",
+  "unit.lanes.hexbeetle-bone-ward-1.name": "Bone Ward",
+  "unit.lanes.hexbeetle-bone-ward-1.description": "Shoots fierce bolts.",
+  "unit.lanes.hexbeetle-bone-ward-2.name": "Bone Ward",
+  "unit.lanes.hexbeetle-bone-ward-2.description": "Shoots fierce bolts.",
+  "unit.lanes.hexbeetle-bone-ward-3.name": "Bone Ward",
+  "unit.lanes.hexbeetle-bone-ward-3.description": "Shoots fierce bolts.",
+  "ability.lanes.hexbeetle.bouncing-gourd.name": "Bouncing Gourd",
+  "ability.lanes.hexbeetle.bouncing-gourd.description": "A gourd that bounces between enemies, stunning each.",
+  "ability.lanes.hexbeetle.mending-chant.name": "Mending Chant",
+  "ability.lanes.hexbeetle.mending-chant.description": "Toggle: heals nearby allies. Drains mana.",
+  "ability.lanes.hexbeetle.curse-mark.name": "Curse Mark",
+  "ability.lanes.hexbeetle.curse-mark.description": "Curses enemies. Each burst echoes the damage they took.",
+  "ability.lanes.hexbeetle.bone-ward.name": "Bone Ward",
+  "ability.lanes.hexbeetle.bone-ward.description": "Channel: plants a ward that shoots fierce bolts."
+}

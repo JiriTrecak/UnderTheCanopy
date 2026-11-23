@@ -1,0 +1,31 @@
+{
+  "id": "item.lanes.ashen-urn",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-ashen-urn",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 2,
+    "maxHp": 0,
+    "charges": 2,
+    "modifiers": {
+      "manaRegenPerSecond": 1.1
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-ashen-urn-passive",
+      "ability.lanes.item-ashen-urn"
+    ]
+  },
+  "recipe": [
+    "item.lanes.moth-mask",
+    "item.lanes.shieldbug-ring",
+    "item.lanes.briar-loop",
+    "item.lanes.recipe-ashen-urn"
+  ]
+}

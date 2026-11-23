@@ -516,6 +516,48 @@ fn rejects_what_the_old_parser_rejects() {
 }
 
 #[test]
+fn thirty_two_players_and_no_more() {
+    // 32 starts in 4 rows of 8 (D218); a 33rd, or a player 33, is refused.
+    let start = |n: u32| {
+        let (column, row) = (f64::from((n - 1) % 8), f64::from((n - 1) / 8));
+        json!({"player": n, "x": 20.5 + 28.0 * column, "z": 20.5 + 60.0 * row,
+            "setup": "s", "mainFort": "f"})
+    };
+    let starts =
+        |players: Vec<u32>| with("/playerStarts", players.into_iter().map(start).collect());
+    let parsed = parse(starts((1..=32).collect())).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(parsed.player_starts.len(), 32);
+    assert!(rejected(starts((1..=33).collect())).contains("playerStarts"));
+    assert!(rejected(starts(vec![1, 2, 33])).contains("playerStarts[2].player"));
+    // Owners and mission players name players up to 32.
+    let unit = |owner: &str| {
+        with(
+            "/entities",
+            json!([{"id": "u", "definition": "unit.a", "position": {"x": 3, "y": 3}, "owner": owner}]),
+        )
+    };
+    let owned = parse(unit("player.32")).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        owned.entities[0].owner,
+        canopy_content::placement::Owner::Player(31)
+    );
+    for owner in ["player.33", "player.032"] {
+        assert!(parse(unit(owner)).is_err(), "accepted {owner}");
+    }
+    let mission = |player: u8| {
+        let mut document = with("/mission", json!({"script": "x = 1", "regions": []}));
+        set(
+            &mut document,
+            "/mission/players",
+            json!([{"player": player, "team": "enemy", "color": "pear"}]),
+        );
+        document
+    };
+    parse(mission(32)).unwrap_or_else(|e| panic!("{e}"));
+    assert!(rejected(mission(33)).contains("must be 2 to 32"));
+}
+
+#[test]
 fn mission_rules() {
     let mission = || json!({"script": "x = 1", "regions": []});
     let one_start = json!([{"player": 1, "x": 40.5, "z": 40.5, "setup": "s", "mainFort": "f"}]);
@@ -634,7 +676,7 @@ fn mission_rules() {
         ("/mission/players", json!([{"player": 2, "team": "foe"}])),
         (
             "/mission/players",
-            json!([{"player": 2, "team": "enemy", "color": "mauve"}]),
+            json!([{"player": 2, "team": "enemy", "color": "chartreuse"}]),
         ),
         (
             "/mission/players",

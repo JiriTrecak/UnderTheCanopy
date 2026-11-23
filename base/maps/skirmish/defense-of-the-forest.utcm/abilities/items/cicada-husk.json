@@ -59,6 +59,15 @@
       "recover": "idle",
       "fallback": "idle"
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "statusApplied-ethereal-wind-hollow",
+        "effect": "effect.lanes.fx.ethereal-wind",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "hollow",
+        "lifetime": "status"
+      }
+    ]
   }
 }

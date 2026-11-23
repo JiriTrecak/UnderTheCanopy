@@ -119,8 +119,8 @@ fn counts_lives_and_positions() {
         "Player.CountUnits: Count requires a unit or building definition"
     );
     assert_eq!(
-        fails("Player.Get(9)"),
-        "Player.Get: Expected a number in 1..8"
+        fails("Player.Get(33)"),
+        "Player.Get: Expected a number in 1..32"
     );
     // A placement's id is not a unit: scripts look it up first.
     assert_eq!(
@@ -887,4 +887,30 @@ fn every_function_of_the_spec_is_exposed() {
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), spec::FUNCTIONS.len(), "each name once");
+}
+
+#[test]
+fn a_script_sets_the_charges_an_item_shows() {
+    let world = world(&script(
+        r#"hero:GiveItem("item.charm")
+  hero:SetItemCharges("item.charm", 7)"#,
+    ));
+    let mut state = world.state().clone();
+    let effects = run(&world, &mut state, &Equipped(vec![None, None])).unwrap();
+    let hero = world
+        .state()
+        .entities
+        .iter()
+        .find(|e| e.placement.as_deref() == Some("hero"))
+        .unwrap()
+        .id;
+    assert!(effects.contains(&MissionEffect::ItemCharges {
+        hero,
+        slot: 0,
+        charges: Some(7),
+    }));
+    assert_eq!(
+        fails("hero:SetItemCharges('item.charm', 3)"),
+        "Unit.SetItemCharges: The unit carries no item.charm"
+    );
 }

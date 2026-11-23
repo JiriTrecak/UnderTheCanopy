@@ -1,0 +1,124 @@
+{
+  "id": "ability.lanes.hexbeetle.curse-mark",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "duration": 482,
+      "tick": 20,
+      "echo": 160,
+      "mana": 105,
+      "cooldown": 1200
+    },
+    {
+      "duration": 482,
+      "tick": 40,
+      "echo": 240,
+      "mana": 110,
+      "cooldown": 1040
+    },
+    {
+      "duration": 482,
+      "tick": 60,
+      "echo": 320,
+      "mana": 115,
+      "cooldown": 880
+    },
+    {
+      "duration": 482,
+      "tick": 80,
+      "echo": 400,
+      "mana": 120,
+      "cooldown": 720
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 8,
+    "outOfRange": "reject",
+    "radius": 4
+  },
+  "cast": {
+    "prepareTicks": 14,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "curse",
+      "target": "target",
+      "amount": {
+        "rankParameter": "duration"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "periodic": {
+        "intervalTicks": 160,
+        "damage": {
+          "rankParameter": "tick"
+        },
+        "damageType": "spell",
+        "scale": {
+          "source": "recipient",
+          "stat": "damageTaken",
+          "ticks": 160,
+          "permille": {
+            "rankParameter": "echo"
+          }
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.hexbeetle-curse-mark",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "cast",
+        "effect": "effect.lanes.hexbeetle.curse-cast",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "mark",
+        "effect": "effect.lanes.hexbeetle.cursed",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "curse",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

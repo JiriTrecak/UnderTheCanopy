@@ -1,0 +1,75 @@
+{
+  "id": "ability.lanes.veil-wasp.death-sting-awakened",
+  "activation": "passive",
+  "ranks": [
+    {
+      "multiplier": 2000
+    },
+    {
+      "multiplier": 3250
+    },
+    {
+      "multiplier": 4500
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "combatModifiers": {
+    "critical": {
+      "chancePermille": 170,
+      "multiplierPermille": {
+        "rankParameter": "multiplier"
+      }
+    }
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.veil-wasp-death-sting",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "push": 14,
+    "effects": [
+      {
+        "id": "sting",
+        "effect": "effect.lanes.veil-wasp.death-sting",
+        "event": "criticalStrike",
+        "anchor": "target"
+      }
+    ]
+  }
+}

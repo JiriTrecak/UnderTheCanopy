@@ -1,0 +1,28 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/rendhorn.glb",
+  "name": "lanes-rendhorn",
+  "title": "Rendhorn",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-rendhorn",
+  "race": "neutral",
+  "tags": ["defense-of-the-forest", "hero"],
+  "height": 1.1,
+  "displayScale": 1,
+  "healthHeight": 0.7,
+  "clips": {
+    "idle": "idle", "walk": "walk", "run": "run",
+    "attack": "holding a war axe", "hit": "hit_to_body", "death": "fall", "cast": "cast_a_spell",
+    "bellow": "roars a battle cry", "spin": "spins around", "execute": "executes an enemy"
+  },
+  "loops": ["idle", "walk", "run", "spin"],
+  "trimAttack": false,
+  "trim": {"attack": [6, 50, 30], "cast": [40, 124, 76], "bellow": [0, 58, 18], "spin": [0, 14, 0], "execute": [24, 89, 52]},
+  "events": {"bellow": [{"name": "release", "frame": 18}], "execute": [{"name": "hit", "frame": 52}], "spin": [{"name": "hit", "frame": 7}]},
+  "attackEvent": {"name": "hit"},
+  "stretch": {"cast": 0.75, "spin": 1.6, "walk": 1.1},
+  "spin": {"spin": 1},
+  "pin": ["attack", "hit", "cast", "bellow", "spin", "execute"],
+  "equipment": [
+    {"glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/rendhorn-axe.glb", "name": "war_axe", "bone": "RightHand", "socket": "socket_hand_r",
+     "length": 0.62, "grip": 0.2, "upright": [20, 0, 0]}
+  ]
+}

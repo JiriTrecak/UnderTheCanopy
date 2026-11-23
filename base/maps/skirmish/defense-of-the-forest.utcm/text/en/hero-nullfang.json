@@ -1,0 +1,12 @@
+{
+  "unit.lanes.nullfang.name": "Nullfang",
+  "unit.lanes.nullfang.description": "Duelist. Burns mana, blinks in, punishes the drained.",
+  "ability.lanes.nullfang.mana-sever.name": "Mana Sever",
+  "ability.lanes.nullfang.mana-sever.description": "Attacks burn mana and deal half of it as damage.",
+  "ability.lanes.nullfang.skitter.name": "Skitter",
+  "ability.lanes.nullfang.skitter.description": "Blinks a short distance.",
+  "ability.lanes.nullfang.spellward.name": "Spellward",
+  "ability.lanes.nullfang.spellward.description": "Resists spells. Active: reflects targeted spells.",
+  "ability.lanes.nullfang.emptiness.name": "Emptiness",
+  "ability.lanes.nullfang.emptiness.description": "Damage for the target's missing mana, to it and foes around it."
+}

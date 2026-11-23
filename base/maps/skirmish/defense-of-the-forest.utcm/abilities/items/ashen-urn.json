@@ -1,0 +1,105 @@
+{
+  "id": "ability.lanes.item-ashen-urn",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "ally",
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 11,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 800,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "relation",
+        "of": "target",
+        "to": "caster",
+        "is": "ally"
+      },
+      "then": [
+        {
+          "op": "status",
+          "id": "soothed",
+          "target": "target",
+          "amount": 320,
+          "polarity": "positive",
+          "dispel": true,
+          "modifiers": {
+            "healthRegenPerSecond": 30
+          }
+        }
+      ],
+      "else": [
+        {
+          "op": "status",
+          "id": "soulburn",
+          "target": "target",
+          "amount": 320,
+          "polarity": "negative",
+          "dispel": true,
+          "periodic": {
+            "intervalTicks": 40,
+            "damage": 25,
+            "damageType": "spell"
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-ashen-urn",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-heal-gold-soothed",
+        "effect": "effect.lanes.fx.heal-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "soothed"
+      },
+      {
+        "id": "statusApplied-debuff-crimson-soulburn",
+        "effect": "effect.lanes.fx.debuff-crimson",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "soulburn"
+      }
+    ]
+  }
+}

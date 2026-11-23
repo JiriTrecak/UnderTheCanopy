@@ -1,0 +1,128 @@
+{
+  "id": "ability.lanes.undertow.pond-surge",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blow": 250,
+      "stun": 96,
+      "mana": 150,
+      "cooldown": 6000
+    },
+    {
+      "blow": 350,
+      "stun": 104,
+      "mana": 225,
+      "cooldown": 5600
+    },
+    {
+      "blow": 450,
+      "stun": 112,
+      "mana": 325,
+      "cooldown": 5200
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 18,
+        "relations": [
+          "enemy"
+        ]
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "stunned",
+      "amount": {
+        "rankParameter": "stun"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 18,
+        "relations": [
+          "enemy"
+        ]
+      },
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.undertow-pond-surge",
+    "animations": {
+      "prepare": "smash",
+      "release": "smash",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 14,
+    "effects": [
+      {
+        "id": "surge",
+        "effect": "effect.lanes.undertow.pond-surge",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.undertow.surge-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "stunned",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "stunned"
+      }
+    ]
+  }
+}

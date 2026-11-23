@@ -1,0 +1,144 @@
+{
+  "id": "ability.lanes.gorgemaw.fester",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 144000,
+    "intervalTicks": 20,
+    "anchor": "caster",
+    "endsWithCaster": true,
+    "toggle": true
+  },
+  "ranks": [
+    {
+      "damage": 15,
+      "slow": -200
+    },
+    {
+      "damage": 30,
+      "slow": -240
+    },
+    {
+      "damage": 45,
+      "slow": -280
+    },
+    {
+      "damage": 60,
+      "slow": -320
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "festering",
+      "amount": 30,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "instance"
+    },
+    {
+      "op": "damage",
+      "target": "caster",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 4,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 32
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "rotting",
+      "amount": 30,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 4,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 32
+      },
+      "lifetime": "instance",
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.gorgemaw-fester",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "cloud",
+        "effect": "effect.lanes.gorgemaw.fester-cloud",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "festering",
+        "lifetime": "status"
+      },
+      {
+        "id": "sting",
+        "effect": "effect.lanes.gorgemaw.fester-sting",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

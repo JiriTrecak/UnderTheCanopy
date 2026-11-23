@@ -26,6 +26,8 @@ pub struct Stats {
     pub cooldown_reduction_permille: u32,
     pub lifesteal_permille: u32,
     pub melee_reflection_permille: u32,
+    /// Of damage dealt other than by attacks (D209).
+    pub spell_lifesteal_permille: u32,
     /// Points per second.
     pub health_regen: f64,
     pub mana_regen: f64,
@@ -119,6 +121,7 @@ impl Stats {
         let mut cooldown_reduction: i64 = 0;
         let mut lifesteal: i64 = 0;
         let mut reflection: i64 = 0;
+        let mut spell_lifesteal: i64 = 0;
         if !e.statuses.is_empty() || e.equipment.is_some() || e.scripted.is_some() {
             use crate::abilities::library::control;
             let (immune_move, immune_attack) = (
@@ -140,6 +143,7 @@ impl Stats {
                 cooldown_reduction += m.cooldown_reduction_permille;
                 lifesteal += m.lifesteal_permille;
                 reflection += m.melee_reflection_permille;
+                spell_lifesteal += m.spell_lifesteal_permille;
                 attack_speed += if immune_attack {
                     m.attack_speed_permille.max(0)
                 } else {
@@ -168,6 +172,7 @@ impl Stats {
             cooldown_reduction_permille: cooldown_reduction.clamp(0, MAX_COOLDOWN_REDUCTION) as u32,
             lifesteal_permille: lifesteal.clamp(0, MAX_LIFESTEAL) as u32,
             melee_reflection_permille: reflection.clamp(0, MAX_MELEE_REFLECTION) as u32,
+            spell_lifesteal_permille: spell_lifesteal.clamp(0, MAX_LIFESTEAL) as u32,
             health_regen,
             mana_regen,
         }
@@ -319,4 +324,32 @@ fn slowed(e: &Entity, immunities: u8, speed: i64) -> u32 {
     // Old `Math.round(speed · (1000 − slow) / 1000)`.
     let scaled = (speed as f64 * f64::from(1000 - slow) / 1000.0 + 0.5).floor();
     (scaled as i64).clamp(i64::from(MOVE_SPEED_RANGE.0), i64::from(MOVE_SPEED_RANGE.1)) as u32
+}
+
+/// The sum of one modifier over everything the entity carries and suffers (items, item
+/// statuses, spell statuses, a script's bonus): cheap for what holds none of them.
+pub fn total(catalog: &Catalog, e: &Entity, key: crate::abilities::library::Key) -> f64 {
+    if e.statuses.is_empty() && e.equipment.is_none() && e.scripted.is_none() {
+        return 0.0;
+    }
+    let mut sum = 0.0;
+    let mut add = |m: &crate::abilities::library::Modifiers| {
+        if m.has(key) {
+            sum += m.get(key);
+        }
+    };
+    crate::abilities::statuses::spell_modifiers_with(catalog, e, 0, &mut add);
+    crate::items::non_spell_modifiers(catalog, e, &mut add);
+    script_modifiers(e, &mut add);
+    sum
+}
+
+/// Thousandths the entity's spell areas are scaled by (1000 unchanged).
+pub fn area_permille(catalog: &Catalog, e: &Entity) -> i64 {
+    (1000 + total(catalog, e, crate::abilities::library::Key::AreaPermille) as i64).clamp(500, 3000)
+}
+
+/// Extra range of the entity's aimed spells, world units.
+pub fn cast_range(catalog: &Catalog, e: &Entity) -> f64 {
+    total(catalog, e, crate::abilities::library::Key::CastRange)
 }

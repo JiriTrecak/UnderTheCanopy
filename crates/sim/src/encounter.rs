@@ -537,6 +537,7 @@ impl Fixture {
                 }),
                 learning: None,
                 ai: None,
+                upgrades: None,
             }],
         });
         content.put_definition(copy);

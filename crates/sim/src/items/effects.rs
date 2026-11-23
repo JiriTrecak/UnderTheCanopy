@@ -4,14 +4,14 @@
 use super::{Bonuses, ItemHit, ItemRuntime, ItemStatus, ItemStatusKind, equipment};
 use crate::{
     abilities::{Ctx, actor},
-    catalog::Def,
+    catalog::{Catalog, Def},
     combat::rules::DamageType,
     entity::{Entity, EntityId},
     state::State,
     stats::Stats,
 };
 use canopy_content::{
-    items::{ActiveTarget, AuraTarget, ItemEffect},
+    items::{ActiveTarget, AuraTarget, ChargeRules, ItemEffect},
     placement::Owner,
 };
 
@@ -75,18 +75,135 @@ fn runtime<'a>(ctx: &Ctx, e: &'a mut Entity, slot: usize) -> &'a mut ItemRuntime
         e.active()
             .and_then(|a| a.charges)
             .or_else(|| rescue_of(e).map(|r| r.charges))
-            .or(match e {
-                ItemEffect::Consumable {
-                    charges: Some(c), ..
-                } => Some(*c),
-                _ => None,
-            })
+            .or_else(|| e.charge_rules().map(|r| r.initial))
     });
     q.runtime[slot].get_or_insert(ItemRuntime {
         ready_tick: 0,
         hits: 0,
         charges,
+        regain_at: 0,
     })
+}
+
+/// The charge rules of the item in `slot` of `e` (D213).
+fn rules_at(catalog: &Catalog, e: &Entity, slot: usize) -> Option<ChargeRules> {
+    let d = e.equipment.as_ref()?.slots.get(slot).copied().flatten()?;
+    catalog.items.get(d)?.effect.charge_rules()
+}
+
+/// The charges the item in `slot` holds (D213): its runtime's, else a new one's.
+pub fn charges(catalog: &Catalog, e: &Entity, slot: usize) -> Option<u32> {
+    let rules = rules_at(catalog, e, slot)?;
+    let kept = e
+        .equipment
+        .as_ref()
+        .and_then(|q| q.runtime.get(slot).cloned().flatten())
+        .and_then(|r| r.charges);
+    Some(kept.unwrap_or(rules.initial))
+}
+
+/// Whether the item in `slot` holds charges enough for its use (always, without charges).
+pub fn charged_enough(catalog: &Catalog, e: &Entity, slot: usize) -> bool {
+    let Some(rules) = rules_at(catalog, e, slot) else {
+        return true;
+    };
+    let have = charges(catalog, e, slot).unwrap_or(0);
+    if rules.all {
+        have > 0
+    } else {
+        have >= rules.cost
+    }
+}
+
+/// Adds `amount` charges to the item in `slot` (D213), up to its most; what it adds.
+pub fn add_charges(catalog: &Catalog, e: &mut Entity, slot: usize, amount: u32) -> u32 {
+    let Some(rules) = rules_at(catalog, e, slot) else {
+        return 0;
+    };
+    let have = charges(catalog, e, slot).unwrap_or(0);
+    let to = have
+        .saturating_add(amount)
+        .min(rules.max.unwrap_or(u32::MAX));
+    let q = equipment(e);
+    if q.runtime.len() != q.slots.len() {
+        q.runtime.resize(q.slots.len(), None);
+    }
+    let r = q.runtime[slot].get_or_insert(ItemRuntime {
+        ready_tick: 0,
+        hits: 0,
+        charges: None,
+        regain_at: 0,
+    });
+    r.charges = Some(to);
+    to.saturating_sub(have)
+}
+
+/// Another of `item` with `charges` joins one `hero` holds, when it stacks (D213): its
+/// charges added to the first such slot. Whether it did.
+pub fn stack_into(catalog: &Catalog, e: &mut Entity, item: Def, charges_in: Option<u32>) -> bool {
+    let Some(rules) = catalog
+        .items
+        .get(item)
+        .and_then(|d| d.effect.charge_rules())
+    else {
+        return false;
+    };
+    if !rules.stacks {
+        return false;
+    }
+    let Some(slot) = e
+        .equipment
+        .as_ref()
+        .and_then(|q| q.slots.iter().position(|s| *s == Some(item)))
+    else {
+        return false;
+    };
+    add_charges(catalog, e, slot, charges_in.unwrap_or(rules.initial));
+    true
+}
+
+/// Charges coming back over time (D213: `regainTicks`).
+fn regain(catalog: &Catalog, state: &mut State) {
+    let tick = state.tick;
+    for e in state.entities.iter_mut() {
+        let Some(q) = e.equipment.as_ref() else {
+            continue;
+        };
+        let due: Vec<(usize, ChargeRules)> = q
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| {
+                let r = catalog.items.get((*s)?)?.effect.charge_rules()?;
+                r.regain_ticks.map(|_| (i, r))
+            })
+            .collect();
+        for (slot, rules) in due {
+            let every = rules.regain_ticks.expect("regains");
+            let most = rules.max.unwrap_or(rules.initial);
+            let have = charges(catalog, e, slot).unwrap_or(0);
+            let q = equipment(e);
+            if q.runtime.len() != q.slots.len() {
+                q.runtime.resize(q.slots.len(), None);
+            }
+            let r = q.runtime[slot].get_or_insert(ItemRuntime {
+                ready_tick: 0,
+                hits: 0,
+                charges: Some(have),
+                regain_at: 0,
+            });
+            if have >= most {
+                r.regain_at = 0;
+                continue;
+            }
+            if r.regain_at == 0 {
+                r.regain_at = tick + every;
+            } else if tick >= r.regain_at {
+                r.charges = Some(have + 1);
+                r.regain_at = if have + 1 < most { tick + every } else { 0 };
+            }
+        }
+    }
 }
 
 fn rescue_of(effect: &ItemEffect) -> Option<&canopy_content::items::Rescue> {
@@ -109,6 +226,8 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
     let _span = tracing::trace_span!("item effects").entered();
     let tick = state.tick;
     let catalog = ctx.catalog();
+    regain(catalog, state);
+    super::stash::collect(catalog, state);
     for e in state.entities.iter_mut() {
         if e.unit.is_none() {
             continue;
@@ -206,6 +325,12 @@ pub fn power_up(ctx: &Ctx, state: &mut State, hero: EntityId, item: Def) -> bool
     b.damage += permanent.damage.unwrap_or(0);
     b.armor += permanent.armor.unwrap_or(0);
     b.max_mana += permanent.max_mana.unwrap_or(0);
+    let kept = &mut equipment(e).upgrades;
+    for upgrade in permanent.upgrades.iter().flatten() {
+        if !kept.contains(upgrade) {
+            kept.push(upgrade.clone());
+        }
+    }
     let e = state.entities.get(hero).expect("hero");
     let stats = Stats::of(catalog, e, crate::stats::research(state, e.owner));
     let e = state.entities.get_mut(hero).expect("hero");
@@ -264,6 +389,7 @@ pub fn use_item(
         return Err("message.this-item-cannot-be-used");
     }
     if !actor::alive(e)
+        || actor::illusion(e).is_some()
         || crate::abilities::statuses::stunned(catalog, e)
         || crate::abilities::statuses::item_blocked(catalog, e)
         || e.caster.as_ref().is_some_and(|c| c.pending.is_some())
@@ -401,20 +527,17 @@ pub fn spend(ctx: &Ctx, state: &mut State, hero: EntityId, slot: usize) {
     let Some(e) = state.entities.get_mut(hero) else {
         return;
     };
-    let consumable = e
-        .equipment
-        .as_ref()
-        .and_then(|q| q.slots.get(slot).copied().flatten())
-        .and_then(|d| catalog.items.get(d))
-        .is_some_and(|d| matches!(d.effect, ItemEffect::Consumable { .. }));
-    if !consumable {
+    let Some(rules) = rules_at(catalog, e, slot) else {
         return;
-    }
-    let r = runtime(ctx, e, slot);
-    if let Some(c) = &mut r.charges {
-        *c = c.saturating_sub(1);
-    }
-    if r.charges.is_none_or(|c| c == 0) {
+    };
+    let have = charges(catalog, e, slot).unwrap_or(0);
+    let left = if rules.all {
+        0
+    } else {
+        have.saturating_sub(rules.cost)
+    };
+    runtime(ctx, e, slot).charges = Some(left);
+    if left == 0 && rules.consumed {
         consume(state, hero, slot);
     }
 }

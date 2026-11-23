@@ -58,15 +58,15 @@ Distances are metres, angles degrees, times seconds; sizes are full widths.
 | | **Turbulence** | Strength, scale (m), speed, detail (1–3 octaves) |
 | | **Orbit** | Axis, angular speed (range, either sign) |
 | | **Path** | From and to (emitter, caster, target, or an offset above one of them), progress over life (curve), arc height: a falling star, a homing mote |
-| | **Beam** | Placed along the caster–target line by the particle's share of its batch; sideways wave (amplitude, frequency, speed), jitter |
+| | **Beam** | Placed along the caster–target line by the particle's share of its batch, its ends raised from the units' feet by from and to offsets; sideways wave (amplitude, frequency, speed), jitter; a Ribbon after it runs its texture from the caster to the target |
 | | **Bounce** | Ground collision: restitution, friction, die on hit |
 | Appearance | **Size over life** | Start size (range) times a curve; optional stretch along velocity |
 | | **Colour over life** | Gradient; brightness (range); hue jitter; saturation and value boost (HSV); tint by team colour |
 | | **Spin** | Start angle (range), speed (range), slow-down |
 | | **Flipbook** | Columns × rows, first and last frame, over life (loops), at a frame rate, or a random frame; random start |
 | Events | **Emit** | When: birth, death, every interval (s), every distance (m), on bounce, when the effect ends; count (range); chance; carries position, velocity and colour to the listening layer |
-| Draw (one or more) | **Billboard** | Texture (atlas from Flipbook); blend additive, alpha or distort; facing the camera, flat on the ground, along an axis or along velocity; soft edge |
-| | **Ribbon** | Texture, tiling along its length, blend; a strip through the layer's particles in birth order (each parent's children a strip of their own) |
+| Draw (one or more) | **Billboard** | Texture (atlas from Flipbook); blend additive, alpha or distort; facing the camera, flat on the ground, along an axis or along velocity; soft edge (against the scene under any water: water is clear to effects, D216) |
+| | **Ribbon** | Texture, tiling along its length (caster to target on a beam, newest to oldest point on a trail), blend; a strip through the layer's particles in birth order (each parent's children a strip of their own) |
 
 **The whole spell on one screen** (Jiri: "Spell is full graph visible at one screen, with previews for each connection - now with purpose-specific node, each preview should be different and it should make sense"): every layer's flow side by side on one canvas, the event links between them, each node previewing what it adds.
 

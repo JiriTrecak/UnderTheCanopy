@@ -1,0 +1,23 @@
+{
+  "id": "item.lanes.farsight-lens",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-farsight-lens",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "maxMana": 300,
+      "manaRegenPerSecond": 2.5,
+      "castRange": 3.21
+    }
+  },
+  "recipe": [
+    "item.lanes.violet-comb",
+    "item.lanes.dusk-vial",
+    "item.lanes.recipe-farsight-lens"
+  ]
+}

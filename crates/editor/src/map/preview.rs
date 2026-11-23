@@ -58,10 +58,20 @@ fn paint(material: &str, grass: Rgb, soil: Rgb, winter: bool) -> Option<Rgb> {
     })
 }
 
-/// The player colours (the game's ownership palette).
-const PLAYERS: [u32; 8] = [
-    0x338dff, 0xff3038, 0x35de53, 0xf2cf35, 0xed842a, 0x9656cf, 0x36cbd0, 0xffffff,
+/// The player colours (the game's ownership palette, `config/players.json`), one for each
+/// of the [`canopy_content::placement::MAX_PLAYERS`].
+const PLAYERS: [u32; canopy_content::placement::MAX_PLAYERS as usize] = [
+    0x338dff, 0xff3038, 0x35de53, 0xf2cf35, 0xed842a, 0x9656cf, 0x36cbd0, 0xffffff, 0xf974cd,
+    0x9ea3ad, 0xa6dcff, 0x19a880, 0xae6a32, 0xb81e3f, 0x4456f0, 0x95fdd8, 0xe63af9, 0xe2ce9c,
+    0xf9aa84, 0xcef970, 0xc3aef9, 0x726c82, 0x8080c8, 0xdfa220, 0xf98a8c, 0xff4985, 0xc04aa0,
+    0x00aeee, 0xd0f9f9, 0xf8c8d2, 0xa27a82, 0x92b00a,
 ];
+
+/// Player `player`'s colour (from 1), sRGB.
+pub fn player_colour(player: u8) -> [u8; 3] {
+    let c = PLAYERS[usize::from(player.saturating_sub(1)) % PLAYERS.len()];
+    [(c >> 16) as u8, (c >> 8) as u8, c as u8]
+}
 
 /// The preview of `map`; `trees` tells which scenery assets are trees.
 pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaImage, String> {
@@ -240,8 +250,7 @@ fn symbols(map: &UtcMap, out: &mut image::RgbaImage, area: [f32; 3]) {
     }
     for s in &map.player_starts {
         let (x, y) = ((s.x as f32 - ox) * scale, (s.z as f32 - oz) * scale);
-        let colour = PLAYERS[(s.player as usize).saturating_sub(1) % 8];
-        let colour = [(colour >> 16) as u8, (colour >> 8) as u8, colour as u8];
+        let colour = player_colour(s.player);
         disc(out, x, y, 13.0, [0x11, 0x1b, 0x15]);
         blend_disc(out, x, y, 12.0, [0x11, 0x22, 0x1d], 0.79);
         for t in -14..=14 {
@@ -415,5 +424,18 @@ mod tests {
         let grass = at(128.0, 30.0);
         assert!(grass[1] > grass[0] && grass[1] > grass[2], "{grass:?}");
         assert!(!webp(&image).unwrap().is_empty());
+    }
+
+    #[test]
+    fn player_colours_are_the_games() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let players =
+            canopy_scene::Players::load(&root).expect("config/players.json loads for 32 players");
+        let game: Vec<u32> = players
+            .colors
+            .iter()
+            .map(|c| u32::from_be_bytes([0, c.0[0], c.0[1], c.0[2]]))
+            .collect();
+        assert_eq!(game, PLAYERS, "preview colours follow config/players.json");
     }
 }

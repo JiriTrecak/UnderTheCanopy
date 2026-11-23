@@ -130,7 +130,7 @@ pub enum Exploration {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PlayerStart {
-    /// 1 to 8.
+    /// 1 to 32 ([`crate::placement::MAX_PLAYERS`]).
     pub player: u8,
     pub x: f64,
     pub z: f64,

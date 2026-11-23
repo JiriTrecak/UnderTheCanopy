@@ -1,0 +1,27 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/longshot.glb",
+  "name": "lanes-longshot",
+  "title": "Longshot",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-longshot",
+  "race": "neutral",
+  "tags": ["defense-of-the-forest", "hero"],
+  "height": 0.85,
+  "displayScale": 1,
+  "healthHeight": 0.6,
+  "clips": {
+    "idle": "idle", "walk": "walk", "run": "run",
+    "attack": "shoots a long rifle", "hit": "hit_to_body", "death": "fall", "cast": "cast_a_spell",
+    "aim": "steeply up at the sky", "snipe": "drops to one knee"
+  },
+  "loops": ["idle", "walk", "run", "aim"],
+  "trimAttack": false,
+  "trim": {"attack": [14, 56, 26], "cast": [40, 124, 76], "aim": [0, 58, 0], "snipe": [0, 118, 44]},
+  "events": {"snipe": [{"name": "release", "frame": 44}]},
+  "attackEvent": {"name": "release"},
+  "stretch": {"cast": 0.75},
+  "pin": ["attack", "hit", "cast", "aim", "snipe"],
+  "equipment": [
+    {"glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/longshot-rifle.glb", "name": "reed_rifle", "bone": "RightHand", "socket": "socket_hand_r",
+     "length": 0.75, "grip": 0.25, "upright": [90, 0, 0], "uprightClip": "attack"}
+  ]
+}

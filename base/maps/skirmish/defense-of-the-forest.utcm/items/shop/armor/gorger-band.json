@@ -1,0 +1,26 @@
+{
+  "id": "item.lanes.gorger-band",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-gorger-band",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 15,
+    "armor": 5,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 5,
+      "attackSpeedPermille": 250
+    },
+    "abilities": [
+      "ability.lanes.item-gorger-band"
+    ]
+  },
+  "recipe": [
+    "item.lanes.weevil-helm",
+    "item.lanes.gnatwing-gloves",
+    "item.lanes.hornet-barbs",
+    "item.lanes.recipe-gorger-band"
+  ]
+}

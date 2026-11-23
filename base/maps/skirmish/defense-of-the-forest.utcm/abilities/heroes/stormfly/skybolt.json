@@ -1,0 +1,116 @@
+{
+  "id": "ability.lanes.stormfly.skybolt",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blow": 125,
+      "mana": 125,
+      "cooldown": 240
+    },
+    {
+      "blow": 200,
+      "mana": 130,
+      "cooldown": 220
+    },
+    {
+      "blow": 275,
+      "mana": 135,
+      "cooldown": 200
+    },
+    {
+      "blow": 350,
+      "mana": 140,
+      "cooldown": 180
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "struck",
+      "amount": 8,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    },
+    {
+      "op": "vision",
+      "id": "sight",
+      "target": "target",
+      "amount": 180,
+      "radius": 11,
+      "ignoreTerrain": true,
+      "detectInvisible": true,
+      "endsWithCaster": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.stormfly-skybolt",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 8,
+    "effects": [
+      {
+        "id": "cast",
+        "effect": "effect.lanes.stormfly.skybolt-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "bolt",
+        "effect": "effect.lanes.stormfly.skybolt",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

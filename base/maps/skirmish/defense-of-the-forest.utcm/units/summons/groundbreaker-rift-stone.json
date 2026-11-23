@@ -1,0 +1,31 @@
+{
+  "id": "unit.lanes.groundbreaker-rift-stone",
+  "model": "asset.models.environment.wood-grave-rock-spire-a",
+  "icon": "asset.icons.defense-of-the-forest.groundbreaker-rift",
+  "body": {
+    "maxHp": 1000,
+    "armor": 0,
+    "armorType": "structure"
+  },
+  "dimensions": {
+    "radius": 1.1,
+    "height": 3.0,
+    "formationSpacing": 2.4
+  },
+  "modelScale": 1.5,
+  "vision": 2,
+  "level": 1,
+  "supplyCost": 0,
+  "selectable": false,
+  "unitNature": "mechanical",
+  "behaviorSets": [],
+  "behaviors": {},
+  "presentation": {
+    "effects": [
+      {
+        "effect": "effect.lanes.groundbreaker.rift-stone",
+        "state": "always"
+      }
+    ]
+  }
+}

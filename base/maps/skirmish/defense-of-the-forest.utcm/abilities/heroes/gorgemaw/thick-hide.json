@@ -1,0 +1,124 @@
+{
+  "id": "ability.lanes.gorgemaw.thick-hide",
+  "activation": "passive",
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "ranks": [
+    {
+      "resist": 920,
+      "flesh": 26
+    },
+    {
+      "resist": 880,
+      "flesh": 35
+    },
+    {
+      "resist": 840,
+      "flesh": 44
+    },
+    {
+      "resist": 800,
+      "flesh": 53
+    }
+  ],
+  "innate": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "hide",
+      "amount": 0,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "untilDeath",
+      "damageTakenPermille": {
+        "spell": {
+          "rankParameter": "resist"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "feast",
+      "event": "nearbyDeath",
+      "radius": 6.4,
+      "operations": [
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "flesh",
+          "amount": 0,
+          "polarity": "positive",
+          "dispel": false,
+          "lifetime": "permanent",
+          "stacking": {
+            "max": 16,
+            "scope": "ability"
+          },
+          "rankedModifiers": {
+            "maxHp": {
+              "rankParameter": "flesh"
+            }
+          }
+        },
+        {
+          "op": "heal",
+          "target": "caster",
+          "amount": {
+            "rankParameter": "flesh"
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.gorgemaw-thick-hide",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "feast",
+        "effect": "effect.lanes.gorgemaw.thick-hide-feast",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "flesh"
+      }
+    ]
+  }
+}

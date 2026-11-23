@@ -375,6 +375,7 @@ fn wares(
             stock: 1,
             restock_ticks: 2400,
             tab: None,
+            hidden: false,
         });
     }
     if next != own {

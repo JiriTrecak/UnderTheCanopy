@@ -83,6 +83,27 @@ test("colours stay unique among the seats taking part", () => {
   assert.equal(match.view().slots[3]!.color, 7);
 });
 
+test("a room seats up to 32 players, each with its own team and colour", () => {
+  const host = new MatchHost(undefined, { log: () => {} });
+  const big = host.get(host.create({ ...draft, slotCount: 40 }).room.id)!;
+  const slots = big.view().slots;
+  assert.equal(slots.length, 32);
+  assert.deepEqual(slots[31]!, { ...slots[31]!, team: 32, color: 31 });
+  const created = host.create({ ...draft, slotCount: 32 });
+  const match = host.get(created.room.id)!;
+  match.bind(created.token, () => {});
+  match.ingest(created.token, { type: "setSeat", player: 31, seat: "ai" });
+  match.ingest(created.token, { type: "selectTeam", team: 32 });
+  match.ingest(created.token, { type: "selectColor", color: 30 });
+  const result = match.start(created.token);
+  assert.ok("config" in result);
+  assert.deepEqual(
+    result.config.slots.map((s) => [s.player, s.team]),
+    [[0, 32], [31, 32]],
+  );
+  assert.deepEqual(result.config.colors, [30, 31]);
+});
+
 test("the relay commits ticks without waiting for computer seats", () => {
   const { match, hostToken, say } = lobby();
   say(hostToken, { type: "setSeat", player: 1, seat: "ai" });

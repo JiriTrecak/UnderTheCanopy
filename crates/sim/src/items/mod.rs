@@ -3,9 +3,11 @@
 //! and drop, equipment and permanent bonuses, item auras and statuses, actives, rescue,
 //! on-hit procs, item shields, and health regeneration.
 
+pub mod courier;
 pub mod effects;
 pub mod inventory;
 pub mod regeneration;
+pub mod stash;
 
 use crate::{
     abilities::library::Modifiers,
@@ -116,6 +118,13 @@ pub struct ItemRuntime {
     #[serde(default)]
     pub hits: u32,
     pub charges: Option<u32>,
+    /// When the next charge comes back (D213: `regainTicks`); 0 while none is due.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub regain_at: u32,
+}
+
+fn is_zero(v: &u32) -> bool {
+    *v == 0
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,6 +183,9 @@ pub struct Equipment {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hits: Vec<ItemHit>,
     pub bonuses: Option<Bonuses>,
+    /// Ability upgrades kept for good (a consumed item's `permanent.upgrades`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub upgrades: Vec<String>,
 }
 
 impl Equipment {

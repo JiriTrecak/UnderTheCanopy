@@ -1,0 +1,138 @@
+{
+  "id": "effect.lanes.longshot.bolt-hit",
+  "name": "Longshot: attack hit",
+  "description": "",
+  "durationTicks": 30,
+  "loop": false,
+  "layers": [
+    {
+      "id": "flare",
+      "enabled": true,
+      "shape": "billboard",
+      "colour": "#fff0d0",
+      "accent": "#ffffff",
+      "durationTicks": 5,
+      "count": 1,
+      "size": 1.28,
+      "height": 0.3,
+      "blend": "additive",
+      "intensity": 2.4,
+      "core": 0.8,
+      "texture": {
+        "asset": "asset.effects.vfx.mote",
+        "role": "image",
+        "index": 1
+      },
+      "scaleOverLife": [
+        {
+          "at": 0,
+          "value": 0.5
+        },
+        {
+          "at": 0.3,
+          "value": 1.0
+        },
+        {
+          "at": 1,
+          "value": 1.2
+        }
+      ],
+      "opacityOverLife": [
+        {
+          "at": 0,
+          "value": 1
+        },
+        {
+          "at": 1,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "ring",
+      "enabled": true,
+      "shape": "billboard",
+      "colour": "#ffc070",
+      "accent": "#ffffff",
+      "durationTicks": 10,
+      "count": 1,
+      "size": 1.6,
+      "height": 0.04,
+      "orientation": "ground",
+      "blend": "additive",
+      "intensity": 1.0,
+      "texture": {
+        "asset": "asset.effects.vfx.blast-ring",
+        "role": "image",
+        "index": 1
+      },
+      "scaleOverLife": [
+        {
+          "at": 0,
+          "value": 0.2
+        },
+        {
+          "at": 0.3,
+          "value": 0.75
+        },
+        {
+          "at": 1,
+          "value": 1.0
+        }
+      ],
+      "opacityOverLife": [
+        {
+          "at": 0,
+          "value": 1
+        },
+        {
+          "at": 1,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "drops",
+      "enabled": true,
+      "shape": "particles",
+      "colour": "#b08050",
+      "accent": "#5a3a1a",
+      "durationTicks": 26,
+      "count": 14,
+      "size": 0.096,
+      "height": 0.3,
+      "blend": "additive",
+      "intensity": 1.6,
+      "texture": {
+        "asset": "asset.effects.vfx.mote",
+        "role": "image",
+        "index": 1
+      },
+      "emitter": {
+        "mode": "burst",
+        "lifetimeTicks": 24,
+        "rate": 14,
+        "speed": 3.0,
+        "speedVariation": 0.5,
+        "direction": {
+          "x": 0,
+          "y": 1,
+          "z": 0
+        },
+        "coneDegrees": 80,
+        "gravity": 7,
+        "drag": 1.5,
+        "spawnRadius": 0.1,
+        "startSize": 0.12,
+        "endSize": 0.024,
+        "spin": 0,
+        "fadeIn": 0.0,
+        "fadeOut": 0.6,
+        "collide": {
+          "friction": 0.9
+        }
+      },
+      "core": 0.6
+    }
+  ]
+}

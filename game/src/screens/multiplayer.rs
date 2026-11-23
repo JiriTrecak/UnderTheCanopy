@@ -613,7 +613,8 @@ impl Multiplayer {
                 &maps,
                 Some(self.selected_map),
             );
-            let n = map.map_or(2, |m| m.starts.len().clamp(2, 8));
+            let most = usize::from(canopy_content::placement::MAX_PLAYERS);
+            let n = map.map_or(2, |m| m.starts.len().clamp(2, most));
             let options: Vec<String> = (2..=n).map(|k| k.to_string()).collect();
             widgets::options(&mut host.ui, "multiplayer/slots", &options, self.seats);
             let ok = map.is_some_and(|m| m.starts.len() >= 2);
@@ -1246,9 +1247,9 @@ fn map_known(data: &GameData, room: Option<&RoomView>) -> bool {
     room.is_some_and(|r| data.map(&r.map_id).is_some())
 }
 
-/// Teams and colours a lobby offers (the server's `TEAMS`, `COLORS`).
-const TEAMS: u8 = 8;
-const COLORS: usize = 8;
+/// Teams and colours a lobby offers (the server's `TEAMS`, `COLORS`): one for each player.
+const TEAMS: u8 = canopy_content::placement::MAX_PLAYERS;
+const COLORS: usize = canopy_content::placement::MAX_PLAYERS as usize;
 
 /// The host's seat dropdown, in order: open, closed, then a computer of each level.
 const SEAT_OPTIONS: [(SeatKind, Difficulty); 5] = [

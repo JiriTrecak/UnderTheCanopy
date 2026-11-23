@@ -1,0 +1,125 @@
+{
+  "id": "ability.lanes.quillback.slime-gob",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "armor": -1,
+      "slow": -80,
+      "mana": 12,
+      "cooldown": 60
+    },
+    {
+      "armor": -2,
+      "slow": -110,
+      "mana": 18,
+      "cooldown": 60
+    },
+    {
+      "armor": -2,
+      "slow": -140,
+      "mana": 24,
+      "cooldown": 60
+    },
+    {
+      "armor": -3,
+      "slow": -170,
+      "mana": 30,
+      "cooldown": 60
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "goo",
+      "target": "target",
+      "amount": 200,
+      "polarity": "negative",
+      "dispel": true,
+      "stacking": {
+        "max": 4,
+        "scope": "source"
+      },
+      "rankedModifiers": {
+        "armor": {
+          "rankParameter": "armor"
+        },
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        }
+      }
+    }
+  ],
+  "delivery": {
+    "kind": "projectile",
+    "speed": 14.3
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.quillback-slime-gob",
+    "animations": {
+      "prepare": "spit",
+      "release": "spit",
+      "recover": "spit",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "flight",
+        "effect": "effect.lanes.quillback.gob-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "splat",
+        "effect": "effect.lanes.quillback.gob-splat",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "gooed",
+        "effect": "effect.lanes.quillback.gooed",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "goo",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

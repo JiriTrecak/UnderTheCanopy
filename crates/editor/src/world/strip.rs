@@ -472,7 +472,14 @@ fn place_grid(
 /// What Place puts down from `section` of the catalog: a search over the section, its
 /// category and group in dropdowns, and a gallery of what is in the group.
 fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
-    let colors: Vec<Option<Color32>> = (1..=8).map(|n| player_color(session, n)).collect();
+    let most = canopy_content::placement::MAX_PLAYERS;
+    let colors: Vec<Option<Color32>> = (1..=most).map(|n| player_color(session, n)).collect();
+    // Main bases P1–P8, and one player past the highest the map has (up to 32).
+    let bases = session.map.as_ref().map_or(8, |m| {
+        let top = m.player_starts.iter().map(|s| s.player);
+        let top = top.chain(m.bases.iter().filter_map(|b| b.player)).max();
+        top.unwrap_or(0).saturating_add(1).clamp(8, most)
+    });
     let state = &mut session.blocks;
     let current = state.placing.clone();
     let mut chosen = None;
@@ -536,7 +543,11 @@ fn catalog(ui: &mut Ui, session: &mut Session, section: Section) {
         }
         ui.add_space(6.0);
         if let Some(group) = category.groups.get(state.place_group) {
-            let entries: Vec<&Entry> = group.entries.iter().collect();
+            let entries: Vec<&Entry> = group
+                .entries
+                .iter()
+                .filter(|e| !matches!(e.placing, Placing::MainBase(n) if n > bases))
+                .collect();
             chosen = place_grid(
                 ui,
                 palette,

@@ -1,0 +1,90 @@
+{
+  "id": "ability.lanes.item-mirror-lily",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 13,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 175,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "dispel",
+      "target": "target",
+      "amount": 0,
+      "damageType": "spell",
+      "polarity": "negative"
+    },
+    {
+      "op": "status",
+      "id": "mirrored",
+      "target": "target",
+      "amount": 240,
+      "polarity": "positive",
+      "dispel": true
+    }
+  ],
+  "triggers": [
+    {
+      "id": "mirror",
+      "event": "targeted",
+      "whileStatus": "mirrored",
+      "reflect": true,
+      "operations": []
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-mirror-lily",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "dispelled-cleanse-steel",
+        "effect": "effect.lanes.fx.cleanse-steel",
+        "event": "dispelled",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-buff-steel-mirrored",
+        "effect": "effect.lanes.fx.buff-steel",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "mirrored"
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@
         "display": "flex",
         "align-items": "center",
         "gap": "12px",
-        "padding": "5px 8px",
+        "padding": "3px 8px",
         "background": "#0b120ec0",
         "border-radius": "4px"
       },
@@ -15,8 +15,8 @@
           "id": "portrait",
           "kind": "image",
           "style": {
-            "width": "40px",
-            "height": "40px",
+            "width": "30px",
+            "height": "30px",
             "border-radius": "4px"
           }
         },
@@ -75,8 +75,8 @@
               "id": "item1",
               "kind": "image",
               "style": {
-                "width": "30px",
-                "height": "30px",
+                "width": "24px",
+                "height": "24px",
                 "border-radius": "3px",
                 "background": "#0b120e",
                 "border": "1px solid #3d5340"
@@ -86,8 +86,8 @@
               "id": "item2",
               "kind": "image",
               "style": {
-                "width": "30px",
-                "height": "30px",
+                "width": "24px",
+                "height": "24px",
                 "border-radius": "3px",
                 "background": "#0b120e",
                 "border": "1px solid #3d5340"
@@ -97,8 +97,8 @@
               "id": "item3",
               "kind": "image",
               "style": {
-                "width": "30px",
-                "height": "30px",
+                "width": "24px",
+                "height": "24px",
                 "border-radius": "3px",
                 "background": "#0b120e",
                 "border": "1px solid #3d5340"
@@ -108,8 +108,8 @@
               "id": "item4",
               "kind": "image",
               "style": {
-                "width": "30px",
-                "height": "30px",
+                "width": "24px",
+                "height": "24px",
                 "border-radius": "3px",
                 "background": "#0b120e",
                 "border": "1px solid #3d5340"
@@ -119,8 +119,8 @@
               "id": "item5",
               "kind": "image",
               "style": {
-                "width": "30px",
-                "height": "30px",
+                "width": "24px",
+                "height": "24px",
                 "border-radius": "3px",
                 "background": "#0b120e",
                 "border": "1px solid #3d5340"
@@ -130,8 +130,8 @@
               "id": "item6",
               "kind": "image",
               "style": {
-                "width": "30px",
-                "height": "30px",
+                "width": "24px",
+                "height": "24px",
                 "border-radius": "3px",
                 "background": "#0b120e",
                 "border": "1px solid #3d5340"
@@ -182,7 +182,7 @@
         "visible": false,
         "style": {
           "position": "absolute",
-          "top": "12%",
+          "top": "8%",
           "left": "50%",
           "width": "800px",
           "margin-left": "-400px",
@@ -193,7 +193,9 @@
           "pointer-events": "auto",
           "background": "#050805eb",
           "border": "1px solid #746c47",
-          "border-radius": "6px"
+          "border-radius": "6px",
+          "max-height": "86%",
+          "overflow": "scroll"
         },
         "children": [
           {
@@ -279,7 +281,7 @@
             "style": {
               "display": "flex",
               "flex-direction": "column",
-              "gap": "4px"
+              "gap": "2px"
             },
             "repeat": "stats-row"
           },
@@ -297,7 +299,7 @@
             "style": {
               "display": "flex",
               "flex-direction": "column",
-              "gap": "4px"
+              "gap": "2px"
             },
             "repeat": "stats-row"
           },

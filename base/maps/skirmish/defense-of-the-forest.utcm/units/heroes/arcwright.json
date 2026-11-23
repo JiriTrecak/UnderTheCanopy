@@ -377,7 +377,13 @@
           "ai": {
             "preference": "enemy",
             "intervalTicks": 20
-          }
+          },
+          "upgrades": [
+            {
+              "by": "scale",
+              "ability": "ability.beetles.arc-surge-awakened"
+            }
+          ]
         },
         {
           "id": "static-field",
@@ -451,6 +457,33 @@
           "ai": {
             "preference": "enemy",
             "intervalTicks": 40
+          },
+          "upgrades": [
+            {
+              "by": "sigil",
+              "ability": "ability.beetles.broadside-awakened"
+            }
+          ]
+        },
+        {
+          "id": "attribute-bonus",
+          "ability": "ability.lanes.attribute-bonus",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "learning": {
+            "requiredLevels": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14
+            ]
           }
         }
       ]

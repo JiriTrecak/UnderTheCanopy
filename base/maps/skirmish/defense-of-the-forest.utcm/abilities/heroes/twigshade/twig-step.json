@@ -1,0 +1,104 @@
+{
+  "id": "ability.lanes.twigshade.twig-step",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "cooldown": 640,
+      "damage": 30
+    },
+    {
+      "cooldown": 480,
+      "damage": 50
+    },
+    {
+      "cooldown": 320,
+      "damage": 70
+    },
+    {
+      "cooldown": 160,
+      "damage": 90
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 11,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": 50,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 2,
+      "destination": "target",
+      "preserveOffset": false,
+      "behind": true
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.twigshade-twig-step",
+    "animations": {
+      "prepare": "lunge",
+      "release": "lunge",
+      "recover": "lunge",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-twig-step-out",
+        "effect": "effect.lanes.twigshade.twig-step-out",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "teleported-twig-step-in",
+        "effect": "effect.lanes.twigshade.twig-step-in",
+        "event": "teleported",
+        "anchor": "target"
+      },
+      {
+        "id": "damaged-twig-step-cut",
+        "effect": "effect.lanes.twigshade.twig-step-cut",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

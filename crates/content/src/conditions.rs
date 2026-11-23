@@ -169,7 +169,31 @@ pub struct ResourceCondition {
     pub resource: PoolResource,
     pub measure: Measure,
     pub comparison: Comparison,
-    pub value: u32,
+    /// A number, or a rank parameter of the ability (D215).
+    pub value: crate::abilities::Amount,
+}
+
+/// A result an earlier operation of the program recorded (`record`), compared with a value
+/// (D215): did the blow kill, how many it hit. Branches only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ResultCondition {
+    pub id: String,
+    pub stat: crate::abilities::ResultStat,
+    pub comparison: Comparison,
+    pub value: crate::abilities::Amount,
+}
+
+/// How many units a recipient query finds, compared with a value (D215); release and
+/// trigger programs' branches only, where the world is at hand.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CountCondition {
+    pub query: crate::abilities::RecipientQuery,
+    pub filter: Option<TargetFilter>,
+    pub comparison: Comparison,
+    pub value: crate::abilities::Amount,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -205,6 +229,8 @@ pub enum ConditionLeaf {
     Controller(ControllerCondition),
     Relation(RelationCondition),
     Matches(MatchesCondition),
+    Count(CountCondition),
+    Result(ResultCondition),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -221,6 +247,8 @@ pub enum AbilityCondition {
     Controller(ControllerCondition),
     Relation(RelationCondition),
     Matches(MatchesCondition),
+    Count(CountCondition),
+    Result(ResultCondition),
     /// Every condition holds.
     All(ConditionGroup),
     /// At least one condition holds.
@@ -231,6 +259,7 @@ impl ConditionLeaf {
     pub fn filter(&self) -> Option<&TargetFilter> {
         match self {
             Self::Matches(matches) => Some(&matches.filter),
+            Self::Count(count) => count.filter.as_ref(),
             _ => None,
         }
     }
@@ -241,6 +270,7 @@ impl AbilityCondition {
     pub fn filters(&self) -> Vec<&TargetFilter> {
         match self {
             Self::Matches(matches) => vec![&matches.filter],
+            Self::Count(count) => count.filter.iter().collect(),
             Self::All(group) | Self::Any(group) => group
                 .conditions
                 .iter()
@@ -248,6 +278,26 @@ impl AbilityCondition {
                 .collect(),
             _ => Vec::new(),
         }
+    }
+
+    /// Every leaf: itself, or a group's members.
+    pub fn leaves(&self) -> Vec<ConditionLeaf> {
+        match self {
+            Self::Resource(r) => vec![ConditionLeaf::Resource(r.clone())],
+            Self::Controller(c) => vec![ConditionLeaf::Controller(c.clone())],
+            Self::Relation(r) => vec![ConditionLeaf::Relation(r.clone())],
+            Self::Matches(m) => vec![ConditionLeaf::Matches(m.clone())],
+            Self::Count(c) => vec![ConditionLeaf::Count(c.clone())],
+            Self::Result(r) => vec![ConditionLeaf::Result(r.clone())],
+            Self::All(group) | Self::Any(group) => group.conditions.clone(),
+        }
+    }
+
+    /// Whether it counts units or reads results, which only programs have (branches only).
+    pub fn counts(&self) -> bool {
+        self.leaves()
+            .iter()
+            .any(|l| matches!(l, ConditionLeaf::Count(_) | ConditionLeaf::Result(_)))
     }
 }
 

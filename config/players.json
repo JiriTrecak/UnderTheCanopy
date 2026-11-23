@@ -1,4 +1,14 @@
 {
-  "colors": ["#338dff", "#ff3038", "#35de53", "#f2cf35", "#ed842a", "#9656cf", "#36cbd0", "#ffffff"],
-  "names": ["Blue", "Red", "Green", "Yellow", "Orange", "Purple", "Teal", "White"]
+  "colors": [
+    "#338dff", "#ff3038", "#35de53", "#f2cf35", "#ed842a", "#9656cf", "#36cbd0", "#ffffff",
+    "#f974cd", "#9ea3ad", "#a6dcff", "#19a880", "#ae6a32", "#b81e3f", "#4456f0", "#95fdd8",
+    "#e63af9", "#e2ce9c", "#f9aa84", "#cef970", "#c3aef9", "#726c82", "#8080c8", "#dfa220",
+    "#f98a8c", "#ff4985", "#c04aa0", "#00aeee", "#d0f9f9", "#f8c8d2", "#a27a82", "#92b00a"
+  ],
+  "names": [
+    "Blue", "Red", "Green", "Yellow", "Orange", "Purple", "Teal", "White",
+    "Pink", "Grey", "Sky", "Jade", "Brown", "Maroon", "Navy", "Mint",
+    "Violet", "Wheat", "Peach", "Lime", "Lavender", "Coal", "Periwinkle", "Gold",
+    "Salmon", "Rose", "Plum", "Azure", "Ice", "Blush", "Mauve", "Pear"
+  ]
 }

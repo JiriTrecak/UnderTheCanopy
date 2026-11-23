@@ -1,0 +1,26 @@
+{
+  "id": "item.lanes.gloomcleaver",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-gloomcleaver",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 24,
+    "armor": 0,
+    "maxHp": 0,
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-gloomcleaver-passive",
+      "ability.lanes.item-gloomcleaver"
+    ]
+  },
+  "recipe": [
+    "item.lanes.stonecracker",
+    "item.lanes.dragonfly-lance",
+    "item.lanes.recipe-gloomcleaver"
+  ]
+}

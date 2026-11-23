@@ -189,6 +189,8 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
                             origin_viewers: None,
                             visual_origin: None,
                             creation_grant: false,
+                            item_charges: None,
+                            origin: None,
                             carry: None,
                             live: None,
                         },

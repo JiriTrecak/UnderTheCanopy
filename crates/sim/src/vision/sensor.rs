@@ -20,6 +20,12 @@ pub enum SensorKey {
 
 /// Everything a footprint depends on; a sensor whose spec is unchanged keeps its
 /// footprint.
+/// Sight groups (teams, by their index in the match's sight teams) as bits: one for each of
+/// the at most [`canopy_content::placement::MAX_PLAYERS`] teams a match can have.
+pub type TeamBits = u32;
+
+const _: () = assert!(TeamBits::BITS >= canopy_content::placement::MAX_PLAYERS as u32);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spec {
     pub owner: Owner,
@@ -33,7 +39,7 @@ pub struct Spec {
     pub radius: u32,
     pub ignore_terrain: bool,
     /// Teams (by index) that share this sensor's sight.
-    pub teams: u16,
+    pub teams: TeamBits,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

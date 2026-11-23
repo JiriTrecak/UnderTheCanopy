@@ -12,5 +12,9 @@
   },
   "supplyProvided": null,
   "heroCapacity": null,
-  "tunnel": null
+  "tunnel": null,
+  "model": "asset.models.buildings.lanes-west-fort",
+  "presentation": {
+    "effects": []
+  }
 }

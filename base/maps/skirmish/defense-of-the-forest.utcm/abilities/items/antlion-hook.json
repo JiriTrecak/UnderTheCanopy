@@ -1,0 +1,73 @@
+{
+  "id": "ability.lanes.item-antlion-hook",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 760,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "pull",
+      "target": "caster",
+      "amount": 450,
+      "toward": "target",
+      "minDistance": 1.5
+    },
+    {
+      "op": "pull",
+      "target": "target",
+      "amount": 450,
+      "toward": "caster",
+      "minDistance": 1.5
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-antlion-hook",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-gust-wind",
+        "effect": "effect.lanes.fx.gust-wind",
+        "event": "released",
+        "anchor": "caster"
+      }
+    ]
+  }
+}

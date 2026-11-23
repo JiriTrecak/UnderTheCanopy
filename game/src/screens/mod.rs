@@ -1776,7 +1776,8 @@ impl Game {
                 }
                 // The lobby's colours, by player number; the others keep their own.
                 let colors = config.colors.as_ref().map(|colors| {
-                    let mut by_player: Vec<usize> = (0..8).collect();
+                    let mut by_player: Vec<usize> =
+                        (0..usize::from(canopy_content::placement::MAX_PLAYERS)).collect();
                     for (slot, &color) in config.slots.iter().zip(colors) {
                         if let Some(c) = by_player.get_mut(usize::from(slot.player)) {
                             *c = usize::from(color);

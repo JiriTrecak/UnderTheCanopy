@@ -321,7 +321,142 @@
     },
     "abilities": {
       "maxMana": 75,
-      "manaRegenPerSecond": 0.0
+      "manaRegenPerSecond": 0.0,
+      "bindings": [
+        {
+          "id": "mandible-charge",
+          "ability": "ability.ants.mandible-charge",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "Q",
+            "column": 1
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20
+          },
+          "upgrades": [
+            {
+              "by": "scale",
+              "ability": "ability.ants.mandible-charge-awakened"
+            }
+          ]
+        },
+        {
+          "id": "mark-prey",
+          "ability": "ability.ants.mark-prey",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "W",
+            "column": 2
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20
+          }
+        },
+        {
+          "id": "war-column",
+          "ability": "ability.ants.war-column",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "E",
+            "column": 3
+          },
+          "learning": {
+            "requiredLevels": [
+              1,
+              3,
+              5
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20
+          }
+        },
+        {
+          "id": "bivouac",
+          "ability": "ability.ants.bivouac",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "command": {
+            "hotkey": "R",
+            "column": 4
+          },
+          "learning": {
+            "requiredLevels": [
+              6,
+              9
+            ]
+          },
+          "ai": {
+            "preference": "enemy",
+            "intervalTicks": 20,
+            "threatRadius": 5
+          },
+          "upgrades": [
+            {
+              "by": "sigil",
+              "ability": "ability.ants.bivouac-awakened"
+            }
+          ]
+        },
+        {
+          "id": "attribute-bonus",
+          "ability": "ability.lanes.attribute-bonus",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "learning": {
+            "requiredLevels": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14
+            ]
+          }
+        }
+      ]
     }
   }
 }

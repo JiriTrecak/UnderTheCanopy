@@ -1,0 +1,30 @@
+{
+  "id": "item.lanes.ghostlight-jar",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-ghostlight-jar",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 2,
+    "maxHp": 0,
+    "charges": 2,
+    "modifiers": {
+      "manaRegenPerSecond": 1.1
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-ghostlight-jar-passive",
+      "ability.lanes.item-ghostlight-jar"
+    ]
+  },
+  "recipe": [
+    "item.lanes.ashen-urn",
+    "item.lanes.brass-coronet",
+    "item.lanes.recipe-ghostlight-jar"
+  ]
+}

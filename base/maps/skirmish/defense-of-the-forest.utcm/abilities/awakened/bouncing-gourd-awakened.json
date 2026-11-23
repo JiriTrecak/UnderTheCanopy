@@ -1,0 +1,166 @@
+{
+  "id": "ability.lanes.hexbeetle.bouncing-gourd-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "heroDamage": 105,
+      "creepDamage": 70,
+      "creepStun": 200,
+      "heroStun": 40,
+      "bounces": 3,
+      "mana": 110,
+      "cooldown": 560
+    },
+    {
+      "heroDamage": 112,
+      "creepDamage": 140,
+      "creepStun": 200,
+      "heroStun": 40,
+      "bounces": 5,
+      "mana": 120,
+      "cooldown": 504
+    },
+    {
+      "heroDamage": 119,
+      "creepDamage": 210,
+      "creepStun": 200,
+      "heroStun": 40,
+      "bounces": 7,
+      "mana": 130,
+      "cooldown": 448
+    },
+    {
+      "heroDamage": 126,
+      "creepDamage": 280,
+      "creepStun": 200,
+      "heroStun": 40,
+      "bounces": 9,
+      "mana": 140,
+      "cooldown": 392
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 14,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "matches",
+        "of": "target",
+        "filter": {
+          "heroes": true
+        }
+      },
+      "then": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "heroDamage"
+          },
+          "damageType": "spell"
+        }
+      ],
+      "else": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "creepDamage"
+          },
+          "damageType": "spell"
+        }
+      ]
+    },
+    {
+      "op": "status",
+      "id": "stun",
+      "target": "target",
+      "amount": {
+        "rankParameter": "creepStun"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "heroDuration": {
+        "rankParameter": "heroStun"
+      },
+      "stun": true
+    }
+  ],
+  "delivery": {
+    "kind": "chain",
+    "bounces": {
+      "rankParameter": "bounces"
+    },
+    "radius": 8,
+    "intervalTicks": 14,
+    "retentionPermille": 1000,
+    "repeatTargets": true
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.hexbeetle-bouncing-gourd",
+    "animations": {
+      "prepare": "throw",
+      "release": "throw",
+      "recover": "throw",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "throw",
+        "effect": "effect.lanes.hexbeetle.gourd-throw",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hop",
+        "effect": "effect.lanes.hexbeetle.gourd-hop",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "stun",
+        "effect": "effect.lanes.hexbeetle.stunned",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "stun",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

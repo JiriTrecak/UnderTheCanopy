@@ -60,12 +60,26 @@ pub fn spell_damage(
     if !actor::alive(b) || b.hp.is_none() {
         return 0;
     }
+    // A spell block takes its amount off a large enough blow (Dota's Infused Raindrop).
+    let amount = amount.saturating_sub(super::weapons::blocked(
+        ctx.catalog(),
+        state,
+        target,
+        true,
+        amount,
+    ));
+    // An image deals only its share.
+    let amount = match state.entities.get(source).and_then(actor::illusion) {
+        Some(i) => (u64::from(amount) * u64::from(i.damage_dealt_permille) / 1000) as u32,
+        None => amount,
+    };
     let damage = crate::combat::damage::damage(
         &ctx.senses,
         state,
         target,
         u64::from(amount) * 1000,
         DamageType(kind),
+        Some(source),
     );
     let catalog = ctx.catalog();
     let e = state.entities.get_mut(target).expect("target");
@@ -159,6 +173,10 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: Apply) -> i64 {
             | Effect::ReleaseContained(_)
             | Effect::Sacrifice(_)
             | Effect::Found(_)
+            | Effect::ReplaceItem(_)
+            | Effect::ItemCharges(_)
+            | Effect::Courier(_)
+            | Effect::Illusion(_)
     ) {
         return world_ops::apply(ctx, state, &a);
     }
@@ -176,8 +194,59 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: Apply) -> i64 {
         Effect::Drain(d) => drain(ctx, state, &a, t, d),
         Effect::Status(s) => apply_status(ctx, state, &a, t, s),
         Effect::Dispel(d) => dispel(ctx, state, &a, t, d),
+        Effect::RemoveStatus(r) => remove_statuses(ctx, state, &a, t, &r.statuses),
+        Effect::Cooldown(c) => shorten_cooldowns(state, &a, t, c),
         _ => 0,
     }
+}
+
+/// Ends the named statuses of the operation's ability on `t` (D215); returns how many.
+fn remove_statuses(
+    ctx: &mut Ctx,
+    state: &mut State,
+    a: &Apply,
+    t: EntityId,
+    names: &[String],
+) -> i64 {
+    let catalog = ctx.catalog();
+    let keys: Vec<StatusKey> = names
+        .iter()
+        .filter_map(|n| catalog.spells.status_named(a.ability, n))
+        .collect();
+    let e = state.entities.get_mut(t).expect("target");
+    let before = e.statuses.len();
+    e.statuses.retain(|s| s.aura || !keys.contains(&s.key));
+    let removed = before - e.statuses.len();
+    if removed > 0 {
+        after_status_change(ctx, state, t, true);
+    }
+    removed as i64
+}
+
+/// Takes ticks off `t`'s cooldowns (D215); returns 1 when one was running.
+fn shorten_cooldowns(
+    state: &mut State,
+    a: &Apply,
+    t: EntityId,
+    c: &canopy_content::abilities::CooldownChange,
+) -> i64 {
+    let tick = state.tick;
+    let by = a.amount.max(0) as u32;
+    let Some(caster) = state.entities.get_mut(t).and_then(|e| e.caster.as_mut()) else {
+        return 0;
+    };
+    let mut changed = false;
+    for (ability, ready) in caster.cooldowns.iter_mut() {
+        let chosen = match c.scope {
+            canopy_content::abilities::CooldownsOf::Ability => *ability == a.ability,
+            canopy_content::abilities::CooldownsOf::All => true,
+        };
+        if chosen && *ready > tick {
+            *ready = ready.saturating_sub(by).max(tick);
+            changed = true;
+        }
+    }
+    i64::from(changed)
 }
 
 impl Apply<'_> {
@@ -292,6 +361,7 @@ fn apply_status(
     let rank_mods = &decl.rank(a.rank).modifiers;
     if (decl.taunt
         || decl.stun
+        || decl.fear
         || rank_mods.rooted
         || decl.disarm
         || decl.silence
@@ -327,10 +397,15 @@ fn apply_status(
         return 0;
     }
     let hero = d.is_hero();
-    let duration: u32 = if s.lifetime == StatusLifetime::UntilDeath {
+    let duration: u32 = if matches!(
+        s.lifetime,
+        StatusLifetime::UntilDeath | StatusLifetime::Permanent
+    ) {
         UNTIL_DEATH - now
     } else if hero && let Some(h) = &s.hero_duration {
-        library::value(spell, a.rank, h).max(0) as u32
+        // A scaled duration lengthens the heroes' one by as much (D215).
+        let scaled = (a.amount - library::value(spell, a.rank, &s.amount)).max(0);
+        (library::value(spell, a.rank, h).max(0) + scaled) as u32
     } else {
         a.amount.max(0) as u32
     };
@@ -392,6 +467,7 @@ fn apply_status(
         blocked,
         aura: a.aura,
         source_context,
+        revealed: None,
     });
     after_status_change(ctx, state, t, !a.aura);
     i64::from(duration)
@@ -546,8 +622,12 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
     for id in ids {
         let e = state.entities.get_mut(id).expect("holder");
         let living = actor::alive(e);
-        e.statuses
-            .retain(|s| !s.aura && s.expires >= tick && living);
+        let catalog = ctx.catalog();
+        e.statuses.retain(|s| {
+            !s.aura
+                && s.expires >= tick
+                && (living || catalog.spells.status(s.key).lifetime == StatusLifetime::Permanent)
+        });
         let due: Vec<usize> = (0..e.statuses.len())
             .filter(|&i| {
                 ctx.catalog()
@@ -573,13 +653,78 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
             if !periodic_accepts(ctx, state, id, s) {
                 continue;
             }
-            let damage = decl.rank(s.rank).periodic_damage;
+            let mut damage = decl.rank(s.rank).periodic_damage;
+            // A pulse that grows with its holder (D215).
+            if let Some(periodic) = &decl.source.periodic
+                && periodic.scale.is_some()
+            {
+                let spell = ctx.ability(s.key.ability);
+                let holder = actor::get(&ctx.senses, state, id);
+                let sc = super::program::Scaling {
+                    state,
+                    catalog: ctx.catalog(),
+                    ability: s.key.ability,
+                    origin: holder
+                        .as_ref()
+                        .map_or_else(Default::default, |h| h.position),
+                };
+                damage = super::program::scaled(
+                    &sc,
+                    spell,
+                    s.rank,
+                    &periodic.damage,
+                    periodic.scale.as_ref(),
+                    None,
+                    None,
+                    holder.as_ref(),
+                    &[],
+                )
+                .max(0) as u32;
+            }
             spell_damage(ctx, state, s.source, s.owner, id, damage, kind);
+        }
+        // What runs out now, and has an `expired` trigger, tells it first (D215).
+        let ending: Vec<Status> = state.entities.get(id).map_or_else(Vec::new, |e| {
+            e.statuses
+                .iter()
+                .filter(|s| {
+                    s.expires <= tick && ctx.catalog().spells.status(s.key).expires_with_trigger
+                })
+                .cloned()
+                .collect()
+        });
+        for s in &ending {
+            super::reactions::expired(ctx, state, id, s);
         }
         if let Some(e) = state.entities.get_mut(id) {
             e.statuses.retain(|s| s.expires > tick);
         }
     }
+}
+
+/// A dying holder keeps its permanent statuses (D215), each stacking one losing its share
+/// of stacks; everything else goes.
+pub fn keep_through_death(catalog: &crate::catalog::Catalog, e: &mut crate::entity::Entity) {
+    e.statuses.retain_mut(|s| {
+        let decl = catalog.spells.status(s.key);
+        if decl.lifetime != StatusLifetime::Permanent || s.aura {
+            return false;
+        }
+        let loss = decl
+            .source
+            .stacking
+            .as_ref()
+            .and_then(|st| st.loss_on_death_permille)
+            .unwrap_or(0);
+        if let Some(stacks) = &mut s.stacks
+            && loss > 0
+        {
+            let lost = (u64::from(*stacks) * u64::from(loss)).div_ceil(1000) as u32;
+            *stacks = stacks.saturating_sub(lost);
+            return *stacks > 0;
+        }
+        true
+    });
 }
 
 fn periodic_accepts(ctx: &Ctx, state: &State, id: EntityId, s: &Status) -> bool {

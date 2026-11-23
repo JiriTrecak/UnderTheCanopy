@@ -1,0 +1,108 @@
+{
+  "id": "ability.lanes.silkbow.chill-darts-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "slow": -160
+    },
+    {
+      "slow": -320
+    },
+    {
+      "slow": -480
+    },
+    {
+      "slow": -640
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 12,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "weaponCast": {
+    "bonus": 0,
+    "weapon": "projectile",
+    "status": "chill"
+  },
+  "autocast": {
+    "intervalTicks": 10,
+    "enabledByDefault": true
+  },
+  "statuses": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "chill",
+      "amount": 60,
+      "polarity": "negative",
+      "dispel": true,
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.silkbow-chill-darts",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "effects": [
+      {
+        "id": "loose",
+        "effect": "effect.lanes.silkbow.chill-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.silkbow.chill-hit",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "chill"
+      },
+      {
+        "id": "chilled",
+        "effect": "effect.lanes.silkbow.chilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "chill"
+      }
+    ]
+  }
+}

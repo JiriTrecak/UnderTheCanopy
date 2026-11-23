@@ -45,6 +45,12 @@ pub fn process(ctx: &mut crate::abilities::Ctx, state: &mut State, dead: &[Dead]
         if let Some(l) = d.lethal {
             crate::abilities::reactions::kill(ctx, state, l.source, d.id, Some(l.owner));
         }
+        crate::abilities::reactions::nearby(
+            ctx,
+            state,
+            d.id,
+            canopy_content::abilities::TriggerEvent::NearbyDeath,
+        );
     }
     let senses = ctx.senses;
     for d in dead {
@@ -62,7 +68,12 @@ pub fn process(ctx: &mut crate::abilities::Ctx, state: &mut State, dead: &[Dead]
             .as_ref()
             .and_then(|u| u.camp.as_ref())
             .map(|c| c.id.as_str());
-        if senses.opponents(owner, None, target.owner, camp) {
+        let unit = senses.catalog.get(target.definition);
+        let farmed = unit.kind == canopy_content::game::Kind::Unit && !unit.is_hero();
+        // Images pay nothing.
+        if senses.opponents(owner, None, target.owner, camp)
+            && crate::abilities::actor::illusion(target).is_none()
+        {
             heroes::award(state, senses.catalog, senses.teams, ctx.limits, d.id, owner);
             crate::economy::income::bounty(
                 state,
@@ -71,6 +82,24 @@ pub fn process(ctx: &mut crate::abilities::Ctx, state: &mut State, dead: &[Dead]
                 d.id,
                 owner,
             );
+            if farmed {
+                state.farm.entry(owner).or_default().last_hits += 1;
+            }
+        } else if let Some(deny) = senses.catalog.content.rules.experience.deny.as_ref()
+            && farmed
+            && target.owner != Owner::Nobody
+            && senses.teams.allied(owner, target.owner)
+            && crate::abilities::actor::illusion(target).is_none()
+        {
+            // Denied (D221): no bounty, its foes near it earn a share of its experience.
+            let share = deny.experience_permille;
+            heroes::award_denied(state, senses.catalog, senses.teams, ctx.limits, d.id, share);
+            state.farm.entry(owner).or_default().denies += 1;
+            ctx.economy.denies.push(crate::economy::DenyMark {
+                tick: state.tick,
+                unit: d.id,
+                by: owner,
+            });
         }
     }
     for d in dead {
@@ -124,8 +153,12 @@ fn credited(
         .vision
         .record_death(state, senses.catalog, senses.terrain, senses.rules, id);
     let e = state.entities.get_mut(id).expect("dead");
-    e.statuses.clear();
-    let (owner, hero) = (e.owner, senses.combat.profile(e.definition).hero);
+    crate::abilities::status_ops::keep_through_death(senses.catalog, e);
+    // A summoned hero (an image) is gone; only a real one is kept fallen.
+    let (owner, hero) = (
+        e.owner,
+        senses.combat.profile(e.definition).hero && !crate::abilities::actor::summoned(e),
+    );
     state.fact(owner, FactKind::Death, "message.entity-destroyed");
     // Split forms and carriers let go of what they hold (old `onRemoving`).
     crate::abilities::world_ops::removing(ctx, state, id);

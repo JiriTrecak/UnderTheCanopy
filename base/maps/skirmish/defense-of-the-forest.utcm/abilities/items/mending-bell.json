@@ -1,0 +1,73 @@
+{
+  "id": "ability.lanes.item-mending-bell",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 2600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "heal",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 17,
+        "relations": [
+          "ally"
+        ],
+        "allowSelf": true,
+        "maxTargets": 12
+      },
+      "amount": 275
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-mending-bell",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "healed-heal-gold",
+        "effect": "effect.lanes.fx.heal-gold",
+        "event": "healed",
+        "anchor": "target"
+      }
+    ]
+  }
+}

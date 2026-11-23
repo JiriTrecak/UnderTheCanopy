@@ -9,6 +9,10 @@
     "damage": 0,
     "armor": 0,
     "maxHp": 0,
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
     "abilities": [
       "ability.lanes.item-cicada-husk"
     ]

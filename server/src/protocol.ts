@@ -62,9 +62,10 @@ export type Slot = {
   difficulty?: Difficulty;
 };
 
-/** Teams and palette colours a lobby offers. */
-export const TEAMS = 8;
-export const COLORS = 8;
+/** Seats a room has at most, and the teams and palette colours a lobby offers (D218). */
+export const MAX_SLOTS = 32;
+export const TEAMS = 32;
+export const COLORS = 32;
 
 /** What a lobby seat holds: open for a human to join, locked by the host, or a computer. */
 export type Seat = "open" | "closed" | "ai";
@@ -144,7 +145,16 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("gather"), actors, target: actor, append: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("construct"), actors, target: actor, append: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("pickup"), actor, target: actor, append: z.boolean().optional() }).strict(),
-  z.object({ type: z.literal("dropItem"), actor, slot: z.number().int().min(0).max(11) }).strict(),
+  // Protocol 4: an item carried to a cell, to a unit (given, or sold to a shop) or to
+  // another slot (none: dropped at the hero's feet); the game refuses more than one.
+  z.object({
+    type: z.literal("dropItem"),
+    actor,
+    slot: z.number().int().min(0).max(11),
+    position: pointSchema.optional(),
+    target: actor.optional(),
+    toSlot: z.number().int().min(0).max(11).optional(),
+  }).strict(),
   z.object({ type: z.literal("useItem"), actor, slot: z.number().int().min(0).max(11) }).strict(),
   z.object({ type: z.literal("move"), actors, destination: pointSchema, attackMove: z.boolean().optional(), append: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("attack"), actors, target: actor, force: z.boolean().optional(), append: z.boolean().optional() }).strict(),

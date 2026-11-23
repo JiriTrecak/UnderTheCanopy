@@ -1,0 +1,66 @@
+{
+  "body": "unit.ants.royal-alchemist",
+  "base": [
+    24,
+    0
+  ],
+  "speed": 7.5,
+  "modelScale": 4.5,
+  "combat": {
+    "range": 7.9,
+    "projectile": {
+      "speed": 13
+    },
+    "attack": {
+      "windupTicks": 16,
+      "recoveryTicks": 16,
+      "rangeBuffer": 0.375
+    }
+  },
+  "attributes": {
+    "primary": "int",
+    "str": [
+      18,
+      2.7
+    ],
+    "agi": [
+      12,
+      1.3
+    ],
+    "int": [
+      21,
+      3.3
+    ]
+  },
+  "abilities": [
+    "ability.lanes.mourncap.rot-pulse",
+    "ability.lanes.mourncap.spore-shroud",
+    "ability.lanes.mourncap.wither-aura",
+    "ability.lanes.mourncap.last-bloom"
+  ],
+  "ai": {
+    "ability.lanes.mourncap.rot-pulse": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "ability.lanes.mourncap.spore-shroud": {
+      "preference": "enemy",
+      "intervalTicks": 30,
+      "threatRadius": 8
+    },
+    "ability.lanes.mourncap.wither-aura": {
+      "preference": "enemy",
+      "intervalTicks": 40
+    },
+    "ability.lanes.mourncap.last-bloom": {
+      "preference": "enemy",
+      "intervalTicks": 30
+    }
+  },
+  "presentation": {
+    "projectile": null,
+    "projectileSocket": "socket_hand_r",
+    "launchEffect": "effect.neutral.violet-sporeling-bolt",
+    "impactEffect": "effect.neutral.violet-sporeling-burst"
+  }
+}

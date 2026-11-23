@@ -1,0 +1,115 @@
+{
+  "id": "ability.lanes.still-hour.stilled-moment",
+  "activation": "passive",
+  "ranks": [
+    {
+      "bonus": 15
+    },
+    {
+      "bonus": 20
+    },
+    {
+      "bonus": 25
+    },
+    {
+      "bonus": 30
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "lock",
+      "event": "weaponHit",
+      "chancePermille": 180,
+      "operations": [
+        {
+          "op": "status",
+          "target": "target",
+          "id": "locked",
+          "amount": 26,
+          "polarity": "negative",
+          "dispel": true,
+          "stun": true
+        },
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "bonus"
+          },
+          "damageType": "spell"
+        },
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 0,
+          "damageType": "hero",
+          "scale": {
+            "source": "caster",
+            "stat": "attackDamage",
+            "permille": 1000
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.still-hour-stilled-moment",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-stilled-moment-lock",
+        "effect": "effect.lanes.still-hour.stilled-moment-lock",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "locked"
+      },
+      {
+        "id": "statusApplied-stilled-moment-strike",
+        "effect": "effect.lanes.still-hour.stilled-moment-strike",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "locked"
+      }
+    ]
+  }
+}

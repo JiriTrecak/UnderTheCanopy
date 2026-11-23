@@ -37,6 +37,9 @@ pub fn control_immune(catalog: &Catalog, e: &Entity, kind: u8) -> bool {
 /// Whether a spell status imposes a control kind the unit is not immune to (old
 /// `spellControl`).
 pub fn spell_control(catalog: &Catalog, e: &Entity, kind: u8) -> bool {
+    if kind & control::STUN != 0 && moving(e) {
+        return true;
+    }
     if e.statuses.is_empty() {
         return false;
     }
@@ -45,6 +48,9 @@ pub fn spell_control(catalog: &Catalog, e: &Entity, kind: u8) -> bool {
 
 /// [`spell_control`] with the unit's [`control_immunities`] already known.
 pub fn spell_control_with(catalog: &Catalog, e: &Entity, immune: u8, kind: u8) -> bool {
+    if kind & control::STUN != 0 && moving(e) {
+        return true;
+    }
     if e.statuses.is_empty() || immune & kind != 0 {
         return false;
     }
@@ -56,6 +62,9 @@ pub fn spell_control_with(catalog: &Catalog, e: &Entity, immune: u8, kind: u8) -
 /// Whether any one of the flag control kinds in `kinds` holds ([`spell_control_with`] of
 /// each, in one pass).
 pub fn spell_controls_with(catalog: &Catalog, e: &Entity, immune: u8, kinds: u8) -> bool {
+    if kinds & control::STUN != 0 && moving(e) {
+        return true;
+    }
     let kinds = kinds & !immune;
     if e.statuses.is_empty() || kinds == 0 {
         return false;
@@ -68,10 +77,41 @@ pub fn spell_controls_with(catalog: &Catalog, e: &Entity, immune: u8, kinds: u8)
     })
 }
 
+/// Moved by a pull over time (D215): it cannot act until the motion ends, immune or not.
+pub fn moving(e: &Entity) -> bool {
+    e.links.as_ref().is_some_and(|l| l.motion.is_some())
+}
+
+/// The source of the newest fear the unit is not immune to (D215).
+pub fn fear_source(catalog: &Catalog, e: &Entity, tick: u32) -> Option<crate::entity::EntityId> {
+    if e.statuses.is_empty() || control_immune(catalog, e, control::STUN) {
+        return None;
+    }
+    e.statuses
+        .iter()
+        .filter(|s| s.expires > tick && s.blocked & control::STUN == 0 && decl(catalog, s).fear)
+        .max_by(|a, b| a.started.cmp(&b.started).then(b.source.cmp(&a.source)))
+        .map(|s| s.source)
+}
+
+/// Whether the unit's cooldowns stand still (D215).
+pub fn cooldowns_frozen(catalog: &Catalog, e: &Entity, tick: u32) -> bool {
+    e.statuses
+        .iter()
+        .any(|s| s.expires > tick && decl(catalog, s).freeze_cooldowns)
+}
+
+/// Whether enemies' minimaps leave the unit out (D215).
+pub fn minimap_hidden(catalog: &Catalog, e: &Entity, tick: u32) -> bool {
+    e.statuses
+        .iter()
+        .any(|s| s.expires > tick && decl(catalog, s).minimap_hidden)
+}
+
 /// Whether a declaration imposes a flag control kind.
 pub fn flag(d: &StatusDecl, kind: u8) -> bool {
     match kind {
-        control::STUN => d.stun,
+        control::STUN => d.stun || d.fear,
         control::SILENCE => d.silence,
         control::DISARM => d.disarm,
         control::ITEM_BLOCKED => d.item_blocked,
@@ -296,6 +336,15 @@ pub fn wake(catalog: &Catalog, e: &mut Entity, damage: u32) {
     e.statuses.retain(|s| !decl(catalog, s).break_on_damage);
 }
 
+/// The tick a concealment status hides from: its fade after it began, or after the last
+/// reveal for one that regains (D215).
+fn hides_from(s: &Status, c: &canopy_content::abilities::Concealment) -> u32 {
+    match (s.revealed, c.regain_ticks) {
+        (Some(at), Some(regain)) => (s.started + c.fade_ticks).max(at + regain),
+        _ => s.started + c.fade_ticks,
+    }
+}
+
 /// Concealed past its fade (old `spellHidden`).
 pub fn hidden(catalog: &Catalog, e: &Entity, tick: u32) -> bool {
     e.statuses.iter().any(|s| {
@@ -304,7 +353,7 @@ pub fn hidden(catalog: &Catalog, e: &Entity, tick: u32) -> bool {
                 .source
                 .concealment
                 .as_ref()
-                .is_some_and(|c| tick >= s.started + c.fade_ticks)
+                .is_some_and(|c| tick >= hides_from(s, c))
     })
 }
 
@@ -323,11 +372,13 @@ pub fn concealment_opacity(catalog: &Catalog, e: &Entity, tick: u32) -> f64 {
     let mut opacity: f64 = 1.0;
     for s in e.statuses.iter().filter(|s| s.expires > tick) {
         if let Some(c) = &decl(catalog, s).source.concealment {
+            // The fade runs up to the tick it hides from.
+            let from = hides_from(s, c);
             let progress = if c.fade_ticks == 0 {
-                1.0
+                f64::from(u8::from(tick >= from))
             } else {
-                (f64::from(tick.saturating_sub(s.started)) / f64::from(c.fade_ticks))
-                    .clamp(0.0, 1.0)
+                let start = from - c.fade_ticks;
+                (f64::from(tick.saturating_sub(start)) / f64::from(c.fade_ticks)).clamp(0.0, 1.0)
             };
             opacity = opacity.min(1.0 - 0.72 * progress);
         }
@@ -362,11 +413,22 @@ pub fn reveal(catalog: &Catalog, e: &mut Entity, tick: u32, action: Action) -> u
             continue;
         }
         broken = true;
-        if action == Action::Attack && tick >= s.started + c.fade_ticks {
+        if action == Action::Attack && tick >= hides_from(s, c) {
             bonus = bonus.max(d.rank(s.rank).concealment_bonus);
         }
     }
     if broken {
+        // One that regains stays and hides again later (D215).
+        for s in e.statuses.iter_mut().filter(|s| s.expires > tick) {
+            let regains = decl(catalog, s)
+                .source
+                .concealment
+                .as_ref()
+                .is_some_and(|c| c.regain_ticks.is_some());
+            if regains {
+                s.revealed = Some(tick);
+            }
+        }
         e.statuses.retain(|s| {
             let Some(c) = &decl(catalog, s).source.concealment else {
                 return true;
@@ -375,7 +437,7 @@ pub fn reveal(catalog: &Catalog, e: &mut Entity, tick: u32, action: Action) -> u
                 Action::Attack => c.break_on_attack,
                 Action::Cast => c.break_on_cast,
             };
-            !(breaks && s.expires > tick)
+            !(breaks && s.expires > tick && c.regain_ticks.is_none())
         });
     }
     bonus

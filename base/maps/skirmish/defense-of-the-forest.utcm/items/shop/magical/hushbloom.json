@@ -1,0 +1,29 @@
+{
+  "id": "item.lanes.hushbloom",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-hushbloom",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 20,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 1.1,
+      "attackSpeedPermille": 350
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-hushbloom"
+    ]
+  },
+  "recipe": [
+    "item.lanes.nightreed-staff",
+    "item.lanes.longhorn-sword",
+    "item.lanes.recipe-hushbloom"
+  ]
+}

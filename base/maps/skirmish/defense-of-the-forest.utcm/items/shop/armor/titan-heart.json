@@ -1,0 +1,21 @@
+{
+  "id": "item.lanes.titan-heart",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-titan-heart",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 12
+    }
+  },
+  "recipe": [
+    "item.lanes.goliath-horn",
+    "item.lanes.titan-spiral",
+    "item.lanes.recipe-titan-heart"
+  ]
+}

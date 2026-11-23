@@ -747,8 +747,9 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             }
         }
     }
-    if b.inventory.is_some() && (!d.is_hero() || b.movement.is_none()) {
-        check.fail(at, "inventory requires a mobile hero");
+    // Heroes carry items, and so may couriers (D214): any unit that moves.
+    if b.inventory.is_some() && (d.kind != Kind::Unit || b.movement.is_none()) {
+        check.fail(at, "inventory requires a mobile unit");
     }
     if d.item_effect.is_some() && (d.kind != Kind::Item || d.stack_limit != Some(1)) {
         check.fail(at, "hero items require item kind and stackLimit 1");

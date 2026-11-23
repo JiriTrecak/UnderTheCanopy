@@ -1,0 +1,144 @@
+{
+  "id": "ability.lanes.dunelord.pit-quake",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "pulse": 70,
+      "quake": 120,
+      "mana": 150,
+      "cooldown": 4800
+    },
+    {
+      "pulse": 100,
+      "quake": 160,
+      "mana": 225,
+      "cooldown": 4400
+    },
+    {
+      "pulse": 130,
+      "quake": 200,
+      "mana": 300,
+      "cooldown": 4000
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 80,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "pulse"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 9,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32
+      }
+    },
+    {
+      "op": "status",
+      "id": "quaked",
+      "target": "target",
+      "amount": 80,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 9,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32
+      },
+      "modifiers": {
+        "moveSpeedPermille": -300,
+        "attackSpeedPermille": -300
+      }
+    }
+  ],
+  "persistent": {
+    "durationTicks": {
+      "rankParameter": "quake"
+    },
+    "intervalTicks": 20,
+    "anchor": "caster",
+    "endsWithCaster": true
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.dunelord-pit-quake",
+    "animations": {
+      "prepare": "stomp",
+      "release": "stomp",
+      "recover": "stomp",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "gather",
+        "effect": "effect.lanes.dunelord.quake-gather",
+        "event": "accepted",
+        "anchor": "caster"
+      },
+      {
+        "id": "erupt",
+        "effect": "effect.lanes.dunelord.quake-release",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "pulse",
+        "effect": "effect.lanes.dunelord.quake-pulse",
+        "event": "wave",
+        "anchor": "caster"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.dunelord.lunge-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

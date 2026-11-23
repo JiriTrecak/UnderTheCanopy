@@ -25,12 +25,15 @@ Ids (`crates/content/src/id.rs`) are lowercase segments `[a-z][a-z0-9]*` joined 
 | `aura` | no | Passive membership aura. |
 | `autocast` | no | Allows the autocast toggle. |
 | `weaponCast` | no | Manual enhanced weapon shot. |
-| `combatModifiers` | no | Passive critical/evasion/cleave/attack bonus. |
+| `combatModifiers` | no | Passive critical/evasion/cleave/attack bonus/block. |
 | `piercesSpellImmunity` | no | Ignores the `spellImmunity` gate (not damage immunity, armour or shields). |
 | `statuses` | no | ≤8 status templates applied only by reference. |
+| `innate` | no | 1–8 statuses kept on the holder while learned (D215, below). |
 | `triggers` | no | ≤8 reaction programs. |
 
 An ability needs at least one of: `onRelease` operations, `triggers`, `combatModifiers`, `weaponCast`.
+
+**Innate statuses (D215).** `innate` lists 1–8 statuses (`"op": "status"`, `target: "caster"`, no query, `lifetime: "untilDeath"`, amount 0) its holder keeps on itself while it has the ability learned, at the learned rank: refreshed on a rank change, back after a revival, gone with the ability (an item dropped). Any ability may have them: a passive made of them alone (magic resistance, more range, a permanent size with `form`, always-on concealment with `concealment.regainTicks`), or the passive half of an active spell (more range always, more still while the spell lasts; evasion always, hiding from the minimap on use).
 
 ## Fixed boilerplate
 
@@ -131,9 +134,13 @@ A leaf, or `{"kind": "all"|"any", "conditions": [1–8 leaves]}` (groups do not 
 | `relation` | `of: "target"`, `to: "caster"`, `is: ally\|enemy` | Recipient's relationship to the caster. |
 | `matches` | `of: target\|caster`, `filter`, optional `relations` | Traits match; with `relations`, the target relationship also matches (caster counts as ally). |
 | `controller` | `of`, `is: player\|neutral` | Owned by a player vs. neutral (camp) ownership. Independent of hostility. |
-| `resource` | `of`, `resource: health\|mana`, `measure: current\|missing\|fractionPermille`, `comparison: lt\|lte\|eq\|gte\|gt`, `value` 0–1,000,000 | Exact integer comparison; `fractionPermille` compares `current×1000` with `value×max`. Unknown pools or zero capacity fail. |
+| `resource` | `of`, `resource: health\|mana`, `measure: current\|missing\|fractionPermille`, `comparison: lt\|lte\|eq\|gte\|gt`, `value` 0–1,000,000 | Exact integer comparison; `fractionPermille` compares `current×1000` with `value×max`. Unknown pools or zero capacity fail. `value` may be a rank parameter (`{"rankParameter": "threshold"}`) in branches and trigger conditions, not in `targeting.condition` (D215). |
+| `count` | `query` (an operation query: center, radius, relations, arcDegrees, width, …), `filter?`, `comparison`, `value` 0–128 | How many units the query finds (D215). Branches only. Its centre and direction are the program's, not the recipient's. |
+| `result` | `id` (an earlier `record` of the same program), `stat` (`applied`, `count`, `health`, …, `kills`), `comparison`, `value` | A recorded result (D215): did the blow kill, how many it struck. Branches only; the record must come earlier in the program. |
 
-Examples: injured target = `resource/target/health/missing/gt/0`; at most half health = `fractionPermille/lte/500`; has mana = `mana/current/gt/0`.
+Examples: injured target = `resource/target/health/missing/gt/0`; at most half health = `fractionPermille/lte/500`; has mana = `mana/current/gt/0`; something stands behind the target = `{"kind": "count", "query": {"center": "target", "radius": 5, "relations": ["enemy"], "arcDegrees": 60, "excludePrimary": true}, "comparison": "gte", "value": 1}`; the blow killed = `{"kind": "result", "id": "blow", "stat": "kills", "comparison": "gte", "value": 1}`.
+
+A branch decides per recipient, and for an operation on the `caster` the condition's `target` is the caster. To act on the caster because of what happened to the target (reset a cooldown after a kill), record the blow and branch on a `result` condition.
 
 ## cast
 
@@ -150,8 +157,8 @@ Examples: injured target = `resource/target/health/missing/gt/0`; at most half h
 | Kind | Requires | Fields |
 |---|---|---|
 | `projectile` | unit aim | `speed` ≥1 (to 100) units/s. Homing; `onRelease` runs at impact on the aim. |
-| `chain` | unit aim | `bounces` amount 1–16 (total hits including the first), `radius` ≥1 (to 20) hop search, `intervalTicks` ≥1 (to 80) between hops, `retentionPermille` 1–1000 per hop, `skipFullHealth` (default false). |
-| `line` | point aim | `speed` ≥1 (to 100), `length` ≥1 (to 64), `width` ≥0.1 (to 10, half-width). Travels from the caster toward the aim for `length`, hitting each eligible unit once. `targeting.radius` is not needed. |
+| `chain` | unit aim | `bounces` amount 1–16 (total hits including the first), `radius` ≥1 (to 20) hop search, `intervalTicks` ≥1 (to 80) between hops, `retentionPermille` 1–1000 per hop, `skipFullHealth` (default false), `repeatTargets` (default false, D215: a hop may return to a unit hit before, never to the one it leaves). |
+| `line` | point aim | `speed` ≥1 (to 100), `length` ≥1 (to 64), `width` ≥0.1 (to 10, half-width), `maxTargets?` 1–128, `retentionPermille?` 1–1000. Travels from the caster toward the aim for `length`, hitting each eligible unit once, nearest along its path first. With `maxTargets` it ends at its last victim (a hook or an arrow is 1) and reports an `impact` there; `retentionPermille` multiplies the power (heal/damage/drain/mana) for each later victim (D215). `targeting.radius` is not needed. |
 | `charge` | unit aim | `speed` ≥1 (to 160), `maxTicks` ≥1 (to 400). Moves the grounded caster to a grounded target; `onRelease` on contact. |
 | `swarm` | self aim | `count` (1–32), `durationTicks`, `speed` ≥1 (to 100), `radius` ≥1 (to 32, search around the caster), `launchIntervalTicks` 0–40, `attackIntervalTicks` ≥1 (to 400), `maxPerTarget` ≥1 (to 32), `returnThreshold` (amount ≥1), `returnPermille` 0–1000, `maxHitsPerTrip` ≥1 (to 32), `returnTimeoutTicks` ≥1 (to 4000), optional `filter`, `includeBuildings`. |
 
@@ -170,7 +177,7 @@ Delivery cannot combine with `cast.channel`, `persistent` or `activation: passiv
 
 ## aura
 
-`{radius ≥1 (to 32), meleeOnly}` on `activation: passive` only. Status operations with `target: "target"` (no query) are applied every tick to each eligible unit in radius (targeting relations/filter/allowSelf); operations with `target: "caster"` or a `query` run once per tick on the source.
+`{radius ≥1 (to 4096: a whole-map aura), meleeOnly}` on `activation: passive` only. Status operations with `target: "target"` (no query) are applied every tick to each eligible unit in radius (targeting relations/filter/allowSelf); operations with `target: "caster"` or a `query` run once per tick on the source.
 
 - Every `onRelease` operation of an aura ability must be a `status` without `periodic`, `taunt`, `stun`, `disarm`, `silence`, `itemBlocked`, `breakOnDamage`, `shield`, `immunity`, `spellImmunity` or `manaShield`.
 - No status anywhere in an aura ability (templates and triggers included) may have a `form`, `concealment`, `stacking` or `lifetime: untilDeath`, and no `interval` trigger may have `whileStatus`. Otherwise triggers and templates of an aura ability are free.
@@ -193,7 +200,12 @@ Top-level only on passives; on targeted spells grant them through a status. At l
 | `critical` | `chancePermille`, `multiplierPermille` (≥1000). |
 | `evasionPermille` | Chance to evade direct melee/arrow hits. |
 | `cleave` | `damagePermille`, `radius`, `arcDegrees` ≥1 (to 360), `maxTargets` ≥1 (to 32), `includeBuildings` (false), optional `filter`. Melee only. |
-| `attackBonus` | `amount`, `manaCost`, `weapon: melee\|projectile\|any`, `blockedBySilence` (true), optional `filter`, optional `status` (template applied on a damaging hit). Amount 0 with a status is a mark-only policy. |
+| `block` | `chancePermille` (0–1000), `amount` (0–10,000): takes `amount` off a weapon blow the holder receives, before armour (D210); the largest block whose chance comes up applies. `of: "spells"` blocks damage dealt other than by attacks instead (D212); `over` blocks only blows of more than that. |
+| `split` | `targets` (1–8), `radius`, `damagePermille` (to 2000), `includeBuildings` (false): a ranged shot also flies at that many more enemies within `radius` of its target, nearest first, each with that share of the blow (D212). |
+| `fromBehind` | `arcDegrees` (1–360), `damageTakenPermille` (0–5000): damage whose source stands inside the holder's rear arc (centred on its back) is scaled; the strongest arc holding the source applies (D215). All damage with a source, spells too. |
+| `missPermille` | The holder's weapon attacks miss with this chance (a blinding cloud, D215); reported as `evaded`. |
+| `trueStrike` | `true`: the holder's attacks cannot be evaded (D215). |
+| `attackBonus` | `amount`, `manaCost`, `weapon: melee\|projectile\|any`, `blockedBySilence` (true), optional `filter`, optional `status` (template applied on a damaging hit), `fromBehindDegrees?` (only from inside the victim's rear arc: a backstab), `scale?` (a `caster` stat or `mapStat` of the caster: agility times 1.5, D215). Amount 0 with a status is a mark-only policy. |
 
 ## statuses (templates)
 
@@ -204,15 +216,19 @@ Up to 8 `status` operation objects (with `"op": "status"`). Declaring does not a
 | Field | Meaning |
 |---|---|
 | `id` | Unique per ability. |
-| `event` | `weaponHit`, `weaponRelease`, `damaged`, `meleeDamaged`, `death`, `kill`, `interval`. |
-| `operations` | 1–8 operations (branches allowed). |
+| `event` | `weaponHit`, `weaponRelease`, `damaged`, `meleeDamaged`, `death`, `kill`, `interval`, `targeted` (an enemy's spell aimed at the holder reaches it; `target` is its caster), `cast` (the holder releases a spell aimed at an enemy unit; `target` is that unit) (D212), `nearbyCast` (an enemy hero casts a spell within `radius`), `nearbyDeath` (an enemy hero dies within `radius`) (D213), `released` (the holder releases any spell of its own, not an item's use; `target` is the aimed unit, else the holder), `weaponDamaged` (a weapon blow, melee or ranged, hurts the holder; `target` is the attacker), `expired` (the `whileStatus` status ran out on its holder: not dispelled, not by death; runs like `death`, at a point) (D215). |
+| `threshold` | Damage triggers (`damaged`, `meleeDamaged`, `weaponDamaged`) only: fires once the damage taken since it last fired reaches this amount, then counts again (D215). |
+| `radius` | `nearbyCast` and `nearbyDeath` only, and required there: world units, 1–64. |
+| `operations` | 1–8 operations (branches allowed); none needed with `block` or `reflect`. |
+| `block`, `reflect` | `targeted` only: the spell does nothing to the holder / is cast back at its caster at its rank (a reflected spell is not reflected again). |
+| `condition` | An ability condition (as a branch's) that must hold, the holder as caster and the other unit as target; hit, damage, targeted and cast triggers only, checked before the cooldown starts. |
 | `whileStatus` | The trigger belongs to holders of that status of this ability. Required on targeted abilities; omitted on passives means "while learned". Must name a status declared in the ability. |
 | `intervalTicks` | Required for `interval`, forbidden otherwise. |
 | `weapon` | `melee\|projectile\|siege`, `weaponRelease` only. |
 | `filter`, `includeBuildings` | Victim filter, `kill`/`weaponRelease` only (buildings excluded by default). |
 | `blockedBySilence` | `weaponRelease`/`interval` only. |
 | `chancePermille` 1–1000 (1000), `every` ≥1 (1, to 100), `manaCost` (0), `cooldownTicks` | Qualification, checked in order: cooldown, every-N counter, chance, mana. |
-| `executor: "statusSource"` | `death` + `whileStatus` + zero `manaCost` only: runs as the original applier. |
+| `executor: "statusSource"` | `death` or `expired` + `whileStatus` + zero `manaCost` only: runs as the original applier. |
 
 Operation targeting rules: `kill` operations cannot use bare `target: "target"` (the victim is dead): use `caster`, `point` or a query. `death` operations must use a query or `point` (or `caster` with `executor: statusSource`, or `revive`). An `interval` trigger with `whileStatus` cannot be in an aura ability.
 
@@ -227,7 +243,7 @@ Operation targeting rules: `kill` operations cannot use bare `target: "target"` 
 | Field | Meaning |
 |---|---|
 | `target` | `target` (the aim; for point aims the default area), `caster`, or `point` (once at the aim point; only `summon`, `resurrect`, `vision` accept it). `split` and `revive` accept only `caster`; `resurrect` only `caster` or `point`. |
-| `query` | Optional explicit selection: `{center: caster\|target\|point, radius, relations, allowSelf (false), includeBuildings (false), excludePrimary (false), maxTargets 1–128 (128), order: nearest\|lowest-health (nearest)}`. When present it replaces the `target` selection. Not allowed with `target: "point"` or corpse summons. |
+| `query` | Optional explicit selection: `{center: caster\|target\|point, radius, relations, allowSelf (false), includeBuildings (false), excludePrimary (false), maxTargets 1–128 (128), order: nearest\|lowest-health\|random (nearest), arcDegrees?, width?}`. When present it replaces the `target` selection. Not allowed with `target: "point"` or corpse summons. D215: `order: random` draws `maxTargets` of them on the seeded generator; `arcDegrees` (1–360) keeps units inside that arc of the aim direction seen from the centre (a cone); `width` (0.1–64) keeps units within that many world units of the ray from the centre along the aim direction, ahead of it (a strip: a wall, a burrow). The aim direction runs from the caster to the aim (a unit or a point), or along the caster's facing for self aims; centred on `target`, a cone looks past the target (what stands behind it). `radius` 4096 reaches the whole map (every enemy hero: `filter: {"heroes": true}`). |
 | `filter` | Trait filter for this operation's recipients. Present on every operation except `summon`, `split`, `resurrect`, `revive` and `vision`. |
 
 **`query` on resurrect, revive and vision.** The Rust types give `resurrect`, `revive` and `vision` an optional `query`, so a file with one parses, but the rules reject it ("live-unit queries are not supported", "no recipient query", "single anchors, not unit queries"). Do not author it. `summon` accepts a `query` (one group per selected recipient) unless it consumes corpses. `split` has no `query` field.

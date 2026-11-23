@@ -1,0 +1,23 @@
+{
+  "id": "item.lanes.wayfarer-wings-ii",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-wayfarer-wings-ii",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "moveSpeedPermille": 400
+    },
+    "abilities": [
+      "ability.lanes.item-wayfarer-wings-ii"
+    ]
+  },
+  "recipe": [
+    "item.lanes.wayfarer-wings",
+    "item.lanes.recipe-wayfarer-wings-ii"
+  ]
+}

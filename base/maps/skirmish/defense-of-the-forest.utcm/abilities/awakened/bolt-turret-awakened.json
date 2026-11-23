@@ -1,0 +1,94 @@
+{
+  "id": "ability.forgemaster.bolt-turret-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "count": 1
+    },
+    {
+      "count": 1
+    },
+    {
+      "count": 2
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "radius": 1,
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 6,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": 90,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 420,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "summon",
+      "target": "point",
+      "amount": {
+        "rankParameter": "count"
+      },
+      "definition": {
+        "byRank": [
+          "unit.beetles.bolt-turret",
+          "unit.beetles.bolt-turret-mk2",
+          "unit.beetles.bolt-turret-mk2"
+        ]
+      },
+      "durationTicks": 1600,
+      "replace": false,
+      "radius": 1,
+      "maxActive": 4
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-beetles-forgemaster-bolt-turret",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.beetles.cast.hero-forge",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "deploy",
+        "effect": "effect.forgemaster.bolt-turret",
+        "event": "summoned",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

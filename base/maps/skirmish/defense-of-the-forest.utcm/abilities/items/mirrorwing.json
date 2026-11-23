@@ -1,0 +1,81 @@
+{
+  "id": "ability.lanes.item-mirrorwing",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 125,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1200,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "dispel",
+      "target": "caster",
+      "amount": 0,
+      "damageType": "spell",
+      "polarity": "negative"
+    },
+    {
+      "op": "illusion",
+      "target": "caster",
+      "amount": 2,
+      "durationTicks": 800,
+      "damageDealtPermille": 330,
+      "damageTakenPermille": 3500,
+      "radius": 2
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-mirrorwing",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "dispelled-cleanse-steel",
+        "effect": "effect.lanes.fx.cleanse-steel",
+        "event": "dispelled",
+        "anchor": "target"
+      },
+      {
+        "id": "released-images-wind",
+        "effect": "effect.lanes.fx.images-wind",
+        "event": "released",
+        "anchor": "caster"
+      }
+    ]
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "id": "ability.lanes.longshot.burr-rain-awakened",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 400,
+    "intervalTicks": 40,
+    "anchor": "point",
+    "delayTicks": 48
+  },
+  "ranks": [
+    {
+      "sting": 35,
+      "slow": -120,
+      "mana": 50,
+      "cooldown": 420
+    },
+    {
+      "sting": 56,
+      "slow": -180,
+      "mana": 50,
+      "cooldown": 392
+    },
+    {
+      "sting": 77,
+      "slow": -240,
+      "mana": 50,
+      "cooldown": 364
+    },
+    {
+      "sting": 98,
+      "slow": -300,
+      "mana": 50,
+      "cooldown": 336
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "alive": true,
+    "visible": false,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 26,
+    "outOfRange": "reject",
+    "radius": 6
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "sting"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "peppered",
+      "amount": 50,
+      "polarity": "negative",
+      "dispel": true,
+      "lifetime": "instance",
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        }
+      }
+    },
+    {
+      "op": "vision",
+      "id": "sight",
+      "target": "point",
+      "amount": 44,
+      "radius": 6,
+      "ignoreTerrain": false,
+      "endsWithCaster": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.longshot-burr-rain",
+    "animations": {
+      "prepare": "aim",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "effects": [
+      {
+        "id": "mark",
+        "effect": "effect.lanes.longshot.burr-rain-mark",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "area",
+        "effect": "effect.lanes.longshot.burr-rain-area",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "volley",
+        "effect": "effect.lanes.longshot.burr-rain-volley",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "volleys",
+        "effect": "effect.lanes.longshot.burr-rain-volley",
+        "event": "wave",
+        "anchor": "target"
+      }
+    ]
+  }
+}

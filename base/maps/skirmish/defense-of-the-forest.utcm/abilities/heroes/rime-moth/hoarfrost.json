@@ -1,0 +1,123 @@
+{
+  "id": "ability.lanes.rime-moth.hoarfrost",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "damage": 130,
+      "slow": -200,
+      "drag": -200,
+      "mana": 115,
+      "cooldown": 440
+    },
+    {
+      "damage": 170,
+      "slow": -300,
+      "drag": -300,
+      "mana": 135,
+      "cooldown": 400
+    },
+    {
+      "damage": 210,
+      "slow": -400,
+      "drag": -400,
+      "mana": 155,
+      "cooldown": 360
+    },
+    {
+      "damage": 260,
+      "slow": -500,
+      "drag": -500,
+      "mana": 175,
+      "cooldown": 320
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 10,
+    "outOfRange": "reject",
+    "radius": 6
+  },
+  "cast": {
+    "prepareTicks": 14,
+    "recoverTicks": 20,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "chilled",
+      "amount": 180,
+      "polarity": "negative",
+      "dispel": true,
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        },
+        "attackSpeedPermille": {
+          "rankParameter": "drag"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rime-moth-hoarfrost",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "attack"
+    },
+    "effects": [
+      {
+        "id": "burst",
+        "effect": "effect.lanes.rime-moth.hoarfrost-burst",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "chill",
+        "effect": "effect.lanes.rime-moth.chilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "chilled",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

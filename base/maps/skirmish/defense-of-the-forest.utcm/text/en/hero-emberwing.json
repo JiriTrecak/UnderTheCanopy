@@ -1,0 +1,12 @@
+{
+  "ability.lanes.emberwing.flame-wave.description": "A wave of fire rolls forward, burning every enemy in its path for 85/160/235/310.",
+  "ability.lanes.emberwing.flame-wave.name": "Flame Wave",
+  "ability.lanes.emberwing.flare-pillar.description": "After half a second, fire erupts at a point: 80/120/160/200 damage and a 1.6/1.9/2.2/2.5 second stun.",
+  "ability.lanes.emberwing.flare-pillar.name": "Flare Pillar",
+  "ability.lanes.emberwing.kindle.description": "Each spell cast adds attack and move speed for 12 seconds, stacking three times.",
+  "ability.lanes.emberwing.kindle.name": "Kindle",
+  "ability.lanes.emberwing.sunlance.description": "A lance of sunfire strikes an enemy for 500/700/900 damage.",
+  "ability.lanes.emberwing.sunlance.name": "Sunlance",
+  "unit.lanes.emberwing.description": "Nuker. Burns lines, raises pillars of fire, lances foes.",
+  "unit.lanes.emberwing.name": "Emberwing"
+}

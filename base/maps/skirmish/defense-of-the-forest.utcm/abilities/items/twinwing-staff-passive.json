@@ -1,0 +1,84 @@
+{
+  "id": "ability.lanes.item-twinwing-staff-passive",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "cast",
+      "event": "cast",
+      "cooldownTicks": 320,
+      "operations": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": 150,
+          "damageType": "spell"
+        },
+        {
+          "op": "status",
+          "id": "branded",
+          "target": "target",
+          "amount": 60,
+          "polarity": "negative",
+          "dispel": true,
+          "modifiers": {
+            "moveSpeedPermille": -500
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-twinwing-staff",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "damaged-impact-violet-06",
+        "effect": "effect.lanes.fx.impact-violet-06",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

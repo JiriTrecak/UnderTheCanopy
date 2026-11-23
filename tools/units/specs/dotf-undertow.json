@@ -1,0 +1,32 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/undertow.glb",
+  "name": "lanes-undertow",
+  "title": "Undertow",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-undertow",
+  "race": "neutral",
+  "tags": ["defense-of-the-forest", "hero"],
+  "height": 1.05,
+  "displayScale": 1,
+  "healthHeight": 0.72,
+  "clips": {
+    "idle": "idle", "walk": "walk", "run": "run",
+    "attack": "big club in his right hand attacks", "hit": "hit_to_body", "death": "fall", "cast": "cast_a_spell",
+    "splash": "scoops water and hurls it", "smash": "smashes the ground around him"
+  },
+  "loops": ["idle", "walk", "run"],
+  "trimAttack": false,
+  "trim": {"attack": [6, 50, 26], "cast": [40, 124, 76], "splash": [8, 52, 30], "smash": [4, 44, 20]},
+  "events": {"splash": [{"name": "release", "frame": 30}], "smash": [{"name": "hit", "frame": 20}]},
+  "attackEvent": {"name": "hit"},
+  "stretch": {"cast": 0.75, "walk": 1.2},
+  "amplify": {
+    "attack": {"factor": 1.4, "bones": ["RightArm", "RightForeArm", "Spine1"]},
+    "splash": {"factor": 1.6, "bones": ["Arm", "ForeArm", "Spine1"]},
+    "smash": {"factor": 1.7, "bones": ["Arm", "ForeArm", "Spine", "Spine1"]}
+  },
+  "pin": ["attack", "hit", "cast", "splash", "smash"],
+  "equipment": [
+    {"glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/undertow-anchor.glb", "name": "anchor_club", "bone": "RightHand", "socket": "socket_hand_r",
+     "length": 0.7, "grip": 0.8, "upright": [200, 0, 0]}
+  ]
+}

@@ -914,24 +914,19 @@ impl WorldUi {
                 let f = (t - 0.45) / 0.55;
                 1.0 - f * f
             };
-            let width = font.width(&pop.text) * POP_SIZE;
+            let size = POP_SIZE * pop.size;
+            let width = font.width(&pop.text) * size;
             let at = [
                 anchor.x - width * 0.5,
-                anchor.y - rise - font.line * POP_SIZE * 0.5,
+                anchor.y - rise - font.line * size * 0.5,
             ];
             // A dark rim keeps the colour readable on bright ground and foliage.
             let rim = [0.0, 0.0, 0.0, 0.8 * alpha];
             for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (1.0, 1.0)] {
-                font.draw_sized(
-                    out,
-                    &pop.text,
-                    [at[0] + dx * s, at[1] + dy * s],
-                    rim,
-                    POP_SIZE,
-                );
+                font.draw_sized(out, &pop.text, [at[0] + dx * s, at[1] + dy * s], rim, size);
             }
             let [r, g, b] = pop.color;
-            font.draw_sized(out, &pop.text, at, [r, g, b, alpha], POP_SIZE);
+            font.draw_sized(out, &pop.text, at, [r, g, b, alpha], size);
         }
     }
 }
@@ -1850,6 +1845,7 @@ pub fn minimap_frame(
     for b in bodies {
         let unowned = b.owner.is_none();
         if b.item
+            || b.unmapped
             || b.hp == Some(0)
             || (b.building && unowned && !b.deposit && b.footprint.is_none())
         {
@@ -2009,6 +2005,7 @@ mod tests {
             deposit: false,
             resource_color: None,
             unpowered: false,
+            unmapped: false,
         }
     }
 

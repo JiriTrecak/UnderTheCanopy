@@ -631,6 +631,7 @@ impl World {
         }
         // Goods that reached a stock this tick (deliveries, income, bounties) start afresh.
         self.economy.deliveries.clear();
+        self.economy.denies.clear();
         {
             let _s = step!("commands");
             self.apply_due();
@@ -738,6 +739,7 @@ impl World {
         crate::tunnels::tick(&mut self.state, &self.catalog, &mut self.motion.spatial);
         crate::garrisons::staff(&mut ctx!(), &mut self.state);
         crate::items::inventory::plan(&mut ctx!(), &mut self.state);
+        crate::items::courier::plan(&mut ctx!(), &mut self.state);
         drop(s);
         let s = step!("combat plan");
         combat::plan::plan(
@@ -791,6 +793,7 @@ impl World {
             economy::advance(&mut ctx);
         }
         crate::items::inventory::advance(&mut ctx!(), &mut self.state);
+        crate::items::courier::advance(&mut ctx!(), &mut self.state);
         crate::items::inventory::combine(&self.catalog, &mut self.state);
         drop(s);
         // Step 10: the mission script.

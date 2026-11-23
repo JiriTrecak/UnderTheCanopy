@@ -1,0 +1,26 @@
+{
+  "id": "item.lanes.myriapod-bow",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-myriapod-bow",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 20,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackRange": 2.14
+    },
+    "abilities": [
+      "ability.lanes.item-myriapod-bow-passive",
+      "ability.lanes.item-myriapod-bow-passive-2"
+    ]
+  },
+  "recipe": [
+    "item.lanes.splitseed-bow",
+    "item.lanes.dragonfly-lance",
+    "item.lanes.venom-sac",
+    "item.lanes.recipe-myriapod-bow"
+  ]
+}

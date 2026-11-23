@@ -93,6 +93,44 @@ impl<'a> Known<'a> {
     pub fn alive(&self) -> bool {
         self.hp != Some(0)
     }
+
+    /// An image of a hero (D212): it fights, but is no hero to plan around.
+    pub fn image(&self) -> bool {
+        self.live
+            .is_some_and(|e| crate::abilities::actor::illusion(e).is_some())
+    }
+
+    /// The entity a unit in sight engages: the one it swings at or chases (anyone who sees
+    /// it sees that).
+    pub fn engaging(&self) -> Option<u32> {
+        if self.remembered {
+            return None;
+        }
+        self.live?.unit.as_ref()?.target.map(|t| t.0)
+    }
+
+    /// The swing a unit in sight has begun and not yet landed (or loosed): its target and
+    /// the tick it strikes.
+    pub fn swing(&self) -> Option<(u32, u32)> {
+        if self.remembered {
+            return None;
+        }
+        let a = self.live?.unit.as_ref()?.combat.attack.as_ref()?;
+        (!a.released).then_some((a.target.0, a.impact))
+    }
+
+    /// The structure a unit in sight mans as its crew (a tower's gunner).
+    pub fn lookout(&self) -> Option<u32> {
+        if self.remembered {
+            return None;
+        }
+        self.live?
+            .unit
+            .as_ref()?
+            .garrison
+            .as_ref()
+            .map(|g| g.building.0)
+    }
 }
 
 /// A known entity's index in [`Frame::all`].

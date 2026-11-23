@@ -354,3 +354,71 @@ A sound layer for the pulse (`{asset, role: "audio", index}`; index 1 is `audio.
    "sound": {"asset": "asset.audio.example.spore-hiss", "role": "audio", "index": 1, "volume": 0.4, "pitch": 1, "loop": false, "fadeInTicks": 0, "fadeOutTicks": 8, "referenceDistance": 6, "maxDistance": 40}}
 ]}
 ```
+
+## Hook that drags its catch home (D215)
+
+A line that stops at the first unit it meets (`maxTargets: 1`, an `impact` there), a blow to enemies only, and a pull over time back to the caster.
+
+```json ability
+{
+  "id": "ability.example.thorn-hook", "activation": "targeted",
+  "delivery": {"kind": "line", "speed": 40, "length": 30, "width": 0.8, "maxTargets": 1},
+  "ranks": [{"damage": 90}, {"damage": 180}],
+  "targeting": {"kind": "point", "relations": ["enemy", "ally"], "allowSelf": false, "alive": true, "visible": true, "range": 30, "outOfRange": "reject"},
+  "cast": {"prepareTicks": 12, "recoverTicks": 8, "cost": {"resource": "mana", "amount": 110, "commit": "release"}, "cooldown": {"ticks": 560, "start": "release", "scope": "ability"}, "cancelBeforeRelease": "refund", "revalidateAtRelease": ["caster", "target", "range", "visibility", "relationship"]},
+  "onRelease": [
+    {"op": "branch", "condition": {"kind": "relation", "of": "target", "to": "caster", "is": "enemy"},
+      "then": [{"op": "damage", "target": "target", "amount": {"rankParameter": "damage"}, "damageType": "spell"}],
+      "else": [{"op": "mana", "target": "target", "amount": 0}]},
+    {"op": "pull", "target": "target", "amount": 3000, "toward": "caster", "minDistance": 1.5, "durationTicks": 24}
+  ],
+  "presentation": {"animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle"}, "effects": [
+    {"id": "chain", "effect": "effect.example.hook-flight", "event": "projectile", "anchor": "target", "durationFrom": "delivery"},
+    {"id": "catch", "effect": "effect.example.hook-catch", "event": "impact", "anchor": "target"}
+  ]}
+}
+```
+
+## Execute that resets on a kill (D215)
+
+A ranked threshold decides the blow; a second branch reads the recorded kill to reset the caster's cooldown (a branch on the target would test the caster for the caster's operation).
+
+```json
+[
+  {"op": "branch",
+    "condition": {"kind": "resource", "of": "target", "resource": "health", "measure": "current", "comparison": "lte", "value": {"rankParameter": "threshold"}},
+    "then": [{"op": "damage", "target": "target", "amount": 100000, "damageType": "spell", "record": "culled"}],
+    "else": [{"op": "damage", "target": "target", "amount": {"rankParameter": "damage"}, "damageType": "spell", "record": "hurt"}]},
+  {"op": "branch",
+    "condition": {"kind": "result", "id": "culled", "stat": "kills", "comparison": "gte", "value": 1},
+    "then": [{"op": "cooldown", "target": "caster", "amount": 144000, "scope": "ability"}],
+    "else": [{"op": "cooldown", "target": "caster", "amount": 0, "scope": "ability"}]}
+]
+```
+
+## Passive half of an active spell (innate, D215)
+
+Evasion always; on use, a few seconds off the enemies' minimaps. One binding.
+
+```json ability
+{
+  "id": "ability.example.haze", "activation": "targeted",
+  "ranks": [{"evasion": 200}, {"evasion": 300}],
+  "innate": [{"op": "status", "target": "caster", "id": "blur", "amount": 0, "lifetime": "untilDeath", "polarity": "positive", "dispel": false,
+    "combatModifiers": {"evasionPermille": {"rankParameter": "evasion"}}}],
+  "targeting": {"kind": "self", "relations": ["ally"], "allowSelf": true, "alive": true, "visible": true, "range": 0, "outOfRange": "reject"},
+  "cast": {"prepareTicks": 0, "recoverTicks": 4, "cost": {"resource": "mana", "amount": 50, "commit": "release"}, "cooldown": {"ticks": 2400, "start": "release", "scope": "ability"}, "cancelBeforeRelease": "refund", "revalidateAtRelease": ["caster", "target", "range", "visibility", "relationship"]},
+  "onRelease": [{"op": "status", "target": "caster", "id": "unseen", "amount": 240, "polarity": "positive", "dispel": false, "minimapHidden": true}],
+  "presentation": {"animations": {"prepare": "spell", "release": "spell", "recover": "idle", "fallback": "idle"}, "effects": [
+    {"id": "haze", "effect": "effect.example.haze", "event": "statusApplied", "anchor": "target", "lifetime": "status", "statusId": "unseen"}
+  ]}
+}
+```
+
+## Back armour that sprays when hurt enough (D215)
+
+```json
+{"combatModifiers": {"fromBehind": {"arcDegrees": 160, "damageTakenPermille": 600}},
+ "triggers": [{"id": "spray", "event": "damaged", "threshold": 230, "operations": [
+   {"op": "damage", "target": "target", "query": {"center": "caster", "radius": 7, "relations": ["enemy"]}, "amount": 30, "damageType": "spell"}]}]}
+```

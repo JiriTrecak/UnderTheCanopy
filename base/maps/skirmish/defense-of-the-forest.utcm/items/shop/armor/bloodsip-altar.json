@@ -1,0 +1,32 @@
+{
+  "id": "item.lanes.bloodsip-altar",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-bloodsip-altar",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 7,
+    "maxHp": 0,
+    "modifiers": {
+      "spellLifestealPermille": 100
+    },
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "lifestealPermille": 150,
+        "spellLifestealPermille": 150,
+        "damagePermille": 150,
+        "manaRegenPerSecond": 1.75,
+        "armor": 3
+      }
+    }
+  },
+  "recipe": [
+    "item.lanes.bloodsip-totem",
+    "item.lanes.pillbug-plate",
+    "item.lanes.bone-mask"
+  ]
+}

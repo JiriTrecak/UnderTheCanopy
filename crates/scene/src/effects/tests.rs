@@ -115,6 +115,7 @@ fn event(id: u32, tick: u32, kind: EventKind, cast: u32) -> AbilityEvent {
         caster: EntityId(1),
         target: Some(EntityId(2)),
         origin: point,
+        source: EntityId(1),
         point,
         viewers: Vec::new(),
         amount: None,
@@ -295,6 +296,61 @@ fn status_cues_last_while_the_status_does_and_auras_pulse() {
     );
     // The status ends: so do its cues.
     assert!(d.step(&seen(412, vec![]), &Nowhere).cues.is_empty());
+}
+
+/// Units standing at known places.
+struct Standing(Vec<(u32, Vec3)>);
+
+impl EffectScene for Standing {
+    fn anchor(&self, entity: u32) -> Option<Vec3> {
+        self.0.iter().find(|(e, _)| *e == entity).map(|(_, at)| *at)
+    }
+    fn socket(&self, _: u32, _: &str) -> Option<(Vec3, Quat)> {
+        None
+    }
+    fn floor(&self, _: Milli, _: Option<&str>) -> f32 {
+        0.0
+    }
+    fn missile_pose(&self, _: u32) -> Option<(Vec3, Vec3)> {
+        None
+    }
+}
+
+#[test]
+fn a_graph_layers_ends_follow_the_units_it_runs_between() {
+    let mut graph = layer(Motion::Graph, Primitive::Graph);
+    graph.graph = Some(0);
+    graph.height = 0.0;
+    let mut d = director(
+        vec![effect("effect.test.beam", false, vec![graph])],
+        json!([{"id": "b", "effect": "effect.test.beam", "event": "impact", "anchor": "target"}]),
+    );
+    // The caster (1) stands far behind; a chain's hop leaves unit 3 for unit 2.
+    let mut scene = Standing(vec![
+        (1, Vec3::new(-20.0, 0.0, 0.0)),
+        (2, Vec3::new(10.0, 0.0, 0.0)),
+        (3, Vec3::new(4.0, 0.0, 0.0)),
+    ]);
+    let cast = event(1, 10, EventKind::Impact, 7);
+    let mut hop = event(2, 10, EventKind::Impact, 8);
+    hop.source = EntityId(3);
+    let events = [cast, hop];
+    let mut sightings = Sightings {
+        tick: 10,
+        events: &events,
+        ..Sightings::default()
+    };
+    let snapshot = d.step(&sightings, &scene);
+    assert_eq!(snapshot.cues.len(), 2);
+    assert_eq!(snapshot.cues[0].origin, Vec3::new(-20.0, 0.0, 0.0));
+    assert_eq!(snapshot.cues[1].origin, Vec3::new(4.0, 0.0, 0.0));
+    // Both ends stay on their units as they move.
+    scene.0[1].1 = Vec3::new(12.0, 0.0, 1.0);
+    scene.0[2].1 = Vec3::new(5.0, 0.0, -1.0);
+    sightings.tick = 11;
+    let snapshot = d.step(&sightings, &scene);
+    assert_eq!(snapshot.cues[1].origin, Vec3::new(5.0, 0.0, -1.0));
+    assert_eq!(snapshot.cues[1].destination, Vec3::new(12.0, 0.0, 1.0));
 }
 
 #[test]
@@ -794,4 +850,43 @@ fn an_effect_outside_the_reach_loads_when_it_first_shows_and_draws_the_same() {
     assert_eq!(ours.draws, theirs.draws);
     assert_eq!(ours.emitters, theirs.emitters);
     assert_eq!(ours.parts, theirs.parts);
+}
+
+/// A passive re-applying its status every few ticks (a new cast each time) still shows
+/// the status once.
+#[test]
+fn a_status_refreshed_by_new_casts_shows_once() {
+    let mut d = director(
+        vec![effect(
+            "effect.test.held",
+            false,
+            vec![layer(Motion::Glow, Primitive::Decal)],
+        )],
+        json!([{"id": "h", "effect": "effect.test.held", "event": "statusApplied",
+                "anchor": "target", "lifetime": "status"}]),
+    );
+    let sighting = StatusSighting {
+        entity: 2,
+        ability: 0,
+        status: "watch".into(),
+        source: 1,
+        started: 0,
+        expires: 900,
+        aura: false,
+        at: Vec3::ZERO,
+    };
+    let mut cues = 0;
+    for (n, tick) in [10, 20, 30, 40].into_iter().enumerate() {
+        let mut applied = event(n as u32 + 1, tick, EventKind::StatusApplied, 100 + n as u32);
+        applied.status = Some("watch".into());
+        let events = [applied];
+        let seen = Sightings {
+            tick,
+            events: &events,
+            statuses: vec![sighting.clone()],
+            ..Sightings::default()
+        };
+        cues = d.step(&seen, &Nowhere).cues.len();
+    }
+    assert_eq!(cues, 1);
 }

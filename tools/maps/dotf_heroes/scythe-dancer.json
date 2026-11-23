@@ -1,0 +1,58 @@
+{
+  "body": "unit.ants.marshal",
+  "base": [
+    22,
+    0
+  ],
+  "combat": {
+    "range": 0.4,
+    "attack": {
+      "windupTicks": 13,
+      "recoveryTicks": 14,
+      "rangeBuffer": 0.3
+    }
+  },
+  "speed": 8.1,
+  "modelScale": 4.8,
+  "attributes": {
+    "primary": "agi",
+    "str": [
+      21,
+      2.2
+    ],
+    "agi": [
+      34,
+      2.8
+    ],
+    "int": [
+      14,
+      1.4
+    ]
+  },
+  "abilities": [
+    "ability.lanes.scythe-dancer.whirling-scythes",
+    "ability.lanes.scythe-dancer.sap-totem",
+    "ability.lanes.scythe-dancer.keen-edge",
+    "ability.lanes.scythe-dancer.hundred-cuts"
+  ],
+  "ai": {
+    "ability.lanes.scythe-dancer.whirling-scythes": {
+      "preference": "enemy",
+      "intervalTicks": 20,
+      "threatRadius": 3
+    },
+    "ability.lanes.scythe-dancer.sap-totem": {
+      "preference": "wounded-ally",
+      "intervalTicks": 40,
+      "threatRadius": 10
+    },
+    "ability.lanes.scythe-dancer.keen-edge": {
+      "preference": "enemy",
+      "intervalTicks": 40
+    },
+    "ability.lanes.scythe-dancer.hundred-cuts": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    }
+  }
+}

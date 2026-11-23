@@ -1,0 +1,14 @@
+{
+  "unit.lanes.pebblehide.name": "Pebblehide",
+  "unit.lanes.pebblehide.description": "Brute. Drops rocks, hurls foes, swings logs, grows huge.",
+  "unit.lanes.pebblehide-log.name": "Log",
+  "unit.lanes.pebblehide-log.description": "A heavy log.",
+  "ability.lanes.pebblehide.rockslide.name": "Rockslide",
+  "ability.lanes.pebblehide.rockslide.description": "Rocks crash down on an area, stunning.",
+  "ability.lanes.pebblehide.fling.name": "Fling",
+  "ability.lanes.pebblehide.fling.description": "Throws the nearest unit at a target.",
+  "ability.lanes.pebblehide.log-swing.name": "Log Swing",
+  "ability.lanes.pebblehide.log-swing.description": "Grabs a log: attacks reach further and splash. Lasts five swings.",
+  "ability.lanes.pebblehide.swell.name": "Swell",
+  "ability.lanes.pebblehide.swell.description": "Grows larger: more damage and armour, slower attacks."
+}

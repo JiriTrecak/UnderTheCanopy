@@ -1,0 +1,12 @@
+{
+  "ability.lanes.rendhorn.bellow.description": "Nearby enemies must attack the Rendhorn for 1.8/2.2/2.6/3 seconds. Gains 12/13/14/15 armour meanwhile.",
+  "ability.lanes.rendhorn.bellow.name": "Bellow",
+  "ability.lanes.rendhorn.bloodthirst.description": "An enemy bleeds 16/24/32/40 a second and is slowed for 12 seconds, or until it kills.",
+  "ability.lanes.rendhorn.bloodthirst.name": "Bloodthirst",
+  "ability.lanes.rendhorn.execution.description": "Kills an enemy with 250/350/450 health or less outright, else deals 150/250/300. A kill resets it and speeds up allies.",
+  "ability.lanes.rendhorn.execution.name": "Execution",
+  "ability.lanes.rendhorn.horn-whirl.description": "When struck, may spin and deal 70/100/130/160 damage to all around.",
+  "ability.lanes.rendhorn.horn-whirl.name": "Horn Whirl",
+  "unit.lanes.rendhorn.description": "Initiator. Taunts, spins and cuts the weak down.",
+  "unit.lanes.rendhorn.name": "Rendhorn"
+}

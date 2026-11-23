@@ -1,0 +1,114 @@
+{
+  "id": "ability.lanes.pebblehide.rockslide",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "hit": 20,
+      "mana": 100,
+      "cooldown": 1040
+    },
+    {
+      "hit": 36,
+      "mana": 115,
+      "cooldown": 880
+    },
+    {
+      "hit": 52,
+      "mana": 130,
+      "cooldown": 720
+    },
+    {
+      "hit": 68,
+      "mana": 145,
+      "cooldown": 560
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 9,
+    "outOfRange": "reject",
+    "radius": 5
+  },
+  "cast": {
+    "prepareTicks": 20,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "hit"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "id": "stun",
+      "target": "target",
+      "amount": 24,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    }
+  ],
+  "persistent": {
+    "durationTicks": 50,
+    "intervalTicks": 10,
+    "anchor": "point",
+    "endsWithCaster": false
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.pebblehide-rockslide",
+    "animations": {
+      "prepare": "slam",
+      "release": "slam",
+      "recover": "slam",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "slide",
+        "effect": "effect.lanes.pebblehide.rockslide",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "stun",
+        "effect": "effect.lanes.pebblehide.stunned",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "stun",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

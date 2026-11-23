@@ -1,0 +1,21 @@
+{
+  "id": "item.lanes.swift-band",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-swift-band",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 1,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 50
+    }
+  },
+  "recipe": [
+    "item.lanes.briar-loop",
+    "item.lanes.grass-slippers",
+    "item.lanes.recipe-swift-band"
+  ]
+}

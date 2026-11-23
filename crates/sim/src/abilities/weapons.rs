@@ -33,6 +33,10 @@ pub struct Bonus {
     pub blocked_by_silence: bool,
     pub filter: Option<TargetFilter>,
     pub status: Option<String>,
+    /// Only from inside the victim's rear arc of this many degrees (D215).
+    pub from_behind: Option<f64>,
+    /// Grows by a scale of the attacker (D215).
+    pub scale: Option<canopy_content::abilities::AmountScale>,
 }
 
 #[derive(Debug, Clone)]
@@ -54,6 +58,36 @@ pub struct Grant {
     pub evasion: u32,
     pub cleave: Option<Cleave>,
     pub attack_bonus: Option<Bonus>,
+    /// Damage block (D210).
+    pub block: Option<BlockGrant>,
+    /// A ranged weapon's split shot.
+    pub split: Option<SplitGrant>,
+    /// Damage from behind: the rear arc's width and the permille taken (D215).
+    pub from_behind: Option<(f64, u32)>,
+    /// The holder's attacks miss with this chance (D215).
+    pub miss: u32,
+    /// The holder's attacks cannot be evaded (D215).
+    pub true_strike: bool,
+}
+
+/// A damage block at its rank.
+#[derive(Debug, Clone, Copy)]
+pub struct BlockGrant {
+    pub chance: u32,
+    pub amount: u32,
+    /// Blocks damage dealt other than by attacks instead of weapon blows.
+    pub spells: bool,
+    /// Only blows of more than this much.
+    pub over: u32,
+}
+
+/// A split shot at its rank.
+#[derive(Debug, Clone, Copy)]
+pub struct SplitGrant {
+    pub targets: u32,
+    pub radius: f64,
+    pub damage_permille: u32,
+    pub include_buildings: bool,
 }
 
 fn grant_of(ctx_catalog: &Catalog, ability: AbilityId, rank: u8, m: &CombatModifiers) -> Grant {
@@ -67,6 +101,18 @@ fn grant_of(ctx_catalog: &Catalog, ability: AbilityId, rank: u8, m: &CombatModif
             .as_ref()
             .map(|c| (v(&c.chance_permille), v(&c.multiplier_permille))),
         evasion: m.evasion_permille.as_ref().map_or(0, v),
+        block: m.block.as_ref().map(|b| BlockGrant {
+            chance: v(&b.chance_permille),
+            amount: v(&b.amount),
+            spells: b.of == canopy_content::abilities::BlockOf::Spells,
+            over: b.over.as_ref().map_or(0, v),
+        }),
+        split: m.split.as_ref().map(|s| SplitGrant {
+            targets: v(&s.targets),
+            radius: f64::from(v(&s.radius)),
+            damage_permille: v(&s.damage_permille),
+            include_buildings: s.include_buildings,
+        }),
         cleave: m.cleave.as_ref().map(|c| Cleave {
             damage_permille: v(&c.damage_permille),
             radius: f64::from(v(&c.radius)),
@@ -82,8 +128,123 @@ fn grant_of(ctx_catalog: &Catalog, ability: AbilityId, rank: u8, m: &CombatModif
             blocked_by_silence: b.blocked_by_silence,
             filter: b.filter.clone(),
             status: b.status.clone(),
+            from_behind: b.from_behind_degrees,
+            scale: b.scale.clone(),
         }),
+        from_behind: m
+            .from_behind
+            .as_ref()
+            .map(|f| (f.arc_degrees, v(&f.damage_taken_permille))),
+        miss: m.miss_permille.as_ref().map_or(0, v),
+        true_strike: m.true_strike == Some(true),
     }
+}
+
+/// Whether `from` stands inside the rear arc (`arc` degrees wide, centred on its back) of
+/// a unit at `at` facing `rotation` (millidegrees).
+pub fn behind(
+    at: crate::entity::Milli,
+    rotation: i32,
+    from: crate::entity::Milli,
+    arc: f64,
+) -> bool {
+    if at == from {
+        return false;
+    }
+    let facing = f64::from(rotation) / 1000.0;
+    let toward = crate::movement::facing::heading(
+        (f64::from(at.x), f64::from(at.y)),
+        (f64::from(from.x), f64::from(from.y)),
+        facing,
+    );
+    let off = crate::movement::facing::turn_difference(facing, toward).abs();
+    off >= 180.0 - arc / 2.0
+}
+
+/// The share of damage from `from` that `holder` takes for its rear-arc policies (D215):
+/// the strongest whose arc holds the source, 1000 without.
+pub fn behind_permille(
+    catalog: &Catalog,
+    holder: &Entity,
+    from: crate::entity::Milli,
+    tick: u32,
+) -> u32 {
+    if holder.statuses.is_empty() && holder.caster.is_none() {
+        return 1000;
+    }
+    grants(catalog, holder, tick)
+        .into_iter()
+        .filter_map(|g| g.from_behind)
+        .filter(|&(arc, _)| behind(holder.position, holder.rotation, from, arc))
+        .map(|(_, permille)| permille)
+        .min()
+        .unwrap_or(1000)
+}
+
+/// Whether the attacker's blow misses (D215), through which ability.
+pub fn misses(catalog: &Catalog, state: &mut State, attacker: EntityId) -> Option<AbilityId> {
+    let e = state.entities.get(attacker)?;
+    if e.statuses.is_empty() && e.caster.is_none() {
+        return None;
+    }
+    let best = grants(catalog, e, state.tick)
+        .into_iter()
+        .filter(|g| g.miss > 0)
+        .max_by_key(|g| g.miss)?;
+    (best.miss >= 1000 || crate::camps::random_below(state, 1000) < best.miss)
+        .then_some(best.ability)
+}
+
+/// Whether the attacker's blows cannot be evaded (D215).
+pub fn true_strike(catalog: &Catalog, state: &State, attacker: EntityId) -> bool {
+    state.entities.get(attacker).is_some_and(|e| {
+        (!e.statuses.is_empty() || e.caster.is_some())
+            && grants(catalog, e, state.tick).iter().any(|g| g.true_strike)
+    })
+}
+
+/// What an attack bonus's scale adds for `holder` (D215): a caster stat or map stat.
+fn bonus_scale(
+    catalog: &Catalog,
+    state: &State,
+    holder: &Entity,
+    ability: AbilityId,
+    rank: u8,
+    scale: &canopy_content::abilities::AmountScale,
+) -> u32 {
+    use canopy_content::abilities::{AmountScale, UnitStat};
+    let a = &catalog.content.abilities.abilities[usize::from(ability.0)];
+    let permille = library::value(a, rank, scale.permille()).max(0) as f64;
+    let stat = match scale {
+        AmountScale::MapStat { stat, .. } => holder
+            .scripted
+            .as_ref()
+            .and_then(|s| s.stats.get(stat))
+            .map_or(0, |&(value, _)| i64::from(value).max(0)),
+        AmountScale::Caster { stat, .. } => {
+            let stats = crate::stats::Stats::of(
+                catalog,
+                holder,
+                crate::stats::research(state, holder.owner),
+            );
+            let hp = i64::from(holder.hp.unwrap_or(0));
+            let mana = i64::from(holder.caster.as_ref().map_or(0, |c| c.mana));
+            match stat {
+                UnitStat::Health => hp,
+                UnitStat::MaxHealth => i64::from(stats.max_hp),
+                UnitStat::MissingHealth => (i64::from(stats.max_hp) - hp).max(0),
+                UnitStat::Mana => mana,
+                UnitStat::MaxMana => i64::from(stats.max_mana),
+                UnitStat::MissingMana => (i64::from(stats.max_mana) - mana).max(0),
+                UnitStat::AttackDamage => (stats.damage_milli / 1000) as i64,
+                UnitStat::DamageTaken => 0,
+            }
+        }
+        _ => 0,
+    };
+    (stat as f64 * permille / 1000.0)
+        .floor()
+        .clamp(0.0, 1_000_000.0) as u32
 }
 
 /// The unit's weapon policies (old `combatModifiers`): learned passives and live statuses,
@@ -176,6 +337,48 @@ pub fn evade(catalog: &Catalog, state: &mut State, holder: EntityId) -> Option<A
         .then_some(best.ability)
 }
 
+/// What a blow of `points` on `holder` loses to damage block (D210): a weapon blow to the
+/// blocks of attacks, other damage (`spells`) to the blocks of spells; the largest block
+/// whose chance comes up, rolled strongest first on the state's generator; 0 without one.
+pub fn blocked(
+    catalog: &Catalog,
+    state: &mut State,
+    holder: EntityId,
+    spells: bool,
+    points: u32,
+) -> u32 {
+    let Some(e) = state.entities.get(holder) else {
+        return 0;
+    };
+    if e.statuses.is_empty() && e.caster.is_none() {
+        return 0;
+    }
+    let mut list: Vec<BlockGrant> = grants(catalog, e, state.tick)
+        .into_iter()
+        .filter_map(|g| g.block)
+        .filter(|b| b.chance > 0 && b.amount > 0 && b.spells == spells && points > b.over)
+        .collect();
+    list.sort_by_key(|b| (std::cmp::Reverse(b.amount), std::cmp::Reverse(b.chance)));
+    for b in list {
+        if b.chance >= 1000 || crate::camps::random_below(state, 1000) < b.chance {
+            return b.amount;
+        }
+    }
+    0
+}
+
+/// The widest split shot of `holder`'s weapon.
+pub fn split(catalog: &Catalog, holder: &Entity, tick: u32) -> Option<SplitGrant> {
+    if holder.statuses.is_empty() && holder.caster.is_none() {
+        return None;
+    }
+    grants(catalog, holder, tick)
+        .into_iter()
+        .filter_map(|g| g.split)
+        .filter(|s| s.targets > 0 && s.damage_permille > 0)
+        .max_by_key(|s| (s.targets, s.damage_permille))
+}
+
 /// The strongest cleave (old `cleaveWeapon`).
 pub fn cleave(catalog: &Catalog, holder: &Entity, tick: u32) -> Option<Grant> {
     if holder.statuses.is_empty() && holder.caster.is_none() {
@@ -228,6 +431,20 @@ fn enhance(
         grants(catalog, e, state.tick)
     };
     list.extend(extra);
+    // Backstabs need the attacker behind the victim; scaled bonuses grow (D215).
+    for g in &mut list {
+        if let Some(b) = &mut g.attack_bonus {
+            if let Some(scale) = &b.scale {
+                b.amount += bonus_scale(catalog, state, e, g.ability, g.rank, scale);
+            }
+            if let Some(arc) = b.from_behind
+                && !behind(t.position, t.rotation, e.position, arc)
+            {
+                b.amount = 0;
+                b.status = None;
+            }
+        }
+    }
     let mut usable: Vec<Grant> = list
         .into_iter()
         .filter(|g| {
@@ -488,6 +705,8 @@ pub fn release(
                     critical: None,
                     evasion: 0,
                     cleave: None,
+                    block: None,
+                    split: None,
                     attack_bonus: Some(Bonus {
                         amount: v(&w.bonus),
                         mana_cost: v(&a.cast.cost.amount),
@@ -495,7 +714,12 @@ pub fn release(
                         blocked_by_silence: true,
                         filter: None,
                         status: w.status.clone(),
+                        from_behind: None,
+                        scale: None,
                     }),
+                    from_behind: None,
+                    miss: 0,
+                    true_strike: false,
                 });
             }
         }
@@ -543,7 +767,7 @@ pub fn release(
         c.weapon_order = None;
         if ctx.suppress == 0 {
             let id = &ctx.ability(ability).id;
-            crate::mission::record_cast(state, source, id, Some(target), None);
+            crate::mission::record_cast(state, source, id, Some(target), None, None);
         }
         weapon_event(
             ctx,

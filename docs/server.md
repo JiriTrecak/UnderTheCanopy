@@ -27,7 +27,7 @@ The server knows no content (D53): it passes each seat's race and hero on as cho
 
 ## Lobby seats
 
-Each seat is **Open** (a human may join), **Closed** (locked by the host) or **Computer**; a joined human's seat shows their name. Every seat has a team (1–8, by default its own number: free for all) and a palette colour (0–7, by default its own), unique among the seats taking part.
+Each seat is **Open** (a human may join), **Closed** (locked by the host) or **Computer**; a joined human's seat shows their name. A room has 2 to 32 seats (D218). Every seat has a team (1–32, by default its own number: free for all) and a palette colour (0–31, by default its own), unique among the seats taking part.
 
 | Message | Who | Does |
 |---|---|---|
@@ -119,6 +119,17 @@ D204 reopened the protocol so custom maps with scripts play fully online; this i
 - Refusals are `error` messages: `INVALID_OPTION` (a bad key or value, a 33rd key, a sender other than the host, a match under way) and `INVALID_STORE` (not an object or null, too large, a match under way). A queue's room refuses both as lobby messages (`LOBBY_REFUSED`); its configs carry neither.
 - Options are listed in key order. A spectator may send a store too; it counts once they take a seat, until they spectate again.
 - The config stays `v: 2`; the save parser keeps a saved config's `options` and `stores` only when they are well formed (`stores` one per slot).
+
+## Protocol 4
+
+Items let go where the player points (2026-11-23, Jiri: right-click an item to drop it there, give it, or sell it to a shop, as in Warcraft III and Dota). Only `dropItem` grows; everything else stays as in protocol 3.
+
+- `{type: "dropItem", actor, slot, position?, target?, toSlot?}`: `position` a cell (as `move`'s destination): the hero carries the item there and drops it; `target` an entity: given to it (an allied unit with an inventory) or sold to it (a shop, for half the item's price); `toSlot` 0–11: moved to that slot of the same hero, swapping. None of them: dropped at the hero's feet as before. The game refuses more than one; the server checks only the shapes.
+- Like pings, deploy the server before a game version that sends them: an older server rejects the whole turn that holds one.
+
+**32 seats** ([D218](decisions.md), 2026-11-23, Jiri: "enable 32 players"). Only the numeric limits change (`MAX_SLOTS`, `TEAMS`, `COLORS` in `protocol.ts`); messages and their shapes stay as they were.
+- A room has 2 to 32 seats (`slotCount` is clamped to that, it was 2 to 8); teams are 1–32 and palette colours 0–31, each seat still its own number by default. Slots are numbered 0–31 in the config.
+- Rooms of up to 8 seats are as before. A match needs one game version on every seat anyway (`ContentIdentity`), so only games that know 32 players meet in a larger room.
 
 ## Ladder
 

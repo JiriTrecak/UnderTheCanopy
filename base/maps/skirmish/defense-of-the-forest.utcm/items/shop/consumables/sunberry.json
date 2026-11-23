@@ -1,0 +1,15 @@
+{
+  "id": "item.lanes.sunberry",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-sunberry",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "consumable",
+    "heal": 85,
+    "modifiers": {
+      "damage": 2
+    },
+    "stacks": true
+  }
+}

@@ -158,6 +158,12 @@ pub enum MissionEffect {
         stat: String,
         value: Option<(i32, i32)>,
     },
+    /// The charges an item in a hero's slot shows (`Unit.SetItemCharges`); `None` clears them.
+    ItemCharges {
+        hero: EntityId,
+        slot: usize,
+        charges: Option<u32>,
+    },
     /// A shop's stock of one ware (`Unit.SetWareStock`), by stall index.
     WareStock {
         shop: EntityId,
@@ -414,6 +420,26 @@ pub(super) fn apply(
                 if scripted.is_empty() {
                     e.scripted = None;
                 }
+            }
+        }
+        MissionEffect::ItemCharges {
+            hero,
+            slot,
+            charges,
+        } => {
+            if let Some(q) = state
+                .entities
+                .get_mut(*hero)
+                .and_then(|e| e.equipment.as_mut())
+                && *slot < q.slots.len()
+                && q.slots[*slot].is_some()
+            {
+                if q.runtime.len() < q.slots.len() {
+                    q.runtime.resize(q.slots.len(), None);
+                }
+                q.runtime[*slot]
+                    .get_or_insert_with(Default::default)
+                    .charges = *charges;
             }
         }
         MissionEffect::WareStock { shop, stall, count } => {

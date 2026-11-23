@@ -6,6 +6,7 @@ use crate::{
     Content,
     game::{Kind, Rules},
     id::Id,
+    placement::MAX_PLAYERS,
 };
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -17,7 +18,7 @@ use serde_with::skip_serializing_none;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MissionPlayer {
-    /// 2 to 8 (player 1 is the campaign's player). On a skirmish map, a seat no start
+    /// 2 to [`MAX_PLAYERS`] (player 1 is the campaign's player). On a skirmish map, a seat no start
     /// offers, so the lobby never seats anyone else there.
     pub player: u8,
     /// A race id; the rules' default race when absent.
@@ -34,10 +35,41 @@ pub struct MissionPlayer {
     pub ai: PlayerAi,
 }
 
-/// The player colours by name, in slot order (`config/players.json` names them alike).
-/// Player 1 is blue.
-pub const COLOR_NAMES: [&str; 8] = [
-    "blue", "red", "green", "yellow", "orange", "purple", "teal", "white",
+/// The player colours by name, in slot order (`config/players.json` names them alike):
+/// one for each of the [`MAX_PLAYERS`]. Player 1 is blue.
+pub const COLOR_NAMES: [&str; MAX_PLAYERS as usize] = [
+    "blue",
+    "red",
+    "green",
+    "yellow",
+    "orange",
+    "purple",
+    "teal",
+    "white",
+    "pink",
+    "grey",
+    "sky",
+    "jade",
+    "brown",
+    "maroon",
+    "navy",
+    "mint",
+    "violet",
+    "wheat",
+    "peach",
+    "lime",
+    "lavender",
+    "coal",
+    "periwinkle",
+    "gold",
+    "salmon",
+    "rose",
+    "plum",
+    "azure",
+    "ice",
+    "blush",
+    "mauve",
+    "pear",
 ];
 
 /// A mission player's own colour.
@@ -331,8 +363,11 @@ pub(super) fn check(m: &Mission) -> Vec<(String, String)> {
     }
     for (i, p) in m.players.iter().enumerate() {
         let at = format!("mission.players[{i}]");
-        if !(2..=8).contains(&p.player) {
-            fail(format!("{at}.player"), "must be 2 to 8");
+        if !(2..=MAX_PLAYERS).contains(&p.player) {
+            fail(
+                format!("{at}.player"),
+                &format!("must be 2 to {MAX_PLAYERS}"),
+            );
         }
         if seen.contains(&p.player) {
             fail(format!("{at}.player"), "Duplicate mission player");
@@ -352,7 +387,10 @@ pub(super) fn check(m: &Mission) -> Vec<(String, String)> {
         {
             fail(
                 format!("{at}.color"),
-                "must be #rrggbb or a player colour: red, blue, green, yellow, orange, purple, teal or white",
+                &format!(
+                    "must be #rrggbb or a player colour: {}",
+                    COLOR_NAMES.join(", ")
+                ),
             );
         }
         let ai = &p.ai;

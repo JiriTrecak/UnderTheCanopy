@@ -56,6 +56,11 @@ pub struct AttackBonus {
     #[serde(default = "yes")]
     pub blocked_by_silence: bool,
     pub filter: Option<TargetFilter>,
+    /// The bonus applies only when the attacker stands inside the victim's rear arc of this
+    /// many degrees (a backstab, D215).
+    pub from_behind_degrees: Option<f64>,
+    /// Adds a scale of the attacker to the bonus (`caster` stats or a map stat, D215).
+    pub scale: Option<AmountScale>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -87,6 +92,63 @@ pub struct CombatModifiers {
     pub critical: Option<Critical>,
     pub evasion_permille: Option<Amount>,
     pub cleave: Option<Cleave>,
+    /// Takes `amount` off a weapon blow its holder receives, before armour, with
+    /// `chancePermille` (Dota's damage block, D210).
+    pub block: Option<Block>,
+    /// A ranged weapon's shot also flies at up to `targets` more enemies within `radius`
+    /// of its target, each dealing `damagePermille` of the blow.
+    pub split: Option<SplitShot>,
+    /// Damage whose source stands inside the holder's rear arc is scaled (D215).
+    pub from_behind: Option<FromBehind>,
+    /// The holder's weapon attacks miss with this chance (a blinding cloud, D215).
+    pub miss_permille: Option<Amount>,
+    /// The holder's weapon attacks cannot be evaded (D215).
+    pub true_strike: Option<bool>,
+}
+
+/// Damage taken from behind: sources inside the rear arc of `arcDegrees` (centred on the
+/// holder's back) deal `damageTakenPermille` of their damage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FromBehind {
+    pub arc_degrees: f64,
+    pub damage_taken_permille: Amount,
+}
+
+/// What a [`Block`] takes damage off.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum BlockOf {
+    /// Weapon blows.
+    #[default]
+    Attacks,
+    /// Damage dealt other than by attacks.
+    Spells,
+}
+
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Block {
+    pub chance_permille: Amount,
+    pub amount: Amount,
+    #[serde(default)]
+    pub of: BlockOf,
+    /// Only a blow of more than this much is blocked.
+    pub over: Option<Amount>,
+}
+
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SplitShot {
+    pub targets: Amount,
+    pub radius: Amount,
+    pub damage_permille: Amount,
+    #[serde(default)]
+    pub include_buildings: bool,
 }
 
 impl CombatModifiers {
@@ -105,6 +167,8 @@ pub enum RecipientOrder {
     #[default]
     Nearest,
     LowestHealth,
+    /// A seeded random order (D215).
+    Random,
 }
 
 fn max_recipients() -> u32 {
@@ -128,6 +192,13 @@ pub struct RecipientQuery {
     pub max_targets: u32,
     #[serde(default)]
     pub order: RecipientOrder,
+    /// Only units inside this arc of the aim direction, seen from the centre (a cone, D215).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arc_degrees: Option<f64>,
+    /// Only units within this many world units of the ray from the centre along the aim
+    /// direction, ahead of it (a strip, D215).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -139,6 +210,18 @@ pub enum UnitStat {
     Mana,
     MaxMana,
     MissingMana,
+    /// Its weapon damage now (D215).
+    AttackDamage,
+    /// The health it lost in the last `ticks` ticks (D215).
+    DamageTaken,
+}
+
+/// What an item's scale reads of the item whose use is cast (D213).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ItemStat {
+    /// The charges it held when the use was released, before it spent them.
+    Charges,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -150,6 +233,8 @@ pub enum ResultStat {
     MaxHealth,
     Mana,
     MaxMana,
+    /// Recipients the operation killed (D215).
+    Kills,
 }
 
 /// Adds `floor(stat × permille / 1000)` to an amount, capped at one million. `Target` is
@@ -161,29 +246,72 @@ pub enum AmountScale {
     Caster {
         stat: UnitStat,
         permille: Amount,
+        /// `damageTaken` only: how far back, 1–400 ticks.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ticks: Option<Amount>,
     },
+    /// The item whose use is cast (none outside an item's use: nothing is added).
+    Item { stat: ItemStat, permille: Amount },
     Target {
         stat: UnitStat,
         permille: Amount,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ticks: Option<Amount>,
     },
     Recipient {
         stat: UnitStat,
         permille: Amount,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ticks: Option<Amount>,
     },
     Result {
         id: String,
         stat: ResultStat,
         permille: Amount,
     },
+    /// World units from where the spell set out (the caster as it released, a delivery's
+    /// launch point) to the recipient (D215).
+    Distance { permille: Amount },
+    /// The recipient's stacks of a status of this ability (D215).
+    Stacks { status: String, permille: Amount },
+    /// One of the map's stats (D206) of a unit (D215).
+    MapStat {
+        of: ScaleSubject,
+        stat: String,
+        permille: Amount,
+    },
+}
+
+/// Whose map stat a scale reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ScaleSubject {
+    Caster,
+    Target,
+    Recipient,
 }
 
 impl AmountScale {
     pub fn permille(&self) -> &Amount {
         match self {
             Self::Caster { permille, .. }
+            | Self::Item { permille, .. }
             | Self::Target { permille, .. }
             | Self::Recipient { permille, .. }
-            | Self::Result { permille, .. } => permille,
+            | Self::Result { permille, .. }
+            | Self::Distance { permille }
+            | Self::Stacks { permille, .. }
+            | Self::MapStat { permille, .. } => permille,
+        }
+    }
+
+    /// The unit stat it reads and how far back, for the unit sources.
+    pub fn unit_stat(&self) -> Option<(UnitStat, Option<&Amount>)> {
+        match self {
+            Self::Caster { stat, ticks, .. }
+            | Self::Target { stat, ticks, .. }
+            | Self::Recipient { stat, ticks, .. } => Some((*stat, ticks.as_ref())),
+            _ => None,
         }
     }
 }
@@ -261,6 +389,9 @@ pub enum StackScope {
 pub struct Stacking {
     pub max: u32,
     pub scope: StackScope,
+    /// `lifetime: permanent` only: the share of its stacks the holder loses at each death.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loss_on_death_permille: Option<u32>,
 }
 
 /// Status modifiers that can take a per-rank amount.
@@ -289,6 +420,10 @@ pub enum RankedModifier {
     MoveSpeedPermille,
     LifestealPermille,
     MeleeReflectionPermille,
+    /// World units more reach for a ranged weapon (a marksman's growing range).
+    AttackRange,
+    /// World units more range for aimed spells and item uses.
+    CastRange,
 }
 
 impl RankedModifier {
@@ -304,6 +439,8 @@ impl RankedModifier {
             Self::MoveSpeedPermille => "moveSpeedPermille",
             Self::LifestealPermille => "lifestealPermille",
             Self::MeleeReflectionPermille => "meleeReflectionPermille",
+            Self::AttackRange => "attackRange",
+            Self::CastRange => "castRange",
         }
     }
 }
@@ -325,6 +462,10 @@ pub struct Concealment {
     pub break_on_cast: bool,
     #[serde(default)]
     pub attack_bonus: Amount,
+    /// An attack or cast that reveals the holder leaves the status on: it hides again this
+    /// many ticks after the last one (always-on concealment, D215).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regain_ticks: Option<u32>,
 }
 
 #[skip_serializing_none]
@@ -364,6 +505,8 @@ pub enum StatusLifetime {
     /// Ends with the persistent instance that applied it.
     Instance,
     UntilDeath,
+    /// Kept through the holder's death and revival; never expires (D215).
+    Permanent,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -393,6 +536,9 @@ pub struct PeriodicDamage {
     pub interval_ticks: u32,
     pub damage: Amount,
     pub damage_type: String,
+    /// Adds a scale of the holder (`source: recipient`) to each pulse (D215).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<AmountScale>,
 }
 
 /// A timed (or instance- or life-bound) state on a unit: modifiers, controls, shields,
@@ -441,6 +587,14 @@ pub struct StatusEffect {
     /// A field barrier in front of the holder: hostile weapon missiles that would cross it
     /// from the front are stopped where they meet it.
     pub barrier: Option<Barrier>,
+    /// Lengthens the duration by a scale (`distance`: a stun that grows with the flight).
+    pub scale: Option<AmountScale>,
+    /// The holder's cooldowns do not run while it lasts (D215).
+    pub freeze_cooldowns: Option<bool>,
+    /// The holder cannot act and runs straight away from the status's source (D215).
+    pub fear: Option<bool>,
+    /// Enemies do not see the holder on their minimap (D215).
+    pub minimap_hidden: Option<bool>,
 }
 
 /// A curved field pane `radius` world units in front of its holder, `arcDegrees` wide,
@@ -535,6 +689,11 @@ pub struct Summon {
     pub radius: f64,
     pub grants: Option<Vec<String>>,
     pub corpses: Option<SummonCorpseQuery>,
+    /// The units stand evenly along the line from the caster toward the anchor, spanning
+    /// `radius` world units (a wall, D215).
+    pub line: Option<bool>,
+    /// The units go when the caster's channel of this cast ends (D215).
+    pub ends_with_channel: Option<bool>,
 }
 
 #[derive(
@@ -663,6 +822,8 @@ pub struct Teleport {
     pub amount: Amount,
     pub destination: Anchor,
     pub preserve_offset: bool,
+    /// With a target destination: lands behind the target, opposite its facing (D215).
+    pub behind: Option<bool>,
 }
 
 /// Drags recipients toward an anchor, as a vortex does: `amount` is the distance per
@@ -679,6 +840,11 @@ pub struct Pull {
     pub toward: Anchor,
     #[serde(default)]
     pub min_distance: f64,
+    /// Pushes recipients away from the anchor instead.
+    pub away: Option<bool>,
+    /// The distance is covered over this many ticks, the unit unable to act meanwhile (a
+    /// hook's drag, a knock back, a leap, D215).
+    pub duration_ticks: Option<Amount>,
 }
 
 /// A temporary vision source; `amount` is its lifetime in ticks.
@@ -802,6 +968,103 @@ pub enum Effect {
     ReleaseContained(ReleaseContained),
     Sacrifice(Sacrifice),
     Found(Found),
+    ReplaceItem(ReplaceItem),
+    Illusion(Box<Illusion>),
+    ItemCharges(ItemCharges),
+    Courier(Courier),
+    RemoveStatus(RemoveStatus),
+    Cooldown(CooldownChange),
+}
+
+/// Ends statuses of this ability on the recipients (D215).
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RemoveStatus {
+    pub target: Subject,
+    pub query: Option<RecipientQuery>,
+    pub filter: Option<TargetFilter>,
+    pub amount: One,
+    pub statuses: Vec<String>,
+}
+
+/// Which cooldowns a [`CooldownChange`] shortens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum CooldownsOf {
+    /// This ability's.
+    Ability,
+    /// Every ability and item use of the recipient.
+    All,
+}
+
+/// Takes `amount` ticks off the recipients' cooldowns (D215): 144000 resets them.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CooldownChange {
+    pub target: Subject,
+    pub query: Option<RecipientQuery>,
+    pub filter: Option<TargetFilter>,
+    pub amount: Amount,
+    pub scope: CooldownsOf,
+}
+
+/// What a courier's order does (D214).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum CourierTask {
+    /// Fetch the owner's stash at the nearest shop with one, carry everything to the
+    /// owner's hero, come home.
+    Deliver,
+    /// Walk back to the nearest shop with a stash.
+    Home,
+}
+
+/// Sends the caster, a unit with an inventory, on a courier's round (D214).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Courier {
+    pub target: CasterSubject,
+    pub amount: Amount,
+    pub task: CourierTask,
+}
+
+/// Adds `amount` charges to the carried item whose abilities include this one (D213), up
+/// to its most: a passive's trigger filling its own item. Outside an item it does nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ItemCharges {
+    pub target: CasterSubject,
+    pub amount: Amount,
+}
+
+/// The item whose use cast the program becomes another item in the same slot, keeping its
+/// charges (a toggled armlet, boots that switch attribute). Outside an item's use it does
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReplaceItem {
+    pub target: CasterSubject,
+    pub amount: Amount,
+    pub into: Id,
+}
+
+/// `amount` images of each recipient for `durationTicks`: units of its definition, level,
+/// health and items under the caster's control that deal `damageDealtPermille` and take
+/// `damageTakenPermille` of damage, give no bounty and vanish when they die.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Illusion {
+    pub target: Subject,
+    pub query: Option<RecipientQuery>,
+    pub filter: Option<TargetFilter>,
+    pub amount: Amount,
+    pub duration_ticks: Amount,
+    pub damage_dealt_permille: Amount,
+    pub damage_taken_permille: Amount,
+    pub radius: f64,
 }
 
 impl Effect {
@@ -828,6 +1091,10 @@ impl Effect {
             Self::ReleaseContained(e) => e.target.into(),
             Self::Sacrifice(e) => e.target.into(),
             Self::Found(e) => e.target,
+            Self::ReplaceItem(_) | Self::ItemCharges(_) | Self::Courier(_) => Anchor::Caster,
+            Self::Illusion(e) => e.target.into(),
+            Self::RemoveStatus(e) => e.target.into(),
+            Self::Cooldown(e) => e.target.into(),
         }
     }
 
@@ -850,7 +1117,10 @@ impl Effect {
             Self::Contain(e) => e.query.as_ref(),
             Self::ReleaseContained(e) => e.query.as_ref(),
             Self::Sacrifice(e) => e.query.as_ref(),
-            Self::Found(_) => None,
+            Self::Found(_) | Self::ReplaceItem(_) | Self::ItemCharges(_) | Self::Courier(_) => None,
+            Self::Illusion(e) => e.query.as_ref(),
+            Self::RemoveStatus(e) => e.query.as_ref(),
+            Self::Cooldown(e) => e.query.as_ref(),
         }
     }
 
@@ -868,7 +1138,13 @@ impl Effect {
             Self::Contain(e) => e.filter.as_ref(),
             Self::ReleaseContained(e) => e.filter.as_ref(),
             Self::Sacrifice(e) => e.filter.as_ref(),
+            Self::Illusion(e) => e.filter.as_ref(),
+            Self::RemoveStatus(e) => e.filter.as_ref(),
+            Self::Cooldown(e) => e.filter.as_ref(),
             Self::Summon(_)
+            | Self::ReplaceItem(_)
+            | Self::ItemCharges(_)
+            | Self::Courier(_)
             | Self::Split(_)
             | Self::Resurrect(_)
             | Self::Revive(_)
@@ -894,9 +1170,16 @@ impl Effect {
             Self::Pull(e) => e.amount.clone(),
             Self::Vision(e) => e.amount.clone(),
             Self::Contain(e) => e.amount.clone(),
-            Self::Convert(_) | Self::ReleaseContained(_) | Self::Sacrifice(_) | Self::Found(_) => {
-                Amount::Fixed(1)
-            }
+            Self::ReplaceItem(e) => e.amount.clone(),
+            Self::ItemCharges(e) => e.amount.clone(),
+            Self::Courier(e) => e.amount.clone(),
+            Self::Illusion(e) => e.amount.clone(),
+            Self::Cooldown(e) => e.amount.clone(),
+            Self::Convert(_)
+            | Self::ReleaseContained(_)
+            | Self::Sacrifice(_)
+            | Self::Found(_)
+            | Self::RemoveStatus(_) => Amount::Fixed(1),
         }
     }
 
@@ -906,6 +1189,7 @@ impl Effect {
             Self::Damage(e) => e.scale.as_ref(),
             Self::Drain(e) => e.scale.as_ref(),
             Self::Mana(e) => e.scale.as_ref(),
+            Self::Status(e) => e.scale.as_ref(),
             _ => None,
         }
     }
@@ -941,6 +1225,12 @@ impl Effect {
             Self::ReleaseContained(_) => "releaseContained",
             Self::Sacrifice(_) => "sacrifice",
             Self::Found(_) => "found",
+            Self::ReplaceItem(_) => "replaceItem",
+            Self::ItemCharges(_) => "itemCharges",
+            Self::Courier(_) => "courier",
+            Self::Illusion(_) => "illusion",
+            Self::RemoveStatus(_) => "removeStatus",
+            Self::Cooldown(_) => "cooldown",
         }
     }
 }

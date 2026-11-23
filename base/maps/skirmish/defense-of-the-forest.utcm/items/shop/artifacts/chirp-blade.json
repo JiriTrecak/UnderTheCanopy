@@ -1,0 +1,24 @@
+{
+  "id": "item.lanes.chirp-blade",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-chirp-blade",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 18,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 2.25
+    },
+    "abilities": [
+      "ability.lanes.item-chirp-blade-passive"
+    ]
+  },
+  "recipe": [
+    "item.lanes.stagjaw",
+    "item.lanes.chitin-sword",
+    "item.lanes.dusk-vial"
+  ]
+}

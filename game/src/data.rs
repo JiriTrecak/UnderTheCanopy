@@ -24,7 +24,7 @@ pub struct MapEntry {
     pub name: String,
     pub size: u32,
     pub description: Option<String>,
-    /// Player numbers of the starts (1–8), in map order.
+    /// Player numbers of the starts (1–32), in map order.
     pub starts: Vec<u8>,
     /// Start positions in cells (x, z), for preview markers.
     pub start_cells: Vec<[f32; 2]>,

@@ -1,0 +1,123 @@
+{
+  "id": "ability.lanes.moonleap.moonfall-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 80,
+      "cooldown": 336,
+      "damage": 105,
+      "second": 78
+    },
+    {
+      "mana": 100,
+      "cooldown": 308,
+      "damage": 210,
+      "second": 157
+    },
+    {
+      "mana": 120,
+      "cooldown": 280,
+      "damage": 315,
+      "second": 235
+    },
+    {
+      "mana": 140,
+      "cooldown": 252,
+      "damage": 420,
+      "second": 315
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 20,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 9,
+        "relations": [
+          "enemy"
+        ]
+      }
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "second"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 5,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 1
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.moonleap-moonfall",
+    "animations": {
+      "prepare": "channel_sky",
+      "release": "channel_sky",
+      "recover": "channel_sky",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-moonfall-cast",
+        "effect": "effect.lanes.moonleap.moonfall-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "damaged-moonfall-star",
+        "effect": "effect.lanes.moonleap.moonfall-star",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "glb": "/private/tmp/claude-501/-Users-jiritrecak-Documents-Supernova-Development-UnderTheCanopy--claude-worktrees-lane-map-337b7a/c55c0739-9fde-48e9-bb5f-c6b8b5da9207/scratchpad/heroes-a/models/emberwing.glb",
+  "name": "lanes-emberwing",
+  "title": "Emberwing",
+  "out": "base/maps/skirmish/defense-of-the-forest.utcm/assets/units/lanes-emberwing",
+  "race": "neutral",
+  "tags": ["defense-of-the-forest", "hero"],
+  "height": 1.0,
+  "displayScale": 1,
+  "healthHeight": 0.65,
+  "clips": {
+    "idle": "idle", "walk": "walk", "run": "run",
+    "attack": "hurling a fireball", "hit": "hit_to_body", "death": "fall", "cast": "cast_a_spell",
+    "wave": "wave of flame", "pillar": "pillar of fire", "lance": "charges a huge blast"
+  },
+  "loops": ["idle", "walk", "run"],
+  "trimAttack": false,
+  "trim": {"attack": [2, 50, 14], "cast": [40, 124, 76], "wave": [0, 58, 14], "pillar": [6, 58, 50], "lance": [0, 86, 26]},
+  "events": {"wave": [{"name": "release", "frame": 14}], "pillar": [{"name": "release", "frame": 50}], "lance": [{"name": "release", "frame": 26}]},
+  "attackEvent": {"name": "release"},
+  "stretch": {"cast": 0.75, "attack": 0.8},
+  "pin": ["attack", "hit", "cast", "wave", "pillar", "lance"]
+}

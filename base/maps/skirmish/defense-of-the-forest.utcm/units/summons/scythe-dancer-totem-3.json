@@ -1,0 +1,22 @@
+{
+  "id": "unit.lanes.scythe-dancer-totem-3",
+  "base": "unit.lanes.scythe-dancer-totem-1",
+  "behaviors": {
+    "abilities": {
+      "maxMana": 1,
+      "manaRegenPerSecond": 0,
+      "bindings": [
+        {
+          "id": "mend",
+          "ability": "ability.lanes.scythe-dancer.sap-totem-mend",
+          "initialRank": 3,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "item.lanes.copper-still",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-copper-still",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 6,
+    "maxHp": 0,
+    "charges": 2,
+    "modifiers": {
+      "maxMana": 150,
+      "manaRegenPerSecond": 1.1
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-copper-still-passive",
+      "ability.lanes.item-copper-still"
+    ]
+  },
+  "recipe": [
+    "item.lanes.ashen-urn",
+    "item.lanes.woodlouse-mail",
+    "item.lanes.bellflower-hat",
+    "item.lanes.recipe-copper-still"
+  ]
+}

@@ -1,0 +1,333 @@
+{
+ "n": 2,
+ "items": [
+  {
+   "name": "dotf-silkbow-chill-darts",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Chill Darts",
+   "subject": "CHILL DARTS, arrows that chill and slow what they hit: one slender silk-fletched arrow flying diagonally from lower left to upper right, its head a sharp shard of pale ice, a short tail of cold blue-white frost mist behind it. Only the arrow: no bow, no archer. Energy colour: cold blue-white frost.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/silkbow-chill-darts",
+   "id": "asset.icons.defense-of-the-forest.silkbow-chill-darts",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-silkbow-web-gust",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Web Gust",
+   "subject": "WEB GUST, a gust of silk that silences and throws enemies back: one wide curling wave of white spider-silk strands blown forward like a breaking wave, sweeping in a broad arc from lower left to upper right, a soft pale silver-blue wind glow around it. Only the silk wave: no spider. Energy colour: pale silver-white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/silkbow-web-gust",
+   "id": "asset.icons.defense-of-the-forest.silkbow-web-gust",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-silkbow-fan-of-needles",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Fan of Needles",
+   "subject": "FAN OF NEEDLES, volleys of arrows loosed in a cone: five long glossy black chitin needle-arrows fanning outward from one point at the lower left into a wide spread toward the upper right, each tip glinting cold blue. Only the needles: no bow. Energy colour: cold blue.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/silkbow-fan-of-needles",
+   "id": "asset.icons.defense-of-the-forest.silkbow-fan-of-needles",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-silkbow-hunters-eye",
+   "kind": "passive",
+   "faction": "neutral",
+   "title": "Hunter's Eye",
+   "subject": "HUNTER'S EYE, a huntress's keen sight when no foe is near: four glossy round black spider eyes set close in a diamond, seen straight from the front and level, each with one sharp cold white highlight, under the curved edge of a royal-blue silk hood. Only the eyes and the hood's edge: no face.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/silkbow-hunters-eye",
+   "id": "asset.icons.defense-of-the-forest.silkbow-hunters-eye",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-veil-wasp-stinger-throw",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Stinger Throw",
+   "subject": "STINGER THROW, a thrown stinger that wounds and slows: one ivory-and-black striped wasp stinger dagger flying point-first diagonally toward the upper right, a thin trail of glowing violet venom drops behind it. Only the stinger: no hand. Energy colour: violet venom.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/veil-wasp-stinger-throw",
+   "id": "asset.icons.defense-of-the-forest.veil-wasp-stinger-throw",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-veil-wasp-dart-strike",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Dart Strike",
+   "subject": "DART STRIKE, a blink to a foe and a flurry of stabs: one translucent smoky wasp wing blurred in motion, swept back diagonally, with three sharp white speed streaks racing past it toward the upper right. Only the wing and the streaks: no body. Energy colour: white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/veil-wasp-dart-strike",
+   "id": "asset.icons.defense-of-the-forest.veil-wasp-dart-strike",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-veil-wasp-haze",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Haze",
+   "subject": "HAZE, a veil that turns blows aside and hides her: one drifting veil of thin royal-blue gauze folding in the air diagonally, half see-through, its edges dissolving into soft smoky violet wisps. Only the veil: no wearer. Energy colour: smoky violet.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/veil-wasp-haze",
+   "id": "asset.icons.defense-of-the-forest.veil-wasp-haze",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-veil-wasp-death-sting",
+   "kind": "passive",
+   "faction": "neutral",
+   "title": "Death Sting",
+   "subject": "DEATH STING, rare blows that kill outright: one great curved ivory wasp stinger pointing straight down, seen from the front, centred and symmetric, black bands at its root, one bright crimson drop hanging from its point. Only the stinger.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/veil-wasp-death-sting",
+   "id": "asset.icons.defense-of-the-forest.veil-wasp-death-sting",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-groundbreaker-rift",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Rift",
+   "subject": "RIFT, a slam that splits the earth into a wall of rock: a short row of three jagged slate-grey stone spikes bursting up diagonally out of one glowing orange fissure, a few chips of rock flying. Only the spikes and the fissure: no landscape. Energy colour: hot orange.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/groundbreaker-rift",
+   "id": "asset.icons.defense-of-the-forest.groundbreaker-rift",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-groundbreaker-totem-blow",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Totem Blow",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/groundbreaker-totem-1.png"
+   ],
+   "refnote": "the first image is the hero's carved log totem club: keep its design and colours, simplified to a few big shapes.",
+   "subject": "TOTEM BLOW, the next blow lands far harder: the carved log totem club swung diagonally, its heavy head wrapped in a bright golden aura of gathered power. Only the club: no hand. Energy colour: warm gold.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/groundbreaker-totem-blow",
+   "id": "asset.icons.defense-of-the-forest.groundbreaker-totem-blow",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-groundbreaker-tremor",
+   "kind": "passive",
+   "faction": "neutral",
+   "title": "Tremor",
+   "subject": "TREMOR, every spell shakes the ground and stuns: one round flat slab of dark stone seen straight from the front, split from its centre by a symmetric star of glowing orange cracks. Only the slab.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/groundbreaker-tremor",
+   "id": "asset.icons.defense-of-the-forest.groundbreaker-tremor",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-groundbreaker-quake-echo",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Quake Echo",
+   "subject": "QUAKE ECHO, a shockwave that echoes off every foe: one huge curved ivory rhinoceros-beetle horn driving down diagonally, three bright violet-white concentric shock rings bursting out from its tip. Only the horn and the rings: no head. Energy colour: violet-white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/groundbreaker-quake-echo",
+   "id": "asset.icons.defense-of-the-forest.groundbreaker-quake-echo",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-titan-horn-hurled-mace",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Hurled Mace",
+   "subject": "HURLED MACE, a thrown mace that stuns all where it lands: one heavy flanged iron mace with a bronze-bound handle tumbling through the air diagonally, crackling steel-white sparks around its head. Only the mace: no hand. Energy colour: steel-white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/titan-horn-hurled-mace",
+   "id": "asset.icons.defense-of-the-forest.titan-horn-hurled-mace",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-titan-horn-sweep",
+   "kind": "passive",
+   "faction": "neutral",
+   "title": "Sweep",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/titan-horn-sword-1.png"
+   ],
+   "refnote": "the first image is the hero's ivory-horn greatsword: keep its design and colours, simplified to a few big shapes.",
+   "subject": "SWEEP, every blow cleaves those around: the ivory-horn greatsword held level and horizontal across the frame, seen from the front, a broad pale crescent of light curving along its edge. Only the sword.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/titan-horn-sweep",
+   "id": "asset.icons.defense-of-the-forest.titan-horn-sweep",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-titan-horn-rally-cry",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Rally Cry",
+   "subject": "RALLY CRY, a war cry that hardens and hastens allies: one curved bronze-and-black-chitin war horn, its bell turned toward the upper right, blowing three bold golden sound rings out of its mouth. Only the horn. Energy colour: warm gold.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/titan-horn-rally-cry",
+   "id": "asset.icons.defense-of-the-forest.titan-horn-rally-cry",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-titan-horn-titan-might",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Titan Might",
+   "subject": "TITAN MIGHT, his strength swells to double: the enormous curved black horn of a Hercules beetle rising diagonally, glossy black chitin with bronze edges, wreathed in roaring orange-red flames of power. Only the horn: no head. Energy colour: fiery orange-red.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/titan-horn-titan-might",
+   "id": "asset.icons.defense-of-the-forest.titan-horn-titan-might",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-stormfly-forked-spark",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Forked Spark",
+   "subject": "FORKED SPARK, lightning that leaps from foe to foe: one bright bolt of violet-white lightning zigzagging diagonally and splitting into three forks. Only the lightning. Energy colour: violet-white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stormfly-forked-spark",
+   "id": "asset.icons.defense-of-the-forest.stormfly-forked-spark",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-stormfly-skybolt",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Skybolt",
+   "subject": "SKYBOLT, a bolt from the sky that stuns: one thick straight bolt of white-blue lightning striking down from a small dark storm cloud at the top, a bright flash where it ends at the bottom. Only the cloud and the bolt: no ground. Energy colour: blue-white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stormfly-skybolt",
+   "id": "asset.icons.defense-of-the-forest.stormfly-skybolt",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-stormfly-charged-air",
+   "kind": "passive",
+   "faction": "neutral",
+   "title": "Charged Air",
+   "subject": "CHARGED AIR, his spells sap every nearby foe: one round pale violet storm stone seen straight from the front, centred, a thin ring of small crackling white arcs circling it. Only the stone and its arcs.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stormfly-charged-air",
+   "id": "asset.icons.defense-of-the-forest.stormfly-charged-air",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-stormfly-thunderfall",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Thunderfall",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/stormfly-staff-1.png"
+   ],
+   "refnote": "the first image is the hero's twisted-root staff with its violet storm stone: keep its design and colours, simplified to a few big shapes.",
+   "subject": "THUNDERFALL, lightning strikes every enemy hero at once: the twisted-root staff raised diagonally, its violet storm stone bursting with a crown of many white lightning bolts shooting upward. Only the staff and the lightning: no hand. Energy colour: white and violet.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/stormfly-thunderfall",
+   "id": "asset.icons.defense-of-the-forest.stormfly-thunderfall",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-undertow-splash",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Splash",
+   "subject": "SPLASH, a gush of water that slows and weakens armour: one big curling splash of deep blue pond water hurled diagonally toward the upper right, white foam on its crest and a few heavy droplets. Only the water. Energy colour: deep blue and white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/undertow-splash",
+   "id": "asset.icons.defense-of-the-forest.undertow-splash",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-undertow-hard-shell",
+   "kind": "passive",
+   "faction": "neutral",
+   "title": "Hard Shell",
+   "subject": "HARD SHELL, a shell that blunts blows and sheds curses: one glossy royal-blue diving-beetle shell seen straight from above, oval, symmetric, a clean seam down its middle and wet white highlights. Only the shell.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/undertow-hard-shell",
+   "id": "asset.icons.defense-of-the-forest.undertow-hard-shell",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-undertow-clamp-smash",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Clamp Smash",
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/undertow-anchor-1.png"
+   ],
+   "refnote": "the first image is the hero's root-and-stone anchor club: keep its design and colours, simplified to a few big shapes.",
+   "subject": "CLAMP SMASH, a smash that leaves foes feeble: the root-and-stone anchor club slamming down diagonally, a burst of muddy water and a steel-white impact flash at its head. Only the club and the burst: no hand. Energy colour: steel-white.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/undertow-clamp-smash",
+   "id": "asset.icons.defense-of-the-forest.undertow-clamp-smash",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  },
+  {
+   "name": "dotf-undertow-pond-surge",
+   "kind": "ability",
+   "faction": "neutral",
+   "title": "Pond Surge",
+   "subject": "POND SURGE, water erupts all around and stuns everyone: three thick dark pond-weed tendrils lashing up out of one churning spout of deep blue water and white foam. Only the tendrils and the water. Energy colour: deep blue.",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/undertow-pond-surge",
+   "id": "asset.icons.defense-of-the-forest.undertow-pond-surge",
+   "tags": [
+    "icon",
+    "ability"
+   ]
+  }
+ ]
+}

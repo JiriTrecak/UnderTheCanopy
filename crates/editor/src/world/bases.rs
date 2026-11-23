@@ -100,8 +100,10 @@ pub fn build(
     let player = match spec.kind {
         BaseKind::Main => Some(match spec.player {
             Some(p) if (1..=bases::MOST_MAIN_BASES as u8).contains(&p) => p,
-            Some(p) => return Err(format!("No player {p}: 1 to 8")),
-            None => next_player(map).ok_or("A map has eight main bases at most.")?,
+            Some(p) => {
+                return Err(format!("No player {p}: 1 to {}", bases::MOST_MAIN_BASES));
+            }
+            None => next_player(map).ok_or("A map has 32 main bases at most.")?,
         }),
         BaseKind::Expansion => None,
     };

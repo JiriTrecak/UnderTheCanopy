@@ -1,0 +1,12 @@
+{
+  "unit.lanes.mourncap.name": "Mourncap",
+  "unit.lanes.mourncap.description": "Caster. Pulses rot, turns ghostly, withers all near, reaps the weak.",
+  "ability.lanes.mourncap.rot-pulse.name": "Rot Pulse",
+  "ability.lanes.mourncap.rot-pulse.description": "Hurts nearby enemies and heals nearby allies.",
+  "ability.lanes.mourncap.spore-shroud.name": "Spore Shroud",
+  "ability.lanes.mourncap.spore-shroud.description": "Turns ghostly: immune to blows, heals faster, slows foes near.",
+  "ability.lanes.mourncap.wither-aura.name": "Wither Aura",
+  "ability.lanes.mourncap.wither-aura.description": "Nearby enemies wither by a share of their health each second.",
+  "ability.lanes.mourncap.last-bloom.name": "Last Bloom",
+  "ability.lanes.mourncap.last-bloom.description": "Stuns, then strikes harder the more health the target has lost."
+}

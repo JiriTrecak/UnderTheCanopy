@@ -1,0 +1,33 @@
+{
+  "id": "item.lanes.legion-cuirass",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-legion-cuirass",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 12,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 600
+    },
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "attackSpeedPermille": 300,
+        "armor": 5
+      }
+    },
+    "abilities": [
+      "ability.lanes.item-legion-cuirass-passive"
+    ]
+  },
+  "recipe": [
+    "item.lanes.capshield",
+    "item.lanes.amber-wasp",
+    "item.lanes.rhino-plate",
+    "item.lanes.recipe-legion-cuirass"
+  ]
+}

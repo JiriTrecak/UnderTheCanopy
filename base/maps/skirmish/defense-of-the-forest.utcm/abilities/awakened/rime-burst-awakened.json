@@ -1,0 +1,158 @@
+{
+  "id": "ability.lanes.frostweaver.rime-burst-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blast": 70,
+      "area": 140,
+      "slow": -300,
+      "attackSlow": -200,
+      "mana": 125,
+      "cooldown": 224
+    },
+    {
+      "blast": 140,
+      "area": 210,
+      "slow": -300,
+      "attackSlow": -300,
+      "mana": 140,
+      "cooldown": 224
+    },
+    {
+      "blast": 210,
+      "area": 280,
+      "slow": -300,
+      "attackSlow": -400,
+      "mana": 155,
+      "cooldown": 224
+    },
+    {
+      "blast": 280,
+      "area": 350,
+      "slow": -300,
+      "attackSlow": -500,
+      "mana": 170,
+      "cooldown": 224
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 18,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blast"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "area"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "target",
+        "radius": 3,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32
+      }
+    },
+    {
+      "op": "status",
+      "id": "chill",
+      "target": "target",
+      "amount": 160,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "target",
+        "radius": 3,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false,
+        "maxTargets": 32
+      },
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        },
+        "attackSpeedPermille": {
+          "rankParameter": "attackSlow"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.frostweaver-rime-burst",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "cast",
+        "effect": "effect.lanes.frostweaver.cast-frost",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "burst",
+        "effect": "effect.lanes.frostweaver.rime-burst",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "chill",
+        "effect": "effect.lanes.frostweaver.chilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "chill",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

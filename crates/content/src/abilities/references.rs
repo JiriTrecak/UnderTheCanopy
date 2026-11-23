@@ -62,9 +62,15 @@ fn item_problems(content: &Content, d: &Definition) -> Vec<String> {
             Some(a) => {
                 if a.activation != super::Activation::Passive {
                     uses += 1;
+                    if let Some(ai) = effect.ai() {
+                        problems.extend(ai_problems(a, ai));
+                    }
                 }
             }
         }
+    }
+    if uses == 0 && effect.ai().is_some() {
+        problems.push("An item's ai needs an ability use".to_string());
     }
     if uses > 1 {
         problems.push("An item has at most one ability that is not passive".to_string());
@@ -151,10 +157,30 @@ fn binding_problems(
             problems.push(format!("Unknown asset: {icon}"));
         }
     }
+    for upgrade in binding.upgrades.iter().flatten() {
+        match content.abilities.ability(upgrade.ability.as_str()) {
+            None => problems.push(format!("Unknown upgraded ability {}", upgrade.ability)),
+            Some(u) if u.ranks.len() != ranks || u.activation != ability.activation => problems
+                .push(format!(
+                    "An upgraded ability keeps the ranks and activation of its binding's ({})",
+                    upgrade.ability
+                )),
+            Some(_) => {}
+        }
+    }
     if let Some(ai) = &binding.ai {
         if !binding.controls.contains(&Control::Ai) {
             problems.push("AI policy requires AI control".into());
         }
+        problems.extend(ai_problems(ability, ai));
+    }
+    problems
+}
+
+/// What is wrong with an AI policy for `ability` (a unit's binding or an item's use).
+fn ai_problems(ability: &super::Ability, ai: &super::AbilityAi) -> Vec<String> {
+    let mut problems = Vec::new();
+    {
         if ai.interval_ticks == 0 {
             problems.push("AI interval must be positive".into());
         }
@@ -246,6 +272,16 @@ fn effects(content: &Content, errors: &mut Vec<Error>) {
                 Some(Effect::Summon(e)) => summons.extend(e.definition.ids()),
                 Some(Effect::Split(e)) => members.extend(e.members.iter().flat_map(|m| m.ids())),
                 Some(Effect::Found(e)) => founds.push(&e.building),
+                Some(Effect::ReplaceItem(e))
+                    if !content
+                        .definition(e.into.as_str())
+                        .is_some_and(|d| d.item_effect.is_some()) =>
+                {
+                    fail(format!(
+                        "replaceItem requires an item definition ({})",
+                        e.into
+                    ));
+                }
                 _ => {}
             }
         }

@@ -1,0 +1,149 @@
+{
+  "id": "asset.models.units.lanes-pebblehide",
+  "name": "Pebblehide",
+  "kind": "unit",
+  "tags": [
+    "defense-of-the-forest",
+    "hero",
+    "tripo",
+    "skinned"
+  ],
+  "race": "neutral",
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "teamColor": {
+      "mode": "mask",
+      "slots": [
+        "TC_lanes-pebblehide"
+      ]
+    },
+    "animations": [
+      {
+        "semantic": "idle",
+        "clip": "idle",
+        "loop": true,
+        "events": []
+      },
+      {
+        "semantic": "walk",
+        "clip": "walk",
+        "loop": true,
+        "events": []
+      },
+      {
+        "semantic": "run",
+        "clip": "run",
+        "loop": true,
+        "events": []
+      },
+      {
+        "semantic": "hit",
+        "clip": "hit",
+        "loop": false,
+        "events": []
+      },
+      {
+        "semantic": "death",
+        "clip": "death",
+        "loop": false,
+        "events": []
+      },
+      {
+        "semantic": "cast",
+        "clip": "cast",
+        "loop": false,
+        "events": [
+          {
+            "name": "cast",
+            "time": 0.9
+          }
+        ]
+      },
+      {
+        "semantic": "attack",
+        "clip": "attack",
+        "loop": false,
+        "events": [
+          {
+            "name": "hit",
+            "time": 0.267
+          }
+        ]
+      },
+      {
+        "semantic": "slam",
+        "clip": "slam",
+        "loop": false,
+        "events": [
+          {
+            "name": "hit",
+            "time": 1.2
+          }
+        ]
+      },
+      {
+        "semantic": "throw",
+        "clip": "throw",
+        "loop": false,
+        "events": [
+          {
+            "name": "release",
+            "time": 1.133
+          }
+        ]
+      },
+      {
+        "semantic": "swell",
+        "clip": "swell",
+        "loop": false,
+        "events": [
+          {
+            "name": "roar",
+            "time": 0.667
+          }
+        ]
+      }
+    ],
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "sockets": [
+      {
+        "name": "socket_hand_r",
+        "node": "mixamorig:RightHand",
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "display": {
+    "scale": 1,
+    "character": "base",
+    "healthHeight": 0.85
+  },
+  "license": "Generated with Tripo (image to 3D, auto-rig, preset animations) from an ImageGen (gpt-image-2) concept for Under the Canopy; prepared by tools/units/tripo_unit.py."
+}

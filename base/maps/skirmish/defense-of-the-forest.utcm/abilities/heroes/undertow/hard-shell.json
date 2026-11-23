@@ -1,0 +1,99 @@
+{
+  "id": "ability.lanes.undertow.hard-shell",
+  "activation": "passive",
+  "ranks": [
+    {
+      "block": 18,
+      "threshold": 600
+    },
+    {
+      "block": 36,
+      "threshold": 550
+    },
+    {
+      "block": 54,
+      "threshold": 500
+    },
+    {
+      "block": 72,
+      "threshold": 450
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "combatModifiers": {
+    "block": {
+      "chancePermille": 1000,
+      "amount": {
+        "rankParameter": "block"
+      }
+    }
+  },
+  "triggers": [
+    {
+      "id": "shed",
+      "event": "damaged",
+      "threshold": {
+        "rankParameter": "threshold"
+      },
+      "operations": [
+        {
+          "op": "dispel",
+          "target": "caster",
+          "amount": 0,
+          "damageType": "spell",
+          "polarity": "negative"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.undertow-hard-shell",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "cleanse",
+        "effect": "effect.lanes.undertow.shell-cleanse",
+        "event": "dispelled",
+        "anchor": "target"
+      }
+    ]
+  }
+}

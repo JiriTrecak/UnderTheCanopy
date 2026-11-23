@@ -1,0 +1,123 @@
+{
+  "id": "ability.lanes.hexbeetle.mending-chant",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "heal": 8,
+      "upkeep": 4,
+      "mana": 35
+    },
+    {
+      "heal": 12,
+      "upkeep": 6,
+      "mana": 40
+    },
+    {
+      "heal": 16,
+      "upkeep": 8,
+      "mana": 45
+    },
+    {
+      "heal": 20,
+      "upkeep": 10,
+      "mana": 50
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 40,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "chanting",
+      "target": "caster",
+      "amount": 40,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "instance"
+    },
+    {
+      "op": "heal",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 7,
+        "relations": [
+          "ally"
+        ],
+        "allowSelf": true,
+        "maxTargets": 32
+      },
+      "amount": {
+        "rankParameter": "heal"
+      }
+    }
+  ],
+  "persistent": {
+    "durationTicks": 144000,
+    "intervalTicks": 20,
+    "anchor": "caster",
+    "endsWithCaster": true,
+    "upkeepMana": {
+      "rankParameter": "upkeep"
+    },
+    "toggle": true
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.hexbeetle-mending-chant",
+    "animations": {
+      "prepare": "chant",
+      "release": "chant",
+      "recover": "chant",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "aura",
+        "effect": "effect.lanes.hexbeetle.chant-aura",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "chanting",
+        "lifetime": "status"
+      },
+      {
+        "id": "mend",
+        "effect": "effect.lanes.hexbeetle.chant-heal",
+        "event": "healed",
+        "anchor": "target"
+      }
+    ]
+  }
+}

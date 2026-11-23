@@ -1,0 +1,12 @@
+{
+  "ability.lanes.silkbow.chill-darts.description": "Attacks slow the target.",
+  "ability.lanes.silkbow.chill-darts.name": "Chill Darts",
+  "ability.lanes.silkbow.fan-of-needles.description": "Looses volleys of needles in a cone. Hit enemies are slowed.",
+  "ability.lanes.silkbow.fan-of-needles.name": "Fan of Needles",
+  "ability.lanes.silkbow.hunters-eye.description": "Bonus damage and attack speed, and attacks never miss, while no enemy hero is near.",
+  "ability.lanes.silkbow.hunters-eye.name": "Hunter's Eye",
+  "ability.lanes.silkbow.web-gust.description": "A gust of silk. Silences and knocks back enemies.",
+  "ability.lanes.silkbow.web-gust.name": "Web Gust",
+  "unit.lanes.silkbow.description": "Ranged carry. Chills, silences and rains needles.",
+  "unit.lanes.silkbow.name": "Silkbow"
+}

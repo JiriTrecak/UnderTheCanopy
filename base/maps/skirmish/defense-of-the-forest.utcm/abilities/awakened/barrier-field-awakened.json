@@ -1,0 +1,110 @@
+{
+  "id": "ability.beetles.barrier-field-awakened",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 144000,
+    "intervalTicks": 40,
+    "anchor": "caster",
+    "endsWithCaster": true,
+    "upkeepMana": {
+      "rankParameter": "upkeep"
+    },
+    "toggle": true
+  },
+  "ranks": [
+    {
+      "upkeep": 2
+    },
+    {
+      "upkeep": 1
+    },
+    {
+      "upkeep": 1
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 20,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 56,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "field",
+      "amount": 80,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "instance",
+      "modifiers": {
+        "moveSpeedPermille": -300
+      },
+      "barrier": {
+        "radius": 2,
+        "arcDegrees": 150.0
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-beetles-warden-field",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.beetles.cast.field",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "raise",
+        "effect": "effect.beetles.barrier-raise",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "finite",
+        "statusId": "field"
+      },
+      {
+        "id": "field",
+        "effect": "effect.beetles.barrier-field",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "field"
+      }
+    ]
+  }
+}

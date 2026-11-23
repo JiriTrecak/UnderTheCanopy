@@ -1,0 +1,26 @@
+{
+  "id": "item.lanes.arcane-fleaspring",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-arcane-fleaspring",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20,
+      "intent": "escape"
+    },
+    "abilities": [
+      "ability.lanes.item-arcane-fleaspring"
+    ]
+  },
+  "recipe": [
+    "item.lanes.fleaspring",
+    "item.lanes.inkcap-rod",
+    "item.lanes.recipe-arcane-fleaspring"
+  ]
+}

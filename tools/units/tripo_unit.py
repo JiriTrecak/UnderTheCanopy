@@ -16,11 +16,17 @@ one GLB with the skeleton and every clip. Here:
 - the asset is written with tools/buildings/kit.py's exporter.
 
 spec.json: {"glb": path, "name": "beetles-bolter", "title": "Bolter", "height": 2.0,
+  "out": "base/maps/…/assets/units/<name>"  (optional; base/assets/units/<name> otherwise),
   "clips": {"idle": "idle", "walk": "walk", "attack": "shoot", ...}  (semantic -> Tripo clip),
   "attackEvent": {"name": "hit" | "release", "share": 0.55}, "healthHeight": 2.3,
   "tags": [...], "loops": ["idle", "walk", "run", ...],
   "keepViolet": true  (the ants' violet substance stays out of the team mask; royal blue only),
+  "teamMask": {"min": 0.15, "ramp": 0.1}  (stricter team blue: pale blue or lilac stays body colour),
+  "ground": true  (lifts clips whose retargeted feet sink, and a death whose body lies under the ground),
   "pin": ["cast"]  (clips that step about in place lose all horizontal root motion),
+  "trim": {"attack": [first, last, event], "hook": [...]}  (source frames kept; the event frame for
+    attack and cast), "events": {"hook": [{"name": "release", "frame": 74}]}  (any clip's events,
+    in source frames; they follow trim and stretch),
   "stretch": {"walk": 1.6}  (plays a clip slower, for heavy units),
   "amplify": {"attack": {"factor": 1.6, "bones": ["Arm", "ForeArm", "Hand"]},
               "run": {"factor": 0.25, "toward": "idle", "bones": ["RightArm", ...]}}  (wider or held motions),
@@ -45,7 +51,8 @@ from tripo_in_place import in_place  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPEC = json.load(open(sys.argv[sys.argv.index('--') + 1]))
 NAME = SPEC['name']
-OUT = os.path.join(ROOT, 'base', 'assets', 'units', NAME)
+# `out`: the asset folder, relative to the repository (a map's own units live in its package).
+OUT = os.path.join(ROOT, SPEC['out']) if 'out' in SPEC else os.path.join(ROOT, 'base', 'assets', 'units', NAME)
 LOOPS = set(SPEC.get('loops', ['idle', 'walk', 'run', 'carry', 'carry_walk', 'carry_run', 'build', 'chop']))
 
 kit.reset()
@@ -138,6 +145,27 @@ def attach(item):
     # the top's own axis (turning the edge).
     tilt = item.get('tilt', (0, 0))
     turn = mathutils.Euler((math.radians(tilt[0]), 0, math.radians(tilt[1])), 'XYZ').to_matrix().to_4x4()
+    if item.get('upright'):
+        # `upright`: [lean forward, lean outward, turn] degrees: the item stands as it was modelled
+        # (top up, front facing the unit's front) in the first frame of the idle clip, then leans by
+        # these angles; a staff or a resting blade held upright at the side, whatever the hand's
+        # grip axes are. The hand carries it through the other clips from there. `uprightClip`
+        # names another semantic to pose it in (a rifle levelled in the attack: lean 90).
+        idle = SPEC.get('clips', {}).get(item.get('uprightClip', 'idle'), 'idle')
+        act = next((a for a in bpy.data.actions if a.name == idle or idle.lower() in a.name.lower()), None)
+        rest_hand = (rig.matrix_world @ rig.pose.bones[bone].matrix).to_3x3()
+        rig.animation_data.action = act
+        scene.frame_set(int(act.frame_range[0]) if act else 0)
+        bpy.context.view_layer.update()
+        idle_hand = (rig.matrix_world @ rig.pose.bones[bone].matrix).to_3x3()
+        lean = item['upright'] if isinstance(item['upright'], (list, tuple)) else (0, 0, 0)
+        want = mathutils.Euler((math.radians(lean[0]), math.radians(lean[1]), math.radians(lean[2])), 'XYZ').to_matrix()
+        frame = (rest_hand @ idle_hand.inverted() @ want).to_4x4()
+        turn = mathutils.Matrix()
+        rig.animation_data.action = None
+        for pb in rig.pose.bones:
+            pb.matrix_basis = mathutils.Matrix()
+        bpy.context.view_layer.update()
     obj.matrix_world = mathutils.Matrix.Translation(palm) @ frame @ turn
     world = obj.matrix_world.copy()
     obj.parent = rig
@@ -179,7 +207,10 @@ for mat in {m for o in meshes for m in o.data.materials if m and m.use_nodes}:
     px = np.array(node.image.pixels[:], np.float32).reshape(h, w, 4)
     rgb = px[:, :, :3]
     blue = rgb[:, :, 2] - np.maximum(rgb[:, :, 0], rgb[:, :, 1])
-    mask = np.clip((blue - 0.04) / 0.1, 0.0, 1.0) * (rgb[:, :, 2] > 0.08)
+    # `teamMask`: {"min": 0.04, "ramp": 0.1}: how far blue must stand above red and green to count;
+    # raise "min" when pale blues or lilacs that are not team colour sit beside the royal blue.
+    tm = SPEC.get('teamMask', {})
+    mask = np.clip((blue - tm.get('min', 0.04)) / tm.get('ramp', 0.1), 0.0, 1.0) * (rgb[:, :, 2] > 0.08)
     if SPEC.get('keepViolet'):  # violet substance (red above green) is not a team plate
         mask *= 1.0 - np.clip((rgb[:, :, 0] - rgb[:, :, 1] - 0.02) / 0.04, 0.0, 1.0)
     if mask.mean() < 0.002:
@@ -282,8 +313,10 @@ def crop(act, a, b):
 
 # Explicit trims: {"attack": [first, last, event frame], "cast": [...]} in source frames.
 event_frames = {}
+trims = {}  # semantic -> first source frame kept
 for semantic, (a, b, at) in SPEC.get('trim', {}).items():
     if semantic in keep:
+        trims[semantic] = a
         crop(keep[semantic], a, b)
         event_frames[semantic] = at - a
         print('cropped', semantic, a, b, 'event at', at - a)
@@ -302,6 +335,11 @@ for semantic, act in keep.items():
     if semantic == 'cast':
         at = event_frames.get('cast', (end - start) * 0.5)
         events = [{'name': 'cast', 'time': round(at / kit.FPS, 3)}]
+    # Any clip's own events, in source frames (before `trim`): a spell clip's release or impact.
+    for ev in SPEC.get('events', {}).get(semantic, []):
+        at = ev['frame'] - trims.get(semantic, 0)
+        events = [e for e in events if e['name'] != ev['name']]
+        events.append({'name': ev['name'], 'time': round(max(0, at) / kit.FPS, 3)})
     animations.append({'semantic': semantic, 'clip': semantic, 'loop': semantic in LOOPS, 'events': events})
 
 # Bigger motions: {"attack": {"factor": 1.6, "bones": ["Arm", "ForeArm", "Hand", "Spine"]}} scales each
@@ -352,10 +390,133 @@ for semantic, factor in SPEC.get('stretch', {}).items():
                 point.x = start + (point.x - start) * factor
     if act.use_frame_range:
         act.frame_end = start + (act.frame_end - start) * factor
+    for anim in animations:  # its events move with it
+        if anim['semantic'] == semantic:
+            for e in anim['events']:
+                e['time'] = round(e['time'] * factor, 3)
     print('stretched', semantic, factor)
+
+# Whole turns about the vertical: {"whirl": 1} spins the body once round over the clip (a spin
+# attack, a whirlwind), on top of its own motion, and it ends facing where it began, so it loops.
+# Text-to-motion spins rarely come back to the front; take a short pose clip and turn it here.
+for semantic, turns in SPEC.get('spin', {}).items():
+    act = keep.get(semantic)
+    if act is None:
+        continue
+    root = next(b for b in rig.data.bones if b.parent is None)
+    up = root.matrix_local.to_3x3().inverted() @ mathutils.Vector((0, 0, 1))
+    path = 'pose.bones["%s"].rotation_quaternion' % root.name
+    fcs = [None] * 4
+    for fc in kit._fcurves(act):
+        if fc.data_path == path:
+            fcs[fc.array_index] = fc
+    if None in fcs:
+        continue
+    start, end = act.frame_range
+    # Close the loop first (as tools/units/loop_clips.py does, which must then skip this clip: it
+    # would unwind the turn): every channel eases its end onto its start over the second half.
+    for fc in kit._fcurves(act):
+        gap = fc.evaluate(end) - fc.evaluate(start)
+        for k in fc.keyframe_points:
+            share = max(0.0, ((k.co.x - start) / max(1e-6, end - start) - 0.5) * 2)
+            for point in (k.co, k.handle_left, k.handle_right):
+                point.y -= gap * share
+        fc.update()
+    frames = sorted({round(k.co.x, 3) for fc in fcs for k in fc.keyframe_points} | set(range(int(start), int(end) + 1)))
+    values = {f: mathutils.Quaternion([fc.evaluate(f) for fc in fcs]) for f in frames}
+    for fc in fcs:
+        fc.keyframe_points.clear()
+    for f in frames:
+        share = (f - start) / max(1e-6, end - start)
+        q = mathutils.Quaternion(up, -2 * math.pi * turns * share) @ values[f]
+        for c, fc in enumerate(fcs):
+            fc.keyframe_points.insert(f, q[c], options={'FAST'})
+    for fc in fcs:
+        fc.update()
+    print('spun', semantic, turns)
 
 # Tripo's presets carry root motion; the game moves the unit, so every clip plays in place.
 in_place(rig, pinned=SPEC.get('pin', ()))
+
+
+def ground_clips():
+    """`"ground": true`: retargeted presets were made for a human's proportions, so a squat body
+    sinks its feet into the ground and a broad one lies half under it when it falls. Each clip is
+    lifted until its usual lowest point (a fifth of its frames reach lower) stands on the ground,
+    never lowered; the death clip, whose body lies down, frame by frame, so nothing passes under the
+    ground. Only the root bone's vertical channel moves."""
+    root = next(b for b in rig.data.bones if b.parent is None)
+    path = 'pose.bones["%s"].location' % root.name
+    body = [o for o in meshes if o.parent is rig and not o.parent_bone]
+    height = SPEC['height']
+
+    def lowest(f):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        low = 1e9
+        for o in body:
+            e = o.evaluated_get(dg)
+            m = e.to_mesh()
+            co = np.empty(len(m.vertices) * 3)
+            m.vertices.foreach_get('co', co)
+            mw = np.array(o.matrix_world)
+            low = min(low, float((co.reshape(-1, 3) @ mw[2, :3] + mw[2, 3]).min()))
+            e.to_mesh_clear()
+        return low
+
+    for act in keep.values():
+        rig.animation_data.action = act
+        fcs = [fc for fc in kit._fcurves(act) if fc.data_path == path]
+        if not fcs:
+            continue
+        # The world height one unit of each location channel moves the root by.
+        start, end = (int(x) for x in act.frame_range)
+        scene.frame_set(start)
+        base = (rig.matrix_world @ rig.pose.bones[root.name].head).z
+        gains = []
+        for fc in fcs:
+            rig.pose.bones[root.name].location[fc.array_index] += 0.01
+            bpy.context.view_layer.update()
+            gains.append(((rig.matrix_world @ rig.pose.bones[root.name].head).z - base) / 0.01)
+            rig.pose.bones[root.name].location[fc.array_index] -= 0.01
+            bpy.context.view_layer.update()
+        i = int(np.argmax(np.abs(gains)))
+        fc, gain = fcs[i], gains[i]
+        if abs(gain) < 1e-6:
+            continue
+        frames = list(range(start, end + 1, 2)) + [end]
+        lows = {f: lowest(f) for f in frames}
+        if act.name == 'death':
+            lifts = {f: max(0.0, -lows[f]) for f in frames}
+            if max(lifts.values()) < 0.01 * height:
+                continue
+            for f in range(start, end + 1):
+                v = fc.evaluate(f)
+                fc.keyframe_points.insert(f, v, options={'FAST'})
+            for k in fc.keyframe_points:
+                f = k.co.x
+                lo = max([g for g in frames if g <= f] or [start])
+                hi = min([g for g in frames if g >= f] or [end])
+                t = 0 if hi == lo else (f - lo) / (hi - lo)
+                lift = lifts[lo] * (1 - t) + lifts[hi] * t
+                for point in (k.co, k.handle_left, k.handle_right):
+                    point.y += lift / gain
+            fc.update()
+            print('grounded death frame by frame, up to', round(max(lifts.values()), 3))
+        else:
+            lift = -float(np.percentile(list(lows.values()), 20))
+            if lift < 0.01 * height:
+                continue
+            for k in fc.keyframe_points:
+                for point in (k.co, k.handle_left, k.handle_right):
+                    point.y += lift / gain
+            fc.update()
+            print('grounded', act.name, 'lifted', round(lift, 3))
+    rig.animation_data.action = keep.get('idle')
+
+
+if SPEC.get('ground'):
+    ground_clips()
 
 faces = sum(len(o.data.polygons) for o in meshes)
 print('faces', faces)

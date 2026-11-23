@@ -1,0 +1,110 @@
+{
+  "id": "ability.lanes.rendhorn.horn-whirl",
+  "activation": "passive",
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "ranks": [
+    {
+      "damage": 70
+    },
+    {
+      "damage": 100
+    },
+    {
+      "damage": 130
+    },
+    {
+      "damage": 160
+    }
+  ],
+  "triggers": [
+    {
+      "id": "whirl",
+      "event": "weaponDamaged",
+      "chancePermille": 170,
+      "cooldownTicks": 12,
+      "operations": [
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "whirling",
+          "amount": 12,
+          "polarity": "positive",
+          "dispel": false
+        },
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "damage"
+          },
+          "damageType": "spell",
+          "query": {
+            "center": "caster",
+            "radius": 4,
+            "relations": [
+              "enemy"
+            ],
+            "maxTargets": 32
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rendhorn-horn-whirl",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "spin",
+        "effect": "effect.lanes.rendhorn.horn-whirl-spin",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "whirling"
+      },
+      {
+        "id": "cut",
+        "effect": "effect.lanes.rendhorn.horn-whirl-cut",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

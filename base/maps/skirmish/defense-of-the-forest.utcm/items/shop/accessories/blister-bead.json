@@ -1,0 +1,22 @@
+{
+  "id": "item.lanes.blister-bead",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-blister-bead",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "abilities": [
+      "ability.lanes.item-blister-bead-passive"
+    ]
+  },
+  "recipe": [
+    "item.lanes.rime-bead",
+    "item.lanes.acid-drop",
+    "item.lanes.grass-slippers",
+    "item.lanes.grass-slippers"
+  ]
+}

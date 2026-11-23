@@ -1,0 +1,120 @@
+{
+  "id": "ability.lanes.twigshade.pollen-cloud",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "cooldown": 800,
+      "miss": 300,
+      "slow": -150
+    },
+    {
+      "cooldown": 680,
+      "miss": 400,
+      "slow": -200
+    },
+    {
+      "cooldown": 560,
+      "miss": 500,
+      "slow": -250
+    },
+    {
+      "cooldown": 440,
+      "miss": 600,
+      "slow": -300
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 8,
+    "outOfRange": "reject",
+    "radius": 5
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": 75,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "dazed",
+      "amount": 20,
+      "polarity": "negative",
+      "dispel": true,
+      "lifetime": "instance",
+      "silence": true,
+      "combatModifiers": {
+        "missPermille": {
+          "rankParameter": "miss"
+        }
+      },
+      "rankedModifiers": {
+        "moveSpeedPermille": {
+          "rankParameter": "slow"
+        }
+      }
+    }
+  ],
+  "persistent": {
+    "durationTicks": 240,
+    "intervalTicks": 10,
+    "anchor": "point"
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.twigshade-pollen-cloud",
+    "animations": {
+      "prepare": "throw",
+      "release": "throw",
+      "recover": "throw",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-pollen-cloud-burst",
+        "effect": "effect.lanes.twigshade.pollen-cloud-burst",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "released-pollen-cloud",
+        "effect": "effect.lanes.twigshade.pollen-cloud",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-pollen-cloud-dazed",
+        "effect": "effect.lanes.twigshade.pollen-cloud-dazed",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "dazed"
+      }
+    ]
+  }
+}

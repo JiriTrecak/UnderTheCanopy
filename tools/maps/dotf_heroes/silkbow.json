@@ -1,0 +1,72 @@
+{
+ "body": "unit.ants.royal-alchemist",
+ "base": [
+  24,
+  0
+ ],
+ "combat": {
+  "range": 8.9,
+  "projectile": {
+   "speed": 18
+  },
+  "attack": {
+   "windupTicks": 26,
+   "recoveryTicks": 12,
+   "rangeBuffer": 0.375
+  }
+ },
+ "speed": 7.6,
+ "modelScale": 4.6,
+ "attributes": {
+  "primary": "agi",
+  "str": [
+   18,
+   2.2
+  ],
+  "agi": [
+   21,
+   2.9
+  ],
+  "int": [
+   15,
+   1.4
+  ]
+ },
+ "presentation": {
+  "projectile": "effect.weapon.arrow",
+  "projectileSocket": "socket_hand_l",
+  "launchEffect": "effect.weapons.thorn-flight",
+  "impactEffect": "effect.weapons.splinter-hit",
+  "castContact": 0.64,
+  "sounds": [
+   {
+    "sound": "sound.combat.pierce",
+    "on": "impact"
+   },
+   {
+    "sound": "sound.combat.death-large",
+    "on": "death"
+   }
+  ]
+ },
+ "abilities": [
+  "ability.lanes.silkbow.chill-darts",
+  "ability.lanes.silkbow.web-gust",
+  "ability.lanes.silkbow.fan-of-needles",
+  "ability.lanes.silkbow.hunters-eye"
+ ],
+ "ai": {
+  "ability.lanes.silkbow.chill-darts": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  },
+  "ability.lanes.silkbow.web-gust": {
+   "preference": "enemy",
+   "intervalTicks": 20
+  },
+  "ability.lanes.silkbow.fan-of-needles": {
+   "preference": "enemy",
+   "intervalTicks": 30
+  }
+ }
+}

@@ -1,0 +1,293 @@
+{
+ "n": 2,
+ "items": [
+  {
+   "name": "dotf-galedart-snare-shot",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/galedart-snare-shot",
+   "id": "asset.icons.defense-of-the-forest.galedart-snare-shot",
+   "title": "Snare Shot",
+   "tags": [
+    "ability"
+   ],
+   "subject": "SNARE SHOT: one slim arrow flying diagonally from lower left to upper right, a loop of pale glowing wind-rope coiled tightly around its shaft and trailing behind it. Only the arrow and its rope: no archer, no target. Energy colour: pale silver-blue wind."
+  },
+  {
+   "name": "dotf-galedart-piercing-gust",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/galedart-piercing-gust",
+   "id": "asset.icons.defense-of-the-forest.galedart-piercing-gust",
+   "title": "Piercing Gust",
+   "tags": [
+    "ability"
+   ],
+   "subject": "PIERCING GUST: a long arrow with a bright white-blue spearhead of compressed air at its tip, punching through three rings of swirling wind, diagonal from lower left to upper right. Only the arrow and the wind rings. Energy colour: white-blue."
+  },
+  {
+   "name": "dotf-galedart-tailwind",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/galedart-tailwind",
+   "id": "asset.icons.defense-of-the-forest.galedart-tailwind",
+   "title": "Tailwind",
+   "tags": [
+    "ability"
+   ],
+   "subject": "TAILWIND: one long glassy dragonfly wing, veined and translucent with a faint violet sheen, swept back diagonally by bold curved streams of wind behind it. Only the wing and the wind. Energy colour: pale silver-blue."
+  },
+  {
+   "name": "dotf-galedart-hail-of-darts",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/galedart-hail-of-darts",
+   "id": "asset.icons.defense-of-the-forest.galedart-hail-of-darts",
+   "title": "Hail of Darts",
+   "tags": [
+    "ability"
+   ],
+   "subject": "HAIL OF DARTS: a tight volley of five thin darts flying side by side diagonally toward the upper right, short white motion streaks behind each. Only the darts. Energy colour: white-blue."
+  },
+  {
+   "name": "dotf-moonleap-moonfall",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/moonleap-moonfall",
+   "id": "asset.icons.defense-of-the-forest.moonleap-moonfall",
+   "title": "Moonfall",
+   "tags": [
+    "ability"
+   ],
+   "subject": "MOONFALL: two big falling stars streaking diagonally down from the upper left, each a bright white star head with a long glowing silver-lilac tail. Only the stars. Energy colour: moon-white and lilac."
+  },
+  {
+   "name": "dotf-moonleap-moon-arrow",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/moonleap-moon-arrow",
+   "id": "asset.icons.defense-of-the-forest.moonleap-moon-arrow",
+   "title": "Moon Arrow",
+   "tags": [
+    "ability"
+   ],
+   "subject": "MOON ARROW: one long elegant arrow made of pale moonlight with a crescent-moon shaped head, flying diagonally to the upper right, a soft lilac glow hugging it. Only the arrow. Energy colour: silver-white and lilac."
+  },
+  {
+   "name": "dotf-moonleap-leap",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/moonleap-leap",
+   "id": "asset.icons.defense-of-the-forest.moonleap-leap",
+   "title": "Leap",
+   "tags": [
+    "ability"
+   ],
+   "subject": "LEAP: a long, powerful cricket hind leg of pale lilac chitin, bent and kicking off, a bright silver crescent arc of motion sweeping above it. Only the leg and its arc. Energy colour: silver."
+  },
+  {
+   "name": "dotf-moonleap-night-veil",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/moonleap-night-veil",
+   "id": "asset.icons.defense-of-the-forest.moonleap-night-veil",
+   "title": "Night Veil",
+   "tags": [
+    "ability"
+   ],
+   "subject": "NIGHT VEIL: a full pale moon half covered by a sheer, flowing deep-violet veil of cloth drawn across it, the moonlight glowing through the cloth. Only the moon and the veil. Energy colour: moon-white and deep violet."
+  },
+  {
+   "name": "dotf-duskreaper-dusk-ring",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/duskreaper-dusk-ring",
+   "id": "asset.icons.defense-of-the-forest.duskreaper-dusk-ring",
+   "title": "Dusk Ring",
+   "tags": [
+    "ability"
+   ],
+   "subject": "DUSK RING: a ring of dark violet-black shadow flames bursting upward in a circle, seen from a low three-quarter angle, a bright violet glow inside the ring. Only the ring of flames. Energy colour: violet and black."
+  },
+  {
+   "name": "dotf-duskreaper-soul-harvest",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/duskreaper-soul-harvest",
+   "id": "asset.icons.defense-of-the-forest.duskreaper-soul-harvest",
+   "title": "Soul Harvest",
+   "tags": [
+    "passive"
+   ],
+   "subject": "SOUL HARVEST: a dark hornet's open claw seen straight from the front, three small glowing violet soul-flames gathered in its palm. Only the claw and the souls. Energy colour: violet."
+  },
+  {
+   "name": "dotf-duskreaper-dread",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/duskreaper-dread",
+   "id": "asset.icons.defense-of-the-forest.duskreaper-dread",
+   "title": "Dread",
+   "tags": [
+    "passive"
+   ],
+   "subject": "DREAD: a cracked steel-grey chitin armour plate seen straight from the front, its edges crumbling away into dark violet smoke. Only the plate and its smoke. Energy colour: dark violet."
+  },
+  {
+   "name": "dotf-duskreaper-hymn-of-souls",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/duskreaper-hymn-of-souls",
+   "id": "asset.icons.defense-of-the-forest.duskreaper-hymn-of-souls",
+   "title": "Hymn of Souls",
+   "tags": [
+    "ability"
+   ],
+   "subject": "HYMN OF SOULS: many pale violet ghostly souls with long streaming tails bursting outward in every direction from a bright white-violet centre. Only the souls. Energy colour: violet and white."
+  },
+  {
+   "name": "dotf-nullfang-mana-sever",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/nullfang-mana-sever",
+   "id": "asset.icons.defense-of-the-forest.nullfang-mana-sever",
+   "title": "Mana Sever",
+   "tags": [
+    "passive"
+   ],
+   "subject": "MANA SEVER: a curved ivory mandible blade seen straight from the front, point down, slicing through a glowing blue-violet drop of mana that bursts into shards. Only the blade and the drop. Energy colour: blue-violet."
+  },
+  {
+   "name": "dotf-nullfang-skitter",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/nullfang-skitter",
+   "id": "asset.icons.defense-of-the-forest.nullfang-skitter",
+   "title": "Skitter",
+   "tags": [
+    "ability"
+   ],
+   "subject": "SKITTER: a sleek dark-red ant leg in mid-stride, its foot dissolving into a bright streak of blue-violet light that shoots off diagonally. Only the leg and the streak. Energy colour: blue-violet."
+  },
+  {
+   "name": "dotf-nullfang-spellward",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/nullfang-spellward",
+   "id": "asset.icons.defense-of-the-forest.nullfang-spellward",
+   "title": "Spellward",
+   "tags": [
+    "ability"
+   ],
+   "subject": "SPELLWARD: a curved hexagon-patterned shield of steel-white light, a violet spell bolt striking it and bouncing back the way it came. Only the shield and the bolt. Energy colour: steel-white and violet."
+  },
+  {
+   "name": "dotf-nullfang-emptiness",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/nullfang-emptiness",
+   "id": "asset.icons.defense-of-the-forest.nullfang-emptiness",
+   "title": "Emptiness",
+   "tags": [
+    "ability"
+   ],
+   "subject": "EMPTINESS: a hollow glass-like orb collapsing in on itself, its shell cracking inward toward a dark void at the centre, blue-violet light rushing in. Only the orb. Energy colour: blue-violet."
+  },
+  {
+   "name": "dotf-still-hour-backstep",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/still-hour-backstep",
+   "id": "asset.icons.defense-of-the-forest.still-hour-backstep",
+   "title": "Backstep",
+   "tags": [
+    "ability"
+   ],
+   "subject": "BACKSTEP: an old cracked brown cicada husk with a pale violet ghost copy of it shifted back beside it, a curved trail of light looping from the husk back to its ghost. Only the husk and its echo. Energy colour: pale violet."
+  },
+  {
+   "name": "dotf-still-hour-slow-hours",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/still-hour-slow-hours",
+   "id": "asset.icons.defense-of-the-forest.still-hour-slow-hours",
+   "title": "Slow Hours",
+   "tags": [
+    "ability"
+   ],
+   "subject": "SLOW HOURS: a round old bark-wood clock face without any marks, its single hand bent and drooping as if melting, slow violet ripples spreading from it. Only the clock face. Energy colour: violet."
+  },
+  {
+   "name": "dotf-still-hour-stilled-moment",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/still-hour-stilled-moment",
+   "id": "asset.icons.defense-of-the-forest.still-hour-stilled-moment",
+   "title": "Stilled Moment",
+   "tags": [
+    "passive"
+   ],
+   "subject": "STILLED MOMENT: a heavy hooked wooden mace head seen straight from the front, frozen inside a clear violet-white bubble of stopped time with fine cracks of light. Only the mace head and its bubble. Energy colour: pale violet."
+  },
+  {
+   "name": "dotf-still-hour-still-dome",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/still-hour-still-dome",
+   "id": "asset.icons.defense-of-the-forest.still-hour-still-dome",
+   "title": "Still Dome",
+   "tags": [
+    "ability"
+   ],
+   "subject": "STILL DOME: a translucent dome of violet-white hexagon light seen from a low three-quarter angle, glowing bright at its rim, faint frozen motes hanging inside. Only the dome: no ground. Energy colour: violet and white."
+  },
+  {
+   "name": "dotf-twigshade-pollen-cloud",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/twigshade-pollen-cloud",
+   "id": "asset.icons.defense-of-the-forest.twigshade-pollen-cloud",
+   "title": "Pollen Cloud",
+   "tags": [
+    "ability"
+   ],
+   "subject": "POLLEN CLOUD: a split seed pod bursting into a thick rolling cloud of pale lilac pollen dust, bright cream specks inside it. Only the pod and its cloud. Energy colour: lilac."
+  },
+  {
+   "name": "dotf-twigshade-twig-step",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/twigshade-twig-step",
+   "id": "asset.icons.defense-of-the-forest.twigshade-twig-step",
+   "title": "Twig Step",
+   "tags": [
+    "ability"
+   ],
+   "subject": "TWIG STEP: a thin pointed twig dagger stabbing diagonally down out of a puff of dark violet smoke. Only the dagger and the smoke. Energy colour: dark violet."
+  },
+  {
+   "name": "dotf-twigshade-flurry",
+   "kind": "ability",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/twigshade-flurry",
+   "id": "asset.icons.defense-of-the-forest.twigshade-flurry",
+   "title": "Flurry",
+   "tags": [
+    "ability"
+   ],
+   "subject": "FLURRY: two thin twig daggers crossed mid-spin inside a whirl of bright steel-white slash arcs. Only the daggers and the arcs. Energy colour: steel-white."
+  },
+  {
+   "name": "dotf-twigshade-stillness",
+   "kind": "passive",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/icons/twigshade-stillness",
+   "id": "asset.icons.defense-of-the-forest.twigshade-stillness",
+   "title": "Stillness",
+   "tags": [
+    "passive"
+   ],
+   "subject": "STILLNESS: a narrow stick-insect face seen straight from the front, half sunk into dark violet shadow, only its two pale eyes clearly lit. Only the face and the shadow. Energy colour: dark violet."
+  }
+ ]
+}

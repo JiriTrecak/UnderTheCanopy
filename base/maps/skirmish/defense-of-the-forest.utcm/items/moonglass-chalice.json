@@ -1,8 +1,0 @@
-{
-  "id": "item.lanes.moonglass-chalice",
-  "base": "item.moonwell-chalice",
-  "recipe": [
-    "item.firefly-pendant",
-    "item.mossweave-wraps"
-  ]
-}

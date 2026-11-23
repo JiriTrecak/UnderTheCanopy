@@ -124,7 +124,7 @@ fn plan_unit(
     }
     charge::maintain(senses, state, id);
     let e = state.entities.get(id).expect("unit");
-    let weapon = senses.weapon(e).copied();
+    let weapon = senses.weapon(e);
     // A swing in progress holds the unit until it is released.
     if let Some(attack) = &unit(state, id).combat.attack {
         let target = attack.target;
@@ -142,8 +142,20 @@ fn plan_unit(
             || u.target != Some(attack.target)
             || super::resolve::standing_down(senses, state, e)
             || !seen;
+        // A target that got past the swing's reach before the blow calls it off: the
+        // attacker gives chase at once and its cooldown is given back (Dota's).
+        let escaped = !attack.released
+            && victim.is_some_and(|v| {
+                weapon.is_some_and(|w| {
+                    let reach = super::swing_reach(senses.catalog, &w, v);
+                    spatial.body_range(e, v) > reach * reach
+                })
+            });
         let u = unit_mut(state, id);
-        if ends {
+        if escaped {
+            u.combat.attack = None;
+            u.combat.cooldown = 0;
+        } else if ends {
             u.combat.attack = None;
         } else if !u.combat.attack.as_ref().expect("attack").released {
             discard_navigation(u);
@@ -341,6 +353,7 @@ fn plan_unit(
                 || too_close(senses, spatial, e, t)
                 || !senses.perceives(state, e, t)
                 || (!forced && !senses.hostile(e, t) && !camps::alarmed_by(e, t.id))
+                || crate::combat::deny_blocked(senses.catalog, state, senses.hostile(e, t), t)
         }
     };
     if invalid {

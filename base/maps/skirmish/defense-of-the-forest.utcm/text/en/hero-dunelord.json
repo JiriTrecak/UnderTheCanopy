@@ -1,0 +1,12 @@
+{
+  "unit.lanes.dunelord.name": "Dunelord",
+  "unit.lanes.dunelord.description": "Initiator. Bursts from the sand, hides in storms, shakes the earth.",
+  "ability.lanes.dunelord.sand-lunge.name": "Sand Lunge",
+  "ability.lanes.dunelord.sand-lunge.description": "Burrows forward, stunning all in its path.",
+  "ability.lanes.dunelord.dust-veil.name": "Dust Veil",
+  "ability.lanes.dunelord.dust-veil.description": "A sandstorm hides him and hurts enemies inside.",
+  "ability.lanes.dunelord.venom-burst.name": "Venom Burst",
+  "ability.lanes.dunelord.venom-burst.description": "His attacks poison. The poisoned burst when it ends.",
+  "ability.lanes.dunelord.pit-quake.name": "Pit Quake",
+  "ability.lanes.dunelord.pit-quake.description": "After a short channel, sand pulses hit and slow around him."
+}

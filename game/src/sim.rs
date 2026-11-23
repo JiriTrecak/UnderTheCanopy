@@ -1445,6 +1445,7 @@ mod tests {
             outcome: None,
             colony: None,
             deliveries: Vec::new(),
+            denies: Vec::new(),
             battle: Default::default(),
             ai: Vec::new(),
             spells: Default::default(),

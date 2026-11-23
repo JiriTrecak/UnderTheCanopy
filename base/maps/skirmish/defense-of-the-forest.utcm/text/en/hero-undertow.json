@@ -1,0 +1,12 @@
+{
+  "ability.lanes.undertow.clamp-smash.description": "Smashes nearby enemies. They deal less damage.",
+  "ability.lanes.undertow.clamp-smash.name": "Clamp Smash",
+  "ability.lanes.undertow.hard-shell.description": "Blocks attack damage. Sheds debuffs after taking enough damage.",
+  "ability.lanes.undertow.hard-shell.name": "Hard Shell",
+  "ability.lanes.undertow.pond-surge.description": "Water bursts out around him. Damages and stuns all enemies.",
+  "ability.lanes.undertow.pond-surge.name": "Pond Surge",
+  "ability.lanes.undertow.splash.description": "A gush of water. Damages, slows and lowers armour.",
+  "ability.lanes.undertow.splash.name": "Splash",
+  "unit.lanes.undertow.description": "Tank. Weakens foes and stuns them all.",
+  "unit.lanes.undertow.name": "Undertow"
+}

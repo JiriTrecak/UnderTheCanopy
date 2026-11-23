@@ -1,0 +1,30 @@
+{
+  "id": "item.lanes.dew-bubble",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-dew-bubble",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "healthRegenPerSecond": 6.5,
+      "manaRegenPerSecond": 4
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-dew-bubble-passive",
+      "ability.lanes.item-dew-bubble"
+    ]
+  },
+  "recipe": [
+    "item.lanes.twinroot",
+    "item.lanes.primeval-seed",
+    "item.lanes.recipe-dew-bubble"
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "ability.lanes.scythe-dancer.keen-edge",
+  "activation": "passive",
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "ranks": [
+    {
+      "chance": 200
+    },
+    {
+      "chance": 250
+    },
+    {
+      "chance": 300
+    },
+    {
+      "chance": 350
+    }
+  ],
+  "combatModifiers": {
+    "critical": {
+      "chancePermille": {
+        "rankParameter": "chance"
+      },
+      "multiplierPermille": 1800
+    }
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.scythe-dancer-keen-edge",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "crit",
+        "effect": "effect.lanes.scythe-dancer.keen-crit",
+        "event": "criticalStrike",
+        "anchor": "target"
+      }
+    ]
+  }
+}

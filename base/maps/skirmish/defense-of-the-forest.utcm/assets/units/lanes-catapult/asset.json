@@ -1,0 +1,107 @@
+{
+  "id": "asset.models.units.lanes-catapult",
+  "name": "Catapult",
+  "kind": "unit",
+  "tags": [
+    "machine",
+    "siege",
+    "tripo",
+    "animated",
+    "team-mask",
+    "defense-of-the-forest"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "geometry",
+      "index": 2,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "teamColor": {
+      "mode": "mask",
+      "slots": [
+        "TC_lanes-catapult"
+      ]
+    },
+    "animations": [
+      {
+        "semantic": "idle",
+        "clip": "idle",
+        "loop": true,
+        "events": []
+      },
+      {
+        "semantic": "walk",
+        "clip": "walk",
+        "loop": true,
+        "events": [],
+        "nominalSpeed": 4.652
+      },
+      {
+        "semantic": "run",
+        "clip": "walk",
+        "loop": true,
+        "events": [],
+        "nominalSpeed": 4.652
+      },
+      {
+        "semantic": "attack",
+        "clip": "attack",
+        "loop": false,
+        "events": [
+          {
+            "name": "release",
+            "time": 0.8
+          }
+        ]
+      },
+      {
+        "semantic": "hit",
+        "clip": "hit",
+        "loop": false,
+        "events": []
+      },
+      {
+        "semantic": "death",
+        "clip": "death",
+        "loop": false,
+        "events": [
+          {
+            "name": "break",
+            "time": 0.2
+          }
+        ]
+      }
+    ],
+    "groundContact": {
+      "mode": "pivot"
+    }
+  },
+  "display": {
+    "scale": 1,
+    "character": "base",
+    "healthHeight": 1.9
+  },
+  "license": "Generated with Tripo (image to 3D, retopology) from ImageGen (gpt-image-2) references (art/styles/lanes-catapult*.png) for Under the Canopy; split, animated and given the hazelnut shot (geometry_2) by tools/units/lanes_catapult.py."
+}

@@ -1,0 +1,36 @@
+{
+  "id": "item.lanes.haven-greaves",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-haven-greaves",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 4,
+    "maxHp": 0,
+    "modifiers": {
+      "maxMana": 150,
+      "moveSpeedPermille": 150
+    },
+    "aura": {
+      "radius": 17,
+      "target": "allies",
+      "modifiers": {
+        "healthRegenPerSecond": 3.5
+      }
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-haven-greaves"
+    ]
+  },
+  "recipe": [
+    "item.lanes.wellspring-boots",
+    "item.lanes.mending-bell",
+    "item.lanes.recipe-haven-greaves"
+  ]
+}

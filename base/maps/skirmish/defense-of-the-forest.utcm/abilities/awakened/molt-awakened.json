@@ -1,0 +1,104 @@
+{
+  "id": "ability.ants.molt-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "renew": 350
+    },
+    {
+      "renew": 550
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1680,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "heal",
+      "target": "caster",
+      "amount": 0,
+      "scale": {
+        "source": "caster",
+        "stat": "maxHealth",
+        "permille": {
+          "rankParameter": "renew"
+        }
+      }
+    },
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "molting",
+      "amount": 400,
+      "polarity": "positive",
+      "dispel": false,
+      "modifiers": {
+        "moveSpeedPermille": 300,
+        "armor": -3
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-ants-reaver-molt",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.ants.kit.cast-substance",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "molt",
+        "effect": "effect.ants.kit.molt",
+        "event": "healed",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "fresh",
+        "effect": "effect.ants.kit.molting",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "molting"
+      }
+    ]
+  }
+}

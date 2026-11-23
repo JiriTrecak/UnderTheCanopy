@@ -1031,20 +1031,23 @@ fn spells(
         let Some(content_binding) = authored.bindings.get(i) else {
             continue;
         };
-        let Some(command) = &content_binding.command else {
-            continue;
-        };
-        if !binding.allows(canopy_content::abilities::Control::Player) {
+        // A binding learned but without a command (Dota's Attribute Bonus) has a learn
+        // entry only, after the ability buttons' ones; it never shows on the card.
+        let command = content_binding.command.as_ref();
+        if (command.is_none() && binding.learning.is_none())
+            || !binding.allows(canopy_content::abilities::Control::Player)
+        {
             continue;
         }
-        let ability = &k.content.abilities.abilities[usize::from(binding.ability.0)];
+        // An upgrade casts another ability in the binding's place.
+        let cast = cv.abilities.get(i).copied().unwrap_or(binding.ability);
+        let ability = &k.content.abilities.abilities[usize::from(cast.0)];
         let rank = cv.ranks.get(i).copied().unwrap_or(0);
         let max = ability.ranks.len() as u8;
         // Old `commands`: the command's icon, else the spell's presentation's, else the
         // caster's.
         let icon = command
-            .icon
-            .clone()
+            .and_then(|c| c.icon.clone())
             .or_else(|| ability.presentation.icon.clone())
             .unwrap_or_else(|| d.icon.clone());
         if let Some(levels) = &binding.learning {
@@ -1092,14 +1095,15 @@ fn spells(
             c.category = Some("category.hero.skills".into());
             // Points count on the menu only where one can be spent now.
             c.points = c.reason.is_none().then(|| level.saturating_sub(spent));
-            c.column = Some(command.column);
-            c.hotkey = Some(command.hotkey.clone());
+            // A learn-only entry takes its cell's grid key.
+            c.column = command.map(|c| c.column);
+            c.hotkey = command.map(|c| c.hotkey.clone());
             c.actors = vec![actor];
             out.push(c);
         }
-        if rank == 0 {
+        let Some(command) = command.filter(|_| rank > 0) else {
             continue;
-        }
+        };
         let passive = ability.activation == Activation::Passive;
         let mana = library::value(ability, rank, &ability.cast.cost.amount).max(0) as u32;
         let base = library::value(ability, rank, &ability.cast.cooldown.ticks).max(0) as f64;
@@ -1107,7 +1111,7 @@ fn spells(
         let ready = cv
             .cooldowns
             .iter()
-            .find(|(a, _)| *a == binding.ability)
+            .find(|(a, _)| *a == cast)
             .map_or(0, |&(_, t)| t);
         let remaining = ready.saturating_sub(k.tick());
         let kind = ability.targeting.kind;
@@ -1196,10 +1200,18 @@ fn spells(
 /// of theirs, stands within the shop's range of its footprint, as the simulation judges a
 /// purchase.
 pub fn unit_at_shop(k: &Knowledge, shop: &canopy_sim::view::EntityView, hire: bool) -> bool {
+    buyer_at_shop(k, shop, hire).is_some()
+}
+
+/// The unit of the player's a purchase at `shop` goes to: the nearest one in reach, as the
+/// simulation picks it.
+pub fn buyer_at_shop<'k>(
+    k: &'k Knowledge,
+    shop: &canopy_sim::view::EntityView,
+    hire: bool,
+) -> Option<&'k canopy_sim::view::EntityView> {
     let d = k.def(shop);
-    let Some(range) = d.shop.as_ref().map(|s| s.range) else {
-        return false;
-    };
+    let range = d.shop.as_ref().map(|s| s.range)?;
     let (w, h) = d
         .footprint
         .as_ref()
@@ -1210,25 +1222,79 @@ pub fn unit_at_shop(k: &Knowledge, shop: &canopy_sim::view::EntityView, hire: bo
     } else {
         (w / 2.0, h / 2.0)
     };
-    k.view.entities.iter().any(|e| {
-        let ed = k.def(e);
-        if !k.own(e) || !k.alive(e) || k.held(e.id().0) {
-            return false;
-        }
-        let able = if hire {
-            ed.kind == canopy_content::game::Kind::Unit
-        } else {
-            ed.behaviors.inventory.is_some()
-        };
-        if !able {
-            return false;
-        }
-        let reach = range + ed.dimensions.as_ref().map_or(0.0, |d| d.radius);
-        let dx = (f64::from(e.public.position.x - shop.public.position.x) / 1000.0).abs() - hx;
-        let dy = (f64::from(e.public.position.y - shop.public.position.y) / 1000.0).abs() - hy;
-        let (dx, dy) = (dx.max(0.0), dy.max(0.0));
-        dx * dx + dy * dy <= reach * reach
-    })
+    k.view
+        .entities
+        .iter()
+        .filter_map(|e| {
+            let ed = k.def(e);
+            // An image buys nothing (D212).
+            let image = e.magic.as_ref().is_some_and(|m| m.summoned);
+            if !k.own(e) || !k.alive(e) || k.held(e.id().0) || image {
+                return None;
+            }
+            let able = if hire {
+                ed.kind == canopy_content::game::Kind::Unit
+            } else {
+                ed.behaviors.inventory.is_some()
+            };
+            if !able {
+                return None;
+            }
+            let reach = range + ed.dimensions.as_ref().map_or(0.0, |d| d.radius);
+            let dx = (f64::from(e.public.position.x - shop.public.position.x) / 1000.0).abs() - hx;
+            let dy = (f64::from(e.public.position.y - shop.public.position.y) / 1000.0).abs() - hy;
+            let d2 = dx.max(0.0).powi(2) + dy.max(0.0).powi(2);
+            (d2 <= reach * reach).then_some((d2, e))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.id().0.cmp(&b.1.id().0)))
+        .map(|(_, e)| e)
+}
+
+/// What a ware costs the player now (D208): an item with a recipe, bought whole, costs only
+/// the parts `buyer` does not hold.
+pub fn ware_price(
+    k: &Knowledge,
+    wares: &[canopy_sim::neutrals::WareView],
+    ware: &canopy_sim::neutrals::WareView,
+    buyer: Option<&canopy_sim::view::EntityView>,
+) -> Vec<canopy_content::game::Cost> {
+    // With no buyer near, a shop with a stash builds from what waits there (D214).
+    let slots = match buyer {
+        Some(b) => b
+            .magic
+            .as_ref()
+            .and_then(|m| m.inventory.as_ref())
+            .map(|i| i.slots.clone())
+            .unwrap_or_default(),
+        None => stash_items(k).iter().map(|s| Some(s.item)).collect(),
+    };
+    let price_of = |d| wares.iter().find(|w| w.item == d).map(|w| w.price.clone());
+    canopy_sim::neutrals::whole(&k.catalog, &slots, ware.item, &price_of)
+        .map_or_else(|| ware.price.clone(), |w| w.price)
+}
+
+/// What `item` costs where it is sold: the first shop of the content listing it, else
+/// the sum of its recipe's parts (D208). Empty when nothing sells it.
+pub fn listed_price(
+    k: &Knowledge,
+    item: canopy_sim::catalog::Def,
+) -> Vec<canopy_content::game::Cost> {
+    canopy_sim::neutrals::list_price(&k.catalog, None, item).unwrap_or_default()
+}
+
+/// What waits in the player's stash (D214).
+pub fn stash_items(k: &Knowledge) -> &[canopy_sim::items::stash::Stashed] {
+    k.view.colony.as_ref().map_or(&[], |c| c.stash.as_slice())
+}
+
+/// Whether the player can buy at `shop` with none of their carriers near: it has a stash
+/// and the player has a unit that carries items (D214).
+pub fn stash_open(k: &Knowledge, shop: &canopy_sim::view::EntityView) -> bool {
+    k.def(shop).shop.as_ref().is_some_and(|s| s.stash.is_some())
+        && k.view
+            .entities
+            .iter()
+            .any(|e| k.own(e) && k.def(e).behaviors.inventory.is_some())
 }
 
 /// A shop's wares (Warcraft III's Goblin Merchant): one button per ware, its price, the
@@ -1243,11 +1309,13 @@ fn shop(
     if k.owner().is_none() {
         return Vec::new();
     }
-    let near_hero = unit_at_shop(k, focus, false);
+    let buyer = buyer_at_shop(k, focus, false);
+    let near_hero = buyer.is_some() || stash_open(k, focus);
     let near_unit = unit_at_shop(k, focus, true);
     wares
         .iter()
         .enumerate()
+        .filter(|(_, ware)| !ware.hidden)
         .map(|(index, ware)| {
             let item = k.catalog.get(ware.item);
             let hire = item.kind == canopy_content::game::Kind::Unit;
@@ -1276,13 +1344,14 @@ fn shop(
                     queue: false,
                 },
             );
-            c.costs = item_costs(k, &ware.price);
+            let price = ware_price(k, wares, ware, buyer);
+            c.costs = item_costs(k, &price);
             c.badge = Some(ware.stock);
             if ware.stock == 0 {
                 c.cooldown = ware.restock;
             }
             c.actors = vec![focus.id().0];
-            c.reason = ware_reason(k, ware, hire, near);
+            c.reason = ware_reason(k, ware, &price, hire, near);
             c
         })
         .collect()
@@ -1292,6 +1361,7 @@ fn shop(
 pub fn ware_reason(
     k: &Knowledge,
     ware: &canopy_sim::neutrals::WareView,
+    price: &[canopy_content::game::Cost],
     hire: bool,
     near: bool,
 ) -> Option<String> {
@@ -1305,7 +1375,7 @@ pub fn ware_reason(
         } else {
             tr!("card.hero-near-shop")
         })
-    } else if !affordable(k, &ware.price) {
+    } else if !affordable(k, price) {
         Some(tr!("card.insufficient-resources"))
     } else {
         None
@@ -1322,13 +1392,15 @@ fn finish(mut out: Vec<Command>, ended: bool) -> Vec<Command> {
     out
 }
 
-/// Old `commandOrder`: priority descending, learn entries by column, then id.
+/// Old `commandOrder`: priority descending, learn entries by column (learn-only ones
+/// last), then id.
 fn order(a: &Command, b: &Command) -> std::cmp::Ordering {
     b.priority
         .cmp(&a.priority)
         .then_with(|| {
             if a.id.starts_with("learn:") && b.id.starts_with("learn:") {
-                a.column.cmp(&b.column)
+                let column = |c: &Command| c.column.unwrap_or(u32::MAX);
+                column(a).cmp(&column(b))
             } else {
                 std::cmp::Ordering::Equal
             }

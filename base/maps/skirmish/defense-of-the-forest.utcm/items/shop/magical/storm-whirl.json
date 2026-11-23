@@ -1,0 +1,29 @@
+{
+  "id": "item.lanes.storm-whirl",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-storm-whirl",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 2.25,
+      "moveSpeedPermille": 67
+    },
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-storm-whirl"
+    ]
+  },
+  "recipe": [
+    "item.lanes.maple-whirl",
+    "item.lanes.inkcap-rod",
+    "item.lanes.recipe-storm-whirl"
+  ]
+}

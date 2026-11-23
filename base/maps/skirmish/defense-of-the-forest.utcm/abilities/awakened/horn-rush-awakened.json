@@ -1,0 +1,132 @@
+{
+  "id": "ability.hornbreaker.horn-rush-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "charge",
+    "speed": 16,
+    "maxTicks": 80
+  },
+  "ranks": [
+    {
+      "range": 5,
+      "mana": 55,
+      "cooldown": 392,
+      "damage": 126,
+      "stun": 40
+    },
+    {
+      "range": 5,
+      "mana": 55,
+      "cooldown": 392,
+      "damage": 196,
+      "stun": 60
+    },
+    {
+      "range": 5,
+      "mana": 55,
+      "cooldown": 392,
+      "damage": 266,
+      "stun": 80
+    }
+  ],
+  "targeting": {
+    "filter": {
+      "locomotion": [
+        "ground"
+      ]
+    },
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": {
+      "rankParameter": "range"
+    },
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 8,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "impact",
+      "amount": {
+        "rankParameter": "stun"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {},
+      "stun": true,
+      "lifetime": "duration"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-beetles-hornbreaker-horn-rush",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.beetles.cast.hero-war",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "run",
+        "effect": "effect.hornbreaker.horn-rush-trail",
+        "event": "projectile",
+        "anchor": "caster",
+        "lifetime": "finite",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "impact",
+        "effect": "effect.hornbreaker.horn-rush-impact",
+        "event": "impact",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

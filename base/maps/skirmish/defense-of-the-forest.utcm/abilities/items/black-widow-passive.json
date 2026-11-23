@@ -1,0 +1,76 @@
+{
+  "id": "ability.lanes.item-black-widow-passive",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "widows-kiss",
+      "event": "weaponHit",
+      "cooldownTicks": 240,
+      "operations": [
+        {
+          "op": "status",
+          "id": "widowed",
+          "target": "target",
+          "amount": 200,
+          "polarity": "negative",
+          "dispel": true,
+          "modifiers": {
+            "moveSpeedPermille": -300
+          },
+          "periodic": {
+            "intervalTicks": 40,
+            "damage": 50,
+            "damageType": "spell"
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-black-widow",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

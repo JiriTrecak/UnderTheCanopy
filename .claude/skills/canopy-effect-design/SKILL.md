@@ -90,7 +90,7 @@ One graph per layer, written only in the authoring nodes (D115; `crates/fx/src/f
 | **Turbulence** | `strength`, `scale`, `speed` | Swirling noise push. |
 | **Orbit** | `speed` range (°/s), `axis` | Swirl about the emitter's axis. |
 | **Path** | `from`, `to` (emitter, caster, target, each with an offset), `progress` curve, `arc` | Travel from one place to another over life: a falling star, a homing mote. |
-| **Beam** | `amplitude`, `waves`, `speed`, `jitter` | Lay the batch along the caster–target line. |
+| **Beam** | `fromOffset`, `toOffset`, `amplitude`, `waves`, `speed`, `jitter` | Lay the batch along the caster–target line. The ends are the units' feet: raise them to the bodies (about 1–2 m on heroes, 0.8 m on creeps) or the strip lies flat on the ground; leave them at 0 for a furrow or crack. |
 | **Bounce** | `restitution`, `friction`, `onHit` bounce / die | The ground under the emitter. |
 | **Size over life** | `size` range, `curve`, `stretch` (s of travel) | Size; stretch makes streaks. |
 | **Colour over life** | `gradient` (RGBA keys, above 1 glows), `brightness` range, `shift` [dh, ds, dv], `hue` (random spread per particle, share of the colour wheel), `team` (`on`: times the owner's player colour, before the shift) | Colour and alpha; the HSV shift pushes value for bloom; `hue` makes a shimmer of neighbouring colours; `team` for banners, auras and glows in the player's colour. |
@@ -110,7 +110,7 @@ Patterns:
 - **Flipbook over life:** Flipbook 8 × 8, frames 0–63, `play: life`.
 - **Twinkle:** a size curve with 4–8 alternating keys 1 / 0.4.
 - **Persistent layers:** a stream for the duration (`duration` 0) with lives overlapping, a long-lived disc whose size and colour curves fade in, hold and fade out, and the Spawner's `ends: effect` to fade when the effect stops.
-- **Beam:** a burst of 30–50 → Beam (a sideways wave) → Ribbon; or flickering arcs: several short-lived beams with `jitter`.
+- **Beam:** a burst of 30–50 → Beam (ends raised to the bodies, a sideways wave) → Ribbon; or flickering arcs: several short-lived beams with `jitter`.
 - **Impact when it ends:** the moving layer has Emit `when: death`; the burst layers' Spawners listen to it.
 - **Trail:** Emit `when: distance` with `interval` = spacing in metres (children spread along each step's motion, so fast movers never bead); smoke `when: interval`.
 - **Attached emitter:** a child layer whose Shape has `follow: parent`.

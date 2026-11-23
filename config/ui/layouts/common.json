@@ -33,9 +33,31 @@
         { "id": "badge", "kind": "label", "class": "command-badge", "visible": false }
       ]
     },
+    "shop-group": {
+      "class": "shop-group",
+      "children": [
+        { "id": "name", "kind": "label", "class": "shop-group-name" },
+        { "id": "tabs", "class": "shop-tabs", "repeat": "shop-tab" }
+      ]
+    },
     "shop-tab": {
       "kind": "button", "class": "shop-tab", "action": "shop-tab",
       "children": [{ "id": "label", "kind": "label" }]
+    },
+    "shop-node": {
+      "class": "shop-node",
+      "children": [
+        { "id": "up", "class": "shop-tree-stub" },
+        {
+          "id": "button", "kind": "button", "class": "shop-node-button", "action": "shop-node",
+          "children": [
+            { "id": "icon", "kind": "image", "class": "shop-ware-icon" },
+            { "class": "slot-rim" },
+            { "id": "price", "kind": "label", "class": "shop-node-price" }
+          ]
+        },
+        { "id": "down", "class": "shop-tree-stub" }
+      ]
     },
     "shop-ware": {
       "kind": "button", "class": "shop-ware", "action": "shop-ware",

@@ -1,0 +1,123 @@
+{
+  "id": "ability.lanes.item-mosquito-blade",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "ally",
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "relation",
+        "of": "target",
+        "to": "caster",
+        "is": "ally"
+      },
+      "then": [
+        {
+          "op": "dispel",
+          "target": "target",
+          "amount": 0,
+          "damageType": "spell",
+          "polarity": "negative"
+        },
+        {
+          "op": "status",
+          "id": "cleansed",
+          "target": "target",
+          "amount": 160,
+          "polarity": "positive",
+          "dispel": true,
+          "modifiers": {
+            "moveSpeedPermille": 300
+          }
+        }
+      ],
+      "else": [
+        {
+          "op": "dispel",
+          "target": "target",
+          "amount": 0,
+          "damageType": "spell",
+          "polarity": "positive"
+        },
+        {
+          "op": "status",
+          "id": "mired",
+          "target": "target",
+          "amount": 160,
+          "polarity": "negative",
+          "dispel": true,
+          "modifiers": {
+            "moveSpeedPermille": -800
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-mosquito-blade",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "dispelled-cleanse-steel",
+        "effect": "effect.lanes.fx.cleanse-steel",
+        "event": "dispelled",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-buff-gold-cleansed",
+        "effect": "effect.lanes.fx.buff-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "cleansed"
+      },
+      {
+        "id": "statusApplied-debuff-violet-mired",
+        "effect": "effect.lanes.fx.debuff-violet",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "mired"
+      }
+    ]
+  }
+}

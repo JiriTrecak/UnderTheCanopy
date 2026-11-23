@@ -5,7 +5,11 @@ use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use std::collections::BTreeMap;
 
-/// `"none"` or `"player.1"` … `"player.8"`.
+/// The most players a match has: `player.1` … `player.32` (D218). Maps, lobbies, scripts
+/// and the simulation all take this one limit.
+pub const MAX_PLAYERS: u8 = 32;
+
+/// `"none"` or `"player.1"` … `"player.32"` ([`MAX_PLAYERS`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Owner {
     Nobody,
@@ -30,7 +34,7 @@ impl<'de> Deserialize<'de> for Owner {
             _ => text
                 .strip_prefix("player.")
                 .and_then(|n| n.parse::<u8>().ok())
-                .filter(|n| (1..=8).contains(n) && text.len() == 8)
+                .filter(|n| (1..=MAX_PLAYERS).contains(n) && text == format!("player.{n}"))
                 .map(|n| Self::Player(n - 1))
                 .ok_or_else(|| serde::de::Error::custom(format!("invalid owner {text:?}"))),
         }
@@ -146,7 +150,10 @@ impl schemars::JsonSchema for Owner {
 
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         let _ = &generator;
-        schemars::json_schema!({"type": "string", "pattern": "^(none|player\\.[1-8])$"})
+        schemars::json_schema!({
+            "type": "string",
+            "pattern": "^(none|player\\.([1-9]|[12][0-9]|3[0-2]))$"
+        })
     }
 }
 
@@ -160,12 +167,13 @@ mod tests {
             ("none", Owner::Nobody),
             ("player.1", Owner::Player(0)),
             ("player.8", Owner::Player(7)),
+            ("player.32", Owner::Player(31)),
         ] {
             let parsed: Owner = serde_json::from_value(text.into()).unwrap();
             assert_eq!(parsed, owner);
             assert_eq!(serde_json::to_value(owner).unwrap(), text);
         }
-        for text in ["player.0", "player.9", "player.10", "player.01", "nobody"] {
+        for text in ["player.0", "player.33", "player.100", "player.01", "nobody"] {
             assert!(
                 serde_json::from_value::<Owner>(text.into()).is_err(),
                 "{text}"

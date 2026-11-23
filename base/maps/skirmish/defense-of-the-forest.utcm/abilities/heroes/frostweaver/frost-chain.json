@@ -1,0 +1,119 @@
+{
+  "id": "ability.lanes.frostweaver.frost-chain",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "damage": 280,
+      "mana": 140,
+      "cooldown": 4000
+    },
+    {
+      "damage": 370,
+      "mana": 200,
+      "cooldown": 3200
+    },
+    {
+      "damage": 460,
+      "mana": 260,
+      "cooldown": 2400
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 11,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "id": "frozen",
+      "target": "target",
+      "amount": 100,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -650,
+        "attackSpeedPermille": -650
+      }
+    }
+  ],
+  "delivery": {
+    "kind": "chain",
+    "bounces": 11,
+    "radius": 9,
+    "intervalTicks": 16,
+    "retentionPermille": 1000,
+    "repeatTargets": true
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.frostweaver-frost-chain",
+    "animations": {
+      "prepare": "throw",
+      "release": "throw",
+      "recover": "throw",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "launch",
+        "effect": "effect.lanes.frostweaver.chain-launch",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "hop",
+        "effect": "effect.lanes.frostweaver.chain-hop",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "frozen",
+        "effect": "effect.lanes.frostweaver.chilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "frozen",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

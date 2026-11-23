@@ -1,0 +1,66 @@
+{
+  "id": "ability.lanes.item-unmaker",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 13,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 75,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "dispel",
+      "target": "target",
+      "amount": 0,
+      "damageType": "spell",
+      "polarity": "positive"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-unmaker",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "dispelled-cleanse-steel",
+        "effect": "effect.lanes.fx.cleanse-steel",
+        "event": "dispelled",
+        "anchor": "target"
+      }
+    ]
+  }
+}

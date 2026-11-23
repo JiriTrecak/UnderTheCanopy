@@ -1,0 +1,32 @@
+{
+  "id": "effect.lanes.catapult.shot",
+  "name": "Catapult shot",
+  "description": "The hazelnut on its lob (geometry 2 of the catapult asset).",
+  "durationTicks": 36,
+  "loop": false,
+  "layers": [
+    {
+      "id": "nut",
+      "enabled": true,
+      "shape": "missile",
+      "colour": "#ffffff",
+      "accent": "#ffffff",
+      "durationTicks": 36,
+      "count": 1,
+      "size": 1.15,
+      "height": 0,
+      "arcHeight": 3.2,
+      "model": {
+        "asset": "asset.models.units.lanes-catapult",
+        "role": "geometry",
+        "index": 2,
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    }
+  ],
+  "graphs": []
+}

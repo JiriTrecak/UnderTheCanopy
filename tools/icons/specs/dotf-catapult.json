@@ -1,0 +1,17 @@
+{
+  "n": 2,
+  "items": [
+    {
+      "name": "dotf-catapult-portrait",
+      "kind": "machine",
+      "faction": "neutral",
+      "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-catapult",
+      "id": "asset.portraits.units.lanes-catapult",
+      "title": "Catapult",
+      "tags": ["portrait", "machine", "defense-of-the-forest"],
+      "refs": [".asset-work/concepts/buildings/lanes-catapult/lanes-catapult-a-1.png"],
+      "refnote": "the first image is the unit's approved concept: keep its wood, acorn-cap bucket, hazelnut and royal-blue colours, but paint only the close-up described below and ignore its wheels, full-body view and staging.",
+      "subject": "CATAPULT, the lane siege engine: a close-up of its big cupped acorn-cap bucket at the top of the bent peeled-twig throwing arm, loaded with one large glossy reddish-brown hazelnut, three-quarter view, and below it the front edge of the royal-blue painted plank deck with a pale wooden crossbar bound in dark straps. Signature feature: the hazelnut in the acorn-cap bucket. No wheels, no crew."
+    }
+  ]
+}

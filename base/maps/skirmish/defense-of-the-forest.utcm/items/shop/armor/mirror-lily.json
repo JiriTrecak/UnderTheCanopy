@@ -1,0 +1,31 @@
+{
+  "id": "item.lanes.mirror-lily",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-mirror-lily",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 10,
+    "maxHp": 0,
+    "modifiers": {
+      "maxMana": 250,
+      "healthRegenPerSecond": 6.5,
+      "manaRegenPerSecond": 4
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-mirror-lily"
+    ]
+  },
+  "recipe": [
+    "item.lanes.twinroot",
+    "item.lanes.rhino-plate",
+    "item.lanes.violet-comb",
+    "item.lanes.recipe-mirror-lily"
+  ]
+}

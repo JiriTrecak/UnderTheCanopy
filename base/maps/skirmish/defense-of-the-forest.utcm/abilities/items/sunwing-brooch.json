@@ -1,0 +1,75 @@
+{
+  "id": "ability.lanes.item-sunwing-brooch",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 14,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 75,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 720,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "sunlit",
+      "target": "target",
+      "amount": 320,
+      "polarity": "positive",
+      "shield": 300,
+      "modifiers": {
+        "armor": 5,
+        "attackSpeedPermille": 400,
+        "moveSpeedPermille": 100
+      },
+      "dispel": false
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-sunwing-brooch",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-shield-gold-sunlit",
+        "effect": "effect.lanes.fx.shield-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "sunlit",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

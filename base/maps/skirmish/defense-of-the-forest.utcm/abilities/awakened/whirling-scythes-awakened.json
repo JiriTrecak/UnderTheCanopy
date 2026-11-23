@@ -1,0 +1,123 @@
+{
+  "id": "ability.lanes.scythe-dancer.whirling-scythes-awakened",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 200,
+    "intervalTicks": 8,
+    "anchor": "caster",
+    "endsWithCaster": true
+  },
+  "ranks": [
+    {
+      "cut": 24,
+      "mana": 120,
+      "cooldown": 1176
+    },
+    {
+      "cut": 31,
+      "mana": 110,
+      "cooldown": 952
+    },
+    {
+      "cut": 38,
+      "mana": 100,
+      "cooldown": 728
+    },
+    {
+      "cut": 45,
+      "mana": 90,
+      "cooldown": 504
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 6,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "whirl",
+      "amount": 16,
+      "polarity": "positive",
+      "dispel": false,
+      "lifetime": "instance",
+      "spellImmunity": "hostile",
+      "disarm": true
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "cut"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 4,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 32
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.scythe-dancer-whirling-scythes",
+    "animations": {
+      "prepare": "whirl",
+      "release": "whirl",
+      "recover": "whirl",
+      "fallback": "attack"
+    },
+    "effects": [
+      {
+        "id": "storm",
+        "effect": "effect.lanes.scythe-dancer.scythe-storm",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "whirl",
+        "lifetime": "status"
+      },
+      {
+        "id": "cut",
+        "effect": "effect.lanes.scythe-dancer.scythe-cut",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

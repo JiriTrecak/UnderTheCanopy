@@ -1,7 +1,8 @@
 -- Defense of the Forest: the hero pick at the start, lane waves, heroes coming back at
 -- their fountain, Dota 2's economy (7.42) and its strength, agility and intelligence, the jungle camps and the River Queen coming back,
--- and the glow wells. West is team 1 (seats 1-3, its colony player 7), East team 2
--- (seats 4-6, its colony player 8). The Hearts are vital: lose yours and your side is out.
+-- and the glow wells. West is team 1 (the odd seats, its colony player 17), East team 2
+-- (the even seats, its colony player 18): the first six seats play three a side, all sixteen
+-- eight a side. The Hearts are vital: lose yours and your side is out.
 -- Each lane has two barracks a side behind its last tower: break one and your waves down
 -- that lane come with elite fighters of its kind (melee or ranged) from then on; break all
 -- six and your waves come mega down every lane.
@@ -20,14 +21,14 @@ local function route(...)
 end
 
 local SIDES = {
-  {name = "west", colony = Player.Get(7), fountain = Region.Get("w-fountain"),
+  {name = "west", colony = Player.Get(17), fountain = Region.Get("w-fountain"),
    melee = "unit.lanes.ant-warrior", ranged = "unit.lanes.ant-spitter",
    elite = {melee = "unit.lanes.ant-warrior-elite", ranged = "unit.lanes.ant-spitter-elite"},
    mega = {melee = "unit.lanes.ant-warrior-mega", ranged = "unit.lanes.ant-spitter-mega"},
    lanes = {route("w-north", "n-a", "n-b", "n-c", "e-north", "e-heart"),
             route("w-mid", "m-b", "e-mid", "e-heart"),
             route("w-south", "s-a", "s-b", "s-c", "e-south", "e-heart")}},
-  {name = "east", colony = Player.Get(8), fountain = Region.Get("e-fountain"),
+  {name = "east", colony = Player.Get(18), fountain = Region.Get("e-fountain"),
    melee = "unit.lanes.beetle-shield", ranged = "unit.lanes.beetle-bolter",
    elite = {melee = "unit.lanes.beetle-shield-elite", ranged = "unit.lanes.beetle-bolter-elite"},
    mega = {melee = "unit.lanes.beetle-shield-mega", ranged = "unit.lanes.beetle-bolter-mega"},
@@ -61,7 +62,7 @@ end
 
 local function hero_player(p)
   local n = p and number_of(p) or 0
-  return n >= 1 and n <= 6
+  return n >= 1 and n <= 16
 end
 
 local function side_of(player)
@@ -98,12 +99,15 @@ local ATTRIBUTES = {
   ["unit.beetles.forgemaster"] = {primary = "agi", str = {19, 2.0}, agi = {23, 2.8}, int = {17, 1.6}},
   ["unit.beetles.hornbreaker"] = {primary = "str", str = {25, 3.1}, agi = {19, 1.9}, int = {14, 1.3}},
 }
+local FOREST_HEROES = require("dotf.forest_heroes")
+for _, hero in ipairs(FOREST_HEROES.heroes) do ATTRIBUTES[hero] = FOREST_HEROES.attributes[hero] end
 
 -- Attributes items give, by item id: {str, agi, int}.
 local ITEM_ATTRIBUTES = require("dotf.items")
 
--- A hero's attributes at its level with its items: totals and the items' part.
-local function attributes(definition, level, items)
+-- A hero's attributes at its level with its items and its Attribute Bonus rank (+2 each
+-- a rank): totals and the items' part.
+local function attributes(definition, level, items, learned)
   local a = ATTRIBUTES[definition]
   if not a then return nil end
   local total, bonus = {}, {str = 0, agi = 0, int = 0}
@@ -114,7 +118,7 @@ local function attributes(definition, level, items)
     end
   end
   for _, k in ipairs({"str", "agi", "int"}) do
-    total[k] = math.floor(a[k][1] + a[k][2] * (level - 1)) + bonus[k]
+    total[k] = math.floor(a[k][1] + a[k][2] * (level - 1)) + 2 * learned + bonus[k]
   end
   return total, bonus, a.primary
 end
@@ -132,7 +136,8 @@ end
 
 -- Applies a hero's attributes when they changed since the last time (kept in `known`).
 local function apply_attributes(hero, definition, level, items, known)
-  local total, bonus, primary = attributes(definition, level, items)
+  local total, bonus, primary =
+    attributes(definition, level, items, hero:GetAbilityRank("attribute-bonus"))
   if not total then return end
   local key = table.concat({total.str, total.agi, total.int, bonus.str, bonus.agi, bonus.int}, ",")
   local name = hero:GetName()
@@ -254,8 +259,21 @@ local function stats()
   UI.SetList(ALL, "topbar/bar/east", slots.east)
 end
 
--- A wave down every lane of a side.
-local function wave(side)
+-- Dota's creep upgrades: every seven and a half minutes the waves come stronger, each
+-- upgrade adding health and damage by role.
+local UPGRADE_EVERY = 450
+local UPGRADE = {melee = {health = 12, damage = 1}, ranged = {health = 12, damage = 2},
+                 siege = {health = 16, damage = 3}}
+
+-- A unit the script makes joins the world when the script's run ends, so each wave
+-- creep takes its upgrades as it arrives (UnitCreated, below).
+local ROLE = {}
+
+local CATAPULT = "unit.lanes.catapult"
+local SIEGE_EVERY = 4
+
+-- A wave down every lane of a side; `siege` adds a catapult to each.
+local function wave(side, siege)
   -- Dota's waves: three melee and a ranged fighter, one more melee from 15:00 and one
   -- more ranged from 35:00.
   local time = Match.GetTime()
@@ -276,6 +294,11 @@ local function wave(side)
       local u = Unit.Create(kind, side.colony, x + (i % 3) * 2 - 2, y + (i // 3) * 2 - 1)
       u:IssueRoute({table.unpack(lane, 2)})
     end
+    -- Every fourth wave brings a catapult behind the rest.
+    if siege then
+      local u = Unit.Create(CATAPULT, side.colony, x, y + 3)
+      u:IssueRoute({table.unpack(lane, 2)})
+    end
   end
 end
 
@@ -290,7 +313,6 @@ local function begin_waves()
 end
 
 Event.On(Enum.Event.MatchStart, function()
-  Objective.Begin("heart")
   if rate() == 2 then Match.SetRewardRates(200, 200) end
   UI.Show(ALL, "topbar")
   UI.Bind(ALL, "topbar/bar/center/clock", {clock = true})
@@ -302,17 +324,39 @@ Event.On(Enum.Event.MatchStart, function()
   Timer.Every(6, "wisdom")
   Timer.Every(5, "camps")
   Timer.Every(WELL_EVERY, "wells")
+  Timer.Every(1, "gourds")
 end)
 
+-- The waves sent so far; every SIEGE_EVERY-th brings catapults.
+local function next_wave()
+  local n = (Store.Get("wave-count") or 0) + 1
+  Store.Set("wave-count", n)
+  local siege = n % SIEGE_EVERY == 0
+  for _, side in ipairs(SIDES) do wave(side, siege) end
+end
+
 Event.On(Enum.Event.Timer, function()
-  for _, side in ipairs(SIDES) do wave(side) end
+  next_wave()
   Timer.Every(WAVE_EVERY, "waves")
   UI.Bind(ALL, "countdown/panel/time", {timer = "waves"})
 end, {name = "first-wave"})
 
-Event.On(Enum.Event.Timer, function()
-  for _, side in ipairs(SIDES) do wave(side) end
-end, {name = "waves"})
+Event.On(Enum.Event.Timer, next_wave, {name = "waves"})
+
+for _, side in ipairs(SIDES) do
+  for _, set in ipairs({side, side.elite, side.mega}) do
+    ROLE[set.melee], ROLE[set.ranged] = "melee", "ranged"
+  end
+end
+ROLE[CATAPULT] = "siege"
+
+Event.On(Enum.Event.UnitCreated, function(e)
+  local k = math.floor(Match.GetTime() / UPGRADE_EVERY)
+  local step = UPGRADE[ROLE[e.definition]]
+  if k > 0 and step then
+    e.unit:SetBonus({maxHealth = step.health * k, damage = step.damage * k})
+  end
+end, {owners = {SIDES[1].colony, SIDES[2].colony}})
 
 Event.On(Enum.Event.Timer, function()
   local gold = TRICKLE * rate()
@@ -344,22 +388,32 @@ Event.On(Enum.Event.MatchEnded, function(e)
   for _, p in ipairs(e.winners) do add_career(p, "wins") end
 end)
 
--- A camp comes back a while after its last member fell; the River Queen's health shows
--- while she is fought.
-Event.On(Enum.Event.Timer, function()
+-- The River Queen's health shows while she is fought: from a blow she takes until she has
+-- gone a while without one.
+local BOSS_CALM = 8
+Event.On(Enum.Event.UnitDamaged, function(e)
+  Store.Set("boss-hit", Match.GetTime())
+  if not Store.Get("boss") then
+    Store.Set("boss", true)
+    UI.Show(ALL, "boss-bar")
+    UI.SetText(ALL, "boss-bar/panel/name", RIVER_QUEEN .. ".name")
+    UI.Bind(ALL, "boss-bar/panel/health", {unit = e.unit, stat = "health"})
+    UI.Bind(ALL, "boss-bar/panel/health/value", {unit = e.unit, stat = "health"})
+  end
+end, {definitions = {RIVER_QUEEN}})
+
+local function boss_calm()
   local queen = Unit.Find({definitions = {RIVER_QUEEN}, limit = 1})[1]
-  if queen and queen:GetHealth() < queen:GetMaxHealth() then
-    if not Store.Get("boss") then
-      Store.Set("boss", true)
-      UI.Show(ALL, "boss-bar")
-      UI.SetText(ALL, "boss-bar/panel/name", RIVER_QUEEN .. ".name")
-      UI.Bind(ALL, "boss-bar/panel/health", {unit = queen, stat = "health"})
-      UI.Bind(ALL, "boss-bar/panel/health/value", {unit = queen, stat = "health"})
-    end
-  elseif Store.Get("boss") then
+  local hit = Store.Get("boss-hit")
+  if Store.Get("boss") and not (queen and hit and Match.GetTime() - hit < BOSS_CALM) then
     Store.Set("boss", nil)
     UI.Hide(ALL, "boss-bar")
   end
+end
+Event.On(Enum.Event.Timer, boss_calm, {name = "gourds"})
+
+-- A camp comes back a while after its last member fell.
+Event.On(Enum.Event.Timer, function()
   for i, camp in ipairs(CAMPS) do
     local back = "camp." .. camp.id
     if not Timer.Get(back) and #Region.Get(camp.id):FindUnits({owners = {NOBODY}}) == 0 then
@@ -465,7 +519,15 @@ Event.On(Enum.Event.UnitDied, function(e)
     local owner_side = string.match(name, "^(%a+)%.") == "west" and SIDES[1] or SIDES[2]
     local breakers = owner_side == SIDES[1] and SIDES[2] or SIDES[1]
     side_gold(breakers, paid[1] * rate())
-    if hero_player(e.killer) then e.killer:AddStock("item.nectar", paid[2] * rate()) end
+    local last = hero_player(e.killer) and side_of(e.killer) == breakers
+    if last then e.killer:AddStock("item.nectar", paid[2] * rate()) end
+    -- Each paid player sees their gold rise over the ruin.
+    for _, p in ipairs(Player.GetAll()) do
+      if hero_player(p) and side_of(p) == breakers then
+        local gold = paid[1] * rate() + ((last and p == e.killer) and paid[2] * rate() or 0)
+        FloatingText.Show(e.x, e.y, "+" .. gold, {players = {p}, colour = "#ffd34d"})
+      end
+    end
   end
   local fallen = string.match(name, "^(%a+)%.tower%.")
   if fallen then
@@ -509,6 +571,7 @@ local HEROES = {
   "unit.ants.marshal", "unit.ants.queen", "unit.ants.royal-alchemist",
   "unit.beetles.coilkeeper", "unit.beetles.forgemaster", "unit.beetles.hornbreaker",
 }
+for _, hero in ipairs(FOREST_HEROES.heroes) do table.insert(HEROES, hero) end
 
 local function hero_players()
   local out = {}
@@ -581,6 +644,31 @@ local function all_chosen()
   return true
 end
 
+-- Each hero player's courier (D214), as Dota's: it waits at the fountain, fetches the
+-- stash and carries it to its hero, and comes back 50 seconds and 7 a hero level after it
+-- falls.
+local COURIER = "unit.lanes.courier"
+
+local function courier_for(p)
+  local x, y = side_of(p).fountain:GetCenter()
+  Unit.Create(COURIER, p, x + 3, y + 3)
+end
+
+Event.On(Enum.Event.UnitDied, function(e)
+  if not hero_player(e.owner) then return end
+  local hero = e.owner:GetHeroes()[1]
+  local level = hero and hero:GetLevel() or 1
+  Timer.After((50 + 7 * level) * (rate() == 2 and 0.5 or 1), "courier.p" .. e.owner:GetNumber(),
+    {courier = e.owner:GetNumber()})
+end, {definitions = {COURIER}})
+
+Event.On(Enum.Event.Timer, function(e)
+  if not (e.data and e.data.courier) then return end
+  for _, p in ipairs(Player.GetAll()) do
+    if p:GetNumber() == e.data.courier then courier_for(p) end
+  end
+end)
+
 local function give_hero(p, hero)
   local side = side_of(p)
   if not choosing(p) or taken(side, hero) then return false end
@@ -589,6 +677,7 @@ local function give_hero(p, hero)
   HAS_HERO[p] = true
   local x, y = side.fountain:GetCenter()
   Unit.Create(hero, p, x, y)
+  courier_for(p)
   UI.Hide(p, "pick")
   return true
 end
@@ -655,3 +744,27 @@ Event.On(Enum.Event.ChatMessage, function(e)
     picked()
   end
 end)
+
+-- The shop's items the script finishes (D209). The Gilding Claw turns its creep into
+-- nectar; the Dew Gourd's three sips (its charges, D213) fill again at the fountain.
+local GOURD = "item.lanes.dew-gourd"
+local GOURD_SIPS = 3
+local GILD_NECTAR = 160
+local GILD_XP = 100
+
+Event.On(Enum.Event.AbilityCast, function(e)
+  if e.item == "item.lanes.gilding-claw" and e.target and e.target:Kill() then
+    e.owner:AddStock("item.nectar", GILD_NECTAR * rate())
+    e.unit:AddExperience(GILD_XP)
+  end
+end)
+
+Event.On(Enum.Event.Timer, function()
+  for _, side in ipairs(SIDES) do
+    for _, hero in ipairs(side.fountain:FindUnits({heroes = true})) do
+      if hero:HasItem(GOURD) then hero:SetItemCharges(GOURD, GOURD_SIPS) end
+    end
+  end
+end, {name = "gourds"})
+
+

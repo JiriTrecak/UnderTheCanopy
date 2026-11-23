@@ -1,0 +1,78 @@
+{
+  "id": "ability.lanes.item-myriapod-bow-passive-2",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "combatModifiers": {
+    "attackBonus": {
+      "status": "venomed",
+      "amount": 0,
+      "manaCost": 0,
+      "weapon": "any",
+      "blockedBySilence": false
+    }
+  },
+  "statuses": [
+    {
+      "op": "status",
+      "id": "venomed",
+      "target": "target",
+      "amount": 120,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -150
+      },
+      "periodic": {
+        "intervalTicks": 40,
+        "damage": 15,
+        "damageType": "spell"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-myriapod-bow",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

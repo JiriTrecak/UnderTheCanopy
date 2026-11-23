@@ -22,7 +22,9 @@ use canopy_content::{
     conditions::Locomotion,
     game::{Creation, Definition, Kind, Rules, StartingSetup},
     map::{PlayerStart, UtcMap, bases::Base},
-    placement::{Activation, InitialConstruction, InitialState, Owner, Placement, Point},
+    placement::{
+        Activation, InitialConstruction, InitialState, MAX_PLAYERS, Owner, Placement, Point,
+    },
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -339,6 +341,15 @@ pub fn validate(
 ) -> Result<(), String> {
     let content = &catalog.content;
     let size = f64::from(terrain.size());
+    let mut players = BTreeSet::new();
+    for slot in &setup.slots {
+        if slot.player >= MAX_PLAYERS || !players.insert(slot.player) {
+            return Err(format!(
+                "Match slot player.{} is not one of player.1 to player.{MAX_PLAYERS}, once each",
+                u32::from(slot.player) + 1
+            ));
+        }
+    }
     let mut ids = BTreeSet::new();
     for p in placements {
         let d = definition(content, p)?;

@@ -71,6 +71,8 @@ pub struct Actor {
     pub summon_origin: Option<(EntityId, super::library::AbilityId)>,
     /// A restored snapshot of something no longer in the world.
     pub restored: bool,
+    /// Weapon damage now, whole points (D215 `attackDamage` scales).
+    pub damage: u32,
 }
 
 impl Actor {
@@ -111,6 +113,11 @@ pub fn targetable(e: &Entity) -> bool {
 
 pub fn summoned(e: &Entity) -> bool {
     e.links.as_ref().is_some_and(|l| l.summoned.is_some())
+}
+
+/// What makes `e` an image of another unit, if it is one.
+pub fn illusion(e: &Entity) -> Option<&super::state::Illusion> {
+    e.links.as_ref()?.summoned.as_ref()?.illusion.as_ref()
 }
 
 pub fn nature(catalog: &Catalog, def: Def) -> Option<UnitNature> {
@@ -181,6 +188,7 @@ pub fn of(senses: &Senses, state: &State, e: &Entity) -> Actor {
             .and_then(|l| l.summoned.as_ref())
             .map(|s| (s.source, s.ability)),
         restored: false,
+        damage: (stats.damage_milli / 1000).min(u64::from(u32::MAX)) as u32,
     }
 }
 
@@ -239,6 +247,7 @@ pub fn restore(catalog: &Catalog, s: &Source) -> Actor {
         targetable: false,
         summon_origin: None,
         restored: true,
+        damage: 0,
     }
 }
 
@@ -270,6 +279,7 @@ pub fn placeholder(id: EntityId, owner: Owner, definition: Def, at: Milli) -> Ac
         targetable: false,
         summon_origin: None,
         restored: true,
+        damage: 0,
     }
 }
 
@@ -485,26 +495,88 @@ pub fn matches(t: &dyn Traits, f: Option<&TargetFilter>) -> bool {
         && f.buildings.is_none_or(|b| t.building() == b)
 }
 
-/// Evaluates a condition (old `matchesAbilityCondition`).
+/// What a condition may read besides the two units (D215): the ability rank's parameters
+/// (ranked values) and, in programs, a count of what a query finds.
+#[derive(Clone, Copy, Default)]
+pub struct Judge<'a> {
+    pub rank: Option<&'a canopy_content::abilities::RankParameters>,
+    pub count: Option<&'a dyn Fn(&canopy_content::conditions::CountCondition) -> i64>,
+    /// An earlier record's stat (0 when none).
+    pub result: Option<&'a dyn Fn(&canopy_content::conditions::ResultCondition) -> i64>,
+}
+
+impl<'a> Judge<'a> {
+    pub fn ranked(rank: Option<&'a canopy_content::abilities::RankParameters>) -> Self {
+        Self {
+            rank,
+            count: None,
+            result: None,
+        }
+    }
+
+    fn value(&self, amount: &canopy_content::abilities::Amount) -> i64 {
+        match self.rank {
+            Some(rank) => amount.at(rank).unwrap_or(0),
+            None => amount.at(&Default::default()).unwrap_or(0),
+        }
+    }
+}
+
+/// Evaluates a condition (old `matchesAbilityCondition`) without ranks or counts.
 pub fn condition(
     c: &AbilityCondition,
     side: Side,
     caster: &dyn Traits,
     target: &dyn Traits,
 ) -> bool {
+    condition_with(c, side, caster, target, &Judge::default())
+}
+
+/// Evaluates a condition with what `judge` knows.
+pub fn condition_with(
+    c: &AbilityCondition,
+    side: Side,
+    caster: &dyn Traits,
+    target: &dyn Traits,
+    judge: &Judge,
+) -> bool {
     let leaf = |l: &ConditionLeaf| match l {
-        ConditionLeaf::Resource(r) => resource(r, caster, target),
+        ConditionLeaf::Resource(r) => resource(r, caster, target, judge),
         ConditionLeaf::Controller(r) => controller(r.of, r.is, caster, target),
         ConditionLeaf::Relation(r) => relation_is(r.is, side),
         ConditionLeaf::Matches(m) => matches_condition(m, side, caster, target),
+        ConditionLeaf::Count(n) => count(n, judge),
+        ConditionLeaf::Result(r) => result(r, judge),
     };
     match c {
-        AbilityCondition::Resource(r) => resource(r, caster, target),
+        AbilityCondition::Resource(r) => resource(r, caster, target, judge),
         AbilityCondition::Controller(r) => controller(r.of, r.is, caster, target),
         AbilityCondition::Relation(r) => relation_is(r.is, side),
         AbilityCondition::Matches(m) => matches_condition(m, side, caster, target),
+        AbilityCondition::Count(n) => count(n, judge),
+        AbilityCondition::Result(r) => result(r, judge),
         AbilityCondition::All(g) => g.conditions.iter().all(leaf),
         AbilityCondition::Any(g) => g.conditions.iter().any(leaf),
+    }
+}
+
+fn count(n: &canopy_content::conditions::CountCondition, judge: &Judge) -> bool {
+    let found = judge.count.map_or(0, |f| f(n));
+    compare(n.comparison, found, judge.value(&n.value))
+}
+
+fn result(r: &canopy_content::conditions::ResultCondition, judge: &Judge) -> bool {
+    let found = judge.result.map_or(0, |f| f(r));
+    compare(r.comparison, found, judge.value(&r.value))
+}
+
+fn compare(c: Comparison, left: i64, right: i64) -> bool {
+    match c {
+        Comparison::Lt => left < right,
+        Comparison::Lte => left <= right,
+        Comparison::Eq => left == right,
+        Comparison::Gte => left >= right,
+        Comparison::Gt => left > right,
     }
 }
 
@@ -549,6 +621,7 @@ fn resource(
     r: &canopy_content::conditions::ResourceCondition,
     caster: &dyn Traits,
     target: &dyn Traits,
+    judge: &Judge,
 ) -> bool {
     let actor = subject(r.of, caster, target);
     let (current, maximum) = match r.resource {
@@ -562,17 +635,11 @@ fn resource(
     if r.measure != Measure::Current && maximum.is_none_or(|m| m <= 0) {
         return false;
     }
-    let value = i64::from(r.value);
+    let value = judge.value(&r.value);
     let (left, right) = match r.measure {
         Measure::Current => (current, value),
         Measure::Missing => ((maximum.unwrap_or(0) - current).max(0), value),
         Measure::FractionPermille => (current * 1000, value * maximum.unwrap_or(0)),
     };
-    match r.comparison {
-        Comparison::Lt => left < right,
-        Comparison::Lte => left <= right,
-        Comparison::Eq => left == right,
-        Comparison::Gte => left >= right,
-        Comparison::Gt => left > right,
-    }
+    compare(r.comparison, left, right)
 }

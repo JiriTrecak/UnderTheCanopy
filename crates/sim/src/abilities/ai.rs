@@ -41,6 +41,28 @@ struct World<'a> {
     /// units as they were when the cast began, as the old scorer did (autocast and camps,
     /// D25).
     sequential: bool,
+    /// How the player AI weighs enemy heroes (hero play, D219); plain for everyone else.
+    focus: Focus,
+}
+
+/// How a computer player weighs its targets (D219). Hero play values what a spell does to
+/// heroes above what it does to creeps, keeps an ultimate for heroes alone, and does not
+/// stun a hero another disable already holds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Focus {
+    /// What happens to a hero counts this many times.
+    pub heroes: f64,
+    /// Only what happens to heroes counts.
+    pub heroes_only: bool,
+}
+
+impl Default for Focus {
+    fn default() -> Self {
+        Self {
+            heroes: 1.0,
+            heroes_only: false,
+        }
+    }
 }
 
 impl World<'_> {
@@ -50,6 +72,14 @@ impl World<'_> {
 
     fn has_status(&self, id: EntityId) -> bool {
         super::status_ops::has_status(self.state, id, self.ability)
+    }
+
+    /// Whether the unit is stunned now.
+    fn disabled(&self, id: EntityId) -> bool {
+        self.state
+            .entities
+            .get(id)
+            .is_some_and(|e| super::statuses::stunned(self.ctx.catalog(), e))
     }
 
     fn damage_taken(&self, id: EntityId, damage_type: &str) -> f64 {
@@ -267,18 +297,31 @@ fn score(
                     None => Side::Ally,
                 };
                 if let Some(b) = branch {
+                    let result = |r: &canopy_content::conditions::ResultCondition| {
+                        program::result_of(&results, &r.id, r.stat)
+                    };
+                    let judge = actor::Judge {
+                        rank: library::parameters(spell, rank),
+                        count: None,
+                        result: Some(&result),
+                    };
                     let chosen = match decisions.iter().find(|(id, _)| *id == target.id_of()) {
                         Some((_, d)) => *d,
                         None => {
                             let d = match i {
-                                Some(i) => {
-                                    actor::condition(&b.condition, team, &branch_caster, &actors[i])
-                                }
-                                None => actor::condition(
+                                Some(i) => actor::condition_with(
+                                    &b.condition,
+                                    team,
+                                    &branch_caster,
+                                    &actors[i],
+                                    &judge,
+                                ),
+                                None => actor::condition_with(
                                     &b.condition,
                                     team,
                                     &branch_caster,
                                     &actor::Nothing,
+                                    &judge,
                                 ),
                             };
                             decisions.push((target.id_of(), d));
@@ -298,6 +341,12 @@ fn score(
                 }
                 let before = i.map(|i| actors[i].clone());
                 let amount = program::magnitude(
+                    &program::Scaling {
+                        state: w.state,
+                        catalog: w.ctx.catalog(),
+                        ability: w.ability,
+                        origin: caster.position,
+                    },
                     spell,
                     rank,
                     effect,
@@ -310,6 +359,7 @@ fn score(
                 let sign = |good: bool| if good { 1.0 } else { -1.0 };
                 let mut benefit: f64 = 0.0;
                 let a = before.as_ref();
+                let hero = a.is_some_and(|a| a.hero);
                 match effect {
                     Effect::Heal(_) => {
                         if let Some(a) = a {
@@ -363,6 +413,22 @@ fn score(
                         } else {
                             -10.0
                         };
+                        // A disable on an enemy another one already holds is wasted.
+                        if !friendly
+                            && w.focus.heroes > 1.0
+                            && id.is_some_and(|id| w.disabled(id))
+                            && w.ctx
+                                .catalog()
+                                .spells
+                                .status_named(w.ability, &s.id)
+                                .is_some_and(|k| {
+                                    w.ctx.catalog().spells.status(k).controls(rank)
+                                        & (library::control::STUN | library::control::TAUNT)
+                                        != 0
+                                })
+                        {
+                            benefit = 0.0;
+                        }
                         // Buffs and shields on allies (and anything on oneself) are worth
                         // their mana only with a threat near; out of a fight they would
                         // spend what the next fight needs.
@@ -412,6 +478,18 @@ fn score(
                             0.0
                         };
                     }
+                    Effect::Illusion(_) => {
+                        benefit = if near_threats && friendly {
+                            amount * 20.0
+                        } else {
+                            0.0
+                        };
+                    }
+                    Effect::ReplaceItem(_)
+                    | Effect::ItemCharges(_)
+                    | Effect::Courier(_)
+                    | Effect::RemoveStatus(_)
+                    | Effect::Cooldown(_) => {}
                     Effect::Split(op) => {
                         benefit = if near_threats {
                             op.members.len() as f64 * 20.0
@@ -500,7 +578,17 @@ fn score(
                     Effect::Convert(_) => f64::from(u8::from(benefit > 0.0)),
                     _ => benefit.abs(),
                 };
-                program::record(&mut results, effect, before.as_ref(), applied as i64);
+                let killed = matches!(effect, Effect::Damage(_) | Effect::Drain(_))
+                    && before
+                        .as_ref()
+                        .is_some_and(|b| applied >= f64::from(b.hp.max(1)));
+                program::record(
+                    &mut results,
+                    effect,
+                    before.as_ref(),
+                    applied as i64,
+                    killed,
+                );
                 if let Some(i) = i {
                     let t = &mut actors[i];
                     match effect {
@@ -571,7 +659,14 @@ fn score(
                         benefit += burn * sign(!friendly);
                     }
                 }
-                total += benefit * if team == favoured { 2.0 } else { 1.0 };
+                let weight = if hero {
+                    w.focus.heroes
+                } else if w.focus.heroes_only && a.is_some() {
+                    0.0
+                } else {
+                    1.0
+                };
+                total += benefit * weight * if team == favoured { 2.0 } else { 1.0 };
             }
         }
     }
@@ -762,8 +857,8 @@ struct Observations {
 }
 
 impl Observations {
-    /// Player slots remembered; others are asked every time.
-    const PLAYERS: usize = 16;
+    /// Player slots remembered: every player a match can have.
+    const PLAYERS: usize = canopy_content::placement::MAX_PLAYERS as usize;
 
     /// Forgets everything; `ids` bounds the entity ids to remember.
     fn forget(&mut self, ids: usize) {
@@ -978,6 +1073,7 @@ pub fn ambient(ctx: &mut Ctx, state: &mut State) {
                     corpses: &visible_corpses,
                     threat,
                     sequential: false,
+                    focus: Focus::default(),
                 };
                 candidates.push((
                     t.id,
@@ -1009,6 +1105,7 @@ pub fn ambient(ctx: &mut Ctx, state: &mut State) {
                     corpses: &visible_corpses,
                     threat,
                     sequential: false,
+                    focus: Focus::default(),
                 };
                 candidates.push((
                     key,
@@ -1050,6 +1147,7 @@ pub fn player_score(
     preference: AiPreference,
     corpses: &[CorpseView],
     threat_radius: Option<u32>,
+    focus: Focus,
 ) -> f64 {
     let w = World {
         ctx,
@@ -1059,6 +1157,7 @@ pub fn player_score(
         corpses,
         threat: i64::from(threat_radius.unwrap_or(24)) * 1000,
         sequential: true,
+        focus,
     };
     score(&w, ctx.ability(ability), rank, aim, observed, preference)
 }

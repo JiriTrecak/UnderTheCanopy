@@ -1,0 +1,64 @@
+{
+  "id": "asset.models.buildings.lanes-west-fort",
+  "name": "West Fort",
+  "kind": "building",
+  "tags": [
+    "ants",
+    "tripo",
+    "team-mask",
+    "fort",
+    "defense-of-the-forest"
+  ],
+  "race": "ants",
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "teamColor": {
+      "mode": "mask",
+      "slots": [
+        "TC_lanes-west-fort"
+      ]
+    },
+    "blocker": {
+      "shape": "box",
+      "size": [
+        20.0,
+        20.0
+      ],
+      "offset": [
+        0,
+        0
+      ]
+    },
+    "vegetationClearance": 10.0,
+    "groundContact": {
+      "mode": "pivot"
+    }
+  },
+  "display": {
+    "scale": 0.5,
+    "healthHeight": 7.56
+  },
+  "shading": "building",
+  "license": "Generated with Tripo (image to 3D, Retopo) from an ImageGen (gpt-image-2) concept for Under the Canopy; made game-ready by tools/buildings/dotf_buildings.py."
+}

@@ -1,0 +1,135 @@
+{
+  "id": "ability.forgemaster.forgefall-awakened",
+  "activation": "targeted",
+  "persistent": {
+    "durationTicks": 240,
+    "intervalTicks": 20,
+    "anchor": "point",
+    "endsWithCaster": false,
+    "upkeepMana": 0,
+    "toggle": false,
+    "delayTicks": 60,
+    "pulse": [
+      {
+        "op": "damage",
+        "target": "target",
+        "amount": {
+          "rankParameter": "burn"
+        },
+        "damageType": "spell"
+      }
+    ]
+  },
+  "ranks": [
+    {
+      "damage": 280,
+      "burn": 28
+    },
+    {
+      "damage": 420,
+      "burn": 45
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "radius": 3,
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 11,
+    "outOfRange": "reject",
+    "maxTargets": 24,
+    "includeBuildings": true
+  },
+  "cast": {
+    "prepareTicks": 18,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": 175,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 2240,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "slammed",
+      "amount": 60,
+      "heroDuration": 30,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-beetles-forgemaster-forgefall",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.beetles.cast.hero-forge",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "warning",
+        "effect": "effect.forgemaster.forgefall-warning",
+        "event": "released",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "impact",
+        "effect": "effect.forgemaster.forgefall-impact",
+        "event": "impact",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "pool",
+        "effect": "effect.forgemaster.forgefall-pool",
+        "event": "impact",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "burn",
+        "effect": "effect.forgemaster.molten-burn",
+        "event": "damaged",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

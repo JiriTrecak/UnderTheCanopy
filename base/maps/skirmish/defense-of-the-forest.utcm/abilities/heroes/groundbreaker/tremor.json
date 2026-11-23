@@ -1,0 +1,138 @@
+{
+  "id": "ability.lanes.groundbreaker.tremor",
+  "activation": "passive",
+  "ranks": [
+    {
+      "blow": 70,
+      "stun": 40
+    },
+    {
+      "blow": 90,
+      "stun": 44
+    },
+    {
+      "blow": 110,
+      "stun": 48
+    },
+    {
+      "blow": 130,
+      "stun": 52
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "aftershock",
+      "event": "released",
+      "operations": [
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "jolt",
+          "amount": 4,
+          "polarity": "positive",
+          "dispel": false
+        },
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "blow"
+          },
+          "damageType": "spell",
+          "query": {
+            "center": "caster",
+            "radius": 4,
+            "relations": [
+              "enemy"
+            ]
+          }
+        },
+        {
+          "op": "status",
+          "target": "target",
+          "id": "stunned",
+          "amount": {
+            "rankParameter": "stun"
+          },
+          "polarity": "negative",
+          "dispel": true,
+          "query": {
+            "center": "caster",
+            "radius": 4,
+            "relations": [
+              "enemy"
+            ]
+          },
+          "stun": true
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.groundbreaker-tremor",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "push": 5,
+    "effects": [
+      {
+        "id": "ring",
+        "effect": "effect.lanes.groundbreaker.tremor",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "jolt"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.groundbreaker.tremor-hit",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "stunned",
+        "effect": "effect.lanes.fx.stun-gold",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "stunned"
+      }
+    ]
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "id": "ability.lanes.undertow.clamp-smash",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blow": 75,
+      "weak": -300,
+      "mana": 30,
+      "cooldown": 280
+    },
+    {
+      "blow": 120,
+      "weak": -400,
+      "mana": 40,
+      "cooldown": 240
+    },
+    {
+      "blow": 165,
+      "weak": -500,
+      "mana": 50,
+      "cooldown": 200
+    },
+    {
+      "blow": 210,
+      "weak": -600,
+      "mana": 60,
+      "cooldown": 160
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 16,
+    "recoverTicks": 10,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blow"
+      },
+      "damageType": "hero",
+      "query": {
+        "center": "caster",
+        "radius": 5,
+        "relations": [
+          "enemy"
+        ]
+      },
+      "scale": {
+        "source": "caster",
+        "stat": "attackDamage",
+        "permille": 1000
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "feeble",
+      "amount": 240,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 5,
+        "relations": [
+          "enemy"
+        ]
+      },
+      "rankedModifiers": {
+        "damagePermille": {
+          "rankParameter": "weak"
+        }
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.undertow-clamp-smash",
+    "animations": {
+      "prepare": "smash",
+      "release": "smash",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "push": 8,
+    "effects": [
+      {
+        "id": "smash",
+        "effect": "effect.lanes.undertow.clamp-smash",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "feeble",
+        "effect": "effect.lanes.undertow.feeble",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "feeble"
+      }
+    ]
+  }
+}

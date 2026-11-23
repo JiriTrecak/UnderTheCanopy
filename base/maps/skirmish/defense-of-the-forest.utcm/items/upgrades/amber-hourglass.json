@@ -1,7 +1,0 @@
-{
-  "id": "item.amber-hourglass",
-  "recipe": [
-    "item.lanes.moonglass-chalice",
-    "item.rootbinder-idol"
-  ]
-}

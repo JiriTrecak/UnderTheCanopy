@@ -1,0 +1,12 @@
+{
+  "unit.lanes.quillback.name": "Quillback",
+  "unit.lanes.quillback.description": "Brawler. Gums foes up, sprays quills, grows angrier with every spell.",
+  "ability.lanes.quillback.slime-gob.name": "Slime Gob",
+  "ability.lanes.quillback.slime-gob.description": "Slows an enemy and cracks its armour. Stacks.",
+  "ability.lanes.quillback.quill-burst.name": "Quill Burst",
+  "ability.lanes.quillback.quill-burst.description": "Sprays quills around him. Each new hit stings more.",
+  "ability.lanes.quillback.spined-back.name": "Spined Back",
+  "ability.lanes.quillback.spined-back.description": "Takes less damage from behind. Sprays quills when hurt.",
+  "ability.lanes.quillback.bristling-rage.name": "Bristling Rage",
+  "ability.lanes.quillback.bristling-rage.description": "Each spell he casts adds damage and speed."
+}

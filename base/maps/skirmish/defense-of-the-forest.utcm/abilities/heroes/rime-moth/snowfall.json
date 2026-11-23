@@ -1,0 +1,134 @@
+{
+  "id": "ability.lanes.rime-moth.snowfall",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "blast": 23,
+      "mana": 200,
+      "cooldown": 4400
+    },
+    {
+      "blast": 37,
+      "mana": 400,
+      "cooldown": 4000
+    },
+    {
+      "blast": 55,
+      "mana": 600,
+      "cooldown": 3600
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 12,
+    "channel": {
+      "waves": 64,
+      "intervalTicks": 6
+    },
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "snowbound",
+      "amount": 10,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 12,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 64
+      },
+      "modifiers": {
+        "moveSpeedPermille": -300,
+        "attackSpeedPermille": -600
+      }
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "blast"
+      },
+      "damageType": "spell",
+      "query": {
+        "center": "caster",
+        "radius": 12,
+        "relations": [
+          "enemy"
+        ],
+        "order": "random",
+        "maxTargets": 1
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.rime-moth-snowfall",
+    "animations": {
+      "prepare": "channel",
+      "release": "channel",
+      "recover": "idle",
+      "fallback": "cast",
+      "channel": "channel"
+    },
+    "effects": [
+      {
+        "id": "field",
+        "effect": "effect.lanes.rime-moth.snowfall-field",
+        "event": "released",
+        "anchor": "caster",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "blast",
+        "effect": "effect.lanes.rime-moth.snowfall-blast",
+        "event": "damaged",
+        "anchor": "target"
+      },
+      {
+        "id": "chill",
+        "effect": "effect.lanes.rime-moth.chilled",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "snowbound",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

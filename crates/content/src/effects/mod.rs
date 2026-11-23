@@ -653,15 +653,24 @@ pub(crate) fn read(elements: Vec<Element>, errors: &mut Vec<Error>) -> Option<Ve
 }
 
 /// Reads and checks the effects of the base package of `data` on their own, without the
-/// rest of the content (the cooker converts them into runtime primitives).
+/// rest of the content.
 pub fn load_base(data: &std::path::Path) -> Result<Vec<VisualEffect>, crate::Errors> {
     let base = crate::package::Package::open(&data.join(crate::BASE_DIR))
         .map_err(|e| crate::Errors(vec![e]))?;
+    load_packages(std::slice::from_ref(&base))
+}
+
+/// Reads and checks the effects of `packages` together (the base game, then campaigns and
+/// maps with effects of their own, D212): the cooker converts them into the one effect table
+/// every match plays from, so a package's effects take ids of their own.
+pub fn load_packages(
+    packages: &[crate::package::Package],
+) -> Result<Vec<VisualEffect>, crate::Errors> {
     let mut errors = Vec::new();
     let mut files = std::collections::BTreeMap::new();
     let elements = crate::load::elements(
         &crate::collections::EFFECTS,
-        std::slice::from_ref(&base),
+        packages,
         &mut files,
         &mut errors,
     );

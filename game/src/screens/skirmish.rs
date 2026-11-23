@@ -7,6 +7,7 @@
 
 use super::{ui_host::UiHost, widgets, widgets::Palette};
 use crate::data::{GameData, MapEntry};
+use canopy_content::placement::MAX_PLAYERS;
 use canopy_render::Gpu;
 use canopy_sim::{Difficulty, MatchSetup, Slot, SlotKind};
 
@@ -15,7 +16,7 @@ pub const TEAMS: u8 = 4;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SlotChoice {
-    /// The start's player number (1–8).
+    /// The start's player number (1–32).
     pub player: u8,
     pub human: bool,
     /// A computer's level (Warcraft III's "Computer (Easy)" in the controller choice).
@@ -25,6 +26,8 @@ pub struct SlotChoice {
     pub team: Option<u8>,
     /// Palette colour (`config/players.json`); the player number's own when `None`.
     pub color: Option<u8>,
+    /// Left out of the match (Warcraft III's closed slot): a map's start nobody takes.
+    pub closed: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -84,6 +87,7 @@ impl Skirmish {
                         .map(|t| t.1)
                         .or_else(|| kept.and_then(|s| s.team)),
                     color: kept.and_then(|s| s.color),
+                    closed: kept.is_some_and(|s| s.closed),
                 }
             })
             .collect();
@@ -171,7 +175,7 @@ impl Skirmish {
     /// Palette colours by player number (as the lobby's), when any slot chose its own.
     pub fn colors(&self) -> Option<Vec<usize>> {
         self.slots.iter().any(|s| s.color.is_some()).then(|| {
-            let mut by_player: Vec<usize> = (0..8).collect();
+            let mut by_player: Vec<usize> = (0..usize::from(MAX_PLAYERS)).collect();
             for (i, slot) in self.slots.iter().enumerate() {
                 if let Some(c) = by_player.get_mut(usize::from(slot.player.saturating_sub(1))) {
                     *c = usize::from(self.color(i));
@@ -188,6 +192,7 @@ impl Skirmish {
             slots: self
                 .slots
                 .iter()
+                .filter(|s| !s.closed)
                 .map(|s| Slot {
                     difficulty: if s.human {
                         Difficulty::Normal
@@ -245,7 +250,9 @@ impl Skirmish {
                 &format!("{base}/name"),
                 &tr!("hud.player", number = slot.player),
             );
-            let sub = if slot.human {
+            let sub = if slot.closed {
+                tr!("skirmish.closed")
+            } else if slot.human {
                 if name.is_empty() {
                     tr!("skirmish.you")
                 } else {
@@ -261,6 +268,7 @@ impl Skirmish {
                     .iter()
                     .map(|d| crate::text::tr(&format!("skirmish.ai-{}", d.name()))),
             );
+            controllers.push(tr!("skirmish.closed"));
             widgets::options(
                 ui,
                 &format!("{base}/controller"),
@@ -350,7 +358,12 @@ impl Skirmish {
     ) {
         match field {
             "controller" => {
+                // Human, each computer level, then Closed.
+                let closed = option == Difficulty::ALL.len() + 1;
                 self.set_human(slot, option == 0);
+                if let Some(s) = self.slots.get_mut(slot) {
+                    s.closed = closed;
+                }
                 if let (Some(s), Some(&d)) = (
                     self.slots.get_mut(slot),
                     option.checked_sub(1).and_then(|o| Difficulty::ALL.get(o)),
@@ -394,7 +407,9 @@ impl Skirmish {
 
 /// The controller choice of `slot`: Human, then a computer of each difficulty.
 fn controller(slot: &SlotChoice) -> usize {
-    if slot.human {
+    if slot.closed {
+        Difficulty::ALL.len() + 1
+    } else if slot.human {
         0
     } else {
         1 + Difficulty::ALL
@@ -417,6 +432,7 @@ mod tests {
             hero: None,
             team: None,
             color: None,
+            closed: false,
         }
     }
 
@@ -439,6 +455,16 @@ mod tests {
         assert_eq!(setup.seed, 7);
         let players: Vec<u8> = setup.slots.iter().map(|x| x.player).collect();
         assert_eq!(players, [0, 1, 2]);
+        // A closed slot is left out (Warcraft III's), and taking it again opens it.
+        let mut closed = s.clone();
+        closed.slots[1].closed = true;
+        let players: Vec<u8> = closed
+            .setup(7, "Ann")
+            .slots
+            .iter()
+            .map(|x| x.player)
+            .collect();
+        assert_eq!(players, [0, 2]);
         assert_eq!(setup.slots[0].kind, SlotKind::Human);
         assert_eq!(setup.slots[0].name.as_deref(), Some("Ann"));
         assert_eq!(setup.slots[1].kind, SlotKind::Ai);
@@ -470,5 +496,26 @@ mod tests {
         assert!(!s.free_colors(0, 8).contains(&5));
         let colors = s.colors().unwrap();
         assert_eq!((colors[0], colors[1]), (0, 5));
+    }
+
+    #[test]
+    fn thirty_two_seats_each_with_a_colour_of_its_own() {
+        let mut s = Skirmish {
+            map: Some("m".into()),
+            slots: (1..=MAX_PLAYERS).map(|p| slot(p, p == 1)).collect(),
+            ..Default::default()
+        };
+        let colours = usize::from(MAX_PLAYERS);
+        assert_eq!(
+            s.free_colors(31, colours),
+            [31],
+            "every other colour is taken"
+        );
+        s.slots.swap(0, 31);
+        s.set_color(0, 0, colours);
+        let setup = s.setup(1, "Ann");
+        assert_eq!(setup.slots.len(), 32);
+        assert_eq!(setup.slots[0].player, 31);
+        assert_eq!(s.colors().unwrap().len(), 32);
     }
 }

@@ -1,0 +1,189 @@
+{
+  "id": "ability.lanes.duskreaper.soul-harvest",
+  "activation": "passive",
+  "ranks": [
+    {
+      "soul": 2
+    },
+    {
+      "soul": 3
+    },
+    {
+      "soul": 4
+    },
+    {
+      "soul": 5
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "reap",
+      "event": "kill",
+      "operations": [
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "souls",
+          "amount": 0,
+          "lifetime": "permanent",
+          "polarity": "positive",
+          "dispel": false,
+          "rankedModifiers": {
+            "damage": {
+              "rankParameter": "soul"
+            }
+          },
+          "stacking": {
+            "max": 16,
+            "scope": "ability",
+            "lossOnDeathPermille": 500
+          }
+        }
+      ]
+    },
+    {
+      "id": "reap-hero",
+      "event": "kill",
+      "filter": {
+        "heroes": true
+      },
+      "operations": [
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "souls",
+          "amount": 0,
+          "lifetime": "permanent",
+          "polarity": "positive",
+          "dispel": false,
+          "rankedModifiers": {
+            "damage": {
+              "rankParameter": "soul"
+            }
+          },
+          "stacking": {
+            "max": 16,
+            "scope": "ability",
+            "lossOnDeathPermille": 500
+          }
+        },
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "souls",
+          "amount": 0,
+          "lifetime": "permanent",
+          "polarity": "positive",
+          "dispel": false,
+          "rankedModifiers": {
+            "damage": {
+              "rankParameter": "soul"
+            }
+          },
+          "stacking": {
+            "max": 16,
+            "scope": "ability",
+            "lossOnDeathPermille": 500
+          }
+        },
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "souls",
+          "amount": 0,
+          "lifetime": "permanent",
+          "polarity": "positive",
+          "dispel": false,
+          "rankedModifiers": {
+            "damage": {
+              "rankParameter": "soul"
+            }
+          },
+          "stacking": {
+            "max": 16,
+            "scope": "ability",
+            "lossOnDeathPermille": 500
+          }
+        },
+        {
+          "op": "status",
+          "target": "caster",
+          "id": "souls",
+          "amount": 0,
+          "lifetime": "permanent",
+          "polarity": "positive",
+          "dispel": false,
+          "rankedModifiers": {
+            "damage": {
+              "rankParameter": "soul"
+            }
+          },
+          "stacking": {
+            "max": 16,
+            "scope": "ability",
+            "lossOnDeathPermille": 500
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.duskreaper-soul-harvest",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "kill-soul-harvest-soul",
+        "effect": "effect.lanes.duskreaper.soul-harvest-soul",
+        "event": "kill",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-soul-harvest-souls",
+        "effect": "effect.lanes.duskreaper.soul-harvest-souls",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "souls"
+      }
+    ]
+  }
+}

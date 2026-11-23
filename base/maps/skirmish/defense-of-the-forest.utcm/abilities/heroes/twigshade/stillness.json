@@ -1,0 +1,100 @@
+{
+  "id": "ability.lanes.twigshade.stillness",
+  "activation": "passive",
+  "ranks": [
+    {
+      "backstab": 1000
+    },
+    {
+      "backstab": 1400
+    },
+    {
+      "backstab": 1800
+    }
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "innate": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "unseen",
+      "amount": 0,
+      "lifetime": "untilDeath",
+      "polarity": "positive",
+      "dispel": false,
+      "concealment": {
+        "fadeTicks": 40,
+        "breakOnAttack": true,
+        "breakOnCast": false,
+        "regainTicks": 200
+      }
+    }
+  ],
+  "combatModifiers": {
+    "attackBonus": {
+      "amount": 0,
+      "manaCost": 0,
+      "weapon": "melee",
+      "blockedBySilence": false,
+      "fromBehindDegrees": 105,
+      "scale": {
+        "source": "mapStat",
+        "of": "caster",
+        "stat": "agi",
+        "permille": {
+          "rankParameter": "backstab"
+        }
+      }
+    }
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.twigshade-stillness",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "enhancedHit-stillness-backstab",
+        "effect": "effect.lanes.twigshade.stillness-backstab",
+        "event": "enhancedHit",
+        "anchor": "target"
+      }
+    ]
+  }
+}

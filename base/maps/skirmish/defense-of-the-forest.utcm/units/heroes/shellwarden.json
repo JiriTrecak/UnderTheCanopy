@@ -373,7 +373,13 @@
             "preference": "enemy",
             "intervalTicks": 20,
             "threatRadius": 13
-          }
+          },
+          "upgrades": [
+            {
+              "by": "scale",
+              "ability": "ability.beetles.barrier-field-awakened"
+            }
+          ]
         },
         {
           "id": "lock-shields",
@@ -447,6 +453,33 @@
           "ai": {
             "preference": "enemy",
             "intervalTicks": 20
+          },
+          "upgrades": [
+            {
+              "by": "sigil",
+              "ability": "ability.beetles.furnace-plating-awakened"
+            }
+          ]
+        },
+        {
+          "id": "attribute-bonus",
+          "ability": "ability.lanes.attribute-bonus",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "learning": {
+            "requiredLevels": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14
+            ]
           }
         }
       ]

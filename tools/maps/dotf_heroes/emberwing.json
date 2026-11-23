@@ -1,0 +1,65 @@
+{
+  "body": "unit.ants.royal-alchemist",
+  "base": [
+    23,
+    1
+  ],
+  "combat": {
+    "range": 9.6,
+    "projectile": {
+      "speed": 14
+    },
+    "attack": {
+      "windupTicks": 30,
+      "recoveryTicks": 12,
+      "rangeBuffer": 0.375
+    }
+  },
+  "speed": 7.8,
+  "modelScale": 4.6,
+  "attributes": {
+    "primary": "int",
+    "str": [
+      20,
+      2.2
+    ],
+    "agi": [
+      23,
+      2.0
+    ],
+    "int": [
+      30,
+      3.7
+    ]
+  },
+  "abilities": [
+    "ability.lanes.emberwing.flame-wave",
+    "ability.lanes.emberwing.flare-pillar",
+    "ability.lanes.emberwing.kindle",
+    "ability.lanes.emberwing.sunlance"
+  ],
+  "ai": {
+    "ability.lanes.emberwing.flame-wave": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "ability.lanes.emberwing.flare-pillar": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "ability.lanes.emberwing.kindle": {
+      "preference": "enemy",
+      "intervalTicks": 40
+    },
+    "ability.lanes.emberwing.sunlance": {
+      "preference": "enemy",
+      "intervalTicks": 10
+    }
+  },
+  "presentation": {
+    "projectile": null,
+    "projectileSocket": null,
+    "launchEffect": "effect.lanes.emberwing.bolt",
+    "impactEffect": "effect.lanes.emberwing.bolt-hit"
+  }
+}

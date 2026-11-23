@@ -1,0 +1,131 @@
+{
+  "id": "ability.lanes.veil-wasp.stinger-throw",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "projectile",
+    "speed": 17
+  },
+  "ranks": [
+    {
+      "range": 10,
+      "share": 300,
+      "slowed": 40,
+      "cooldown": 240
+    },
+    {
+      "range": 12,
+      "share": 450,
+      "slowed": 56,
+      "cooldown": 220
+    },
+    {
+      "range": 14,
+      "share": 600,
+      "slowed": 72,
+      "cooldown": 200
+    },
+    {
+      "range": 16,
+      "share": 750,
+      "slowed": 88,
+      "cooldown": 180
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": {
+      "rankParameter": "range"
+    },
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": 30,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 65,
+      "damageType": "hero",
+      "scale": {
+        "source": "caster",
+        "stat": "attackDamage",
+        "permille": {
+          "rankParameter": "share"
+        }
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "stung",
+      "amount": {
+        "rankParameter": "slowed"
+      },
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": -500
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.veil-wasp-stinger-throw",
+    "animations": {
+      "prepare": "throw",
+      "release": "throw",
+      "recover": "idle",
+      "fallback": "cast"
+    },
+    "effects": [
+      {
+        "id": "flight",
+        "effect": "effect.lanes.veil-wasp.stinger-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "hit",
+        "effect": "effect.lanes.veil-wasp.stinger-hit",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "stung",
+        "effect": "effect.lanes.veil-wasp.stung",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "stung"
+      }
+    ]
+  }
+}

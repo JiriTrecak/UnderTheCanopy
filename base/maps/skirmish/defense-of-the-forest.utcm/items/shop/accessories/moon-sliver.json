@@ -1,0 +1,20 @@
+{
+  "id": "item.lanes.moon-sliver",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-moon-sliver",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 1400
+    }
+  },
+  "recipe": [
+    "item.lanes.amber-wasp",
+    "item.lanes.amber-wasp"
+  ]
+}

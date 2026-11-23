@@ -25,10 +25,10 @@ The seats: their stock, heroes, units and sides.
 
 | Function | Returns | |
 |---|---|---|
-| `Player.Get(number: integer)` | Player | Player 1 to 8. *(reads)* |
+| `Player.Get(number: integer)` | Player | Player 1 to 32. *(reads)* |
 | `Player.None()` | Player | Nobody: the neutral owner. *(reads)* |
 | `Player.GetAll()` | {Player} | The players seated in this match. *(reads)* |
-| `Player.GetNumber(player: Player)` | integer | 1 to 8 (0 for nobody). *(reads)* |
+| `Player.GetNumber(player: Player)` | integer | 1 to 32 (0 for nobody). *(reads)* |
 | `Player.GetTeam(player: Player)` | Team | The player's team. *(reads)* |
 | `Player.IsAlly(player: Player, other: Player)` | boolean | Whether the two share a side. *(reads)* |
 | `Player.IsEnemy(player: Player, other: Player)` | boolean | Whether the two are foes. *(reads)* |
@@ -36,7 +36,7 @@ The seats: their stock, heroes, units and sides.
 | `Player.AddStock(player: Player, item: id, amount: integer)` | — | Adds a currency (takes it with a negative amount, never below nothing). |
 | `Player.SetStock(player: Player, item: id, amount: integer)` | — | Sets how much of a currency the player holds. |
 | `Player.IsComputer(player: Player)` | boolean | Whether a computer plays the seat. *(reads)* |
-| `Player.GetHeroes(player: Player)` | {Unit} | The player's heroes, fallen ones too. *(reads)* |
+| `Player.GetHeroes(player: Player)` | {Unit} | The player's heroes, fallen ones too (never images). *(reads)* |
 | `Player.CountUnits(player: Player, definition: id)` | integer | Living, finished units or buildings of a definition. *(reads)* |
 | `Player.FindUnits(player: Player, filter?: table)` | {Unit} | The player's units matching a filter (see Unit.Find). *(reads)* |
 | `Player.AddResearch(player: Player, research: id)` | — | The player knows a research as if finished: its stat bonuses and ranks apply to their units. Maps change stats this way. |
@@ -70,7 +70,7 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.FindNearest(x: number, y: number, filter?: table)` | Unit | The nearest living unit or building to a point that matches the filter (as Unit.Find); nil when none. *(reads)* |
 | `Unit.IsValid(unit: Unit)` | boolean | Whether the unit exists (alive, fallen or placed for later). *(reads)* |
 | `Unit.IsAlive(unit: Unit)` | boolean | Whether it stands and lives. *(reads)* |
-| `Unit.IsHero(unit: Unit)` | boolean | Whether it is a hero. *(reads)* |
+| `Unit.IsHero(unit: Unit)` | boolean | Whether it is a hero (an image of one is not). *(reads)* |
 | `Unit.IsBuilding(unit: Unit)` | boolean | Whether it is a building. *(reads)* |
 | `Unit.IsItem(unit: Unit)` | boolean | Whether it is an item lying on the ground. *(reads)* |
 | `Unit.GetInfo(unit: Unit)` | table | {name, definition, owner, health, maxHealth, mana, maxMana, level, hero, building, x, y, facing}; nil when gone. *(reads)* |
@@ -100,6 +100,8 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.SetStat(unit: Unit, stat: string, value?: number, bonus?: number)` | — | One of the map's stats (mission.stats) shown for the unit when selected, with the part of it that is a bonus; nil clears it. |
 | `Unit.GetWareStock(unit: Unit, item: id)` | integer | How many of a ware a shop has left. *(reads)* |
 | `Unit.SetWareStock(unit: Unit, item: id, count: integer)` | — | How many of a ware a shop has left; 0 sells it out until it restocks. |
+| `Unit.GetItemCharges(unit: Unit, item: id)` | integer | The charges shown on an item a hero carries; nil without. *(reads)* |
+| `Unit.SetItemCharges(unit: Unit, item: id, charges?: integer)` | — | Sets the charges shown on an item a hero carries (nil clears them); a script's own count, such as Spark Reed's. |
 | `Unit.HasItem(unit: Unit, item: id)` | boolean | Whether a hero carries the item. *(reads)* |
 | `Unit.GiveItem(unit: Unit, item: id)` | boolean | Puts the item in a free slot. |
 | `Unit.TakeItem(unit: Unit, item: id)` | boolean | Takes the item away. |
@@ -389,8 +391,8 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 | `ObjectiveChanged` | id: string, state: Enum.Objective |
 | `MatchEnded` | winners: {Player} |
 | `ChatMessage` | player: Player, text: string |
-| `UnitDamaged` | unit: Unit, owner: Player, definition: id, amount: integer, source?: Unit, sourceOwner?: Player |
-| `AbilityCast` | unit: Unit, owner: Player, ability: id, target?: Unit, x: number, y: number |
+| `UnitDamaged` | unit: Unit, owner: Player, definition: id, amount: integer, source?: Unit, sourceOwner?: Player, attack: boolean |
+| `AbilityCast` | unit: Unit, owner: Player, ability: id, target?: Unit, x: number, y: number, item?: id |
 | `ResearchCompleted` | player: Player, research: id, building: Unit |
 | `UnitTrained` | unit: Unit, owner: Player, definition: id, building: Unit |
 | `ConstructionFinished` | unit: Unit, owner: Player, definition: id |

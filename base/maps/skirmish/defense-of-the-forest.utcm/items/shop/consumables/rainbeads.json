@@ -1,0 +1,19 @@
+{
+  "id": "item.lanes.rainbeads",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-rainbeads",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "manaRegenPerSecond": 0.8
+    },
+    "abilities": [
+      "ability.lanes.item-rainbeads-passive"
+    ]
+  }
+}

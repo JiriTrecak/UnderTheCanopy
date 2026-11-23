@@ -1,0 +1,99 @@
+{
+  "id": "ability.lanes.item-hoarfrost-plate",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 100,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1200,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 13,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 32
+      },
+      "amount": 200,
+      "damageType": "spell"
+    },
+    {
+      "op": "status",
+      "id": "frosted",
+      "target": "target",
+      "amount": 160,
+      "polarity": "negative",
+      "dispel": true,
+      "query": {
+        "center": "caster",
+        "radius": 13,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 32
+      },
+      "modifiers": {
+        "moveSpeedPermille": -400
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-hoarfrost-plate",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-blast-frost-13",
+        "effect": "effect.lanes.fx.blast-frost-13",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "statusApplied-debuff-frost-frosted",
+        "effect": "effect.lanes.fx.debuff-frost",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "frosted"
+      }
+    ]
+  }
+}

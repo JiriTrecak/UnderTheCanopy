@@ -11,6 +11,11 @@
   },
   "bounty": [],
   "garrison": {
-    "crew": "unit.lanes.west-tower-crew"
+    "crew": "unit.lanes.west-tower-crew",
+    "height": 2.75
+  },
+  "model": "asset.models.buildings.lanes-west-guard-tower",
+  "presentation": {
+    "effects": []
   }
 }

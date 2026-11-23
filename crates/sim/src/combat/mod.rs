@@ -167,6 +167,51 @@ pub struct CombatState {
     pub scripted: Vec<ScriptedHit>,
 }
 
+/// How far past its range a begun swing still reaches a target that can move (cells):
+/// Dota's attack range buffer, 250 of its units (StarCraft II's range slop does the same).
+/// A target that walks out of it before the blow calls the swing off.
+pub const ATTACK_RANGE_BUFFER: f64 = 3.5;
+
+/// How far (cells, past body edges) a begun swing of `weapon` reaches `target`: its
+/// range and [`ATTACK_RANGE_BUFFER`], or for a target that cannot move (a building) only
+/// the weapon's own buffer.
+pub fn swing_reach(
+    catalog: &crate::catalog::Catalog,
+    weapon: &rules::Weapon,
+    target: &crate::entity::Entity,
+) -> f64 {
+    let moves =
+        target.unit.is_some() && catalog.get(target.definition).behaviors.movement.is_some();
+    let buffer = if moves {
+        ATTACK_RANGE_BUFFER.max(weapon.range_buffer)
+    } else {
+        weapon.range_buffer
+    };
+    weapon.range + buffer
+}
+
+/// Whether `b`, a unit of `a`'s own side, is still too healthy for `a` to attack: the
+/// rules' denies (D221) let a friendly unit be attacked only below a share of its health.
+/// False for foes and when the rules have no denies.
+pub fn deny_blocked(
+    catalog: &crate::catalog::Catalog,
+    state: &crate::state::State,
+    hostile: bool,
+    b: &crate::entity::Entity,
+) -> bool {
+    let Some(deny) = catalog.content.rules.experience.deny.as_ref() else {
+        return false;
+    };
+    if hostile {
+        return false;
+    }
+    let Some(hp) = b.hp else {
+        return false;
+    };
+    let most = crate::stats::Stats::of(catalog, b, crate::stats::research(state, b.owner)).max_hp;
+    u64::from(hp) * 1000 >= u64::from(most) * u64::from(deny.below_permille)
+}
+
 /// Content ticks (25 ms each, `AUTHORED_TICK_MS`) in simulation ticks.
 pub fn ticks(authored: u32) -> u32 {
     authored * canopy_content::game::AUTHORED_TICK_MS / (1000 / crate::mission::TICKS_PER_SECOND)

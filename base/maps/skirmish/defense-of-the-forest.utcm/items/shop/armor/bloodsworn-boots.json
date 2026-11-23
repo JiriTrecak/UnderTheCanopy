@@ -1,0 +1,25 @@
+{
+  "id": "item.lanes.bloodsworn-boots",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-bloodsworn-boots",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 25,
+    "armor": 6,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 300,
+      "moveSpeedPermille": 167
+    },
+    "abilities": [
+      "ability.lanes.item-bloodsworn-boots"
+    ]
+  },
+  "recipe": [
+    "item.lanes.mist-slippers",
+    "item.lanes.gorger-band",
+    "item.lanes.recipe-bloodsworn-boots"
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "id": "ability.lanes.item-spinners-web",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 16,
+    "outOfRange": "reject",
+    "radius": 4
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 200,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 720,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "webbed",
+      "target": "target",
+      "amount": 80,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "rooted": true
+      }
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 150,
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-spinners-web",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-root-earth-webbed",
+        "effect": "effect.lanes.fx.root-earth",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "webbed",
+        "lifetime": "status"
+      },
+      {
+        "id": "released-blast-earth-4",
+        "effect": "effect.lanes.fx.blast-earth-4",
+        "event": "released",
+        "anchor": "target"
+      }
+    ]
+  }
+}

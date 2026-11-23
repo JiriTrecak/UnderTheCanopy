@@ -1,0 +1,79 @@
+{
+  "id": "ability.lanes.item-blister-bead-passive",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "combatModifiers": {
+    "attackBonus": {
+      "status": "corroded",
+      "amount": 0,
+      "manaCost": 0,
+      "weapon": "any",
+      "blockedBySilence": false
+    }
+  },
+  "statuses": [
+    {
+      "op": "status",
+      "id": "corroded",
+      "target": "target",
+      "amount": 120,
+      "polarity": "negative",
+      "dispel": true,
+      "modifiers": {
+        "armor": -2,
+        "moveSpeedPermille": -120
+      },
+      "periodic": {
+        "intervalTicks": 40,
+        "damage": 3,
+        "damageType": "spell"
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-blister-bead",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

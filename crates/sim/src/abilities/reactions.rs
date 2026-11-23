@@ -34,8 +34,20 @@ pub fn combat_event(
     melee: bool,
 ) {
     if damage > 0 && ctx.suppress == 0 {
-        crate::mission::record_damage(state, ctx.senses.catalog, Some(source), target, damage);
+        crate::mission::record_damage(
+            state,
+            ctx.senses.catalog,
+            Some(source),
+            target,
+            damage,
+            weapon,
+        );
     }
+    if damage > 0 && !weapon {
+        spell_lifesteal(ctx, state, source, damage);
+    }
+    // Remembered for `damageTaken` scales (D215).
+    state.abilities.remember(state.tick, target, damage);
     if damage > 0 && ctx.suppress == 0 && state.abilities.combat_events.len() < MAX_COMBAT_EVENTS {
         state.abilities.combat_events.push(CombatEvent {
             source,
@@ -44,6 +56,25 @@ pub fn combat_event(
             weapon,
             melee,
         });
+    }
+}
+
+/// Damage dealt other than by attacks heals its living source by its spell lifesteal (D209).
+fn spell_lifesteal(ctx: &Ctx, state: &mut State, source: EntityId, damage: u32) {
+    let Some(e) = state.entities.get(source) else {
+        return;
+    };
+    if e.fallen || e.hp.is_none_or(|hp| hp == 0) {
+        return;
+    }
+    let stats = crate::stats::Stats::of(ctx.catalog(), e, crate::stats::research(state, e.owner));
+    let heal = u64::from(damage) * u64::from(stats.spell_lifesteal_permille) / 1000;
+    if heal == 0 {
+        return;
+    }
+    let e = state.entities.get_mut(source).expect("source");
+    if let Some(hp) = &mut e.hp {
+        *hp = (u64::from(*hp) + heal).min(u64::from(stats.max_hp)) as u32;
     }
 }
 
@@ -221,6 +252,30 @@ fn qualifies(
     true
 }
 
+/// Whether a trigger's condition holds now, `holder` as caster and `other` as target, its
+/// ranked values at `entry`'s rank.
+fn holds(
+    ctx: &Ctx,
+    state: &State,
+    holder: EntityId,
+    other: EntityId,
+    entry: &Entry,
+    trigger: &Trigger,
+) -> bool {
+    let Some(condition) = &trigger.condition else {
+        return true;
+    };
+    let (Some(h), Some(o)) = (
+        actor::get(&ctx.senses, state, holder),
+        actor::get(&ctx.senses, state, other),
+    ) else {
+        return false;
+    };
+    let side = actor::relation(&ctx.senses, &h, &o);
+    let judge = actor::Judge::ranked(library::parameters(ctx.ability(entry.ability), entry.rank));
+    actor::condition_with(condition, side, &h, &o, &judge)
+}
+
 fn entry_mut(list: &mut Vec<(TriggerKey, u32)>, key: TriggerKey) -> &mut u32 {
     list_entry(list, key, || 0)
 }
@@ -235,12 +290,43 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) {
         crate::camps::provoke(&ctx.senses, state, ev.target, ev.source);
         crate::camps::answer(&ctx.senses, state, ev.source, ev.target);
         if ev.weapon && state.entities.get(ev.source).is_some_and(actor::alive) {
-            run(ctx, state, ev.source, ev.target, TriggerEvent::WeaponHit);
+            run(
+                ctx,
+                state,
+                ev.source,
+                ev.target,
+                TriggerEvent::WeaponHit,
+                ev.damage,
+            );
         }
         if state.entities.get(ev.target).is_some_and(actor::alive) {
-            run(ctx, state, ev.target, ev.source, TriggerEvent::Damaged);
+            run(
+                ctx,
+                state,
+                ev.target,
+                ev.source,
+                TriggerEvent::Damaged,
+                ev.damage,
+            );
             if ev.weapon && ev.melee {
-                run(ctx, state, ev.target, ev.source, TriggerEvent::MeleeDamaged);
+                run(
+                    ctx,
+                    state,
+                    ev.target,
+                    ev.source,
+                    TriggerEvent::MeleeDamaged,
+                    ev.damage,
+                );
+            }
+            if ev.weapon {
+                run(
+                    ctx,
+                    state,
+                    ev.target,
+                    ev.source,
+                    TriggerEvent::WeaponDamaged,
+                    ev.damage,
+                );
             }
         }
     }
@@ -585,15 +671,27 @@ fn enqueue(
     });
 }
 
-/// Hit and damage triggers run at once (old `run`).
-fn run(ctx: &mut Ctx, state: &mut State, holder: EntityId, other: EntityId, event: TriggerEvent) {
+/// Hit and damage triggers run at once (old `run`); `damage` is what the event dealt, for
+/// damage thresholds.
+fn run(
+    ctx: &mut Ctx,
+    state: &mut State,
+    holder: EntityId,
+    other: EntityId,
+    event: TriggerEvent,
+    damage: u32,
+) {
     // Most holders have nothing that answers the event: leave before listing entries.
     if !answers(ctx, state, holder, event) {
         return;
     }
     for entry in &entries(ctx, state, holder) {
         for (index, trigger) in triggers(ctx, entry, event) {
-            if !qualifies(ctx, state, holder, entry, index, trigger) {
+            if !near(state, holder, other, trigger)
+                || !holds(ctx, state, holder, other, entry, trigger)
+                || !reaches(ctx, state, holder, entry, index, trigger, damage)
+                || !qualifies(ctx, state, holder, entry, index, trigger)
+            {
                 continue;
             }
             ctx.suppress += 1;
@@ -609,6 +707,217 @@ fn run(ctx: &mut Ctx, state: &mut State, holder: EntityId, other: EntityId, even
             ctx.suppress -= 1;
         }
     }
+}
+
+/// Whether `other` is within a nearby trigger's radius of `holder` (other triggers: always).
+fn near(state: &State, holder: EntityId, other: EntityId, trigger: &Trigger) -> bool {
+    let Some(radius) = trigger.radius else {
+        return true;
+    };
+    match (state.entities.get(holder), state.entities.get(other)) {
+        (Some(h), Some(o)) => actor::within(h.position, o.position, (radius * 1000.0) as i64),
+        _ => false,
+    }
+}
+
+/// An enemy hero cast a spell or died (`source`): the nearby triggers of its enemies within
+/// their radius run, the hero as their target (D213).
+pub fn nearby(ctx: &mut Ctx, state: &mut State, source: EntityId, event: TriggerEvent) {
+    let Some(s) = state.entities.get(source) else {
+        return;
+    };
+    if !ctx.catalog().get(s.definition).is_hero() || actor::illusion(s).is_some() {
+        return;
+    }
+    let (owner, camp, at) = (s.owner, actor::camp(s).map(str::to_string), s.position);
+    let holders: Vec<EntityId> = state
+        .entities
+        .iter()
+        .filter(|e| e.id != source && e.unit.is_some() && actor::alive(e))
+        .filter(|e| actor::within(e.position, at, MAX_NEARBY))
+        .filter(|e| {
+            ctx.senses
+                .opponents(e.owner, actor::camp(e), owner, camp.as_deref())
+        })
+        .map(|e| e.id)
+        .collect();
+    for holder in holders {
+        run(ctx, state, holder, source, event, 0);
+    }
+}
+
+/// The widest a nearby trigger reaches, milli-cells (`rules.rs` bounds the radius at 64).
+const MAX_NEARBY: i64 = 64_000;
+
+/// The holder released a spell aimed at the enemy `target`: its cast triggers run on it.
+pub fn spell_cast(ctx: &mut Ctx, state: &mut State, holder: EntityId, target: EntityId) {
+    run(ctx, state, holder, target, TriggerEvent::Cast, 0);
+}
+
+/// The holder released a spell of its own (D215): its released triggers run on the aimed
+/// unit, or on itself.
+pub fn released(ctx: &mut Ctx, state: &mut State, holder: EntityId, target: Option<EntityId>) {
+    let other = target
+        .filter(|&t| state.entities.get(t).is_some())
+        .unwrap_or(holder);
+    run(ctx, state, holder, other, TriggerEvent::Released, 0);
+}
+
+/// Counts `damage` toward a trigger's threshold (D215): whether it is reached now (then
+/// the count starts over). Triggers without one always pass.
+fn reaches(
+    ctx: &Ctx,
+    state: &mut State,
+    holder: EntityId,
+    entry: &Entry,
+    index: u8,
+    trigger: &Trigger,
+    damage: u32,
+) -> bool {
+    let Some(threshold) = &trigger.threshold else {
+        return true;
+    };
+    let need = library::value(ctx.ability(entry.ability), entry.rank, threshold).max(1) as u32;
+    let Some(e) = state.entities.get_mut(holder) else {
+        return false;
+    };
+    let key: TriggerKey = (entry.ability, index);
+    let links = super::links(e);
+    if lookup(&links.thresholds, key).is_none() && links.thresholds.len() >= MAX_TRIGGER_RECORDS {
+        return false;
+    }
+    let sum = list_entry(&mut links.thresholds, key, || 0);
+    *sum = sum.saturating_add(damage);
+    if *sum < need {
+        return false;
+    }
+    *sum = 0;
+    true
+}
+
+/// A status with `expired` triggers runs out on `holder` (D215): they are queued like
+/// death triggers, at the holder.
+pub fn expired(ctx: &mut Ctx, state: &mut State, holder: EntityId, s: &super::Status) {
+    let catalog = ctx.catalog();
+    let entry = Entry {
+        ability: s.key.ability,
+        rank: s.rank,
+        status: Some(catalog.spells.status(s.key).name.clone()),
+        started: Some(s.started),
+        grant: Some(s.cast),
+        source: s.source_context.as_deref().cloned(),
+    };
+    for (index, trigger) in triggers(ctx, &entry, TriggerEvent::Expired) {
+        if state.abilities.reactions.len() >= MAX_REACTIONS
+            || !qualifies(ctx, state, holder, &entry, index, trigger)
+        {
+            continue;
+        }
+        let source = if trigger.executor.is_some() {
+            let Some(src) = &entry.source else {
+                continue;
+            };
+            Some(match state.entities.get(src.source) {
+                Some(live) if live.owner == src.owner => actor::source(&ctx.senses, state, live),
+                _ => src.clone(),
+            })
+        } else {
+            None
+        };
+        enqueue(
+            ctx,
+            state,
+            holder,
+            holder,
+            &entry,
+            index,
+            LifecycleEvent::Expired,
+            source,
+            None,
+            None,
+        );
+    }
+}
+
+/// An enemy's spell aimed at `target` meets its targeted triggers before it acts (D212):
+/// each that qualifies runs its operations on the spell's caster, a reflecting one casts
+/// the spell back at it, and a blocking one stops it. Returns whether the spell lands.
+pub fn spell_lands(
+    ctx: &mut Ctx,
+    state: &mut State,
+    caster: &Actor,
+    target: EntityId,
+    ability: AbilityId,
+    rank: u8,
+) -> bool {
+    let spell = ctx.ability(ability);
+    if spell.targeting.kind != canopy_content::abilities::TargetingKind::Unit
+        || target == caster.id
+        || !answers(ctx, state, target, TriggerEvent::Targeted)
+    {
+        return true;
+    }
+    let Some(holder) = actor::get(&ctx.senses, state, target) else {
+        return true;
+    };
+    if actor::relation(&ctx.senses, caster, &holder) != Side::Enemy {
+        return true;
+    }
+    let (mut block, mut reflect) = (false, false);
+    for entry in &entries(ctx, state, target) {
+        for (index, trigger) in triggers(ctx, entry, TriggerEvent::Targeted) {
+            if !holds(ctx, state, target, caster.id, entry, trigger)
+                || !qualifies(ctx, state, target, entry, index, trigger)
+            {
+                continue;
+            }
+            block |= trigger.block == Some(true);
+            reflect |= trigger.reflect == Some(true);
+            ctx.suppress += 1;
+            invoke(
+                ctx,
+                state,
+                target,
+                caster.id,
+                entry.ability,
+                entry.rank,
+                &trigger.operations,
+            );
+            ctx.suppress -= 1;
+        }
+    }
+    if reflect
+        && let (Some(back), Some(mirror)) = (
+            actor::get(&ctx.senses, state, caster.id).filter(|c| c.alive),
+            actor::get(&ctx.senses, state, target).filter(|t| t.alive),
+        )
+    {
+        let cast = cast::next_cast(state);
+        let spell = ctx.ability(ability);
+        program::run(
+            ctx,
+            state,
+            Run {
+                caster: mirror,
+                aim: Aim::Unit(Box::new(back)),
+                cast,
+                ability,
+                rank,
+                power: 1000,
+                aura: false,
+                area_defaults: false,
+                operations: Ops::Program(&spell.on_release),
+                origin_viewers: None,
+                visual_origin: None,
+                creation_grant: false,
+                item_charges: None,
+                origin: None,
+                carry: None,
+                live: None,
+            },
+        );
+    }
+    !block
 }
 
 /// An engine event's program (old `invoke`).
@@ -647,6 +956,8 @@ fn invoke(
             origin_viewers: None,
             visual_origin: None,
             creation_grant: false,
+            item_charges: None,
+            origin: None,
             carry: None,
             live: None,
         },
@@ -679,7 +990,7 @@ fn invoke_lifecycle(
         });
     let kind = match record.event {
         LifecycleEvent::Interval => EventKind::Interval,
-        LifecycleEvent::Death => EventKind::Death,
+        LifecycleEvent::Death | LifecycleEvent::Expired => EventKind::Death,
         LifecycleEvent::Kill => EventKind::Kill,
         LifecycleEvent::WeaponRelease => EventKind::WeaponRelease,
     };
@@ -741,6 +1052,8 @@ fn invoke_lifecycle(
             origin_viewers: Some(record.viewers.clone()),
             visual_origin: visual,
             creation_grant: false,
+            item_charges: None,
+            origin: None,
             carry: None,
             live: None,
         },

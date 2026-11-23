@@ -11,7 +11,7 @@ use canopy_content::{
     placement::{Owner, Placement, Point},
 };
 
-/// Players of a crowd battle.
+/// Players of a crowd battle without races (the measured benchmark's eight).
 pub const PLAYERS: u8 = 8;
 
 /// The building-grid position nearest to (x, z) for `d`'s footprint.
@@ -53,7 +53,9 @@ pub fn crowd_of(
     let players = if races.is_empty() {
         PLAYERS
     } else {
-        races.len().min(usize::from(PLAYERS)) as u8
+        races
+            .len()
+            .min(usize::from(canopy_content::placement::MAX_PLAYERS)) as u8
     };
     let race_of = |player: u8| {
         let id = races

@@ -372,7 +372,13 @@
           "ai": {
             "preference": "wounded-ally",
             "intervalTicks": 12
-          }
+          },
+          "upgrades": [
+            {
+              "by": "scale",
+              "ability": "ability.core.holy-light-lite-awakened"
+            }
+          ]
         },
         {
           "id": "spore-cloud",
@@ -446,6 +452,33 @@
           "ai": {
             "preference": "wounded-ally",
             "intervalTicks": 20
+          },
+          "upgrades": [
+            {
+              "by": "sigil",
+              "ability": "ability.beetles.bulwark-pulse-awakened"
+            }
+          ]
+        },
+        {
+          "id": "attribute-bonus",
+          "ability": "ability.lanes.attribute-bonus",
+          "initialRank": 0,
+          "controls": [
+            "player",
+            "ai",
+            "scenario"
+          ],
+          "learning": {
+            "requiredLevels": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14
+            ]
           }
         }
       ]

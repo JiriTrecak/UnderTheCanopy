@@ -1,0 +1,78 @@
+{
+  "id": "ability.lanes.item-hornbeam-lance-passive",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "parry",
+      "event": "damaged",
+      "cooldownTicks": 320,
+      "operations": [
+        {
+          "op": "status",
+          "id": "parried",
+          "target": "target",
+          "amount": 80,
+          "polarity": "negative",
+          "dispel": true,
+          "disarm": true
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-hornbeam-lance",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "statusApplied-silence-steel-parried",
+        "effect": "effect.lanes.fx.silence-steel",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "parried",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "id": "ability.lanes.nullfang.emptiness-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 100,
+      "per": 800
+    },
+    {
+      "mana": 200,
+      "per": 950
+    },
+    {
+      "mana": 300,
+      "per": 1100
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 9,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 12,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1960,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": 0,
+      "damageType": "spell",
+      "scale": {
+        "source": "target",
+        "stat": "missingMana",
+        "permille": {
+          "rankParameter": "per"
+        }
+      },
+      "query": {
+        "center": "target",
+        "radius": 7,
+        "relations": [
+          "enemy"
+        ]
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "emptied",
+      "amount": 12,
+      "polarity": "negative",
+      "dispel": true,
+      "stun": true
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.nullfang-emptiness",
+    "animations": {
+      "prepare": "thrust",
+      "release": "thrust",
+      "recover": "thrust",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-emptiness-collapse",
+        "effect": "effect.lanes.nullfang.emptiness-collapse",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "damaged-emptiness-hit",
+        "effect": "effect.lanes.nullfang.emptiness-hit",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}

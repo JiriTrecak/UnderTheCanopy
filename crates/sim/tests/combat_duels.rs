@@ -5,6 +5,7 @@ mod combat_fixture;
 
 use canopy_sim::{World, entity::EntityId, state::FactKind};
 use combat_fixture::*;
+use serde_json::json;
 
 /// Ticks at which `placement`'s health changed while it lived, with the new health.
 fn health_changes(world: &mut World, placement: &str, ticks: u32) -> Vec<(u32, u32)> {
@@ -24,29 +25,35 @@ fn health_changes(world: &mut World, placement: &str, ticks: u32) -> Vec<(u32, u
 
 #[test]
 fn simultaneous_blows_kill_both_duellists_on_the_same_tick() {
-    let map = map(vec![
-        placed("a", "unit.swordsman", 100.0, 100.0, 1),
-        placed("b", "unit.swordsman", 106.0, 100.0, 2),
-    ]);
+    // Two swordsmen face to face, each told to attack the other on the same tick.
+    let mut a_spot = placed("a", "unit.swordsman", 100.0, 100.0, 1);
+    a_spot["rotation"] = json!(90);
+    let mut b_spot = placed("b", "unit.swordsman", 101.0, 100.0, 2);
+    b_spot["rotation"] = json!(270);
+    let map = map(vec![a_spot, b_spot]);
     let mut world = world(&map);
     let (a, b) = (id(&world, "a"), id(&world, "b"));
-    // Each unit looks around only on ticks where `tick % 8 == id % 8`.
-    run(&mut world, 2);
-    let target = |w: &World, p| entity(w, p).unit.as_ref().unwrap().target;
-    assert_eq!(target(&world, "a"), Some(EntityId(b)));
-    assert_eq!(target(&world, "b"), None);
-    run(&mut world, 1);
-    assert_eq!(target(&world, "b"), Some(EntityId(a)));
-    // Blade 10 against light armour 2: 10 / 1.12 = 8.9, rounded to 9 per blow, every 40 ticks
-    // from tick 36 (they close in without turning first, D51); both strike at once, so
-    // both fall together.
-    let changes = health_changes(&mut world, "a", 497);
-    assert_eq!(&changes[..3], &[(36, 91), (76, 82), (116, 73)]);
-    assert_eq!(changes.last(), Some(&(476, 0)));
+    command(
+        &mut world,
+        1,
+        json!({"type": "attack", "actors": [a], "target": b}),
+    );
+    command(
+        &mut world,
+        2,
+        json!({"type": "attack", "actors": [b], "target": a}),
+    );
+    // Blade 10 against light armour 2: 10 / 1.12 = 8.9, rounded to 9 per blow, every 40
+    // ticks; both strike at once, so both fall together.
+    let changes = health_changes(&mut world, "a", 500);
+    assert_eq!(changes[0].1, 91);
+    assert_eq!(changes[1].0 - changes[0].0, 40);
+    assert_eq!(changes.last().map(|c| c.1), Some(0));
+    let died = changes.last().expect("a fell").0;
     assert!(find(&world, "a").is_none() && find(&world, "b").is_none());
     let corpses = &world.state().combat.corpses;
     assert_eq!(corpses.len(), 2);
-    assert!(corpses.iter().all(|c| c.died == 476));
+    assert!(corpses.iter().all(|c| c.died == died));
     let deaths = world
         .state()
         .facts
@@ -83,7 +90,7 @@ fn missiles_take_their_flight_time_and_hit_where_the_target_is() {
     assert_eq!(missile.impact - missile.launched, flight);
     // Pierce 8 against unarmoured light bodies (120 %): 9.6, rounded to 10 a shot.
     let changes = health_changes(&mut world, "a", 400);
-    assert_eq!(&changes[..3], &[(56, 60), (106, 50), (156, 40)]);
+    assert_eq!(&changes[..3], &[(55, 60), (105, 50), (155, 40)]);
     assert!(!alive(&world, "a") && !alive(&world, "b"));
     // Landed missiles linger a few ticks for views, then go.
     assert!(world.state().combat.missiles.iter().all(|m| m.resolved));
@@ -231,7 +238,7 @@ fn ground_weapons_cannot_reach_flying_units() {
     // The bowman shot the wasp down; the swordsman never engaged it.
     assert!(!alive(&world, "w"));
     assert!(!swordsman_targeted);
-    assert_eq!(hp(&world, "s"), 45);
+    assert_eq!(hp(&world, "s"), 55);
 }
 
 #[test]

@@ -534,7 +534,8 @@ impl<'a> Api<'a> {
             )),
             "Match.IsCampaign" => one(Scalar::Boolean(self.state.campaign.is_some())),
             "Player.Get" => {
-                let n = number(a.get(0), 1.0, 8.0)? as u8;
+                let most = f64::from(canopy_content::placement::MAX_PLAYERS);
+                let n = number(a.get(0), 1.0, most)? as u8;
                 one(player_handle(Owner::Player(n - 1)))
             }
             "Player.None" => one(player_handle(Owner::Nobody)),
@@ -614,7 +615,12 @@ impl<'a> Api<'a> {
                     None => self.placement(&raw).ok().and_then(|p| self.placed(&p).ok()),
                 };
                 one(match name {
-                    "Unit.IsHero" => Scalar::Boolean(definition.is_some_and(|d| d.is_hero())),
+                    // An image of a hero is no hero to a script (D212).
+                    "Unit.IsHero" => Scalar::Boolean(
+                        definition.is_some_and(|d| d.is_hero())
+                            && entity
+                                .is_none_or(|e| crate::abilities::actor::illusion(e).is_none()),
+                    ),
                     "Unit.IsBuilding" => {
                         Scalar::Boolean(definition.is_some_and(|d| d.kind == DefKind::Building))
                     }
@@ -1150,6 +1156,40 @@ impl<'a> Api<'a> {
                     stat,
                     value,
                 });
+                none()
+            }
+            "Unit.GetItemCharges" | "Unit.SetItemCharges" => {
+                let raw = unit(a.get(0))?;
+                let item = text(a.get(1), 120)?;
+                let Some(entity) = self.inventory(&raw)? else {
+                    return Err("The unit carries no items".into());
+                };
+                let Some(slot) = self.equipment[&entity]
+                    .iter()
+                    .position(|s| s.as_ref().is_some_and(|id| id.as_str() == item))
+                else {
+                    return Err(format!("The unit carries no {item}"));
+                };
+                if name == "Unit.GetItemCharges" {
+                    let charges = self
+                        .state
+                        .entities
+                        .get(entity)
+                        .and_then(|e| e.equipment.as_ref())
+                        .and_then(|q| q.runtime.get(slot).cloned().flatten())
+                        .and_then(|r| r.charges);
+                    return one(charges.map_or(Scalar::Nil, |c| Scalar::Integer(i64::from(c))));
+                }
+                let charges = match a.get(2) {
+                    Scalar::Nil => None,
+                    raw => Some(number(raw, 0.0, 9999.0)? as u32),
+                };
+                self.effects
+                    .push(crate::mission::MissionEffect::ItemCharges {
+                        hero: entity,
+                        slot,
+                        charges,
+                    });
                 none()
             }
             "Unit.GetWareStock" | "Unit.SetWareStock" => {
@@ -1999,7 +2039,11 @@ impl<'a> Api<'a> {
                         && definitions
                             .as_ref()
                             .is_none_or(|d| d.contains(&e.definition))
-                        && heroes.is_none_or(|h| self.catalog.get(e.definition).is_hero() == h)
+                        && heroes.is_none_or(|h| {
+                            (self.catalog.get(e.definition).is_hero()
+                                && crate::abilities::actor::illusion(e).is_none())
+                                == h
+                        })
                         && within(e, circle)
                         && within(e, near)
                 })
@@ -2289,6 +2333,7 @@ impl Api<'_> {
                 amount,
                 source,
                 source_owner,
+                attack,
             } => (
                 "UnitDamaged".into(),
                 t(vec![
@@ -2301,6 +2346,7 @@ impl Api<'_> {
                         "sourceOwner",
                         source_owner.map_or(Scalar::Nil, player_handle),
                     ),
+                    ("attack", Scalar::Boolean(attack)),
                 ]),
             ),
             MapEvent::Cast {
@@ -2310,6 +2356,7 @@ impl Api<'_> {
                 target,
                 x,
                 y,
+                item,
             } => (
                 "AbilityCast".into(),
                 t(vec![
@@ -2319,6 +2366,10 @@ impl Api<'_> {
                     ("target", target.map_or(Scalar::Nil, unit_handle)),
                     ("x", Scalar::number(x)),
                     ("y", Scalar::number(y)),
+                    (
+                        "item",
+                        item.map_or(Scalar::Nil, |i| Scalar::String(i.to_string())),
+                    ),
                 ]),
             ),
             MapEvent::Researched {

@@ -1,0 +1,28 @@
+{
+  "id": "item.lanes.frenzy-mask",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-frenzy-mask",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 10,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 100,
+      "lifestealPermille": 150
+    },
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-frenzy-mask"
+    ]
+  },
+  "recipe": [
+    "item.lanes.tick-fang",
+    "item.lanes.reed-staff"
+  ]
+}

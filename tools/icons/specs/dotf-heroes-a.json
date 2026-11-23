@@ -1,0 +1,209 @@
+{
+ "n": 2,
+ "items": [
+  {
+   "name": "dotf-hero-gorgemaw",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-gorgemaw",
+   "id": "asset.portraits.units.lanes-gorgemaw",
+   "title": "Gorgemaw",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/gorgemaw-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the GORGEMAW: a bloated dung-beetle butcher's head sunk between huge hunched shoulders, a wide grin with two stubby ivory tusk mandibles, small mean eyes, glossy near-black chitin, the edge of his big royal-blue domed shell rising behind his head and the flat cleaver claw raised beside his cheek. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-rime-moth",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-rime-moth",
+   "id": "asset.portraits.units.lanes-rime-moth",
+   "title": "Rime Moth",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/rime-moth-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the RIME MOTH: a frost moth maiden's round fluffy white head with big dark glossy eyes, two broad feathery white antennae swept back like a crown, a thick white fur collar, a royal-blue hood framing her face, faint frost-white sparkle. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-rendhorn",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-rendhorn",
+   "id": "asset.portraits.units.lanes-rendhorn",
+   "title": "Rendhorn",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/rendhorn-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the RENDHORN: a stag-beetle berserker's grim dark-red chitin face with a heavy brow and bark beard, two HUGE serrated jaw-horns rising above his head like open pincers, crimson war-paint stripes, a royal-blue pauldron at the shoulder. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-scythe-dancer",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-scythe-dancer",
+   "id": "asset.portraits.units.lanes-scythe-dancer",
+   "title": "Scythe Dancer",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/scythe-dancer-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the SCYTHE DANCER: a praying-mantis swordmaster's head hidden behind a large wide woven straw mask with two dark eye slits and a dark-red stripe, ivory chitin, a royal-blue scarf at the neck, one curved ivory scythe blade of his forearm raised beside the mask. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-emberwing",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-emberwing",
+   "id": "asset.portraits.units.lanes-emberwing",
+   "title": "Emberwing",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/emberwing-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the EMBERWING: a fierce firefly sorceress's dark glossy head with big red-glinting eyes and two short curled antennae, a royal-blue hood, crimson-orange fire light glowing up from below her face. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-longshot",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-longshot",
+   "id": "asset.portraits.units.lanes-longshot",
+   "title": "Longshot",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/longshot-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the LONGSHOT: a stout bombardier-beetle marksman's round brick-red face, one eye squinting, a big bushy grey moss moustache, a pointed royal-blue hunter's hood, the long reed rifle barrel resting against his shoulder. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-silkbow",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-silkbow",
+   "id": "asset.portraits.units.lanes-silkbow",
+   "title": "Silkbow",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/silkbow-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the SILKBOW: a spider huntress's dark violet-black head deep inside a royal-blue hood, FOUR big glinting white-silver eyes in a row, small fangs, pale silk wrappings at the neck. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-veil-wasp",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-veil-wasp",
+   "id": "asset.portraits.units.lanes-veil-wasp",
+   "title": "Veil Wasp",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/veil-wasp-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the VEIL WASP: a wasp assassin's head completely covered by a royal-blue veil shroud with only two big dark eye shapes showing through it, black and cream-ivory striped chitin at the neck, the ivory point of a stinger blade crossing in front. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-groundbreaker",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-groundbreaker",
+   "id": "asset.portraits.units.lanes-groundbreaker",
+   "title": "Groundbreaker",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/groundbreaker-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the GROUNDBREAKER: a hulking rhinoceros-beetle shaman's dark umber head with ONE huge curved horn rising from his face, ochre-brown tribal markings, a brown moss mantle, a royal-blue shell edge behind. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-titan-horn",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-titan-horn",
+   "id": "asset.portraits.units.lanes-titan-horn",
+   "title": "Titan Horn",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/titan-horn-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the TITAN HORN: a Hercules-beetle knight's glossy black chitin helm-head with ONE enormous long horn rising forward and up like a lance, a royal-blue pauldron and cape collar, thin bronze edges. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-stormfly",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-stormfly",
+   "id": "asset.portraits.units.lanes-stormfly",
+   "title": "Stormfly",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/stormfly-front-1.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the STORMFLY: an old lightning-bug sage's head with big dark glossy eyes under heavy white brows, a HUGE fluffy white lichen beard, two long antennae, a royal-blue skullcap and raised collar, a faint white-violet crackle of lightning around him. Three-quarter view."
+  },
+  {
+   "name": "dotf-hero-undertow",
+   "kind": "hero",
+   "faction": "neutral",
+   "dir": "base/maps/skirmish/defense-of-the-forest.utcm/assets/portraits/units/lanes-undertow",
+   "id": "asset.portraits.units.lanes-undertow",
+   "title": "Undertow",
+   "tags": [
+    "portrait",
+    "hero"
+   ],
+   "refs": [
+    ".asset-work/concepts/buildings/dotf-heroes/undertow-front-2.png"
+   ],
+   "refnote": "Draw this hero's head only, in its colours.",
+   "subject": "the UNDERTOW: a hulking diving-beetle brute's wet glossy slate-grey head with a big jutting jaw and two short thick tusk mandibles, small eyes, dark pond weed over the shoulder, a glossy royal-blue shell behind. Three-quarter view."
+  }
+ ]
+}

@@ -1,0 +1,174 @@
+{
+  "id": "ability.lanes.gorgemaw.thorn-hook-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "line",
+    "speed": 20.7,
+    "length": 18.6,
+    "width": 1.0,
+    "maxTargets": 1
+  },
+  "ranks": [
+    {
+      "damage": 126,
+      "mana": 110,
+      "cooldown": 504
+    },
+    {
+      "damage": 252,
+      "mana": 120,
+      "cooldown": 448
+    },
+    {
+      "damage": 378,
+      "mana": 130,
+      "cooldown": 392
+    },
+    {
+      "damage": 504,
+      "mana": 140,
+      "cooldown": 336
+    }
+  ],
+  "targeting": {
+    "kind": "point",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy",
+      "ally"
+    ],
+    "allowSelf": false,
+    "range": 19,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 20,
+    "recoverTicks": 44,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "branch",
+      "condition": {
+        "kind": "relation",
+        "of": "target",
+        "to": "caster",
+        "is": "enemy"
+      },
+      "then": [
+        {
+          "op": "damage",
+          "target": "target",
+          "amount": {
+            "rankParameter": "damage"
+          },
+          "damageType": "spell"
+        },
+        {
+          "op": "status",
+          "target": "target",
+          "id": "hooked",
+          "amount": 30,
+          "polarity": "negative",
+          "dispel": false,
+          "stun": true
+        },
+        {
+          "op": "pull",
+          "target": "target",
+          "amount": 1860,
+          "toward": "caster",
+          "minDistance": 2.2,
+          "durationTicks": 30
+        }
+      ],
+      "else": [
+        {
+          "op": "status",
+          "target": "target",
+          "id": "hauled",
+          "amount": 30,
+          "polarity": "positive",
+          "dispel": false
+        },
+        {
+          "op": "pull",
+          "target": "target",
+          "amount": 1860,
+          "toward": "caster",
+          "minDistance": 2.2,
+          "durationTicks": 30
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.gorgemaw-thorn-hook",
+    "animations": {
+      "prepare": "hook",
+      "release": "hook",
+      "recover": "hook",
+      "fallback": "attack"
+    },
+    "push": 3,
+    "effects": [
+      {
+        "id": "throw",
+        "effect": "effect.lanes.gorgemaw.hook-throw",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "flight",
+        "effect": "effect.lanes.gorgemaw.hook-flight",
+        "event": "projectile",
+        "anchor": "caster",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "catch",
+        "effect": "effect.lanes.gorgemaw.hook-catch",
+        "event": "impact",
+        "anchor": "target"
+      },
+      {
+        "id": "drag",
+        "effect": "effect.lanes.gorgemaw.hook-drag",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "hooked",
+        "lifetime": "status"
+      },
+      {
+        "id": "haul",
+        "effect": "effect.lanes.gorgemaw.hook-drag",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "hauled",
+        "lifetime": "status"
+      }
+    ]
+  }
+}

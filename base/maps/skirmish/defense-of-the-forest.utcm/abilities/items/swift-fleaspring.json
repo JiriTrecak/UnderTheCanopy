@@ -1,0 +1,92 @@
+{
+  "id": "ability.lanes.item-swift-fleaspring",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "point",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": false,
+    "range": 17,
+    "outOfRange": "reject",
+    "radius": 1
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 4,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 600,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "teleport",
+      "target": "caster",
+      "amount": 0,
+      "destination": "point",
+      "preserveOffset": false
+    },
+    {
+      "op": "status",
+      "id": "swift",
+      "target": "caster",
+      "amount": 240,
+      "polarity": "positive",
+      "dispel": true,
+      "modifiers": {
+        "moveSpeedPermille": 400,
+        "attackSpeedPermille": 400
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-swift-fleaspring",
+    "animations": {
+      "prepare": "attack",
+      "release": "attack",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-blink-out-wind",
+        "effect": "effect.lanes.fx.blink-out-wind",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "teleported-blink-in-wind",
+        "effect": "effect.lanes.fx.blink-in-wind",
+        "event": "teleported",
+        "anchor": "target"
+      },
+      {
+        "id": "statusApplied-buff-wind-swift",
+        "effect": "effect.lanes.fx.buff-wind",
+        "event": "statusApplied",
+        "anchor": "target",
+        "statusId": "swift"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "item.lanes.hoverfly-sabre",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-hoverfly-sabre",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 0,
+    "armor": 0,
+    "maxHp": 0,
+    "modifiers": {
+      "attackSpeedPermille": 120,
+      "moveSpeedPermille": 80
+    }
+  },
+  "recipe": [
+    "item.lanes.mantis-sickle",
+    "item.lanes.wasp-band",
+    "item.lanes.recipe-hoverfly-sabre"
+  ]
+}

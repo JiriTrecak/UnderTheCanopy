@@ -1,0 +1,120 @@
+{
+  "id": "ability.lanes.galedart.hail-of-darts",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "mana": 75,
+      "cooldown": 2800,
+      "weaker": -500
+    },
+    {
+      "mana": 100,
+      "cooldown": 2000,
+      "weaker": -400
+    },
+    {
+      "mana": 125,
+      "cooldown": 1200,
+      "weaker": -300
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "alive": true,
+    "visible": true,
+    "range": 10,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 6,
+    "recoverTicks": 16,
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "caster",
+      "id": "focus",
+      "amount": 800,
+      "polarity": "positive",
+      "dispel": false,
+      "modifiers": {
+        "attackSpeedPermille": 1000
+      },
+      "rankedModifiers": {
+        "damagePermille": {
+          "rankParameter": "weaker"
+        }
+      }
+    },
+    {
+      "op": "status",
+      "target": "target",
+      "id": "marked",
+      "amount": 800,
+      "polarity": "negative",
+      "dispel": false,
+      "modifiers": {
+        "armor": 0
+      }
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.galedart-hail-of-darts",
+    "animations": {
+      "prepare": "shoot_rapid",
+      "release": "shoot_rapid",
+      "recover": "shoot_rapid",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "released-hail-of-darts-cast",
+        "effect": "effect.lanes.galedart.hail-of-darts-cast",
+        "event": "released",
+        "anchor": "caster"
+      },
+      {
+        "id": "statusApplied-hail-of-darts-focus",
+        "effect": "effect.lanes.galedart.hail-of-darts-focus",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "focus"
+      },
+      {
+        "id": "statusApplied-hail-of-darts-mark",
+        "effect": "effect.lanes.galedart.hail-of-darts-mark",
+        "event": "statusApplied",
+        "anchor": "target",
+        "lifetime": "status",
+        "statusId": "marked"
+      }
+    ]
+  }
+}

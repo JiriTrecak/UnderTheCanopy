@@ -1,0 +1,24 @@
+{
+  "id": "item.lanes.unmaker",
+  "model": "asset.models.props.neutral-loot-bundle",
+  "icon": "asset.icons.defense-of-the-forest.item-unmaker",
+  "stackLimit": 1,
+  "behaviors": {},
+  "itemEffect": {
+    "type": "equipment",
+    "damage": 60,
+    "armor": 7,
+    "maxHp": 0,
+    "ai": {
+      "preference": "enemy",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-unmaker"
+    ]
+  },
+  "recipe": [
+    "item.lanes.fossil-stinger",
+    "item.lanes.pillbug-plate"
+  ]
+}

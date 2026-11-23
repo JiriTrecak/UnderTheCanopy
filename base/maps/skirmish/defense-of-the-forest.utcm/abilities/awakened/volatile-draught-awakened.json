@@ -1,0 +1,118 @@
+{
+  "id": "ability.ants.volatile-draught-awakened",
+  "activation": "targeted",
+  "delivery": {
+    "kind": "projectile",
+    "speed": 13
+  },
+  "ranks": [
+    {
+      "damage": 126
+    },
+    {
+      "damage": 196
+    },
+    {
+      "damage": 266
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 8,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 10,
+    "recoverTicks": 8,
+    "cost": {
+      "resource": "mana",
+      "amount": 80,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 224,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "damage",
+      "target": "target",
+      "query": {
+        "center": "target",
+        "radius": 2,
+        "relations": [
+          "enemy"
+        ],
+        "maxTargets": 16
+      },
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.ability-ants-alchemist-volatile-draught",
+    "animations": {
+      "prepare": "cast",
+      "release": "cast",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": [
+      {
+        "id": "windup",
+        "effect": "effect.ants.kit.cast-substance",
+        "event": "accepted",
+        "anchor": "caster",
+        "lifetime": "finite"
+      },
+      {
+        "id": "flight",
+        "effect": "effect.ants.kit.draught-flight",
+        "event": "projectile",
+        "anchor": "target",
+        "lifetime": "finite",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "burst",
+        "effect": "effect.ants.kit.draught",
+        "event": "impact",
+        "anchor": "target",
+        "lifetime": "finite"
+      },
+      {
+        "id": "burn",
+        "effect": "effect.ants.kit.draught-hit",
+        "event": "damaged",
+        "anchor": "target",
+        "lifetime": "finite"
+      }
+    ]
+  }
+}

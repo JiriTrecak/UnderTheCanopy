@@ -1,0 +1,133 @@
+{
+  "id": "ability.lanes.gorgemaw.gulp-awakened",
+  "activation": "targeted",
+  "ranks": [
+    {
+      "damage": 56,
+      "str": 250,
+      "mana": 100,
+      "cooldown": 840
+    },
+    {
+      "damage": 70,
+      "str": 375,
+      "mana": 130,
+      "cooldown": 700
+    },
+    {
+      "damage": 84,
+      "str": 500,
+      "mana": 170,
+      "cooldown": 560
+    }
+  ],
+  "targeting": {
+    "kind": "unit",
+    "alive": true,
+    "visible": true,
+    "relations": [
+      "enemy"
+    ],
+    "allowSelf": false,
+    "range": 3,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 12,
+    "recoverTicks": 12,
+    "channel": {
+      "waves": 6,
+      "intervalTicks": 20,
+      "tetherRange": 5
+    },
+    "cost": {
+      "resource": "mana",
+      "amount": {
+        "rankParameter": "mana"
+      },
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": {
+        "rankParameter": "cooldown"
+      },
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "target": "target",
+      "id": "gulped",
+      "amount": 22,
+      "polarity": "negative",
+      "dispel": false,
+      "stun": true
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "amount": {
+        "rankParameter": "damage"
+      },
+      "damageType": "spell",
+      "scale": {
+        "source": "mapStat",
+        "of": "caster",
+        "stat": "str",
+        "permille": {
+          "rankParameter": "str"
+        }
+      }
+    },
+    {
+      "op": "pull",
+      "target": "target",
+      "amount": 60,
+      "toward": "caster",
+      "minDistance": 1.8,
+      "durationTicks": 10
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.gorgemaw-gulp",
+    "animations": {
+      "prepare": "gulp",
+      "release": "gulp",
+      "recover": "idle",
+      "fallback": "cast",
+      "channel": "gulp"
+    },
+    "push": 2,
+    "effects": [
+      {
+        "id": "snap",
+        "effect": "effect.lanes.gorgemaw.gulp-snap",
+        "event": "released",
+        "anchor": "target"
+      },
+      {
+        "id": "maw",
+        "effect": "effect.lanes.gorgemaw.gulp-maw",
+        "event": "released",
+        "anchor": "target",
+        "durationFrom": "delivery"
+      },
+      {
+        "id": "bite",
+        "effect": "effect.lanes.gorgemaw.gulp-bite",
+        "event": "damaged",
+        "anchor": "target"
+      }
+    ]
+  }
+}
