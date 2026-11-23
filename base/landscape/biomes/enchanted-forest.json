@@ -35,11 +35,11 @@
     "waterbed": {
       "albedo": "asset.terrain.forest-soil-35-rim-stones",
       "normal": "asset.terrain.forest-soil-35-rim-stones-normal",
-      "tiling": 0.25,
+      "tiling": 0.08,
       "blend": -1,
       "breakup": 0,
       "edge": 0,
-      "tint": "#7f9496"
+      "tint": "#d8ccb0"
     },
     "stones": {
       "albedo": "asset.terrain.ancient-moss",

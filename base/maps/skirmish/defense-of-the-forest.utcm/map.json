@@ -8028,7 +8028,7 @@
     "environment": {
       "hour": 15.5,
       "playing": false,
-      "atmosphere": "atmosphere.defense-of-the-forest",
+      "atmosphere": "atmosphere.enchanted-forest-night",
       "weather": {
         "kind": "enchantedForest"
       }

@@ -177,7 +177,9 @@
       "Shops show Dota-style categories; left-click an item to see what it builds from and into, right-click to buy.",
       "Computer heroes play like Dota bots: they lane for last hits and denies, back off from towers and creeps in time, gank other lanes, defend, push together late, take power-ups and ward.",
       "Computer heroes carry a Homeward Seed and teleport to defend, join fights and pushes, and get back to lane after healing.",
-      "Computer heroes group up and push after winning a fight, follow their stronger waves once enemy barracks fall, and give up towers that are already lost."
+      "Computer heroes group up and push after winning a fight, follow their stronger waves once enemy barracks fall, and give up towers that are already lost.",
+      "Defense of the Forest: moonlit night, dressed cliffs, jungle edges and shores, and six landmarks around the forest's edge.",
+      "Clearer water: the river and lake beds show through, with stronger ripples."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
