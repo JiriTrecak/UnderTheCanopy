@@ -148,13 +148,7 @@ fn near(
     let mut near: Vec<(u64, EntityId)> = state
         .entities
         .iter()
-        .filter(|e| {
-            e.owner == owner
-                && e.ready_tick <= tick
-                && !e.fallen
-                && crate::spatial::present(e)
-                && accept(e)
-        })
+        .filter(|e| e.owner == owner && e.active(tick) && accept(e))
         .filter_map(|e| reach2(catalog, shop, e).map(|d2| ((d2 * 1000.0) as u64, e.id)))
         .collect();
     near.sort_unstable();

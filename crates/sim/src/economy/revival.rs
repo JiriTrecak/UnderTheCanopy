@@ -13,17 +13,12 @@ use super::{
     supply::{self, colony},
 };
 use crate::{
-    entity::{Entity, EntityId, Milli, Unit},
+    entity::{EntityId, Milli, Unit},
     spatial::Spot,
     state::FactKind,
     stats::Stats,
 };
 use canopy_content::{Id, game::Revival};
-
-/// A hero that fell and waits to be revived.
-pub fn fallen(e: &Entity) -> bool {
-    crate::heroes::fallen(e)
-}
 
 /// Brings a fallen hero back at `spot` with full health (old `returnAt`): a fresh unit,
 /// part of the simulation from the next tick.
@@ -101,7 +96,7 @@ pub fn enqueue(ctx: &mut Ctx, b: EntityId, hero: EntityId) -> Result<(), String>
         .state
         .entities
         .get(hero)
-        .filter(|h| fallen(h) && h.owner == owner)
+        .filter(|h| h.fallen && h.owner == owner)
         .ok_or("message.choose-one-of-your-fallen-heroes")?;
     if crate::abilities::world_ops::returning(h) {
         return Err("message.hero-is-already-returning-through-an".into());
@@ -199,7 +194,7 @@ pub fn advance(ctx: &mut Ctx) {
             .state
             .entities
             .get(entry.hero)
-            .filter(|h| fallen(h) && h.owner == owner);
+            .filter(|h| h.fallen && h.owner == owner);
         let Some(hero) = hero else {
             let _ = cancel(ctx, b, entry.hero);
             continue;

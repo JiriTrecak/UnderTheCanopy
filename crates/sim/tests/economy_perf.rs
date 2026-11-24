@@ -355,7 +355,7 @@ fn eight_colonies_run_a_full_economy() {
                 let distance = |c: &(f64, f64), anchors: &[(f64, f64)]| {
                     anchors
                         .iter()
-                        .map(|q| (c.0 - q.0).powi(2) + (c.1 - q.1).powi(2))
+                        .map(|q| canopy_sim::math::sq(c.0 - q.0) + canopy_sim::math::sq(c.1 - q.1))
                         .fold(f64::MAX, f64::min)
                 };
                 candidates.sort_by(|a, b| distance(b, &anchors).total_cmp(&distance(a, &anchors)));

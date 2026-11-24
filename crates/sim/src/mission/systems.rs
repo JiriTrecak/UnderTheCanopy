@@ -27,40 +27,16 @@ pub trait Systems {
     fn senses(&self) -> Option<Senses<'_>> {
         None
     }
-    /// The casts `caster` could make now ([`crate::mission::api::casts`]); none without a
-    /// world beside the run.
-    fn casts(&self, _state: &State, _caster: &Entity, _heroes: f64) -> Vec<Cast> {
-        Vec::new()
+    /// The cast a computer would make with `caster` now ([`crate::abilities::decide`]);
+    /// none without a world beside the run.
+    fn cast(
+        &self,
+        _state: &State,
+        _caster: &Entity,
+        _hero_play: Option<crate::abilities::decide::HeroPlay>,
+    ) -> Option<crate::abilities::decide::Choice> {
+        None
     }
-}
-
-/// One cast a unit could make: its binding at the aim its declared AI scores best among
-/// what its owner sees, and how much good that does.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Cast {
-    pub binding: String,
-    pub ability: Id,
-    /// The item whose use it is.
-    pub item: Option<Id>,
-    /// The hero level its first rank needs (0: none).
-    pub unlock: u32,
-    pub cost: u32,
-    /// Seconds until it has cooled down.
-    pub cooldown: f64,
-    /// Cooled down and paid for.
-    pub ready: bool,
-    /// Whom its declared AI favours (`AiPreference`), and its declared intent.
-    pub preference: &'static str,
-    pub intent: Option<&'static str>,
-    /// A toggle that is on.
-    pub raised: bool,
-    /// Where it would go: a unit, else a point (cells); none when it is not ready or
-    /// nothing is worth it.
-    pub target: Option<crate::entity::EntityId>,
-    pub at: Option<(f64, f64)>,
-    pub score: f64,
-    /// The score of the same aim counting only what happens to heroes.
-    pub hero_score: f64,
 }
 
 /// Whether `owner` sees `entity` now (an owner's own always), as its view shows it.
@@ -91,7 +67,7 @@ impl Systems for Current {
     }
 
     fn fallen(&self, entity: &Entity) -> bool {
-        crate::heroes::fallen(entity)
+        entity.fallen
     }
 
     fn max_hp(&self, catalog: &Catalog, entity: &Entity) -> u32 {
@@ -137,10 +113,14 @@ impl Systems for Live<'_, '_> {
         self.spells.map(|c| c.senses)
     }
 
-    fn casts(&self, state: &State, caster: &Entity, heroes: f64) -> Vec<Cast> {
-        self.spells.map_or_else(Vec::new, |ctx| {
-            super::api::casts::of(ctx, state, caster, heroes)
-        })
+    fn cast(
+        &self,
+        state: &State,
+        caster: &Entity,
+        hero_play: Option<crate::abilities::decide::HeroPlay>,
+    ) -> Option<crate::abilities::decide::Choice> {
+        self.spells
+            .and_then(|ctx| super::api::casts::of(ctx, state, caster, hero_play))
     }
 }
 

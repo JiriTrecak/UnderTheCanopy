@@ -528,6 +528,30 @@ pub(crate) fn held(catalog: &Catalog, e: &Entity) -> bool {
 
 /// Squared distance in milli-cells² between the coarse positions the old game compared:
 /// a unit's cell, everything else's placement point.
+/// Whether a worker ghosts through other bodies: delivering goods, or on harvest traffic
+/// to a source that does not opt back into collision.
+pub fn ghosts(state: &State, profiles: &crate::spatial::Profiles, e: &Entity) -> bool {
+    let Some(u) = e.unit.as_ref() else {
+        return false;
+    };
+    if !profiles.get(e.definition).work {
+        return false;
+    }
+    let job = u.work.job.and_then(|id| state.economy.job(id));
+    if job.is_some_and(|j| j.kind == JobKind::Deliver) {
+        return true;
+    }
+    let source = match (job, &u.order) {
+        (Some(j), _) if j.kind == JobKind::Harvest => j.source,
+        (Some(_), _) => None,
+        (None, Some(crate::orders::Order::Gather { target })) => Some(*target),
+        (None, _) => None,
+    };
+    source
+        .and_then(|id| state.entities.get(id))
+        .is_some_and(|s| !profiles.get(s.definition).gathering_collision)
+}
+
 pub(crate) fn distance2(a: (i64, i64), b: (i64, i64)) -> i64 {
     (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2)
 }

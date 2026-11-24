@@ -92,6 +92,23 @@ pub fn release_effects<'a>(
     out
 }
 
+/// Whether a self-cast only restores its caster's health or mana (a potion) and finds both
+/// pools it restores full: as a heal aimed at a healthy unit, it is refused.
+fn restores_nothing(spell: &Ability, rank: u8, caster: &Actor) -> bool {
+    let effects = release_effects(spell, rank, Side::Ally, caster, caster);
+    let restores = |e: &&Effect| match e {
+        Effect::Heal(h) => h.query.is_none(),
+        Effect::Mana(m) => m.query.is_none(),
+        _ => false,
+    };
+    !effects.is_empty()
+        && effects.iter().all(restores)
+        && !effects.iter().any(|e| match e {
+            Effect::Heal(_) => caster.hp < caster.max_hp,
+            _ => caster.mana < caster.max_mana,
+        })
+}
+
 fn delivery_count(spell: &Ability, rank: u8) -> usize {
     match &spell.delivery {
         Some(Delivery::Swarm { count, .. }) => library::value(spell, rank, count).max(0) as usize,
@@ -135,6 +152,9 @@ pub fn eligibility(
         }
         if !accepts(spell, caster, Side::Ally) {
             return Err("message.target-is-immune-to-this-spell");
+        }
+        if accepting && restores_nothing(spell, rank, caster) {
+            return Err("message.health-and-mana-are-already-full");
         }
         return validate_world(ctx, state, caster.id, aim, ability, rank);
     }
@@ -466,7 +486,7 @@ pub fn cast(
     });
     let channel_ticks = channel.map_or(0, |(w, i)| w * i);
     let cooldown = library::value(spell, rank, &spell.cast.cooldown.ticks).max(0);
-    let cooldown_ticks = js_round(
+    let cooldown_ticks = crate::math::add_half_floor(
         cooldown as f64 * f64::from(1000 - access.stats.cooldown_reduction_permille as i32)
             / 1000.0,
     ) as u32;
@@ -522,11 +542,6 @@ pub fn cast(
         None,
     );
     Ok(())
-}
-
-/// `Math.round` (halves towards +∞).
-pub fn js_round(x: f64) -> f64 {
-    (x + 0.5).floor()
 }
 
 pub fn next_cast(state: &mut State) -> u32 {
@@ -671,7 +686,7 @@ pub fn tick_casters(ctx: &mut Ctx, state: &mut State) {
         let Some(p) = &pending else {
             if e.alive() && actor::targetable(e) {
                 let pools = Stats::pools(ctx.catalog(), e, crate::stats::research(state, e.owner));
-                regenerate(state, id, true, pools.max_mana, pools.mana_regen);
+                crate::pools::regenerate_mana(state, id, true, pools.max_mana, pools.mana_regen);
             }
             continue;
         };
@@ -712,35 +727,13 @@ pub fn tick_casters(ctx: &mut Ctx, state: &mut State) {
                 );
             }
         }
-        regenerate(
+        crate::pools::regenerate_mana(
             state,
             id,
             access.actor.alive && access.actor.targetable,
             access.stats.max_mana,
             access.stats.mana_regen,
         );
-    }
-}
-
-/// Mana regeneration of one caster pass. Reserved mana still occupies pool capacity:
-/// regeneration cannot top up a refund.
-fn regenerate(state: &mut State, id: EntityId, active: bool, max_mana: u32, mana_regen: f64) {
-    if !active {
-        return;
-    }
-    let regen = js_round(mana_regen * 1000.0) as u32;
-    let c = state
-        .entities
-        .get_mut(id)
-        .and_then(|e| e.caster.as_mut())
-        .expect("caster");
-    let limit = max_mana.saturating_sub(c.escrow());
-    c.regeneration += regen;
-    let amount = c.regeneration / 40_000;
-    c.regeneration %= 40_000;
-    c.mana = limit.min(c.mana + amount);
-    if c.mana == limit {
-        c.regeneration = 0;
     }
 }
 

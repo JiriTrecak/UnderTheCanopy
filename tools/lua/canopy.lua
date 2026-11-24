@@ -727,7 +727,7 @@ function Unit.IssueStop(self) end
 ---@param regions Region[]
 function Unit.IssueRoute(self, regions) end
 
---- Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first.
+--- Orders an ability by its binding on the unit (a carried item's use as item-<slot>): at a unit, a point (x, y), or itself when no target; the unit walks into range first.
 ---@param self Unit
 ---@param binding string
 ---@param target? Unit|number
@@ -774,26 +774,26 @@ function Unit.IssueBuy(self, shop, item) end
 ---@param shop Unit
 function Unit.IssueSell(self, item, shop) end
 
---- Its abilities in order, each {binding, ability, rank, cooldown, passive, unlock?, next?}: rank 0 is not learned, cooldown the seconds until ready, unlock the level its first rank needs and next the level its next rank needs (nil when it has no more).
+--- Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready.
 ---@param self Unit
 ---@return table[]
 function Unit.GetAbilities(self) end
 
---- Ranks the hero may still learn.
+--- The ability binding a computer would learn next with the hero (breadth first, an ultimate as soon as it may); nil without a point to spend.
 ---@param self Unit
----@return integer
-function Unit.GetSkillPoints(self) end
+---@return string?
+function Unit.GetNextLearn(self) end
 
 --- Learns the next rank of an ability as its owner would: with a skill point, at the level it needs.
 ---@param self Unit
 ---@param binding string
 function Unit.IssueLearn(self, binding) end
 
---- Casts it could make now: each learned ability and item use whose declared AI computers follow, {binding, ability, item?, unlock, cost, cooldown, ready, preference, intent?, raised, target?, x?, y?, score, heroScore}, at the aim that AI scores best among what its owner sees (heroWeight: what happens to heroes counts so many times; heroScore counts only that). Not ready (cooling down, unpaid) or worth nothing: score 0 and no aim; a raised toggle with no enemy near is worth lowering (score 1).
+--- The cast a computer would make with the unit now, among what its owner sees: {binding, target?, x?, y?} (an item's use as item-<slot>, which IssueCast takes); nil when none is worth it. heroPlay weighs enemy heroes above creeps, keeps ultimates for heroes and spends little mana on creeps; retreating casts at enemies only to stop a hero chasing it.
 ---@param self Unit
----@param options? {heroWeight?: number}
----@return table[]
-function Unit.FindCasts(self, options) end
+---@param options? {heroPlay?: boolean, retreating?: boolean}
+---@return table?
+function Unit.FindCast(self, options) end
 
 --- The rank learned of the ability (0: not learned).
 ---@param self Unit
@@ -876,7 +876,7 @@ Item = {}
 ---@return Unit
 function Item.Create(definition, x, y) end
 
---- What an item is: {kind (Equipment, Consumable), price? (a list of {item, amount}), tier?, damage?, armour?, maxHealth?, heal?, onPickup?, modifiers? (its stats by their authored names), active? {heal, mana, healMaxPermille, damage, radius, status, reduceCooldown}, abilities, parts? (its recipe), usedIn (recipes it is a part of)}.
+--- What an item is: {kind (Equipment, Consumable), price? (a list of {item, amount}), tier?, damage?, armour?, maxHealth?, onPickup?, modifiers? (its stats by their authored names), abilities (its use among them), parts? (its recipe), usedIn (recipes it is a part of)}.
 ---@param item string
 ---@return table
 function Item.GetInfo(item) end

@@ -10,12 +10,8 @@
     "damage": 18,
     "armor": 0,
     "maxHp": 0,
-    "onHit": {
-      "every": 4,
-      "radius": 2,
-      "targets": 4,
-      "attackDamagePermille": 500,
-      "damageType": "hero"
-    }
+    "abilities": [
+      "ability.items.reaper-mandible-strike"
+    ]
   }
 }

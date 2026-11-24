@@ -276,14 +276,14 @@ fn modified(e: &Entity) -> bool {
 }
 
 /// Every modifier `e` carries and suffers, in the old order: spell statuses (per-source
-/// stacks merged; `immune` takes slows and roots out), equipment and item statuses (old
-/// `itemModifiers`), then a map script's bonus (`Unit.SetBonus`, D206).
+/// stacks merged; `immune` takes slows and roots out), carried items (old `itemModifiers`),
+/// then a map script's bonus (`Unit.SetBonus`, D206).
 pub fn each_modifier(catalog: &Catalog, e: &Entity, immune: u8, f: &mut dyn FnMut(&Modifiers)) {
     if !modified(e) {
         return;
     }
     crate::abilities::statuses::spell_modifiers_with(catalog, e, immune, f);
-    crate::items::non_spell_modifiers(catalog, e, f);
+    crate::items::modifiers(catalog, e, f);
     if let Some(s) = e.scripted.as_ref().filter(|s| !s.bonus.is_empty()) {
         f(&s.bonus.modifiers());
     }
@@ -317,7 +317,7 @@ fn slowed(e: &Entity, immunities: u8, speed: i64) -> u32 {
         e.unit.as_ref().map_or(0, |u| u.combat.slow()).min(1000)
     };
     // Old `Math.round(speed · (1000 − slow) / 1000)`.
-    let scaled = (speed as f64 * f64::from(1000 - slow) / 1000.0 + 0.5).floor();
+    let scaled = crate::math::add_half_floor(speed as f64 * f64::from(1000 - slow) / 1000.0);
     (scaled as i64).clamp(i64::from(MOVE_SPEED_RANGE.0), i64::from(MOVE_SPEED_RANGE.1)) as u32
 }
 

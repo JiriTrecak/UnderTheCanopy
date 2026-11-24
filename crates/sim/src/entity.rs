@@ -236,15 +236,19 @@ impl Entity {
         self.hp.is_none_or(|hp| hp > 0) && !self.fallen
     }
 
-    /// Alive, past its first tick and in the world: not held inside another unit nor
-    /// waiting to be released.
-    pub fn active(&self, tick: u32) -> bool {
+    /// An alive unit in the world: not held inside another unit nor waiting to be
+    /// released.
+    pub fn present(&self) -> bool {
         self.alive()
-            && self.ready_tick <= tick
             && self
                 .unit
                 .as_ref()
                 .is_some_and(|u| u.contained.is_none() && u.release.is_none())
+    }
+
+    /// Present and past its first tick.
+    pub fn active(&self, tick: u32) -> bool {
+        self.present() && self.ready_tick <= tick
     }
 }
 

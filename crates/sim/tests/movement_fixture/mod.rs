@@ -253,11 +253,13 @@ pub fn get(world: &World, id: EntityId) -> &Entity {
 pub fn command(world: &mut World, action: Value) {
     let action: Action = serde_json::from_value(action).expect("action");
     let tick = world.tick();
+    // Each command of a tick under its own number, in the order issued.
+    let seq = world.pending().len() as u32;
     world
         .enqueue(Queued {
             tick,
             player: 0,
-            seq: 0,
+            seq,
             action,
         })
         .expect("command accepted for scheduling");
@@ -279,7 +281,7 @@ pub fn at(world: &World, placement: &str) -> (f64, f64) {
 }
 
 pub fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
-    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+    (canopy_sim::math::sq(a.0 - b.0) + canopy_sim::math::sq(a.1 - b.1)).sqrt()
 }
 
 /// Error facts so far.

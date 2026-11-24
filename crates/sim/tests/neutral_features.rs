@@ -32,6 +32,9 @@ fn breakable(id: &str, width: u32, depth: u32, hp: u32, loot: Value) -> Value {
 
 fn spec() -> Spec {
     let mut spec = Spec::default();
+    casting_hero(&mut spec);
+    spec.abilities
+        .push(potion("ability.test.potion", 40, 0, 40));
     spec.definitions.extend([
         item(
             "item.sword",
@@ -43,12 +46,11 @@ fn spec() -> Spec {
         ),
         item(
             "item.potion",
-            json!({"type": "consumable", "heal": 0,
-                "active": {"cooldownTicks": 40, "charges": 1, "target": "self", "radius": 0, "heal": 40}}),
+            json!({"type": "consumable", "charges": 1, "abilities": ["ability.test.potion"]}),
         ),
         item(
             "item.tome",
-            json!({"type": "consumable", "heal": 0, "onPickup": true, "permanent": {"maxHp": 20, "damage": 0, "armor": 0}}),
+            json!({"type": "consumable", "onPickup": true, "permanent": {"maxHp": 20, "damage": 0, "armor": 0}}),
         ),
         definition(
             "item.gold",
@@ -490,7 +492,7 @@ fn an_item_with_a_recipe_is_bought_whole_for_what_the_hero_lacks() {
     // The crown is the band (sword and ring) and a scroll that is sold alone nowhere.
     let mut spec = spec();
     spec.definitions.extend([
-        item("item.scroll", json!({"type": "consumable", "heal": 0})),
+        item("item.scroll", json!({"type": "consumable"})),
         with(
             item(
                 "item.crown",

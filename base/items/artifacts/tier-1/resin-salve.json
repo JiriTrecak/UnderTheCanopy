@@ -7,12 +7,12 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 160,
-    "active": {
-      "target": "self",
-      "radius": 0,
-      "cooldownTicks": 400,
-      "heal": 160
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.items.resin-salve"
+    ]
   }
 }

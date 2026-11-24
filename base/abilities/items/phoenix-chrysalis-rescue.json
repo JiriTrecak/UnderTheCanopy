@@ -1,0 +1,81 @@
+{
+  "id": "ability.items.phoenix-chrysalis-rescue",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [],
+  "triggers": [
+    {
+      "id": "rescue",
+      "event": "lethal",
+      "itemCharges": 1,
+      "operations": [
+        {
+          "op": "heal",
+          "target": "caster",
+          "amount": 0,
+          "scale": {
+            "source": "recipient",
+            "stat": "maxHealth",
+            "permille": 350
+          }
+        },
+        {
+          "op": "status",
+          "id": "rescued",
+          "target": "caster",
+          "amount": 60,
+          "polarity": "positive",
+          "dispel": false,
+          "modifiers": {
+            "invulnerable": true
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.item-phoenix-chrysalis",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

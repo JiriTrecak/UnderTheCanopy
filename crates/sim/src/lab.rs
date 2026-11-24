@@ -320,7 +320,7 @@ impl Run {
                     .state()
                     .entities
                     .get(id)
-                    .is_some_and(|e| e.hp.is_none_or(|hp| hp > 0))
+                    .is_some_and(crate::entity::Entity::alive)
             })
             .collect()
     }
@@ -439,14 +439,13 @@ impl Run {
                         .combat
                         .as_ref()
                         .map_or(0.0, |c| c.range);
-                    e.hp.is_none_or(|hp| hp > 0)
+                    e.alive()
                         && e.unit
                             .as_ref()
                             .and_then(|u| u.target)
                             .and_then(|t| state.entities.get(t))
                             .is_some_and(|t| {
-                                t.hp.is_none_or(|hp| hp > 0)
-                                    && spatial.body_range(e, t) <= range * range + 1e-6
+                                t.alive() && spatial.body_range(e, t) <= range * range + 1e-6
                             })
                 })
                 .count() as u32;
@@ -454,10 +453,7 @@ impl Run {
             let swinging = members
                 .iter()
                 .filter_map(|&i| self.entities[i].and_then(|id| state.entities.get(id)))
-                .any(|e| {
-                    e.hp.is_none_or(|hp| hp > 0)
-                        && e.unit.as_ref().is_some_and(|u| u.combat.attack.is_some())
-                });
+                .any(|e| e.alive() && e.unit.as_ref().is_some_and(|u| u.combat.attack.is_some()));
             if swinging
                 && m.first_swing.is_none()
                 && let Some(at) = self.first_order[g]

@@ -1,5 +1,5 @@
-//! Heroes, items and local reactions (old `heroActions` and `reactions` in
-//! `ai/tactics.ts`; ability decisions are in [`super::powers`]).
+//! Heroes' pickups and local reactions (old `heroActions` and `reactions` in
+//! `ai/tactics.ts`). Item uses are ability decisions, in [`super::powers`].
 
 use super::{
     Beat,
@@ -27,11 +27,11 @@ pub fn item_value(f: &Frame, def: Option<Def>) -> f64 {
             max_hp,
             ..
         }) => f64::from(*damage) * 8.0 + f64::from(*armor) * 20.0 + f64::from(*max_hp),
-        Some(ItemEffect::Consumable { heal, .. }) => f64::from(*heal) * 0.5,
+        Some(ItemEffect::Consumable { .. }) => 0.0,
     }
 }
 
-/// Item use, pickups and swaps for each hero (old `heroActions`).
+/// Pickups and swaps for each hero (old `heroActions`).
 pub fn hero_actions(b: &mut Beat) {
     let f = b.f;
     let tick = f.tick;
@@ -42,75 +42,12 @@ pub fn hero_actions(b: &mut Beat) {
         .filter(|e| f.def(e).is_hero())
         .collect();
     for hero in heroes {
-        let stats = f.stats(hero);
-        let max_hp = f.max_hp(hero);
-        let missing = f64::from(max_hp) - f64::from(hero.hp.unwrap_or(0));
         let gear = powers::gear(f, hero);
         let fighting = |radius: f64| {
             f.hostiles
                 .iter()
                 .any(|&i| f.at(i).unit && dist(hero.p, f.at(i).p) < radius)
         };
-        let healing = gear.as_ref().and_then(|gear| {
-            gear.slots.iter().enumerate().position(|(slot, item)| {
-                let Some(effect) = item.and_then(|d| f.definition(d).item_effect.as_ref()) else {
-                    return false;
-                };
-                if gear.ready.get(slot).copied().unwrap_or(0) > tick {
-                    return false;
-                }
-                let active = effect.active();
-                let heal = active.and_then(|a| a.heal).unwrap_or(match effect {
-                    ItemEffect::Consumable { heal, .. } => *heal,
-                    ItemEffect::Equipment { .. } => 0,
-                });
-                let max_mana = stats.map_or(0, |s| s.max_mana);
-                let missing_mana = f64::from(max_mana) - f64::from(gear.mana);
-                let near = fighting(active.map_or(4.0, |a| {
-                    if a.radius > 0 {
-                        f64::from(a.radius)
-                    } else {
-                        4.0
-                    }
-                }));
-                if heal > 0 && missing >= (f64::from(heal) * 0.65).min(f64::from(max_hp) * 0.35) {
-                    return true;
-                }
-                if let Some(mana) = active.and_then(|a| a.mana).filter(|&m| m > 0)
-                    && missing_mana >= f64::from(mana) * 0.65
-                {
-                    return true;
-                }
-                if active
-                    .and_then(|a| a.heal_max_permille)
-                    .is_some_and(|p| p > 0)
-                    && missing >= f64::from(max_hp) * 0.3
-                {
-                    return true;
-                }
-                if active
-                    .and_then(|a| a.reduce_ability_cooldown_ticks)
-                    .is_some_and(|t| t > 0)
-                {
-                    return near && gear.cooldowns.iter().any(|&t| t.saturating_sub(tick) > 200);
-                }
-                active.is_some_and(|a| {
-                    near && (a.damage.is_some_and(|d| d > 0) || a.status.is_some())
-                })
-            })
-        });
-        if let Some(slot) = healing
-            && b.s.damage.get(&hero.id).is_none_or(|d| d.react_at <= tick)
-            && b.emit(
-                Action::UseItem {
-                    actor: hero.id,
-                    slot: slot as u32,
-                },
-                "Use healing before risking the veteran",
-            )
-        {
-            continue;
-        }
         if f.casting(hero) || f.stunned(hero) {
             continue;
         }
@@ -124,10 +61,7 @@ pub fn hero_actions(b: &mut Beat) {
                 e.item
                     && !e.remembered
                     && dist(e.p, hero.p) <= 6.0
-                    && b.s
-                        .inspected
-                        .get(&format!("item:{}", e.id))
-                        .is_none_or(|&t| t <= tick)
+                    && b.s.timers.items.get(&e.id).is_none_or(|&t| t <= tick)
             })
             .collect();
         items.sort_by(|x, y| {
@@ -159,7 +93,9 @@ pub fn hero_actions(b: &mut Beat) {
         let Some((slot, value)) = weakest else {
             continue;
         };
-        if item_value(f, Some(target.def)) > value + 10.0
+        // A dropped item appears next decision and is weighed again then; one not worth
+        // a slot is passed over for a while.
+        let swapped = item_value(f, Some(target.def)) > value + 10.0
             && b.emit(
                 Action::DropItem {
                     actor: hero.id,
@@ -169,14 +105,9 @@ pub fn hero_actions(b: &mut Beat) {
                     to_slot: None,
                 },
                 "Make room for a stronger item",
-            )
-        {
-            // The dropped item appears next decision; suppress weaker pickups briefly.
-            b.s.inspected
-                .insert(format!("replacement:{}", hero.id), tick + 400);
-        } else {
-            b.s.inspected
-                .insert(format!("item:{}", target.id), tick + 1200);
+            );
+        if !swapped {
+            b.s.timers.items.insert(target.id, tick + 1200);
         }
     }
 }
@@ -287,7 +218,7 @@ pub fn reactions(b: &mut Beat) {
         // Fight near the assigned operation; never chase bait across the map, but always
         // answer an enemy whose weapon reaches this fighter.
         let center =
-            b.s.mission
+            b.s.operation
                 .as_ref()
                 .map_or(f.home, |m| f.geo.from_place(&m.point));
         let pursuit = f64::from(rules.army.pursuit_radius);

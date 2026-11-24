@@ -216,7 +216,7 @@ Up to 8 `status` operation objects (with `"op": "status"`). Declaring does not a
 | Field | Meaning |
 |---|---|
 | `id` | Unique per ability. |
-| `event` | `weaponHit`, `weaponRelease`, `damaged`, `meleeDamaged`, `death`, `kill`, `interval`, `targeted` (an enemy's spell aimed at the holder reaches it; `target` is its caster), `cast` (the holder releases a spell aimed at an enemy unit; `target` is that unit) (D212), `nearbyCast` (an enemy hero casts a spell within `radius`), `nearbyDeath` (an enemy hero dies within `radius`) (D213), `released` (the holder releases any spell of its own, not an item's use; `target` is the aimed unit, else the holder), `weaponDamaged` (a weapon blow, melee or ranged, hurts the holder; `target` is the attacker), `expired` (the `whileStatus` status ran out on its holder: not dispelled, not by death; runs like `death`, at a point) (D215). |
+| `event` | `weaponHit`, `weaponRelease`, `damaged`, `meleeDamaged`, `death`, `kill`, `interval`, `targeted` (an enemy's spell aimed at the holder reaches it; `target` is its caster), `cast` (the holder releases a spell aimed at an enemy unit; `target` is that unit) (D212), `nearbyCast` (an enemy hero casts a spell within `radius`), `nearbyDeath` (an enemy hero dies within `radius`) (D213), `released` (the holder releases any spell of its own, not an item's use; `target` is the aimed unit, else the holder), `weaponDamaged` (a weapon blow, melee or ranged, hurts the holder; `target` is the attacker), `expired` (the `whileStatus` status ran out on its holder: not dispelled, not by death; runs like `death`, at a point) (D215), `lethal` (damage would kill the holder: the first such trigger that qualifies saves it at 1 health and runs its operations on it at once, before any later blow of the step; an item's rescue). |
 | `threshold` | Damage triggers (`damaged`, `meleeDamaged`, `weaponDamaged`) only: fires once the damage taken since it last fired reaches this amount, then counts again (D215). |
 | `radius` | `nearbyCast` and `nearbyDeath` only, and required there: world units, 1–64. |
 | `operations` | 1–8 operations (branches allowed); none needed with `block` or `reflect`. |
@@ -228,6 +228,7 @@ Up to 8 `status` operation objects (with `"op": "status"`). Declaring does not a
 | `filter`, `includeBuildings` | Victim filter, `kill`/`weaponRelease` only (buildings excluded by default). |
 | `blockedBySilence` | `weaponRelease`/`interval` only. |
 | `chancePermille` 1–1000 (1000), `every` ≥1 (1, to 100), `manaCost` (0), `cooldownTicks` | Qualification, checked in order: cooldown, every-N counter, chance, mana. |
+| `itemCharges` | Item abilities only: charges of the item that gives the ability each firing spends; it fires only while the item holds them, and a consumable is gone with its last (a once-only rescue: a consumable with `charges: 1`). |
 | `executor: "statusSource"` | `death` or `expired` + `whileStatus` + zero `manaCost` only: runs as the original applier. |
 
 Operation targeting rules: `kill` operations cannot use bare `target: "target"` (the victim is dead): use `caster`, `point` or a query. `death` operations must use a query or `point` (or `caster` with `executor: statusSource`, or `revive`). An `interval` trigger with `whileStatus` cannot be in an aura ability.

@@ -7,18 +7,13 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 0,
-    "active": {
-      "cooldownTicks": 1000,
-      "target": "allies",
-      "radius": 3,
-      "charges": 2,
-      "status": {
-        "durationTicks": 320,
-        "modifiers": {
-          "moveSpeedPermille": 150
-        }
-      }
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "charges": 2,
+    "abilities": [
+      "ability.items.scout-whistle"
+    ]
   }
 }

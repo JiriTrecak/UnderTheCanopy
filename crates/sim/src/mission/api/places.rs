@@ -104,7 +104,7 @@ pub fn doodad_find(api: &mut Api, a: &Args) -> Reply {
         .filter_map(|(id, d)| match near {
             None => Some((0.0, id)),
             Some((x, y, r)) => {
-                let dist = ((d.x - x).powi(2) + (d.y - y).powi(2)).sqrt();
+                let dist = (crate::math::sq(d.x - x) + crate::math::sq(d.y - y)).sqrt();
                 (dist <= r).then_some((dist, id))
             }
         })

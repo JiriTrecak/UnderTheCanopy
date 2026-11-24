@@ -18,7 +18,7 @@ pub const SEQUENCE_BASE: u32 = 1_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum MissionKind {
+pub enum OperationKind {
     Scout,
     Camp,
     Raid,
@@ -27,7 +27,7 @@ pub enum MissionKind {
     Regroup,
 }
 
-impl MissionKind {
+impl OperationKind {
     pub fn name(self) -> &'static str {
         match self {
             Self::Scout => "scout",
@@ -52,8 +52,8 @@ pub enum Stage {
 /// The army's current operation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Mission {
-    pub kind: MissionKind,
+pub struct Operation {
+    pub kind: OperationKind,
     /// A camp id, a building id or a start key.
     pub key: String,
     pub point: Place,
@@ -115,11 +115,11 @@ pub struct Spotted {
 }
 
 /// The last order the AI gave a unit, to keep it rather than reissue it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrderMemo {
     /// The order without its actors.
-    pub signature: String,
+    pub signature: crate::action::Action,
     pub tick: u32,
     pub point: Place,
     pub hp: u32,
@@ -197,7 +197,8 @@ pub struct Memory {
     pub next_economy: u32,
     pub next_strategy: u32,
     pub next_operation: u32,
-    pub mission: Option<Mission>,
+    #[serde(rename = "mission")]
+    pub operation: Option<Operation>,
     pub guards: Vec<u32>,
     pub scout: Option<u32>,
     pub next_scout: u32,
@@ -207,11 +208,8 @@ pub struct Memory {
     pub sightings: Vec<Spotted>,
     /// First sight of each hostile in view, by id.
     pub contacts: BTreeMap<u32, u32>,
-    /// Timers by key (old `inspected`): `reject:<command>`, `start:<x>:<y>`, `item:<id>`,
-    /// `replacement:<id>`, `economy:rebalance`, `economy:well`, `economy:expansion`,
-    /// `economy:had-well` (when a well last stood), `economy:extend:<id>`,
-    /// `economy:nosite:<id>` and stalled mission keys.
-    pub inspected: BTreeMap<String, u32>,
+    /// What it waits for and when it last looked (old `inspected`).
+    pub timers: Timers,
     /// Building sites refused by the simulation, until a tick.
     pub failed_sites: BTreeMap<String, u32>,
     /// Where the next building site search starts; the AI's only randomness.
@@ -229,6 +227,40 @@ pub struct Memory {
     pub trace: Vec<Trace>,
 }
 
+/// The AI's cooldowns, each until a tick, and when it last saw each start (old
+/// `inspected`, one map of text keys).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Timers {
+    /// Commands the simulation refused, by their text: not tried again until.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rejected: BTreeMap<String, u32>,
+    /// Ground items a hero passed over, by id: not picked up until.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub items: BTreeMap<u32, u32>,
+    /// When each start, search point or resource site was last seen, by its key
+    /// (`start:<x>:<y>`): scouting goes to the one seen longest ago.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub seen: BTreeMap<String, u32>,
+    /// Operation targets it gave up on, by operation key: not chosen again until.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stalled: BTreeMap<String, u32>,
+    /// Buildings it found no site for, by definition id: not searched again until.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub no_site: BTreeMap<String, u32>,
+    /// Buildings for which it grew the network instead, by definition id: not again until.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extended: BTreeMap<String, u32>,
+    /// A worker walks to claim a deposit: no other until.
+    pub well: u32,
+    /// An expansion is under way: no other until.
+    pub expansion: u32,
+    /// Gatherers were moved between sources: not again until.
+    pub rebalance: u32,
+    /// The colony has owned a well.
+    pub had_well: bool,
+}
+
 impl Memory {
     /// A fresh memory for `player` whose placement cursor starts from `seed`.
     pub fn new(player: u8, briefing: u32, seed: u32) -> Self {
@@ -239,14 +271,14 @@ impl Memory {
             next_economy: 0,
             next_strategy: 0,
             next_operation: 0,
-            mission: None,
+            operation: None,
             guards: Vec::new(),
             scout: None,
             next_scout: 0,
             camps: BTreeMap::new(),
             sightings: Vec::new(),
             contacts: BTreeMap::new(),
-            inspected: BTreeMap::new(),
+            timers: Timers::default(),
             failed_sites: BTreeMap::new(),
             placement_cursor: seed % 192,
             far_cursor: 0,
@@ -273,7 +305,10 @@ impl Memory {
             || self.sightings.len() > MAX_SIGHTINGS
             || self.trace.len() > MAX_TRACE
             || self.guards.len() > 16
-            || self.mission.as_ref().is_some_and(|m| m.members.len() > 160)
+            || self
+                .operation
+                .as_ref()
+                .is_some_and(|m| m.members.len() > 160)
         {
             return Err(format!(
                 "AI memory of player {} is out of bounds",

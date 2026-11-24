@@ -5,7 +5,6 @@
   "stackLimit": 1,
   "behaviors": {},
   "itemEffect": {
-    "type": "consumable",
-    "heal": 0
+    "type": "consumable"
   }
 }

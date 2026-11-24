@@ -120,7 +120,7 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.IssueFollow(unit: Unit, target: Unit)` | — | Orders it to follow a unit. |
 | `Unit.IssueStop(unit: Unit)` | — | Stops what it does. |
 | `Unit.IssueRoute(unit: Unit, regions: {Region})` | — | Attack-moves through the regions in turn (a lane). |
-| `Unit.IssueCast(unit: Unit, binding: string(64), target?: Unit\|cell, y?: cell)` | — | Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first. |
+| `Unit.IssueCast(unit: Unit, binding: string(64), target?: Unit\|cell, y?: cell)` | — | Orders an ability by its binding on the unit (a carried item's use as item-<slot>): at a unit, a point (x, y), or itself when no target; the unit walks into range first. |
 | `Unit.IssueHold(unit: Unit)` | — | Holds its ground: it fights only what comes within its reach. |
 | `Unit.IssuePickup(unit: Unit, item: Unit)` | — | Walks to an item on the ground and takes it. |
 | `Unit.IssueUseItem(unit: Unit, item: id, target?: Unit\|cell, y?: cell)` | — | Uses a carried item: its ability at a unit, a point (x, y) or itself when no target, or its plain use. |
@@ -128,10 +128,10 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.GetWares(unit: Unit, buyer?: Unit)` | {table} | A shop's listed wares, each {item, stock, price, parts}: the price a list of {item, amount}; to a buyer, what it pays for an item with a recipe bought whole and how many of its carried parts go in (D208). *(reads)* |
 | `Unit.IssueBuy(unit: Unit, shop: Unit, item: id)` | — | Buys a ware as the unit's owner would: the shop hands it to the owner's buyer in its reach, or a home shop puts it in the stash. |
 | `Unit.IssueSell(unit: Unit, item: id, shop: Unit)` | — | Carries a carried item to the shop and sells it. |
-| `Unit.GetAbilities(unit: Unit)` | {table} | Its abilities in order, each {binding, ability, rank, cooldown, passive, unlock?, next?}: rank 0 is not learned, cooldown the seconds until ready, unlock the level its first rank needs and next the level its next rank needs (nil when it has no more). *(reads)* |
-| `Unit.GetSkillPoints(unit: Unit)` | integer | Ranks the hero may still learn. *(reads)* |
+| `Unit.GetAbilities(unit: Unit)` | {table} | Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready. *(reads)* |
+| `Unit.GetNextLearn(unit: Unit)` | string? | The ability binding a computer would learn next with the hero (breadth first, an ultimate as soon as it may); nil without a point to spend. *(reads)* |
 | `Unit.IssueLearn(unit: Unit, binding: string(64))` | — | Learns the next rank of an ability as its owner would: with a skill point, at the level it needs. |
-| `Unit.FindCasts(unit: Unit, options?: {heroWeight?: number(0..10)})` | {table} | Casts it could make now: each learned ability and item use whose declared AI computers follow, {binding, ability, item?, unlock, cost, cooldown, ready, preference, intent?, raised, target?, x?, y?, score, heroScore}, at the aim that AI scores best among what its owner sees (heroWeight: what happens to heroes counts so many times; heroScore counts only that). Not ready (cooling down, unpaid) or worth nothing: score 0 and no aim; a raised toggle with no enemy near is worth lowering (score 1). *(reads)* |
+| `Unit.FindCast(unit: Unit, options?: {heroPlay?: boolean, retreating?: boolean})` | table? | The cast a computer would make with the unit now, among what its owner sees: {binding, target?, x?, y?} (an item's use as item-<slot>, which IssueCast takes); nil when none is worth it. heroPlay weighs enemy heroes above creeps, keeps ultimates for heroes and spends little mana on creeps; retreating casts at enemies only to stop a hero chasing it. *(reads)* |
 | `Unit.GetAbilityRank(unit: Unit, binding: string(64))` | integer | The rank learned of the ability (0: not learned). *(reads)* |
 | `Unit.SetAbilityRank(unit: Unit, binding: string(64), rank: integer)` | — | Sets the rank learned of the ability, 0 to its last. |
 | `Unit.GetCooldown(unit: Unit, binding: string(64))` | number | Seconds until the ability is ready again (0: ready). *(reads)* |
@@ -152,7 +152,7 @@ Items on the ground.
 | Function | Returns | |
 |---|---|---|
 | `Item.Create(definition: id, x: cell, y: cell)` | Unit | An item lying on the ground. |
-| `Item.GetInfo(item: id)` | table | What an item is: {kind (Equipment, Consumable), price? (a list of {item, amount}), tier?, damage?, armour?, maxHealth?, heal?, onPickup?, modifiers? (its stats by their authored names), active? {heal, mana, healMaxPermille, damage, radius, status, reduceCooldown}, abilities, parts? (its recipe), usedIn (recipes it is a part of)}. *(reads)* |
+| `Item.GetInfo(item: id)` | table | What an item is: {kind (Equipment, Consumable), price? (a list of {item, amount}), tier?, damage?, armour?, maxHealth?, onPickup?, modifiers? (its stats by their authored names), abilities (its use among them), parts? (its recipe), usedIn (recipes it is a part of)}. *(reads)* |
 
 ## Region
 

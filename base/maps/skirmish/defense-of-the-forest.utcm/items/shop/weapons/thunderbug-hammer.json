@@ -9,16 +9,12 @@
     "damage": 24,
     "armor": 0,
     "maxHp": 0,
-    "onHit": {
-      "every": 3,
-      "radius": 9,
-      "targets": 6,
-      "damage": 160,
-      "damageType": "spell"
-    },
     "modifiers": {
       "attackSpeedPermille": 800
-    }
+    },
+    "abilities": [
+      "ability.lanes.item-thunderbug-hammer-strike"
+    ]
   },
   "recipe": [
     "item.lanes.thunderbug-blade",

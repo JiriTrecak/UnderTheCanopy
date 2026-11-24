@@ -108,23 +108,6 @@ pub fn apply(
     }
 }
 
-/// Skill points a caster has spent: its ranks beyond the ones it starts with.
-pub fn spent(bindings: &[super::library::BindingDecl], ranks: &[u8]) -> u32 {
-    bindings
-        .iter()
-        .enumerate()
-        .map(|(i, b)| {
-            u32::from(
-                ranks
-                    .get(i)
-                    .copied()
-                    .unwrap_or(0)
-                    .saturating_sub(b.initial_rank),
-            )
-        })
-        .sum()
-}
-
 /// Learns the next rank of a binding (old `learnAbility`).
 pub fn learn(
     ctx: &Ctx,
@@ -157,7 +140,21 @@ pub fn learn(
     if required > level {
         return Err("message.hero-level-is-too-low");
     }
-    if spent(&policy.expect("policy").bindings, &c.ranks) >= level {
+    let bindings = &policy.expect("policy").bindings;
+    let spent: u32 = bindings
+        .iter()
+        .enumerate()
+        .map(|(i, b)| {
+            u32::from(
+                c.ranks
+                    .get(i)
+                    .copied()
+                    .unwrap_or(0)
+                    .saturating_sub(b.initial_rank),
+            )
+        })
+        .sum();
+    if spent >= level {
         return Err("message.no-skill-points-available");
     }
     state
@@ -229,8 +226,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State, plan: bool) {
         .entities
         .iter()
         .filter(|e| {
-            e.ready_tick <= tick
-                && crate::spatial::present(e)
+            e.active(tick)
                 && matches!(
                     e.unit.as_ref().and_then(|u| u.order.as_ref()),
                     Some(Order::CastAbility { .. })
@@ -321,8 +317,8 @@ pub fn tick(ctx: &mut Ctx, state: &mut State, plan: bool) {
             for i in 0..32 {
                 let angle = base + f64::from(i) * std::f64::consts::PI / 16.0;
                 let reach = (range - 0.5).max(0.0) * fraction;
-                let x = cast::js_round(tx + crate::math::cos(angle) * reach) as i32;
-                let y = cast::js_round(ty + crate::math::sin(angle) * reach) as i32;
+                let x = crate::math::add_half_floor(tx + crate::math::cos(angle) * reach) as i32;
+                let y = crate::math::add_half_floor(ty + crate::math::sin(angle) * reach) as i32;
                 if seen.contains(&(x, y)) {
                     continue;
                 }

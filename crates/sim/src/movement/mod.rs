@@ -170,7 +170,7 @@ impl Motion {
             state
                 .entities
                 .iter()
-                .filter(|e| ready(e, tick) && crate::spatial::present(e))
+                .filter(|e| e.active(tick))
                 .map(|e| e.id),
         );
     }

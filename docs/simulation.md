@@ -33,13 +33,13 @@ One function per system, called in a fixed order (from the old game, `Game.tick`
 
 1. **commands**: apply due commands, sorted by (tick, player, seq), each routed to its system by `Action::route`; rejected commands become error facts. While cinematic dialogue pauses the game only the clock moves on, and a decided match only lets its script hear the end (`MatchEnded`).
 2. **abilities**: ability lifecycle → cast orders → ambient effects → taunts.
-3. **items**: item effects (with charge regain and stash collection) → health regeneration → springs and shop restocking (`neutrals`).
+3. **items**: item charges regained → health and mana follow their maxima → health regeneration (`pools`) → springs and shop restocking (`neutrals`).
 4. **orders**: queued orders start, replayed through the same command routing → **economy assign**.
 5. **garrisons**: garrisons → tunnels → staffing → inventory and courier planning; **combat plan** (with order navigation); **separation**; **idle**; **movement**.
-6. **cast approach**: cast orders (second pass) → item effects.
+6. **cast approach**: cast orders (second pass).
 7. **combat resolve**: sight sensors brought up to date after movement; shells, then missiles, then swings; deaths.
 8. **ability resolve**: ability delivery → taunts.
-9. **economy advance**: hero returns → economy (revival → jobs → training → regrowth → upgrades → research → income) → inventory and courier → item combining.
+9. **economy advance**: hero returns → economy (revival → jobs → training → regrowth → upgrades → research → income) → inventory and courier → stash collection → item combining.
 10. **mission**: the mission script, then its engine effects; **campaign ai**: the mission's computer players ([campaign](campaign.md)).
 11. **vision**: fog and knowledge; **victory**: defeat and victory.
 12. **ai**: AI decisions, enqueued for the next tick.

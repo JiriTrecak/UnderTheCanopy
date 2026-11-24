@@ -130,9 +130,8 @@ local function any(list, test)
   return false
 end
 
-local function heals(id)
-  local i = Items.info(id)
-  return i.kind == "Consumable" and ((i.heal or 0) > 0 or i.active and i.active.heal > 0)
+local function heals(config)
+  return function(id) return config.heals[id] ~= nil end
 end
 
 -- What `B` would buy now: the shop, the ware, the item to sell first when full, and whether
@@ -178,8 +177,8 @@ local function pick(B, P)
   local laning = Core.laning_phase(P.t, B.worth)
   local tests = {
     {laning and B.level < 6 and B.hp < 0.5 and free >= 1 and Hero.from_home(B, P) > far(P, 2000)
-       and not any(held, heals),
-     heals},
+       and not any(held, heals(config)),
+     heals(config)},
     {P.t > 90 and free >= 1 and not Items.carries(held, config.teleports),
      function(id) return config.teleports[id] and Items.info(id).kind == "Consumable" end},
     {B.support and P.t > 60 and free >= 2 and not Items.carries(held, config.wards),

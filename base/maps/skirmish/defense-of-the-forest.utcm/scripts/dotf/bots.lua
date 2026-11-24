@@ -336,9 +336,10 @@ end
 --   tier, barracks, heart}}};
 -- - `camps` {{id, x, y, radius}}, `wells` {{x, y}}, `power_ups` {<item> = true};
 -- - `shops` {{unit, x, y, reach, stash?}}, `slots`, `gold` (the currency);
--- - `teleports` {<item> = {mana, channel, buildings, heroes, buildings_only}},
+-- - `teleports` {<item> = {mana, channel, buildings, heroes, buildings_only}}, `heals`
+--   {<item> = true},
 --   `wards` {<item> = {range, seconds, radius}};
--- - `courier` {definition, binding}, `learn_last` {<binding> = true};
+-- - `courier` {definition, binding};
 -- - `respawn(level)`: seconds a hero of that level stays down; `nobody`, `size`.
 function Bots.Play(config)
   for _, S in ipairs(config.sides) do

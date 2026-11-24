@@ -12,7 +12,7 @@ use crate::{
     catalog::{Catalog, Def},
     combat::Senses,
     entity::{Entity, EntityId, Milli},
-    items::{ItemRuntime, ItemStatusKind},
+    items::ItemRuntime,
     state::State,
 };
 use canopy_content::{abilities::Polarity, placement::Owner};
@@ -64,11 +64,14 @@ pub struct InventoryView {
     pub runtime: Vec<Option<ItemRuntime>>,
 }
 
-/// An item status as a viewer sees it.
+/// A status an item's ability put on the unit, as a viewer sees it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemStatusView {
     pub item: Def,
-    pub kind: ItemStatusKind,
+    pub ability: AbilityId,
+    pub status: String,
+    /// It lasts while the unit stands in its source's aura.
+    pub aura: bool,
     pub expires: u32,
     pub shield: Option<u32>,
 }
@@ -77,6 +80,7 @@ pub struct ItemStatusView {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MagicView {
     pub statuses: Vec<StatusView>,
+    /// The statuses of [`Self::statuses`] that items' abilities put on it.
     pub item_statuses: Vec<ItemStatusView>,
     /// Cosmetic opacity from concealment and forms (1 = opaque).
     pub opacity: f64,
@@ -162,17 +166,20 @@ impl MagicView {
                     }
                 })
                 .collect(),
-            item_statuses: e.equipment.as_ref().map_or_else(Vec::new, |q| {
-                q.statuses
-                    .iter()
-                    .map(|s| ItemStatusView {
-                        item: s.item,
-                        kind: s.kind,
+            item_statuses: e
+                .statuses
+                .iter()
+                .filter_map(|s| {
+                    Some(ItemStatusView {
+                        item: catalog.spells.item_of(s.key.ability)?,
+                        ability: s.key.ability,
+                        status: catalog.spells.status(s.key).name.clone(),
+                        aura: s.aura,
                         expires: s.expires,
                         shield: s.shield,
                     })
-                    .collect()
-            }),
+                })
+                .collect(),
             opacity,
             minimap_hidden: statuses::minimap_hidden(catalog, e, tick),
             form: form.map(|(asset, scale, _)| (asset, scale)),
@@ -209,8 +216,6 @@ impl MagicView {
                                     Some(r)
                                 }
                                 (None, Some(c)) => Some(ItemRuntime {
-                                    ready_tick: 0,
-                                    hits: 0,
                                     charges: Some(c),
                                     regain_at: 0,
                                 }),

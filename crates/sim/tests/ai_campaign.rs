@@ -569,6 +569,26 @@ fn heroes_join_waves_and_revive_at_their_altar() {
 }
 
 #[test]
+fn campaign_heroes_learn_and_cast() {
+    // The hero stands within its spell's reach of player 1's soldier.
+    let extra = vec![place_for("p2-hero", HERO, "player.2", 46.0, 60.0)];
+    let mut world = start(&map(
+        extra,
+        json!([enemy(json!({"behaviour": "passive"}))]),
+        "",
+    ));
+    run(&mut world, 100);
+    let hero = placed(&world, "p2-hero").expect("hero");
+    let caster = hero.caster.as_ref().expect("caster");
+    assert_eq!(caster.ranks.first(), Some(&1), "it learned its first spell");
+    let smite = world.catalog().spells.find(SMITE).expect("smite");
+    assert!(
+        caster.cooldowns.contains_key(&smite),
+        "and cast it at the enemy"
+    );
+}
+
+#[test]
 fn skirmish_players_play_only_while_skirmish() {
     let extra = vec![
         place_for("p2-hall", HALL, "player.2", 179.5, 199.5),

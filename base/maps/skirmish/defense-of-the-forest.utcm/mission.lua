@@ -856,12 +856,13 @@ Bots.Play({
     ["item.lanes.wayfarer-wings"] = {mana = 0, channel = 3, buildings = true},
     ["item.lanes.wayfarer-wings-ii"] = {mana = 0, channel = 3, buildings = true},
   },
+  -- What heals when used (a hero low in its lane buys one).
+  heals = {["item.lanes.sunberry"] = true},
   wards = {
     ["item.lanes.watcher-bloom"] = {range = 7, seconds = 360, radius = 23},
     ["item.lanes.vigil-moth"] = {range = 7, seconds = 420, radius = 15},
   },
   courier = {definition = COURIER, binding = "deliver"},
-  learn_last = {["attribute-bonus"] = true},
   respawn = respawn,
   nobody = NOBODY,
   size = 448,

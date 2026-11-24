@@ -12,16 +12,9 @@
     "modifiers": {
       "attackSpeedPermille": 600
     },
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "attackSpeedPermille": 300,
-        "armor": 5
-      }
-    },
     "abilities": [
-      "ability.lanes.item-legion-cuirass-passive"
+      "ability.lanes.item-legion-cuirass-passive",
+      "ability.lanes.item-legion-cuirass-aura"
     ]
   },
   "recipe": [

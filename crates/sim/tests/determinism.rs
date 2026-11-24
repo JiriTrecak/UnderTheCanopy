@@ -55,14 +55,18 @@ fn march(world: &mut World) {
             attack_move: None,
             append: None,
         };
-        world
-            .enqueue(canopy_sim::Queued {
-                tick: 0,
-                player: slot.player,
-                seq: 0,
-                action,
-            })
-            .unwrap();
+        let command = canopy_sim::Queued {
+            tick: 0,
+            player: slot.player,
+            seq: 0,
+            action,
+        };
+        world.enqueue(command.clone()).unwrap();
+        // A second command under the same key would apply in arrival order.
+        assert_eq!(
+            world.enqueue(command),
+            Err(canopy_sim::world::Rejected::Duplicate(0))
+        );
     }
 }
 

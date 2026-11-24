@@ -36,13 +36,10 @@ pub fn heal(ctx: &mut Ctx, state: &mut State, target: EntityId, amount: u32) -> 
     }
     let max = Stats::pools(ctx.catalog(), e, crate::stats::research(state, e.owner)).max_hp;
     let e = state.entities.get_mut(target).expect("target");
-    let hp = e.hp.as_mut().expect("body");
-    let before = *hp;
-    *hp = max.min(before.saturating_add(amount));
-    i64::from(*hp) - i64::from(before)
+    crate::pools::heal(e, u64::from(amount), max)
 }
 
-/// Spell or item damage through mitigation, absorption, rescue and the death pipeline (old
+/// Spell damage through mitigation, absorption, lethal triggers and the death pipeline (old
 /// `Combat.abilityHit` with its deaths); returns the damage dealt.
 #[allow(clippy::too_many_arguments)]
 pub fn spell_damage(
@@ -89,7 +86,7 @@ pub fn spell_damage(
     super::clamp_pools(ctx, state, target);
     let dealt = before.min(damage);
     let dead = state.entities.get(target).is_some_and(|e| e.hp == Some(0))
-        && !crate::items::effects::rescue(ctx, state, target);
+        && !super::reactions::lethal(ctx, state, target);
     if dead {
         crate::combat::deaths::process(
             ctx,
@@ -248,7 +245,7 @@ fn shorten_cooldowns(
     for (ability, ready) in caster.cooldowns.iter_mut() {
         let chosen = match c.scope {
             canopy_content::abilities::CooldownsOf::Ability => *ability == a.ability,
-            canopy_content::abilities::CooldownsOf::All => true,
+            canopy_content::abilities::CooldownsOf::Others => *ability != a.ability,
         };
         if chosen && *ready > tick {
             *ready = ready.saturating_sub(by).max(tick);
@@ -676,6 +673,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
                     origin: holder
                         .as_ref()
                         .map_or_else(Default::default, |h| h.position),
+                    item_charges: None,
                 };
                 damage = super::program::scaled(
                     &sc,

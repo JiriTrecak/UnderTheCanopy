@@ -41,7 +41,7 @@ pub fn furnish(state: &mut State, catalog: &Catalog, entity: &mut Entity, initia
         .or(breakable.loot_pool.as_ref())
         .and_then(|id| catalog.content.rules.loot_pools.get(id));
     let items = match pool {
-        Some(pool) => crate::camps::roll(state, pool),
+        Some(pool) => crate::loot::roll(state, pool),
         None => breakable.drops.clone().unwrap_or_default(),
     };
     for item in items {
@@ -69,7 +69,7 @@ pub fn on_death(state: &mut State, catalog: &Catalog, spatial: &Spatial, dead: E
     let tick = state.tick;
     for (item, count) in held {
         for _ in 0..count {
-            let (px, py) = crate::camps::drop_position(state, spatial, origin.clone(), dead);
+            let (px, py) = crate::loot::drop_position(state, spatial, origin.clone(), dead);
             let placement = Placement {
                 activation: None,
                 id: String::new(),
@@ -117,7 +117,7 @@ pub fn tick(catalog: &Catalog, state: &mut State) {
     for e in state.entities.iter() {
         if let Some(r) = &catalog.get(e.definition).restoration
             && e.ready_tick <= tick
-            && e.hp.is_none_or(|hp| hp > 0)
+            && e.alive()
             && e.construction.is_none()
             && tick.is_multiple_of(r.interval_ticks)
         {
@@ -143,9 +143,7 @@ fn restore(catalog: &Catalog, state: &mut State, spring: EntityId) {
         .entities
         .iter()
         .filter(|e| {
-            e.ready_tick <= tick
-                && !e.fallen
-                && crate::spatial::present(e)
+            e.active(tick)
                 && e.unit.as_ref().is_some_and(|u| u.garrison.is_none())
                 && footprint_distance2(catalog, s, e.position) <= reach
         })
@@ -160,8 +158,9 @@ fn restore(catalog: &Catalog, state: &mut State, spring: EntityId) {
         let health = gain(r.health, r.health_permille, stats.max_hp);
         let mana = gain(r.mana, r.mana_permille, stats.max_mana);
         let e = state.entities.get_mut(id).expect("unit");
-        if let Some(hp) = &mut e.hp {
-            *hp = hp.saturating_add(health).min(stats.max_hp).max(*hp);
+        // A spring never takes health above a lowered maximum away.
+        if e.hp.is_some_and(|hp| hp < stats.max_hp) {
+            crate::pools::heal(e, u64::from(health), stats.max_hp);
         }
         if let Some(c) = &mut e.caster {
             c.mana = c.mana.saturating_add(mana).min(stats.max_mana).max(c.mana);
