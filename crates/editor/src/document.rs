@@ -527,6 +527,17 @@ impl Store {
         Ok(self.load(document)?.value.as_ref())
     }
 
+    /// A copy of a document's current value; none when it does not exist or does not
+    /// read (for callers that do not report read errors).
+    pub fn value(&mut self, document: &str) -> Option<Value> {
+        self.get(document).ok().flatten().cloned()
+    }
+
+    /// Whether a document exists (unsaved creations included, deletions excluded).
+    pub fn exists(&mut self, document: &str) -> bool {
+        matches!(self.get(document), Ok(Some(_)))
+    }
+
     fn read_grid(&self, path: &str) -> Result<Option<GridData>, Error> {
         let file = self.file(path);
         if !file.is_file() {

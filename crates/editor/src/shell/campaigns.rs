@@ -636,7 +636,7 @@ impl Shell {
         found.ok_or_else(|| format!("No step {step} in the campaign"))
     }
 
-    pub(super) fn answer_campaign(&mut self, call: Call) -> Result<Value, String> {
+    pub(crate) fn answer_campaign(&mut self, call: Call) -> Result<Value, String> {
         match call {
             Call::Create(args) => {
                 let root = format!("{}/{}.utcc", campaign::DIR, args.id);
@@ -1182,30 +1182,6 @@ impl Shell {
             })
             .map(|e| e.path.clone())
             .ok_or_else(|| format!("No map {name}"))
-    }
-
-    /// Runs MCP's campaign tool `tool` with `args` (captures and tests drive campaigns as
-    /// agents do).
-    pub fn campaign_tool(&mut self, tool: &str, args: Value) -> Result<Value, String> {
-        fn parse<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-            serde_json::from_value(args).map_err(|e| e.to_string())
-        }
-        let call = match tool {
-            "create_campaign" => Call::Create(parse(args)?),
-            "campaign_steps" => Call::Steps(parse(args)?),
-            "add_campaign_step" => Call::Add(parse(args)?),
-            "move_campaign_step" => Call::Move(parse(args)?),
-            "remove_campaign_step" => Call::Remove(parse(args)?),
-            "set_campaign_step" => Call::Set(parse(args)?),
-            "set_mission_tech" => Call::Tech(parse(args)?),
-            "mission_tech_tree" => Call::Tree(parse(args)?),
-            "set_mission_players" => Call::Players(parse(args)?),
-            "campaign_outline" => Call::Outline(parse(args)?),
-            "set_campaign_outline" => Call::SetOutline(parse(args)?),
-            "campaign_read_through" => Call::ReadThrough(parse(args)?),
-            other => return Err(format!("no campaign tool {other}")),
-        };
-        self.answer_campaign(call)
     }
 
     /// Selects step `index` of campaign `document` in its view (none: its settings).

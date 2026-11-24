@@ -423,7 +423,7 @@ pub(super) fn outline_flows(ui: &mut Ui, scratch: &Path) {
     );
     let story = ui
         .editor
-        .campaign_tool("campaign_read_through", json!({}))
+        .run_tool("campaign_read_through", json!({}))
         .unwrap_or_default();
     let steps = story["campaigns"][0]["steps"]
         .as_array()
@@ -445,7 +445,7 @@ pub(super) fn outline_flows(ui: &mut Ui, scratch: &Path) {
         image::ImageFormat::Png,
     );
     let _ = std::fs::write(images.join("ui-check-1.png"), bytes);
-    let set = ui.editor.campaign_tool(
+    let set = ui.editor.run_tool(
         "set_campaign_outline",
         json!({"campaign": "vanguard", "step": 2, "fields": {"images": [{"file": "ui-check-1.png", "caption": "A check"}]}}),
     );

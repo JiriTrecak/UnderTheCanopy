@@ -289,3 +289,17 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[derive(Debug, Clone, serde::Deserialize, schemars::JsonSchema)]
+pub struct ImportArgs {
+    /// The file to copy in: a glTF binary (.glb) for a model, a PNG for an icon or texture.
+    pub source: String,
+    /// The new asset's id, starting with `asset.` (`asset.models.units.example`).
+    pub id: String,
+    pub name: Option<String>,
+    /// .glb: unit, creature, building, tree, foliage, prop or bridge. .png: icon,
+    /// interface or texture.
+    pub kind: String,
+    /// The new folder below assets/ (`units/example`).
+    pub folder: String,
+}

@@ -26,6 +26,7 @@ mod library;
 mod map;
 mod mcp;
 pub mod node_previews;
+mod ops;
 mod overview;
 pub mod previews;
 mod reference_overlay;
@@ -38,6 +39,7 @@ pub mod starcraft;
 mod tabs;
 mod text;
 pub mod theme;
+mod tools;
 mod watch;
 mod widgets;
 mod world;
@@ -677,23 +679,14 @@ impl Editor {
         self.shell.assistant_thread(title, messages, settings);
     }
 
-    /// Runs one of MCP's campaign tools by its name (`add_campaign_step`,
-    /// `set_mission_tech`, …) with its arguments (captures).
-    pub fn campaign_tool(
-        &mut self,
-        tool: &str,
-        args: serde_json::Value,
-    ) -> Result<serde_json::Value, String> {
-        self.shell.campaign_tool(tool, args)
-    }
-
     /// Selects step `index` of the campaign `document` in its view; none shows the
     /// campaign's settings (captures).
     pub fn select_campaign_step(&mut self, document: &str, index: Option<usize>) {
         self.shell.select_campaign_step(document, index);
     }
 
-    /// Runs MCP's tool `name` with `args` at once, as an agent would (captures).
+    /// Runs tool `name` with `args` at once, as an agent would (captures); a tool that
+    /// depends on the check waits for it.
     pub fn run_tool(
         &mut self,
         name: &str,

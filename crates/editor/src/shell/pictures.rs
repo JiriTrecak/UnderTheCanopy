@@ -51,7 +51,7 @@ impl Shell {
     }
 
     /// Starts painting the pictures `args` asks for.
-    pub(super) fn start_image(
+    pub(crate) fn start_image(
         &mut self,
         args: GenerateImage,
         reply: tokio::sync::oneshot::Sender<Result<Value, String>>,
@@ -200,7 +200,7 @@ impl Shell {
     }
 
     /// Looks at a picture: an outline picture or an image asset.
-    pub(super) fn view_image(&mut self, args: ViewImage) -> Result<Value, String> {
+    pub(crate) fn view_image(&mut self, args: ViewImage) -> Result<Value, String> {
         let (bytes, about) = match (&args.file, &args.asset) {
             (Some(file), _) => {
                 let campaign = args

@@ -605,7 +605,7 @@ struct Campaign {
 /// The editor's campaign tool `name`.
 fn campaign_tool(editor: &mut canopy_editor::Editor, name: &str, args: Value) -> Result<Value> {
     editor
-        .campaign_tool(name, args)
+        .run_tool(name, args)
         .map_err(|e| anyhow::anyhow!("{name}: {e}"))
 }
 

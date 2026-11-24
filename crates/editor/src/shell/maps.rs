@@ -4,94 +4,97 @@
 use super::*;
 use crate::map::tools::Tier;
 use crate::map::view::{self as map_view, Docs};
-use crate::mcp::{MapCreateArgs, MapPlaceArgs, Tool};
+use args::{
+    MapAtmosphereArgs, MapCreateArgs, MapPictureArgs, MapPlaceArgs, MapRemoveArgs, MapResizeArgs,
+};
 use serde_json::json;
 
+pub(crate) mod args;
 mod curves;
 mod patch;
 
 impl Shell {
-    pub(super) fn answer_map(&mut self, tool: Tool) -> Result<Value, String> {
-        match tool {
-            Tool::MapCreate(args) => self.create_map(args),
-            Tool::MapInfo { map } => self.map_info(&map),
-            Tool::MapPicture { map, scale } => {
-                let root = self.map_root(&map)?;
-                let colours = self
-                    .data
-                    .as_deref()
-                    .map(crate::map::preview::player_colours)
-                    .unwrap_or_default();
-                let map = self.loaded_map(&root)?;
-                let scale = scale.unwrap_or((1024 / map.size).max(1)).clamp(1, 4);
-                let png = crate::map::picture::png(map, scale, &colours)?;
-                use base64::Engine;
-                Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
-            }
-            Tool::MapBlocks(args) => self.map_blocks(args),
-            Tool::MapRamps(args) => self.map_ramps(args),
-            Tool::MapOutlines(args) => self.map_outlines(args),
-            Tool::MapRivers(args) => self.map_rivers(args),
-            Tool::MapHills(args) => self.map_hills(args),
-            Tool::MapShape(args) => self.map_shape(args),
-            Tool::MapPaint(args) => self.map_paint(args),
-            Tool::MapDetails(args) => self.map_details(args),
-            Tool::MapScatter(args) => self.map_scatter(args),
-            Tool::MapPatch(args) => self.map_patch(args),
-            Tool::MapLights(args) => self.map_lights(args),
-            Tool::MapPreview { map } => {
-                let root = self.map_root(&map)?;
-                let image = self.write_preview(&root)?;
-                let mut png = Vec::new();
-                image
-                    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-                    .map_err(|e| e.to_string())?;
-                use base64::Engine;
-                Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
-            }
-            Tool::MapPlace(args) => self.map_place(args),
-            Tool::MapConvertBases(args) => self.map_convert_bases(args),
-            Tool::MapRemove(args) => {
-                let root = self.map_root(&args.map)?;
-                self.loaded_map(&root)?;
-                let docs = self.map_docs(&root)?;
-                let what: Vec<&str> = match &args.what {
-                    Some(what) => what.iter().map(String::as_str).collect(),
-                    None => vec!["bases", "starts", "entities", "trees"],
-                };
-                let session = self.maps.get(&root).expect("loaded");
-                match map_view::remove_area(session, &docs, args.x, args.z, args.radius, &what) {
-                    Some(edit) => self.run_map_edit(&root, edit, false),
-                    None => Ok(json!({ "removed": 0 })),
-                }
-            }
-            Tool::MapAtmosphere(args) => {
-                let root = self.map_root(&args.map)?;
-                if let Some(id) = &args.atmosphere {
-                    let content = self.content()?;
-                    if !content.atmospheres.contains_key(id) {
-                        let known: Vec<&String> = content.atmospheres.keys().collect();
-                        return Err(format!("No atmosphere {id}; there are {known:?}"));
-                    }
-                }
-                self.loaded_map(&root)?;
-                let docs = self.map_docs(&root)?;
-                let session = self.maps.get(&root).expect("loaded");
-                let edit = crate::world::settings::environment_edit(
-                    session,
-                    &docs,
-                    "Atmosphere",
-                    &[("atmosphere", args.atmosphere.clone().map(Value::String))],
-                );
-                self.run_map_edit(&root, edit, false)
-            }
-            Tool::AtmosphereInfo { atmosphere } => self.atmosphere_info(&atmosphere),
-            _ => Err("not a map tool".into()),
+    /// What `map_picture` answers: the map from straight above as Layout's map sheet.
+    pub(crate) fn map_picture(&mut self, args: MapPictureArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        let colours = self
+            .data
+            .as_deref()
+            .map(crate::map::preview::player_colours)
+            .unwrap_or_default();
+        let map = self.loaded_map(&root)?;
+        let scale = args.scale.unwrap_or((1024 / map.size).max(1)).clamp(1, 4);
+        let png = crate::map::picture::png(map, scale, &colours)?;
+        use base64::Engine;
+        Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
+    }
+
+    /// What `map_preview` answers: writes the map picker's picture and shows it.
+    pub(crate) fn map_preview(&mut self, map: &str) -> Result<Value, String> {
+        let root = self.map_root(map)?;
+        let image = self.write_preview(&root)?;
+        let mut png = Vec::new();
+        image
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .map_err(|e| e.to_string())?;
+        use base64::Engine;
+        Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
+    }
+
+    /// What `map_remove` answers.
+    pub(crate) fn map_remove(&mut self, args: MapRemoveArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let docs = self.map_docs(&root)?;
+        let what: Vec<&str> = match &args.what {
+            Some(what) => what.iter().map(String::as_str).collect(),
+            None => vec!["bases", "starts", "entities", "trees"],
+        };
+        let session = self.maps.get(&root).expect("loaded");
+        match map_view::remove_area(session, &docs, args.x, args.z, args.radius, &what) {
+            Some(edit) => self.run_map_edit(&root, edit, false),
+            None => Ok(json!({ "removed": 0 })),
         }
     }
 
+    /// What `map_atmosphere` answers: the atmosphere the map is seen in, alone.
+    pub(crate) fn map_atmosphere(&mut self, args: MapAtmosphereArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        if let Some(id) = &args.atmosphere {
+            let content = self.content()?;
+            if !content.atmospheres.contains_key(id) {
+                let known: Vec<&String> = content.atmospheres.keys().collect();
+                return Err(format!("No atmosphere {id}; there are {known:?}"));
+            }
+        }
+        self.loaded_map(&root)?;
+        let docs = self.map_docs(&root)?;
+        let session = self.maps.get(&root).expect("loaded");
+        let edit = crate::world::settings::environment_edit(
+            session,
+            &docs,
+            "Atmosphere",
+            &[("atmosphere", args.atmosphere.clone().map(Value::String))],
+        );
+        self.run_map_edit(&root, edit, false)
+    }
+
+    /// What `map_resize` answers: the Map panel's Size, as one step.
+    pub(crate) fn map_resize(&mut self, args: MapResizeArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        let area = self.loaded_map(&root)?.playable_area();
+        let [width, height] = args.playable.unwrap_or([area.width, area.height]);
+        let border = args.border.unwrap_or(area.x.min(area.z));
+        let docs = self.map_docs(&root)?;
+        let session = self.maps.get(&root).expect("loaded");
+        let edit = crate::world::resize::resize(session, &docs, [width, height, border])?;
+        self.run_map_edit(&root, edit, false)?;
+        let size = self.loaded_map(&root)?.size;
+        Ok(json!({ "size": size, "playable": [width, height], "border": border }))
+    }
+
     /// What `atmosphere_info` answers.
-    fn atmosphere_info(&mut self, id: &str) -> Result<Value, String> {
+    pub(crate) fn atmosphere_info(&mut self, id: &str) -> Result<Value, String> {
         let content = self.content()?;
         let document = content
             .atmospheres
@@ -241,7 +244,7 @@ impl Shell {
         })
     }
 
-    pub(super) fn content(&self) -> Result<Arc<canopy_content::Content>, String> {
+    pub(crate) fn content(&self) -> Result<Arc<canopy_content::Content>, String> {
         self.checker
             .as_ref()
             .and_then(|c| c.content().cloned())
@@ -284,7 +287,7 @@ impl Shell {
         Ok(json!({ "done": label, "commands": commands }))
     }
 
-    fn create_map(&mut self, args: MapCreateArgs) -> Result<Value, String> {
+    pub(crate) fn create_map(&mut self, args: MapCreateArgs) -> Result<Value, String> {
         let content = self.content()?;
         let folder = args
             .folder
@@ -327,7 +330,7 @@ impl Shell {
         Ok(json!({ "created": root }))
     }
 
-    fn map_blocks(&mut self, args: crate::mcp::MapBlocksArgs) -> Result<Value, String> {
+    pub(crate) fn map_blocks(&mut self, args: args::MapBlocksArgs) -> Result<Value, String> {
         use crate::world::{BlockOp, BlockTool};
         use canopy_content::map::blocks::{BlockKind, Blocks};
         let root = self.map_root(&args.map)?;
@@ -493,7 +496,7 @@ impl Shell {
     }
 
     /// The map's ramps (D160): list, place, change, remove, each as the editor does.
-    fn map_ramps(&mut self, args: crate::mcp::MapRampsArgs) -> Result<Value, String> {
+    pub(crate) fn map_ramps(&mut self, args: args::MapRampsArgs) -> Result<Value, String> {
         use canopy_content::map::ramp::{Edges, Stamp};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
@@ -586,7 +589,7 @@ impl Shell {
 
     /// The map's outlines (D191): list, create, change, remove, reorder, reroll, skirt, each as
     /// the editor's Outline tool does.
-    fn map_outlines(&mut self, args: crate::mcp::MapOutlinesArgs) -> Result<Value, String> {
+    pub(crate) fn map_outlines(&mut self, args: args::MapOutlinesArgs) -> Result<Value, String> {
         use crate::world::outlines::{self, Change};
         use canopy_content::map::outline::OutlineKind;
         let root = self.map_root(&args.map)?;
@@ -715,7 +718,7 @@ impl Shell {
         Ok(result)
     }
 
-    fn map_shape(&mut self, args: crate::mcp::MapShapeArgs) -> Result<Value, String> {
+    pub(crate) fn map_shape(&mut self, args: args::MapShapeArgs) -> Result<Value, String> {
         use crate::world::sculpt::{Brush, Sculpt};
         use crate::world::{BlockOp, BlockTool, Symmetry};
         let root = self.map_root(&args.map)?;
@@ -787,7 +790,7 @@ impl Shell {
     /// The Ground brush's tool (D188): the biome's soils, or a soil painted along a stroke
     /// or inside a polygon (or everything taken back towards the base), as the brush does;
     /// one undo step.
-    fn map_paint(&mut self, args: crate::mcp::MapPaintArgs) -> Result<Value, String> {
+    pub(crate) fn map_paint(&mut self, args: args::MapPaintArgs) -> Result<Value, String> {
         use crate::world::sculpt::Sculpt;
         use crate::world::{BlockOp, BlockTool, Symmetry};
         let root = self.map_root(&args.map)?;
@@ -869,7 +872,7 @@ impl Shell {
 
     /// The Detail brush's tool (D133): the biome's sets, a stroke laid or erased as the
     /// brush does, or details placed exactly; one undo step.
-    fn map_details(&mut self, args: crate::mcp::MapDetailsArgs) -> Result<Value, String> {
+    pub(crate) fn map_details(&mut self, args: args::MapDetailsArgs) -> Result<Value, String> {
         use crate::world::Symmetry;
         use crate::world::detail::{self, Brush, Pick};
         let content = self.content()?;
@@ -1026,7 +1029,7 @@ impl Shell {
 
     /// The Scatter brush's tool (D164): the sets, or a stroke laid or erased as the brush
     /// does; one undo step.
-    fn map_scatter(&mut self, args: crate::mcp::MapScatterArgs) -> Result<Value, String> {
+    pub(crate) fn map_scatter(&mut self, args: args::MapScatterArgs) -> Result<Value, String> {
         use crate::world::Symmetry;
         use crate::world::scatter::{self, Brush, Ground, Lay, Mode};
         let content = self.content()?;
@@ -1137,7 +1140,7 @@ impl Shell {
 
     /// The light layer's tool (M7): the lights in a box, how many a game view holds;
     /// changes to many lights as one undo step.
-    fn map_lights(&mut self, args: crate::mcp::MapLightsArgs) -> Result<Value, String> {
+    pub(crate) fn map_lights(&mut self, args: args::MapLightsArgs) -> Result<Value, String> {
         use crate::world::lights::{self, Field};
         use canopy_content::assets::scenery_look;
         let content = self.content()?;
@@ -1331,7 +1334,7 @@ impl Shell {
         )
     }
 
-    fn map_place(&mut self, args: MapPlaceArgs) -> Result<Value, String> {
+    pub(crate) fn map_place(&mut self, args: MapPlaceArgs) -> Result<Value, String> {
         use canopy_content::map::bases::{BaseDecal, BaseKind, Turn};
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
@@ -1455,9 +1458,9 @@ impl Shell {
         Ok(answer)
     }
 
-    fn map_convert_bases(
+    pub(crate) fn map_convert_bases(
         &mut self,
-        args: crate::mcp::MapConvertBasesArgs,
+        args: args::MapConvertBasesArgs,
     ) -> Result<Value, String> {
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
@@ -1551,7 +1554,7 @@ impl Shell {
         Ok(answer)
     }
 
-    fn map_info(&mut self, name: &str) -> Result<Value, String> {
+    pub(crate) fn map_info(&mut self, name: &str) -> Result<Value, String> {
         let root = self.map_root(name)?;
         let content = self.content().ok();
         let problems: Vec<Value> = self

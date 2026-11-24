@@ -7,7 +7,7 @@ use canopy_content::map::Patch;
 use canopy_content::map::patch::DENSITY;
 
 impl Shell {
-    pub(super) fn map_patch(&mut self, args: crate::mcp::MapPatchArgs) -> Result<Value, String> {
+    pub(crate) fn map_patch(&mut self, args: super::args::MapPatchArgs) -> Result<Value, String> {
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;

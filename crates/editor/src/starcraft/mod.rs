@@ -673,3 +673,14 @@ pub fn import(
     }
     Ok(report)
 }
+
+#[derive(Debug, Clone, serde::Deserialize, schemars::JsonSchema)]
+pub struct ImportStarcraftArgs {
+    /// The StarCraft II map file (.SC2Map or a Battle.net cache .s2ma); omit to list the
+    /// melee maps found on this machine.
+    pub source: Option<String>,
+    /// The new map's id: lowercase words joined by hyphens (`oxide`).
+    pub id: Option<String>,
+    /// The folder under maps/; `skirmish` by default.
+    pub folder: Option<String>,
+}

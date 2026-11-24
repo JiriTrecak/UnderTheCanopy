@@ -288,7 +288,7 @@ pub(in crate::screens::capture) fn assistant_ideation(rig: &mut Rig, paths: &Pat
     let document = "campaigns/vanguard.utcc/campaign.json";
     let story = ui
         .editor
-        .campaign_tool(
+        .run_tool(
             "campaign_steps",
             serde_json::json!({"campaign": "vanguard"}),
         )
@@ -358,7 +358,7 @@ pub(in crate::screens::capture) fn assistant_ideation(rig: &mut Rig, paths: &Pat
     }
     let outline = ui
         .editor
-        .campaign_tool(
+        .run_tool(
             "campaign_outline",
             serde_json::json!({"campaign": "vanguard", "step": "engine-yards"}),
         )

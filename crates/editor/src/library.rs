@@ -193,6 +193,13 @@ pub struct Library {
 }
 
 impl Library {
+    /// Every element, folder by folder in the library's order.
+    pub fn elements(&self) -> Vec<&Element> {
+        let mut out = Vec::new();
+        self.nodes.iter().for_each(|n| n.elements(&mut out));
+        out
+    }
+
     /// Reads `kind`'s collections from `package`. One collection lists its tree at the
     /// root; several list one folder per section. The lab's scenarios are in `data`'s
     /// `labs/` (the folder the store mounts), beside the package when it is not given.

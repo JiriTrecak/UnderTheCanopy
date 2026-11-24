@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 
 mod art;
 mod campaigns;
-mod maps;
+pub(crate) mod maps;
 mod pictures;
 mod prompts;
 mod serve;
@@ -242,6 +242,8 @@ pub struct Shell {
     problems_open: bool,
     /// Asking whether to save although the check found problems.
     confirm_save: bool,
+    /// Cmd+S or Save, waiting for the check of the latest edits.
+    save_requested: bool,
     /// Files changed on disk.
     watch: Option<Watch>,
     /// The lab's scenario folder ([`crate::lab`]).
@@ -356,13 +358,9 @@ pub struct Shell {
     pub encounter_playing: bool,
     /// Test in game, asked for this frame.
     pub test: Option<crate::Test>,
-    /// `problems` calls waiting for the current check.
-    waiting: Vec<tokio::sync::oneshot::Sender<Result<Value, String>>>,
-    /// `encounter` calls waiting for the current check.
-    encounter_waiting: Vec<(
-        crate::mcp::EncounterArgs,
-        tokio::sync::oneshot::Sender<Result<Value, String>>,
-    )>,
+    /// Calls answered in the order they came: those at the front that depend on the
+    /// check wait for the check of the latest edits (`crate::tools::Timing`).
+    after_check: Vec<crate::mcp::Call>,
     /// Campaign views' thumbnails, states and requests.
     campaigns: crate::campaign::view::Shared,
     /// The editor is done: back to the menu, or quit the game.
@@ -403,8 +401,7 @@ impl Shell {
             autostart,
             mcp_error: None,
             mcp_open: false,
-            waiting: Vec::new(),
-            encounter_waiting: Vec::new(),
+            after_check: Vec::new(),
             test: None,
             viewport_texture: None,
             viewport_texture_scene: None,
@@ -459,6 +456,7 @@ impl Shell {
             checked: None,
             problems_open: false,
             confirm_save: false,
+            save_requested: false,
             package,
             store,
             current: last_editor,
@@ -954,6 +952,7 @@ impl Shell {
         self.check();
         self.conflict_dialog(ui.ctx());
         self.leave_dialog(ui.ctx());
+        self.settle_save();
         self.save_dialog(ui.ctx());
         self.test_dialog(ui.ctx());
         self.close_dialog(ui.ctx());
@@ -2025,6 +2024,8 @@ impl Shell {
             .map(|p| p.manifest.version.to_string())
             .unwrap_or_default();
         let ids = self.ids.clone();
+        let current = self.current;
+        let editor_of = |document: &str| Kind::of_document(document).unwrap_or(current);
         let exists = |store: &mut Option<Store>, path: &str| {
             store
                 .as_mut()
@@ -2048,16 +2049,7 @@ impl Shell {
                     ui.label(RichText::new(old.as_str()).monospace().color(SOFT));
                     ui.add_space(6.0);
                     ui.add(TextEdit::singleline(new).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    let valid = canopy_content::Id::new(new.as_str());
-                    let problem = if new == old {
-                        Some("Type the new id.".to_string())
-                    } else if let Err(e) = valid {
-                        Some(e)
-                    } else if ids.binary_search(new).is_ok() {
-                        Some("Another element has this id.".into())
-                    } else {
-                        None
-                    };
+                    let problem = crate::ops::rename_problem(old, new, &ids);
                     let places = uses.len();
                     let files = {
                         let mut d: Vec<&str> = uses.iter().map(|u| u.document.as_str()).collect();
@@ -2075,20 +2067,11 @@ impl Shell {
                     ui.add_space(12.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.add_enabled(problem.is_none(), primary("Rename")).clicked() {
-                            let values = |d: &str| {
-                                store.as_mut().and_then(|s| s.get(d).ok().flatten().cloned())
+                            let values = |d: &str| store.as_mut().and_then(|s| s.value(d));
+                            outcome = match crate::ops::rename(document, old, new, &ids, &uses, editor_of(document), values) {
+                                Ok(edit) => Outcome::Run(edit),
+                                Err(error) => Outcome::Fail(error),
                             };
-                            let commands = references::rename(&uses, new, values);
-                            outcome = Outcome::Run(Edit {
-                                label: format!("Rename {old} to {new}"),
-                                context: Context {
-                                    editor: Kind::of_document(document).unwrap_or(Kind::Units),
-                                    document: document.clone(),
-                                    pointer: Some("/id".into()),
-                                },
-                                commands,
-                                merge: None,
-                            });
                         }
                         if ui.button("Cancel").clicked() {
                             outcome = Outcome::Close;
@@ -2096,16 +2079,7 @@ impl Shell {
                     });
                 }
                 Dialog::Delete { document, id } => {
-                    // The element's own entries in the text library (its name and
-                    // description, D96) are not uses: they go with it.
-                    let own_text: Vec<&Use> = uses
-                        .iter()
-                        .filter(|u| u.key && u.around.is_some() && u.document != *document)
-                        .collect();
-                    let elsewhere: Vec<&Use> = uses
-                        .iter()
-                        .filter(|u| u.document != *document && !(u.key && u.around.is_some()))
-                        .collect();
+                    let elsewhere = crate::ops::uses_elsewhere(document, &uses);
                     if elsewhere.is_empty() {
                         ui.label(RichText::new(format!("Delete {id}?")).size(14.0).color(TEXT));
                         ui.label(
@@ -2122,25 +2096,10 @@ impl Shell {
                                 .fill(egui::Color32::from_rgb(0x99, 0x1b, 0x1b))
                                 .stroke(Stroke::NONE);
                             if ui.add(delete).clicked() {
-                                outcome = Outcome::Run(Edit {
-                                    label: format!("Delete {id}"),
-                                    context: Context {
-                                        editor: Kind::of_document(document).unwrap_or(Kind::Units),
-                                        document: document.clone(),
-                                        pointer: None,
-                                    },
-                                    commands: own_text
-                                        .iter()
-                                        .map(|u| Command::Remove {
-                                            document: u.document.clone(),
-                                            pointer: u.pointer.clone(),
-                                        })
-                                        .chain([Command::Delete {
-                                            document: document.clone(),
-                                        }])
-                                        .collect(),
-                                    merge: None,
-                                });
+                                outcome = match crate::ops::delete(document, id, &uses, editor_of(document)) {
+                                    Ok(edit) => Outcome::Run(edit),
+                                    Err(error) => Outcome::Fail(error),
+                                };
                             }
                             if ui.button("Cancel").clicked() {
                                 outcome = Outcome::Close;
@@ -2849,11 +2808,20 @@ impl Shell {
         }
     }
 
-    /// Saves, or asks first when the last check found problems.
+    /// Asks for a save: it waits for the check of the latest edits ([`Self::settle_save`]).
     fn request_save(&mut self) {
-        if self.store.as_ref().is_none_or(|s| s.dirty().is_empty()) {
+        if self.store.as_ref().is_some_and(|s| !s.dirty().is_empty()) {
+            self.save_requested = true;
+        }
+    }
+
+    /// Saves once the check of the latest edits has landed, or asks first when it finds
+    /// problems: a save never goes by an older check's verdict.
+    fn settle_save(&mut self) {
+        if !self.save_requested || self.checking() {
             return;
         }
+        self.save_requested = false;
         if self.problem_count().unwrap_or(0) > 0 {
             self.confirm_save = true;
         } else {
@@ -3139,7 +3107,6 @@ impl Shell {
         }
     }
 
-    /// Whether the check of the latest edits has not finished yet.
     /// Whether work in flight wants frames until it lands: a check, a cook, pictures being
     /// painted, the assistant's turn, calls waiting for any of them.
     pub fn busy(&self) -> bool {
@@ -3151,8 +3118,8 @@ impl Shell {
             || self.checking()
             || self.cooking.is_some()
             || !self.image_jobs.is_empty()
-            || !self.waiting.is_empty()
-            || !self.encounter_waiting.is_empty()
+            || !self.after_check.is_empty()
+            || self.save_requested
             || !self.cook_waiting.is_empty()
             || !self.queued_calls.is_empty()
             || self.chat.running.is_some()
@@ -3175,12 +3142,14 @@ impl Shell {
             .any(|s| s.stale || s.generated_due.is_some() || !s.jobs.is_empty())
     }
 
+    /// Whether the check of the latest edits has not landed yet: one is running, or the
+    /// documents changed since the last one began (an edit this frame, before the next
+    /// check is asked for).
     pub fn checking(&self) -> bool {
-        self.checker.as_ref().is_some_and(|c| {
-            c.busy()
-                || c.report()
-                    .is_none_or(|r| Some(r.generation) != self.checked)
-        })
+        let latest = self.store.as_ref().map(Store::generation);
+        self.checker
+            .as_ref()
+            .is_some_and(|c| c.busy() || c.report().is_none_or(|r| Some(r.generation) != latest))
     }
 
     /// The data of a check that passed for the latest edits (what Test in game plays).
