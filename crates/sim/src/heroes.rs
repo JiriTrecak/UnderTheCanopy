@@ -18,6 +18,7 @@ use crate::{
 };
 use canopy_content::{Id, game::Definition, placement::Owner};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -233,14 +234,15 @@ fn award_share(
     } else {
         Vec::new()
     };
-    let count = heroes.len() as u32;
-    for (i, id) in heroes.into_iter().enumerate() {
-        let e = state.entities.get(id).expect("hero");
-        let research = crate::stats::research(state, e.owner);
-        let before = Stats::of(catalog, e, research);
-        let share = reward / count + u32::from((i as u32) < reward % count);
-        let roster = Roster::of(state, catalog, e.owner);
-        let bonus = if roster.used() == 1 {
+    // A lone hero's bonus, by owner: experience changes no roster, so once per award.
+    let mut solo: BTreeMap<Owner, u32> = BTreeMap::new();
+    for &id in &heroes {
+        let owner = state.entities.get(id).expect("hero").owner;
+        solo.entry(owner).or_insert_with(|| {
+            let roster = Roster::of(state, catalog, owner);
+            if roster.used() != 1 {
+                return 0;
+            }
             let bonuses = &policy.solo_hero_tier_bonus_permille;
             (roster.capacity as usize)
                 .min(bonuses.len())
@@ -248,9 +250,15 @@ fn award_share(
                 .and_then(|i| bonuses.get(i))
                 .copied()
                 .unwrap_or(0)
-        } else {
-            0
-        };
+        });
+    }
+    let count = heroes.len() as u32;
+    for (i, id) in heroes.into_iter().enumerate() {
+        let e = state.entities.get(id).expect("hero");
+        let research = crate::stats::research(state, e.owner);
+        let before = Stats::of(catalog, e, research);
+        let share = reward / count + u32::from((i as u32) < reward % count);
+        let bonus = solo[&e.owner];
         let multiplier = if neutral {
             (before.level as usize)
                 .checked_sub(1)

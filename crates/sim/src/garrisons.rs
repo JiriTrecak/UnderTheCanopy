@@ -36,17 +36,6 @@ pub struct Lookout {
     pub crew: bool,
 }
 
-/// The lookout's own crew unit, if its building has one.
-fn crew_of(catalog: &Catalog, host: &Entity) -> Option<crate::catalog::Def> {
-    let crew = catalog
-        .get(host.definition)
-        .garrison
-        .as_ref()?
-        .crew
-        .as_ref()?;
-    catalog.find(crew.as_str())
-}
-
 /// Step 5, after [`tick`]: every completed lookout with a crew has its own crew standing
 /// in it; a crew whose building lost it (an upgrade to another tower) gives way to the
 /// new one.
@@ -63,7 +52,7 @@ pub fn staff(ctx: &mut crate::abilities::Ctx, state: &mut State) {
     let mut dismissed = Vec::new();
     let mut hire = Vec::new();
     for host in state.entities.iter() {
-        let Some(crew) = crew_of(catalog, host) else {
+        let Some(crew) = catalog.crew(host.definition) else {
             continue;
         };
         if !host.alive() || host.construction.is_some() || host.ready_tick > tick {
@@ -92,7 +81,7 @@ pub fn staff(ctx: &mut crate::abilities::Ctx, state: &mut State) {
         let keeps = state
             .entities
             .get(g.building)
-            .is_some_and(|h| h.alive() && crew_of(catalog, h).is_some());
+            .is_some_and(|h| h.alive() && catalog.crew(h.definition).is_some());
         if g.crew && !keeps && !dismissed.contains(&e.id) {
             dismissed.push(e.id);
         }

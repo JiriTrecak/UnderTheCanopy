@@ -1,12 +1,11 @@
-//! Items (old `itemEffects.ts`, `inventory.ts`, `itemModifiers.ts`, `itemValidation.ts`,
-//! `regeneration.ts` and the item half of `scenario/inventory.ts`): inventory slots, pickup
-//! and drop, equipment and permanent bonuses, item auras and statuses, actives, rescue,
-//! on-hit procs, item shields, and health regeneration.
+//! Items (old `itemEffects.ts`, `inventory.ts`, `itemModifiers.ts`, `itemValidation.ts` and
+//! the item half of `scenario/inventory.ts`): inventory slots, pickup and drop, equipment
+//! and permanent bonuses, item auras and statuses, actives, rescue, on-hit procs and item
+//! shields.
 
 pub mod courier;
 pub mod effects;
 pub mod inventory;
-pub mod regeneration;
 pub mod shop;
 pub mod stash;
 

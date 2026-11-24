@@ -1,6 +1,6 @@
-//! Health regeneration (old `regeneration.ts`): every tick a unit adds its regeneration in
-//! milli-points per second to an integer accumulator; 40,000 make a point. Lapsed flight
-//! forms land and pools follow the rebuilt auras first.
+//! Health and mana pools: regeneration (old `regeneration.ts` and the caster pass of
+//! `spellRuntime.ts`). Every tick a unit adds its regeneration in milli-points per second to
+//! an integer accumulator; [`POINT`] of it make a point.
 
 use crate::{
     abilities::{Ctx, forms},
@@ -9,11 +9,12 @@ use crate::{
     stats::Stats,
 };
 
-/// Accumulator units per point of health.
+/// Accumulator units per point of health or mana: milli-points over a second's ticks.
 pub const POINT: u32 = 40_000;
 
-/// Step 3 (old `Regeneration.tick`).
-pub fn tick(ctx: &mut Ctx, state: &mut State) {
+/// Health regeneration, step 3 (old `Regeneration.tick`). Lapsed flight forms land and
+/// health follows its maximum first.
+pub fn regenerate_health(ctx: &mut Ctx, state: &mut State) {
     let _span = tracing::trace_span!("regeneration").entered();
     let tick = state.tick;
     let units: Vec<EntityId> = state
@@ -62,5 +63,33 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
             u.regeneration = 0;
         }
         e.hp = Some(hp);
+    }
+}
+
+/// Mana regeneration of one caster pass. Reserved mana still occupies pool capacity:
+/// regeneration cannot top up a refund.
+pub fn regenerate_mana(
+    state: &mut State,
+    id: EntityId,
+    active: bool,
+    max_mana: u32,
+    mana_regen: f64,
+) {
+    if !active {
+        return;
+    }
+    let regen = crate::math::add_half_floor(mana_regen * 1000.0) as u32;
+    let c = state
+        .entities
+        .get_mut(id)
+        .and_then(|e| e.caster.as_mut())
+        .expect("caster");
+    let limit = max_mana.saturating_sub(c.escrow());
+    c.regeneration += regen;
+    let amount = c.regeneration / POINT;
+    c.regeneration %= POINT;
+    c.mana = limit.min(c.mana + amount);
+    if c.mana == limit {
+        c.regeneration = 0;
     }
 }

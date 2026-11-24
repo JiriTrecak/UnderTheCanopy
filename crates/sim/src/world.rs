@@ -75,6 +75,8 @@ pub enum Rejected {
     UnknownPlayer(u8),
     #[error("malformed command: {0}")]
     Malformed(&'static str),
+    #[error("command {0} is already queued for that tick")]
+    Duplicate(u32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -537,6 +539,15 @@ impl World {
         if let Some(problem) = command.action.problem() {
             return Err(Rejected::Malformed(problem));
         }
+        // Due commands apply in (tick, player, seq) order; a second command with the same
+        // key would fall back on arrival order, which peers need not share.
+        if self
+            .pending
+            .iter()
+            .any(|c| (c.tick, c.player, c.seq) == (command.tick, command.player, command.seq))
+        {
+            return Err(Rejected::Duplicate(command.seq));
+        }
         self.pending.push(command);
         Ok(())
     }
@@ -606,7 +617,7 @@ impl World {
         // Step 3: item effects and regeneration.
         let s = step!("items");
         crate::items::effects::tick(&mut ctx!(self), &mut self.state);
-        crate::items::regeneration::tick(&mut ctx!(self), &mut self.state);
+        crate::pools::regenerate_health(&mut ctx!(self), &mut self.state);
         crate::neutrals::tick(&self.catalog, &mut self.state);
         drop(s);
         // Step 4: order advance, then work assignment.

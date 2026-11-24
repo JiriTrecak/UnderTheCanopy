@@ -45,6 +45,7 @@ pub mod navigation;
 pub mod neutrals;
 pub mod orders;
 pub mod parallel;
+pub mod pools;
 pub mod setup;
 pub mod spatial;
 pub mod spawn;

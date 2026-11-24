@@ -280,7 +280,6 @@ fn health_regenerates_at_the_rate_of_hero_and_items() {
     let stats = Stats::of(played.world.catalog(), played.entity("a"), &[]);
     // 120 ticks at the hero's regeneration plus 2 per second: whole points only.
     let gained = played.hp("a") - 100;
-    let expected =
-        (stats.health_regen * 1000.0).round() as u32 * 120 / canopy_sim::items::regeneration::POINT;
+    let expected = (stats.health_regen * 1000.0).round() as u32 * 120 / canopy_sim::pools::POINT;
     assert!(gained.abs_diff(expected) <= 1, "{gained} vs {expected}");
 }

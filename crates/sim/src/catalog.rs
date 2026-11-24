@@ -24,6 +24,8 @@ pub struct Catalog {
     /// Each definition's harvest family: the main `source` of a harvest that also gathers
     /// it (fruit kinds of one good are one family, D167), else itself.
     families: Vec<Def>,
+    /// Each lookout's own crew unit (`garrison.crew`), by definition.
+    crews: Vec<Option<Def>>,
 }
 
 impl Catalog {
@@ -54,10 +56,16 @@ impl Catalog {
                 families[usize::from(other.0)] = main;
             }
         }
+        let crews = content
+            .definitions
+            .iter()
+            .map(|d| find(d.garrison.as_ref()?.crew.as_ref()?.as_str()))
+            .collect();
         Self {
             spells: crate::abilities::Spells::new(&content),
             items: crate::items::Items::new(&content),
             families,
+            crews,
             content,
         }
     }
@@ -82,6 +90,11 @@ impl Catalog {
     /// several kinds (D167), else `def` itself.
     pub fn family(&self, def: Def) -> Def {
         self.families[usize::from(def.0)]
+    }
+
+    /// The crew unit of a lookout building, if it has one.
+    pub fn crew(&self, def: Def) -> Option<Def> {
+        self.crews[usize::from(def.0)]
     }
 
     pub fn kind(&self, def: Def) -> Kind {
