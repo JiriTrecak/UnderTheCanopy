@@ -679,7 +679,7 @@ fn shaped(q: &RecipientQuery, center: Milli, direction: (f64, f64), at: Milli) -
 /// Keeps `max` of a random query's recipients, drawn on the state's generator (D215).
 fn draw(state: &mut State, mut list: Vec<Recipient>, max: usize) -> Vec<Recipient> {
     for i in (1..list.len()).rev() {
-        let j = crate::camps::random_below(state, i as u32 + 1) as usize;
+        let j = state.random_below(i as u32 + 1) as usize;
         list.swap(i, j);
     }
     list.truncate(max);

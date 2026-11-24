@@ -217,9 +217,7 @@ fn qualifies(
     if *counter != 0 {
         return false;
     }
-    if trigger.chance_permille < 1000
-        && crate::camps::random_below(state, 1000) >= trigger.chance_permille
-    {
+    if trigger.chance_permille < 1000 && state.random_below(1000) >= trigger.chance_permille {
         return false;
     }
     let cost = library::value(spell, entry.rank, &trigger.mana_cost).max(0) as u32;

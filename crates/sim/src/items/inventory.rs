@@ -310,7 +310,7 @@ fn drop_at(
             (x, y, e.surface.clone())
         }
     };
-    let (px, py) = crate::camps::drop_position(state, ctx.spatial, origin.clone(), hero);
+    let (px, py) = crate::loot::drop_position(state, ctx.spatial, origin.clone(), hero);
     let placement = Placement {
         activation: None,
         id: String::new(),

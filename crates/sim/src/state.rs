@@ -267,4 +267,17 @@ impl State {
         self.random = x;
         x
     }
+
+    /// A uniform integer below `count` from the state's generator, by rejection so every
+    /// value is equally likely (old `randomBelow`).
+    pub fn random_below(&mut self, count: u32) -> u32 {
+        assert!(count > 0, "empty random range");
+        let limit = (0x1_0000_0000u64 / u64::from(count)) * u64::from(count);
+        loop {
+            let value = u64::from(self.random());
+            if value < limit {
+                return (value % u64::from(count)) as u32;
+            }
+        }
+    }
 }

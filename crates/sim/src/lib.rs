@@ -36,6 +36,7 @@ pub mod garrisons;
 pub mod heroes;
 pub mod items;
 pub mod lab;
+pub mod loot;
 pub mod mapcheck;
 pub mod math;
 pub mod mission;

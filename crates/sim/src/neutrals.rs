@@ -41,7 +41,7 @@ pub fn furnish(state: &mut State, catalog: &Catalog, entity: &mut Entity, initia
         .or(breakable.loot_pool.as_ref())
         .and_then(|id| catalog.content.rules.loot_pools.get(id));
     let items = match pool {
-        Some(pool) => crate::camps::roll(state, pool),
+        Some(pool) => crate::loot::roll(state, pool),
         None => breakable.drops.clone().unwrap_or_default(),
     };
     for item in items {
@@ -69,7 +69,7 @@ pub fn on_death(state: &mut State, catalog: &Catalog, spatial: &Spatial, dead: E
     let tick = state.tick;
     for (item, count) in held {
         for _ in 0..count {
-            let (px, py) = crate::camps::drop_position(state, spatial, origin.clone(), dead);
+            let (px, py) = crate::loot::drop_position(state, spatial, origin.clone(), dead);
             let placement = Placement {
                 activation: None,
                 id: String::new(),
