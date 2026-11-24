@@ -29,15 +29,15 @@ function Scenes.intro()
   Scene.SetCinematic(true)
   Camera.FadeOut(0)
   Camera.FadeIn(1)
-  Camera.To("road", 0)
+  Camera.Show("road", 0)
   HERO:IssueMove(70, 60)
-  Camera.To("gate", 2)
+  Camera.Show("gate", 2)
   Scene.WaitArrived(HERO)
   Store.Set("arrived", Match.GetTick())
   HERO:IssueFace(70, 66)
   Scene.WaitFacing(HERO)
-  Talk.Speak(HERO, "Open the gate.", {seconds = 1})
-  GUARD:Animate("attack")
+  Unit.Say(HERO, "Open the gate.", {seconds = 1})
+  GUARD:PlayAnimation("attack")
   Scene.Wait(0.5)
   Scene.SetCinematic(false)
   Camera.Reset(1)
@@ -249,10 +249,13 @@ fn scenes_refuse_what_they_cannot_do() {
     };
     assert_eq!(run("Scene.SetCinematic(true)"), None);
     for (body, refusal) in [
-        ("Camera.To('nowhere')", "Camera.To: Unknown camera: nowhere"),
+        (
+            "Camera.Show('nowhere')",
+            "Camera.Show: Unknown camera: nowhere",
+        ),
         (
             "Camera.Pan(10, 10)",
-            "Camera.Pan: Pans a saved camera: cut to one with Camera.To first",
+            "Camera.Pan: Pans a saved camera: cut to one with Camera.Show first",
         ),
         (
             "Scene.Play('again')",
@@ -260,12 +263,12 @@ fn scenes_refuse_what_they_cannot_do() {
         ),
         ("Camera.FadeOut(1, 'red')", "Camera.FadeOut: Fade colour"),
         (
-            "Unit.Get('hall'):Animate('idle')",
-            "Unit.Animate: Only units play animations",
+            "Unit.Get('hall'):PlayAnimation('idle')",
+            "Unit.PlayAnimation: Only units play animations",
         ),
         (
-            "Talk.Speak(Unit.Get('sleeper'), 'Hi')",
-            "Talk.Speak: The speaker must be a living unit",
+            "Unit.Say(Unit.Get('sleeper'), 'Hi')",
+            "Unit.Say: The speaker must be a living unit",
         ),
     ] {
         let error = run(body).unwrap_or_default();
@@ -441,7 +444,7 @@ Event.On(Enum.Event.Tick, function()
   Store.Set("clicks", n)
   if n >= 3 and not Store.Get("said") then
     Store.Set("said", true)
-    Talk.Say("Volunteer", "unit.settler", "Stop poking me!", {seconds = 2})
+    Talk.Show("Volunteer", "unit.settler", "Stop poking me!", {seconds = 2})
   end
 end)"#;
     let fixture = Mission::new(script);
@@ -587,9 +590,9 @@ function Scenes.talk()
   HERO:IssueMove(66, 60)
   Scene.WaitArrived(HERO)
   Camera.Shot(Enum.Shot.Over, {GUARD, HERO}, { side = Enum.Side.Left, fov = 28 })
-  Talk.Speak(HERO, "Open the gate.", {seconds = 1})
+  Unit.Say(HERO, "Open the gate.", {seconds = 1})
   Camera.Shot(Enum.Shot.Single, {GUARD}, { height = 1.2, roll = -2 })
-  Talk.Speak(GUARD, "Who asks?", {seconds = 1})
+  Unit.Say(GUARD, "Who asks?", {seconds = 1})
   Camera.Shot(Enum.Shot.Two, {HERO, GUARD})
   Camera.Shot(Enum.Shot.Wide, {GATE}, { seconds = 3 })
   Scene.Wait(1)

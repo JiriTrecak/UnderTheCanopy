@@ -161,15 +161,14 @@ pub fn pause(state: &mut State) -> bool {
     true
 }
 
-/// Why player commands are refused right now: a scripted scene or cinematic line, or
-/// cinematic mode.
+/// Why player commands are refused right now: cinematic mode, or a cinematic line.
 pub fn blocks_commands(state: &State) -> Option<&'static str> {
     let mission = state.mission.as_ref()?;
     if mission.cinema.on && mission.error.is_none() {
         return Some("A cinematic is playing");
     }
     let cinematic = mission.dialogue.as_ref().is_some_and(|d| d.remaining > 0);
-    (mission.scene.is_some() || cinematic).then_some("Cinematic dialogue is playing")
+    cinematic.then_some("Cinematic dialogue is playing")
 }
 
 /// Whether cinematic mode holds the battle this tick: units the script does not direct
@@ -326,7 +325,6 @@ pub fn tick(
         Err(message) => {
             let mission = state.mission.as_mut()?;
             mission.ended |= ending;
-            mission.scene = None;
             mission.facing.clear();
             // The player gets the game back.
             mission.cinema = cinema::Cinema::default();
@@ -443,7 +441,7 @@ fn advance_facing(state: &mut State, catalog: &Catalog, systems: &dyn Systems) {
     }
 }
 
-/// A unit given an order leaves the pose a mission scene held it in (`Unit.Animate`):
+/// A unit given an order leaves the pose a mission scene held it in (`Unit.PlayAnimation`):
 /// it walks or fights from here, as Warcraft III's units do.
 pub fn released(state: &mut State, id: crate::entity::EntityId) {
     let Some(placement) = state.entities.get(id).and_then(|e| e.placement.as_deref()) else {

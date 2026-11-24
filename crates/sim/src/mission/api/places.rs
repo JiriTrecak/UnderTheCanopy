@@ -52,7 +52,7 @@ pub fn region_get_radius(api: &mut Api, a: &Args) -> Reply {
     one(Scalar::Number(api.region(a.get(0))?.radius))
 }
 
-pub fn region_contains(api: &mut Api, a: &Args) -> Reply {
+pub fn region_has_point(api: &mut Api, a: &Args) -> Reply {
     let r = api.region(a.get(0))?;
     let (x, y) = (a.get(1).number()?, a.get(2).number()?);
     let (dx, dy) = (x - f64::from(r.x), y - f64::from(r.y));

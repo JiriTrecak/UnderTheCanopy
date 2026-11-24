@@ -12,7 +12,7 @@ use crate::{
         view::{Colony, PrivateWork, PublicWork, WorkViews},
     },
     entity::{Entity, EntityId, Stock},
-    mission::state::{Dialogue, ObjectiveState, Scene},
+    mission::state::{Dialogue, ObjectiveState},
     state::{Fact, Outcome, State},
     teams::Relation,
     terrain::Terrain,
@@ -166,7 +166,6 @@ pub struct MissionView {
     pub objective: String,
     pub objectives: BTreeMap<String, ObjectiveState>,
     pub dialogue: Option<Dialogue>,
-    pub scene: Option<Scene>,
     /// A cinematic line holds the game still.
     pub paused: bool,
     /// The script stopped with this error.
@@ -690,7 +689,6 @@ fn mission(
         objective: m.objective.clone(),
         objectives: m.objective_states.clone(),
         dialogue: m.dialogue.clone(),
-        scene: m.scene.clone(),
         paused: m
             .dialogue
             .as_ref()

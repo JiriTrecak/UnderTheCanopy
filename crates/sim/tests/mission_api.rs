@@ -80,9 +80,9 @@ fn time_and_the_store() {
 #[test]
 fn counts_lives_and_positions() {
     let world = on_start(
-        r#"Store.Set("warriors", P1:CountUnits("unit.warrior"))
-           Store.Set("halls", P1:CountUnits("building.hall"))
-           Store.Set("neutral", NONE:CountUnits("unit.settler"))
+        r#"Store.Set("warriors", P1:GetUnitCount("unit.warrior"))
+           Store.Set("halls", P1:GetUnitCount("building.hall"))
+           Store.Set("neutral", NONE:GetUnitCount("unit.settler"))
            Store.Set("alive", guard:IsAlive())
            local x, y = hero:GetPosition() Store.Set("hero", x .. "," .. y)
            local hx, hy = hall:GetPosition() Store.Set("hall", hx .. "," .. hy)
@@ -112,8 +112,8 @@ fn counts_lives_and_positions() {
     assert_eq!(variable(&world, "definition"), string("unit.warrior"));
     assert_eq!(variable(&world, "unknown"), boolean(true));
     assert_eq!(
-        fails("P1:CountUnits('item.nectar')"),
-        "Player.CountUnits: item.nectar is no unit or building"
+        fails("P1:GetUnitCount('item.nectar')"),
+        "Player.GetUnitCount: item.nectar is no unit or building"
     );
     assert_eq!(
         fails("Player.Get(33)"),
@@ -153,7 +153,7 @@ fn regions_and_arrival() {
            Store.Set("there", hero:HasArrived(61, 60))
            Store.Set("hall", hall:HasArrived(40.5, 40.5))
            Store.Set("id", GATE:GetId())
-           Store.Set("contains", GATE:Contains(60, 68) and not GATE:Contains(60, 68.5))
+           Store.Set("contains", GATE:HasPoint(60, 68) and not GATE:HasPoint(60, 68.5))
            Store.Set("inside", GATE:FindUnits()[1] == hero and #GATE:FindUnits() == 1)
            Store.Set("moat", Region.Get("moat") == nil)"#,
     );
@@ -331,7 +331,7 @@ fn damage_and_recovery_become_effects() {
            Store.Set("sourced", volunteer:Damage(5, hero))
            Store.Set("unspawned", sleeper:Damage(5))
            Store.Set("by_unspawned", guard:Damage(5, sleeper))
-           hero:Recover()"#,
+           hero:Restore()"#,
     );
     assert_eq!(variable(&world, "hit"), boolean(true));
     assert_eq!(variable(&world, "sourced"), boolean(true));
@@ -350,7 +350,7 @@ fn damage_and_recovery_become_effects() {
                 source: Some(id(&world, "hero")),
                 amount: 5,
             },
-            MissionEffect::Recover {
+            MissionEffect::Restore {
                 placement: "hero".into()
             },
         ]
@@ -364,8 +364,8 @@ fn damage_and_recovery_become_effects() {
         "Unit.Damage: amount must be an integer in 1..100000"
     );
     assert_eq!(
-        fails("hall:Recover()"),
-        "Unit.Recover: Recovery requires a unit"
+        fails("hall:Restore()"),
+        "Unit.Restore: Only a unit is restored"
     );
     let mut world = mission_fixture::world(&script(&format!(
         "for i = 1, {} do guard:Damage(1) end",
@@ -381,12 +381,12 @@ fn damage_and_recovery_become_effects() {
 const AMBUSH: &str = r#"
 local ambusher = Unit.Get("ambusher")
 Event.On(Enum.Event.MatchStart, function()
-  ambusher:Spawn()
+  ambusher:Activate()
   ambusher:IssueMove(90, 90)
-  Store.Set("now", Player.None():CountUnits("unit.bandit"))
+  Store.Set("now", Player.None():GetUnitCount("unit.bandit"))
 end)
 Event.On(Enum.Event.Tick, function()
-  Store.Set("later", Player.None():CountUnits("unit.bandit"))
+  Store.Set("later", Player.None():GetUnitCount("unit.bandit"))
 end)"#;
 
 fn ambush(script: &str) -> Mission {
@@ -439,10 +439,10 @@ fn spawn_creates_scripted_placements_once() {
 
     for (body, expected) in [
         (
-            "Unit.Get('ambusher'):Spawn() Unit.Get('ambusher'):Spawn()",
-            "ambusher was already spawned",
+            "Unit.Get('ambusher'):Activate() Unit.Get('ambusher'):Activate()",
+            "ambusher was already activated",
         ),
-        ("guard:Spawn()", "guard is not a scripted spawn"),
+        ("guard:Activate()", "guard is not held for the script"),
     ] {
         let mut world = ambush(&script(body)).world();
         world.step();
@@ -452,15 +452,15 @@ fn spawn_creates_scripted_placements_once() {
     let mut world = ambush(
         r#"
 local ambusher = Unit.Get("ambusher")
-Event.On(Enum.Event.MatchStart, function() ambusher:Spawn() end)
-Event.On(Enum.Event.Tick, function(e) if e.tick > 0 then ambusher:Spawn() end end)"#,
+Event.On(Enum.Event.MatchStart, function() ambusher:Activate() end)
+Event.On(Enum.Event.Tick, function(e) if e.tick > 0 then ambusher:Activate() end end)"#,
     )
     .world();
     steps(&mut world, 5);
     assert!(
         error(&world)
             .unwrap()
-            .ends_with("Unit.Spawn: ambusher was already spawned")
+            .ends_with("Unit.Activate: ambusher was already activated")
     );
     assert_eq!(
         world
@@ -509,7 +509,7 @@ fn wounded(script: &str) -> Mission {
 #[test]
 fn transform_keeps_identity_and_health_fraction() {
     let mut world = wounded(&script(
-        "Store.Set('joined', volunteer:Transform('unit.brute', P1))",
+        "Store.Set('joined', volunteer:SetDefinition('unit.brute', P1))",
     ))
     .world();
     let before = id(&world, "volunteer");
@@ -526,7 +526,7 @@ fn transform_keeps_identity_and_health_fraction() {
     assert_eq!(volunteer.hp, Some(150), "half of 300");
 
     let mut world = wounded(&script(
-        "Store.Set('ok', volunteer:Transform('unit.bandit', NONE, 'camp.ambush'))",
+        "Store.Set('ok', volunteer:SetDefinition('unit.bandit', NONE, 'camp.ambush'))",
     ))
     .world();
     world.step();
@@ -539,31 +539,31 @@ fn transform_keeps_identity_and_health_fraction() {
         (Owner::Nobody, Some("camp.ambush"))
     );
 
-    let mut world = Mission::new(&script("Store.Set('ok', Unit.Get('ambusher'):Transform('unit.warrior', P1))"))
+    let mut world = Mission::new(&script("Store.Set('ok', Unit.Get('ambusher'):SetDefinition('unit.warrior', P1))"))
         .entity(json!({"id": "ambusher", "definition": "unit.settler", "position": {"x": 80, "y": 80}, "owner": "none", "activation": "script"}))
         .world();
     world.step();
     assert_eq!(variable(&world, "ok"), boolean(false), "not spawned yet");
 
-    let target = "Transformation target must be an ordinary unit with a matching camp assignment";
+    let target = "definition must be an ordinary unit, a camp's when camp is given";
     for (call, expected) in [
-        ("volunteer:Transform('unit.bandit', NONE)", target),
-        ("volunteer:Transform('unit.marshal', P1)", target),
-        ("volunteer:Transform('building.hall', P1)", target),
+        ("volunteer:SetDefinition('unit.bandit', NONE)", target),
+        ("volunteer:SetDefinition('unit.marshal', P1)", target),
+        ("volunteer:SetDefinition('building.hall', P1)", target),
         (
-            "volunteer:Transform('unit.warrior', P1, 'camp.ambush')",
-            "Transformation requires an uncleared neutral camp",
+            "volunteer:SetDefinition('unit.warrior', P1, 'camp.ambush')",
+            "camp must be an uncleared camp, for a unit of nobody's",
         ),
         (
-            "volunteer:Transform('unit.bandit', NONE, 'camp.missing')",
-            "Transformation requires an uncleared neutral camp",
+            "volunteer:SetDefinition('unit.bandit', NONE, 'camp.missing')",
+            "camp must be an uncleared camp, for a unit of nobody's",
         ),
         (
-            "hero:Transform('unit.warrior', P1)",
-            "Transformation requires an ordinary uncontained unit",
+            "hero:SetDefinition('unit.warrior', P1)",
+            "Only an ordinary unit outside any other changes definition",
         ),
         (
-            "volunteer:Transform('unit.warrior', Player.Get(5))",
+            "volunteer:SetDefinition('unit.warrior', Player.Get(5))",
             "The owner is not in this match",
         ),
     ] {
@@ -571,55 +571,17 @@ fn transform_keeps_identity_and_health_fraction() {
         world.step();
         let error = error(&world).unwrap_or_default();
         assert!(
-            error.ends_with(&format!("Unit.Transform: {expected}")),
+            error.ends_with(&format!("Unit.SetDefinition: {expected}")),
             "{call}: {error}"
         );
     }
 }
 
 #[test]
-fn scenes_and_cameras() {
-    let world = on_start("Scene.Begin(12.5, 30)");
-    let scene = mission(&world).scene.clone().unwrap();
-    assert_eq!(
-        (scene.position, scene.camera),
-        (
-            Milli {
-                x: 12_500,
-                y: 30_000
-            },
-            None
-        )
-    );
-    let world = on_start("Scene.Begin(1, 1) Scene.End()");
-    assert_eq!(mission(&world).scene, None);
-
-    let world = on_start("Scene.Follow(hero)");
-    let scene = mission(&world).scene.clone().unwrap();
-    assert_eq!(
-        scene.position,
-        Milli {
-            x: 60_000,
-            y: 60_000
-        }
-    );
-    assert_eq!(scene.camera.unwrap().entity, "hero");
-
-    assert_eq!(
-        fails("Scene.Follow(Unit.Get('missing'))"),
-        "Scene.Follow: unit is missing"
-    );
-    assert_eq!(
-        fails("Scene.Follow(hall)"),
-        "Scene.Follow: Only a unit is followed"
-    );
-}
-
-#[test]
 fn dialogue_lines() {
     let world = on_start(
-        r#"Talk.Say("Marshal", "unit.marshal", "First.", {seconds = 1})
-           Talk.Say("Guard", "unit.warrior", "Second.", {seconds = 1.5, cinematic = false, actor = guard})"#,
+        r#"Talk.Show("Marshal", "unit.marshal", "First.", {seconds = 1})
+           Talk.Show("Guard", "unit.warrior", "Second.", {seconds = 1.5, cinematic = false, actor = guard})"#,
     );
     let line = mission(&world).dialogue.clone().unwrap();
     assert_eq!(line.id, 2);
@@ -640,44 +602,44 @@ fn dialogue_lines() {
 
     assert_eq!(
         fails(
-            r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, cinematic = true, actor = guard})"#
+            r#"Talk.Show("M", "unit.marshal", "x", {seconds = 1, cinematic = true, actor = guard})"#
         ),
-        "Talk.Say: The actor must be a living unit of the portrait's definition"
+        "Talk.Show: The actor must be a living unit of the portrait's definition"
     );
     assert_eq!(
-        fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, actor = "hero"})"#),
-        "Talk.Say: options.actor must be a Unit"
+        fails(r#"Talk.Show("M", "unit.marshal", "x", {seconds = 1, actor = "hero"})"#),
+        "Talk.Show: options.actor must be a Unit"
     );
     assert_eq!(
-        fails(r#"Talk.Say("M", "unit.missing", "x", {seconds = 1})"#),
-        "Talk.Say: No definition unit.missing for the portrait"
+        fails(r#"Talk.Show("M", "unit.missing", "x", {seconds = 1})"#),
+        "Talk.Show: No definition unit.missing for the portrait"
     );
     assert_eq!(
-        fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, cinematic = "yes"})"#),
-        "Talk.Say: options.cinematic must be true or false"
+        fails(r#"Talk.Show("M", "unit.marshal", "x", {seconds = 1, cinematic = "yes"})"#),
+        "Talk.Show: options.cinematic must be true or false"
     );
     assert_eq!(
-        fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 0.5})"#),
-        "Talk.Say: options.seconds must be a number in 1..60"
+        fails(r#"Talk.Show("M", "unit.marshal", "x", {seconds = 0.5})"#),
+        "Talk.Show: options.seconds must be a number in 1..60"
     );
     assert_eq!(
-        fails(r#"Talk.Say("M", "unit.marshal", "", {seconds = 1})"#),
-        "Talk.Say: line must be a text key (at most 2000 characters)"
+        fails(r#"Talk.Show("M", "unit.marshal", "", {seconds = 1})"#),
+        "Talk.Show: line must be a text key (at most 2000 characters)"
     );
     assert_eq!(
         fails(&format!(
-            r#"Talk.Say("{}", "unit.marshal", "x", {{seconds = 1}})"#,
+            r#"Talk.Show("{}", "unit.marshal", "x", {{seconds = 1}})"#,
             "m".repeat(81)
         )),
-        "Talk.Say: speaker must be a text key (at most 80 characters)"
+        "Talk.Show: speaker must be a text key (at most 80 characters)"
     );
     assert_eq!(
-        fails(r#"Talk.Say("M", "unit.marshal", "x", {duration = 1})"#),
-        "Talk.Say: Unknown option duration (known: seconds, cinematic, actor)"
+        fails(r#"Talk.Show("M", "unit.marshal", "x", {duration = 1})"#),
+        "Talk.Show: Unknown option duration (known: seconds, cinematic, actor)"
     );
     assert_eq!(
-        fails(r#"Talk.Say("M", "unit.marshal", "x", 1)"#),
-        "Talk.Say: options must be a table of named fields"
+        fails(r#"Talk.Show("M", "unit.marshal", "x", 1)"#),
+        "Talk.Show: options must be a table of named fields"
     );
 }
 
@@ -773,14 +735,14 @@ fn store(state: &State) -> &BTreeMap<String, Scalar> {
 #[test]
 fn item_exchanges_read_their_own_writes() {
     let world = world(&script(
-        r#"Store.Set("gave", hero:GiveItem("item.charm"))
+        r#"Store.Set("gave", hero:AddItem("item.charm"))
   Store.Set("has", hero:HasItem("item.charm"))
-  Store.Set("taken", hero:TakeItem("item.charm"))
-  Store.Set("twice", hero:TakeItem("item.charm"))
-  Store.Set("a", hero:GiveItem("item.charm"))
-  Store.Set("b", hero:GiveItem("item.charm"))
-  Store.Set("full", hero:GiveItem("item.charm"))
-  Store.Set("guard", guard:GiveItem("item.charm"))"#,
+  Store.Set("taken", hero:RemoveItem("item.charm"))
+  Store.Set("twice", hero:RemoveItem("item.charm"))
+  Store.Set("a", hero:AddItem("item.charm"))
+  Store.Set("b", hero:AddItem("item.charm"))
+  Store.Set("full", hero:AddItem("item.charm"))
+  Store.Set("guard", guard:AddItem("item.charm"))"#,
     ));
     let mut state = world.state().clone();
     let effects = run(&world, &mut state, &Equipped(vec![None, None])).unwrap();
@@ -826,16 +788,16 @@ fn item_exchanges_read_their_own_writes() {
     assert_eq!(store(&state)["gave"], Scalar::Boolean(false));
 
     assert_eq!(
-        fails("hero:GiveItem('item.nectar')"),
-        "Unit.GiveItem: item.nectar is no item a hero carries"
+        fails("hero:AddItem('item.nectar')"),
+        "Unit.AddItem: item.nectar is no item a hero carries"
     );
     assert_eq!(
         fails("hero:HasItem(3)"),
         "Unit.HasItem: item must be a content id"
     );
     assert_eq!(
-        fails("Unit.TakeItem('missing', 'item.charm')"),
-        "Unit.TakeItem: unit must be a Unit"
+        fails("Unit.RemoveItem('missing', 'item.charm')"),
+        "Unit.RemoveItem: unit must be a Unit"
     );
 }
 
@@ -909,7 +871,7 @@ fn every_function_of_the_spec_answers_through_the_api() {
     let world = on_start(
         r#"Store.Set("all", hero.GetHealth == Unit.GetHealth and P1.GetStock == Player.GetStock
              and GATE.GetCenter == Region.GetCenter
-             and Timer.After(1, "t").Cancel == Timer.Cancel)"#,
+             and Timer.After(1, "t").Remove == Timer.Remove)"#,
     );
     assert_eq!(variable(&world, "all"), boolean(true));
 }
@@ -917,7 +879,7 @@ fn every_function_of_the_spec_answers_through_the_api() {
 #[test]
 fn a_script_sets_the_charges_an_item_shows() {
     let world = world(&script(
-        r#"hero:GiveItem("item.charm")
+        r#"hero:AddItem("item.charm")
   hero:SetItemCharges("item.charm", 7)"#,
     ));
     let mut state = world.state().clone();

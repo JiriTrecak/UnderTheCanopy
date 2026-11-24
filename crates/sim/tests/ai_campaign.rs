@@ -309,7 +309,7 @@ fn scripts_steer_pause_and_send_waves() {
         Event.On(Enum.Event.Tick, function(e)
           if e.tick == 60 then Ai.SetWaves(P2, false) end
           if e.tick == 1000 then Ai.SetWaves(P2, true) end
-          if e.tick == 1200 then Ai.AttackNow(P2) end
+          if e.tick == 1200 then Ai.SendWave(P2) end
         end)"#;
     let mut world = start(&map(
         Vec::new(),
@@ -447,7 +447,7 @@ fn dormant_players_arrive_when_woken() {
     ]);
     let mut arrival = place_for("p4-a", SOLDIER, "player.4", 128.0, 20.0);
     arrival["activation"] = json!("script");
-    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 100 then Ai.Wake(Player.Get(4)) end end)"#;
+    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 100 then Ai.Start(Player.Get(4)) end end)"#;
     let mut world = start(&map(vec![arrival], players, script));
     run(&mut world, 100);
     assert!(placed(&world, "p4-a").is_none());
@@ -613,7 +613,7 @@ fn battle() -> UtcMap {
         place_for("p3-g2", ARCHER, "player.3", 64.0, 100.0),
         arrival,
     ];
-    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 400 then Ai.Wake(Player.Get(4)) end end)"#;
+    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 400 then Ai.Start(Player.Get(4)) end end)"#;
     map(extra, players, script)
 }
 

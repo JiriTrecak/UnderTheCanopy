@@ -119,7 +119,7 @@ fn timers_fire_in_game_time_and_repeat() {
         Event.On(Enum.Event.Timer, function(e)
           Store.Set("once", e.data.say)
           Store.Set("once at", Match.GetTick())
-          Timer.Get("never"):Cancel()
+          Timer.Get("never"):Remove()
         end, {name = "once"})
         Event.On(Enum.Event.Timer, function(e)
           Store.Set("often", (Store.Get("often") or 0) + 1)
@@ -554,12 +554,12 @@ fn scripts_cast_grant_statuses_research_reveal_and_realign() {
           Camera.Focus(P1, 80, 90)
           Selection.Set(P1, {HERO, GUARD})
           P1:SetAlliance(P2, Enum.Alliance.Ally)
-          P1:ShareVision(P2, true)
+          P1:SetSharedVision(P2, true)
           Timer.After(1, "later")
         end)
         Event.On(Enum.Event.AbilityCast, function(e)
           Store.Set("cast", e.unit:GetName() .. ":" .. e.ability)
-          Store.Set("cooling", GUARD:GetCooldown("ability.test.ward") > 0)
+          Store.Set("cooling", GUARD:GetCooldown("ward") > 0)
           local listed = GUARD:GetAbilities()[1]
           Store.Set("listed", listed.binding .. ":" .. listed.ability .. ":" .. listed.rank
             .. ":" .. tostring(listed.cooldown > 0))
@@ -572,12 +572,12 @@ fn scripts_cast_grant_statuses_research_reveal_and_realign() {
           Store.Set("blessed", HERO:HasStatus("ability.test.ward", "blessed"))
           Store.Set("researched", P1:HasResearch("research.test.plating"))
           Store.Set("allied", P1:GetAlliance(P2))
-          GUARD:ResetCooldown()
+          GUARD:ResetCooldown("ward")
           HERO:RemoveStatus("ability.test.ward")
           Timer.After(1, "last")
         end, {name = "later"})
         Event.On(Enum.Event.Timer, function()
-          Store.Set("ready", GUARD:GetCooldown("ability.test.ward"))
+          Store.Set("ready", GUARD:GetCooldown("ward"))
           Store.Set("still", HERO:HasStatus("ability.test.ward"))
         end, {name = "last"})
     "#,
@@ -731,7 +731,7 @@ fn scripts_give_units_bonuses_stats_and_set_the_reward_rates() {
         r#"
         local HERO = Unit.Get("hero")
         Event.On(Enum.Event.MatchStart, function()
-          HERO:SetBonus({maxHealth = 100, armor = 5, attackSpeed = 20})
+          HERO:SetBonus({maxHealth = 100, armour = 5, attackSpeed = 20})
           HERO:SetStat("strength", 24, 4)
           Match.SetRewardRates(200, 150)
           Timer.After(0.5, "look")
@@ -799,8 +799,8 @@ fn stock_and_health_changes_in_one_run_add_up() {
         end)
         Event.On(Enum.Event.Tick, function(e)
           if e.tick == 4 then
-            guard:Heal(5)
-            guard:Heal(5)
+            guard:AddHealth(5)
+            guard:AddHealth(5)
             P1:AddStock("item.nectar", 3)
             P1:SetStock("item.nectar", 20)
           end

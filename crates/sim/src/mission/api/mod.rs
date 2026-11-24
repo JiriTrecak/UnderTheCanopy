@@ -88,9 +88,7 @@ struct Named<'a> {
     /// The placement's definition: the map's, even after a transformation.
     definition: &'a Definition,
     owner: Owner,
-    /// Where it was placed, in cells.
-    position: (f64, f64),
-    /// A placement the map holds for the script (`Unit.Spawn`).
+    /// A placement the map holds for the script (`Unit.Activate`).
     scripted: bool,
     entity: Option<&'a Entity>,
 }
@@ -242,20 +240,14 @@ impl<'a> Api<'a> {
             return Ok(Named {
                 definition,
                 owner: p.owner,
-                position: (p.position.x, p.position.y),
                 scripted: p.activation == Some(Activation::Script),
                 entity: self.lookup(name),
             });
         }
         let e = self.lookup(name).ok_or_else(|| format!("No unit {name}"))?;
-        let cell = f64::from(Milli::CELL);
         Ok(Named {
             definition: self.catalog.get(e.definition),
             owner: e.owner,
-            position: (
-                f64::from(e.position.x) / cell,
-                f64::from(e.position.y) / cell,
-            ),
             scripted: false,
             entity: Some(e),
         })

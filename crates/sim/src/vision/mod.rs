@@ -974,7 +974,7 @@ pub fn end_spell_visions(state: &mut State, caster: EntityId) {
     state.knowledge.spells.retain(|v| v.caster != Some(caster));
 }
 
-/// The sight groups of the players `owner` shares its vision with (`Player.ShareVision`,
+/// The sight groups of the players `owner` shares its vision with (`Player.SetSharedVision`,
 /// D204).
 fn shared(state: &State, teams: &Teams, owner: Owner) -> TeamBits {
     let Owner::Player(giver) = owner else {

@@ -247,12 +247,12 @@ pub static FUNCTIONS: &[Function] = &[
         players::get_heroes,
     ),
     f(
-        "Player.CountUnits",
+        "Player.GetUnitCount",
         R,
         "player: Player, definition: id",
         "integer",
         "Living, finished units or buildings of a definition.",
-        players::count_units,
+        players::get_unit_count,
     ),
     f(
         "Player.FindUnits",
@@ -303,12 +303,12 @@ pub static FUNCTIONS: &[Function] = &[
         players::get_alliance,
     ),
     f(
-        "Player.ShareVision",
+        "Player.SetSharedVision",
         C,
         "player: Player, other: Player, on: boolean",
         "",
         "The other player sees what the player sees, or stops.",
-        players::share_vision,
+        players::set_shared_vision,
     ),
     // Team.
     f(
@@ -353,12 +353,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::create,
     ),
     f(
-        "Unit.Spawn",
+        "Unit.Activate",
         C,
         "unit: Unit",
         "",
         "Brings in a placement the map holds for the script.",
-        units::spawn,
+        units::activate,
     ),
     f(
         "Unit.Remove",
@@ -445,7 +445,7 @@ pub static FUNCTIONS: &[Function] = &[
         R,
         "unit: Unit",
         "id",
-        "Its definition (as placed).",
+        "Its definition.",
         units::get_definition,
     ),
     f(
@@ -489,12 +489,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::set_health,
     ),
     f(
-        "Unit.Heal",
+        "Unit.AddHealth",
         C,
         "unit: Unit, amount: integer(0..1e6)",
         "",
         "Restores that much health.",
-        units::heal,
+        units::add_health,
     ),
     f(
         "Unit.GetMana",
@@ -529,12 +529,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::kill,
     ),
     f(
-        "Unit.Recover",
+        "Unit.Restore",
         C,
         "unit: Unit",
         "",
         "Restores its health and mana.",
-        units::recover,
+        units::restore,
     ),
     f(
         "Unit.GetPosition",
@@ -593,12 +593,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::revive,
     ),
     f(
-        "Unit.Transform",
+        "Unit.SetDefinition",
         C,
         "unit: Unit, definition: id, owner: Player, camp?: string",
         "boolean",
         "Turns an ordinary unit into another.",
-        units::transform,
+        units::set_definition,
     ),
     f(
         "Unit.GetItems",
@@ -665,20 +665,20 @@ pub static FUNCTIONS: &[Function] = &[
         gear::has_item,
     ),
     f(
-        "Unit.GiveItem",
+        "Unit.AddItem",
         C,
         "unit: Unit, item: id",
         "boolean",
         "Puts the item in a free slot.",
-        gear::give_item,
+        gear::add_item,
     ),
     f(
-        "Unit.TakeItem",
+        "Unit.RemoveItem",
         C,
         "unit: Unit, item: id",
         "boolean",
         "Takes the item away.",
-        gear::take_item,
+        gear::remove_item,
     ),
     f(
         "Unit.IsInRegion",
@@ -779,7 +779,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Unit.GetCooldown",
         R,
-        "unit: Unit, ability: id",
+        "unit: Unit, binding: string(64)",
         "number",
         "Seconds until the ability is ready again (0: ready).",
         gear::get_cooldown,
@@ -787,7 +787,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Unit.ResetCooldown",
         C,
-        "unit: Unit, ability?: id",
+        "unit: Unit, binding?: string(64)",
         "",
         "Makes the ability ready again, or all of the unit's.",
         gear::reset_cooldown,
@@ -833,12 +833,20 @@ pub static FUNCTIONS: &[Function] = &[
         units::issue_face,
     ),
     f(
-        "Unit.Animate",
+        "Unit.PlayAnimation",
         P,
         "unit: Unit, animation: name(32), loop?: boolean",
         "",
-        "Plays a clip of its model (held with loop).",
-        units::animate,
+        "Plays a clip of its model (held with loop); idle ends it. Presentation only.",
+        units::play_animation,
+    ),
+    f(
+        "Unit.Say",
+        L,
+        "unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80)}",
+        "",
+        "The unit says a line.",
+        story::unit_say,
     ),
     f(
         "Unit.GetClicks",
@@ -891,12 +899,12 @@ pub static FUNCTIONS: &[Function] = &[
         places::region_get_radius,
     ),
     f(
-        "Region.Contains",
+        "Region.HasPoint",
         R,
         "region: Region, x: number, y: number",
         "boolean",
         "Whether a point lies in it.",
-        places::region_contains,
+        places::region_has_point,
     ),
     f(
         "Region.FindUnits",
@@ -948,12 +956,12 @@ pub static FUNCTIONS: &[Function] = &[
         memory::timer_get_remaining,
     ),
     f(
-        "Timer.Cancel",
+        "Timer.Remove",
         C,
         "timer: Timer",
         "",
         "Stops it.",
-        memory::timer_cancel,
+        memory::timer_remove,
     ),
     // Event.
     f(
@@ -1157,20 +1165,12 @@ pub static FUNCTIONS: &[Function] = &[
     ),
     // Talk.
     f(
-        "Talk.Say",
+        "Talk.Show",
         P,
         "speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit}",
         "",
         "A line with a portrait; a cinematic one holds the game until it ends.",
-        story::talk_say,
-    ),
-    f(
-        "Talk.Speak",
-        L,
-        "unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80)}",
-        "",
-        "The unit says a line.",
-        story::talk_speak,
+        story::talk_show,
     ),
     f(
         "Talk.IsBusy",
@@ -1237,38 +1237,14 @@ pub static FUNCTIONS: &[Function] = &[
         "A scene waits for the line to end.",
         scene::wait_line,
     ),
-    f(
-        "Scene.Begin",
-        C,
-        "x: cell, y: cell",
-        "",
-        "A scripted camera scene at a point (commands refused).",
-        scene::begin,
-    ),
-    f(
-        "Scene.Follow",
-        C,
-        "unit: Unit",
-        "",
-        "A scripted camera scene on a unit.",
-        scene::follow,
-    ),
-    f(
-        "Scene.End",
-        C,
-        "",
-        "",
-        "Ends a scripted camera scene.",
-        scene::end,
-    ),
     // Camera.
     f(
-        "Camera.To",
+        "Camera.Show",
         C,
         "camera: string(64), seconds?: number(0..600)",
         "",
         "Cuts or blends to a saved camera.",
-        scene::camera_to,
+        scene::camera_show,
     ),
     f(
         "Camera.Shot",
@@ -1320,20 +1296,20 @@ pub static FUNCTIONS: &[Function] = &[
         scene::effect_play,
     ),
     f(
-        "Effect.Light",
+        "Effect.PlayLight",
         C,
         "key: name(64), x: cell, y: cell, colour: string, intensity: number(0..100), radius: number(0.5..60), options?: {seconds?: number(0..600), height?: number(0..30)}",
         "",
         "A point light (white or #rrggbb), ramping on over seconds.",
-        scene::effect_light,
+        scene::effect_play_light,
     ),
     f(
-        "Effect.Stop",
+        "Effect.Remove",
         C,
         "key: name(64)",
         "",
         "Ends an effect and light at once.",
-        scene::effect_stop,
+        scene::effect_remove,
     ),
     // Sound.
     f(
@@ -1453,12 +1429,12 @@ pub static FUNCTIONS: &[Function] = &[
         ai::set_waves,
     ),
     f(
-        "Ai.AttackNow",
+        "Ai.SendWave",
         C,
         "player: Player",
         "",
         "Sends the next wave at once.",
-        ai::attack_now,
+        ai::send_wave,
     ),
     f(
         "Ai.SetTarget",
@@ -1477,12 +1453,12 @@ pub static FUNCTIONS: &[Function] = &[
         ai::set_behaviour,
     ),
     f(
-        "Ai.Wake",
+        "Ai.Start",
         C,
         "player: Player",
         "",
         "A dormant computer player starts.",
-        ai::wake,
+        ai::start,
     ),
     // Campaign.
     f(
@@ -1524,12 +1500,12 @@ pub const TABLES: &[(&str, &str, &str)] = &[
     (
         "UnitFilter",
         "Which living units and buildings a search finds; every field narrows it.",
-        "owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {string}, limit?: integer(1..100)",
+        "owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {Enum.Kind}, limit?: integer(1..100)",
     ),
     (
         "Bonus",
         "A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent.",
-        "maxHealth?: number(-1e5..1e5), maxMana?: number(-1e5..1e5), damage?: number(-1e4..1e4), armor?: number(-1000..1000), healthRegen?: number(-1000..1000), manaRegen?: number(-1000..1000), attackSpeed?: number(-100..1000), moveSpeed?: number(-100..1000), damagePercent?: number(-100..1000)",
+        "maxHealth?: number(-1e5..1e5), maxMana?: number(-1e5..1e5), damage?: number(-1e4..1e4), armour?: number(-1000..1000), healthRegen?: number(-1000..1000), manaRegen?: number(-1000..1000), attackSpeed?: number(-100..1000), moveSpeed?: number(-100..1000), damagePercent?: number(-100..1000)",
     ),
     (
         "ShotOptions",
@@ -1548,6 +1524,7 @@ pub const ENUMS: &[(&str, &[&str])] = &[
     ("Side", &["Left", "Right"]),
     ("Audience", &["All"]),
     ("Alliance", &["Ally", "Enemy", "Team", "Neutral"]),
+    ("Kind", &["Unit", "Building", "Item"]),
 ];
 
 /// An event scripts hear (`Enum.Event`), and the fields of its payload.
@@ -1752,7 +1729,7 @@ pub const NAMESPACES: &[(&str, &str)] = &[
     ),
     ("Rng", "The match's seeded randomness."),
     ("Objective", "The map's objectives."),
-    ("Talk", "Lines with portraits and lines units speak."),
+    ("Talk", "Lines with portraits."),
     (
         "Scene",
         "Scenes (`Scenes.<name>`), cinematic mode and the waits.",

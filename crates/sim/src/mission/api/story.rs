@@ -151,7 +151,7 @@ pub fn objective_set_text(api: &mut Api, a: &Args) -> Reply {
 
 /// A line with a portrait, spoken by an actor of the portrait's definition when one is
 /// named; a cinematic line holds the game while it shows ([`crate::mission::pause`]).
-pub fn talk_say(api: &mut Api, a: &Args) -> Reply {
+pub fn talk_show(api: &mut Api, a: &Args) -> Reply {
     let options = a.get(3);
     let cinematic = options
         .field("cinematic")
@@ -199,7 +199,7 @@ pub fn talk_say(api: &mut Api, a: &Args) -> Reply {
 }
 
 /// A living unit says a line under its own name, or the speaker's key given.
-pub fn talk_speak(api: &mut Api, a: &Args) -> Reply {
+pub fn unit_say(api: &mut Api, a: &Args) -> Reply {
     let speaker = api
         .entity(a.get(0).unit()?)?
         .filter(|e| e.unit.is_some() && alive(e))

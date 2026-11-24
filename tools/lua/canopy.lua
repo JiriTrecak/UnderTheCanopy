@@ -18,6 +18,8 @@
 
 ---@alias Enum.Alliance "Ally"|"Enemy"|"Team"|"Neutral"
 
+---@alias Enum.Kind "Unit"|"Building"|"Item"
+
 Enum = {
   Event = {
     MatchStart = "MatchStart", ---@type Enum.Event
@@ -76,6 +78,11 @@ Enum = {
     Team = "Team", ---@type Enum.Alliance
     Neutral = "Neutral", ---@type Enum.Alliance
   },
+  Kind = {
+    Unit = "Unit", ---@type Enum.Kind
+    Building = "Building", ---@type Enum.Kind
+    Item = "Item", ---@type Enum.Kind
+  },
 }
 
 --- Which living units and buildings a search finds; every field narrows it.
@@ -85,7 +92,7 @@ Enum = {
 ---@field region? Region
 ---@field near? {x: number, y: number, radius: number}
 ---@field heroes? boolean
----@field kinds? string[]
+---@field kinds? Enum.Kind[]
 ---@field limit? integer
 
 --- A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent.
@@ -93,7 +100,7 @@ Enum = {
 ---@field maxHealth? number
 ---@field maxMana? number
 ---@field damage? number
----@field armor? number
+---@field armour? number
 ---@field healthRegen? number
 ---@field manaRegen? number
 ---@field attackSpeed? number
@@ -327,7 +334,7 @@ function Player.GetHeroes(self) end
 ---@param self Player
 ---@param definition string
 ---@return integer
-function Player.CountUnits(self, definition) end
+function Player.GetUnitCount(self, definition) end
 
 --- The player's units matching a filter (as Unit.Find).
 ---@param self Player
@@ -367,7 +374,7 @@ function Player.GetAlliance(self, other) end
 ---@param self Player
 ---@param other Player
 ---@param on boolean
-function Player.ShareVision(self, other, on) end
+function Player.SetSharedVision(self, other, on) end
 
 -- The sides players play on.
 ---@class Team
@@ -408,7 +415,7 @@ function Unit.Create(definition, owner, x, y, options) end
 
 --- Brings in a placement the map holds for the script.
 ---@param self Unit
-function Unit.Spawn(self) end
+function Unit.Activate(self) end
 
 --- Takes the unit out of the match without a death.
 ---@param self Unit
@@ -461,7 +468,7 @@ function Unit.GetInfo(self) end
 ---@return string
 function Unit.GetName(self) end
 
---- Its definition (as placed).
+--- Its definition.
 ---@param self Unit
 ---@return string
 function Unit.GetDefinition(self) end
@@ -494,7 +501,7 @@ function Unit.SetHealth(self, health) end
 --- Restores that much health.
 ---@param self Unit
 ---@param amount integer
-function Unit.Heal(self, amount) end
+function Unit.AddHealth(self, amount) end
 
 --- Its mana (nil when it has none).
 ---@param self Unit
@@ -520,7 +527,7 @@ function Unit.Kill(self) end
 
 --- Restores its health and mana.
 ---@param self Unit
-function Unit.Recover(self) end
+function Unit.Restore(self) end
 
 --- Where it stands, in cells.
 ---@param self Unit
@@ -566,7 +573,7 @@ function Unit.Revive(self, x, y) end
 ---@param owner Player
 ---@param camp? string
 ---@return boolean
-function Unit.Transform(self, definition, owner, camp) end
+function Unit.SetDefinition(self, definition, owner, camp) end
 
 --- The items a hero carries, in slot order.
 ---@param self Unit
@@ -619,13 +626,13 @@ function Unit.HasItem(self, item) end
 ---@param self Unit
 ---@param item string
 ---@return boolean
-function Unit.GiveItem(self, item) end
+function Unit.AddItem(self, item) end
 
 --- Takes the item away.
 ---@param self Unit
 ---@param item string
 ---@return boolean
-function Unit.TakeItem(self, item) end
+function Unit.RemoveItem(self, item) end
 
 --- Whether it stands in the region.
 ---@param self Unit
@@ -697,14 +704,14 @@ function Unit.SetAbilityRank(self, binding, rank) end
 
 --- Seconds until the ability is ready again (0: ready).
 ---@param self Unit
----@param ability string
+---@param binding string
 ---@return number
-function Unit.GetCooldown(self, ability) end
+function Unit.GetCooldown(self, binding) end
 
 --- Makes the ability ready again, or all of the unit's.
 ---@param self Unit
----@param ability? string
-function Unit.ResetCooldown(self, ability) end
+---@param binding? string
+function Unit.ResetCooldown(self, binding) end
 
 --- Puts one of an ability's statuses on the unit, friend or foe.
 ---@param self Unit
@@ -737,11 +744,17 @@ function Unit.IsTurning(self) end
 ---@param y number
 function Unit.IssueFace(self, x, y) end
 
---- Plays a clip of its model (held with loop).
+--- Plays a clip of its model (held with loop); idle ends it. Presentation only.
 ---@param self Unit
 ---@param animation string
 ---@param loop? boolean
-function Unit.Animate(self, animation, loop) end
+function Unit.PlayAnimation(self, animation, loop) end
+
+--- The unit says a line.
+---@param self Unit
+---@param line string
+---@param options? {seconds?: number, speaker?: string}
+function Unit.Say(self, line, options) end
 
 --- How often player 1 clicked it.
 ---@param self Unit
@@ -788,7 +801,7 @@ function Region.GetRadius(self) end
 ---@param x number
 ---@param y number
 ---@return boolean
-function Region.Contains(self, x, y) end
+function Region.HasPoint(self, x, y) end
 
 --- Living units in it (filter as Unit.Find).
 ---@param self Region
@@ -831,7 +844,7 @@ function Timer.GetRemaining(self) end
 
 --- Stops it.
 ---@param self Timer
-function Timer.Cancel(self) end
+function Timer.Remove(self) end
 
 -- Handlers (`Event.On`, the script's top level only) and the script's own events.
 Event = {}
@@ -976,7 +989,7 @@ function Objective.GetState(id) end
 ---@param line string
 function Objective.SetText(line) end
 
--- Lines with portraits and lines units speak.
+-- Lines with portraits.
 Talk = {}
 
 --- A line with a portrait; a cinematic one holds the game until it ends.
@@ -984,13 +997,7 @@ Talk = {}
 ---@param portrait string
 ---@param line string
 ---@param options? {seconds?: number, cinematic?: boolean, actor?: Unit}
-function Talk.Say(speaker, portrait, line, options) end
-
---- The unit says a line.
----@param unit Unit
----@param line string
----@param options? {seconds?: number, speaker?: string}
-function Talk.Speak(unit, line, options) end
+function Talk.Show(speaker, portrait, line, options) end
 
 --- Whether a line is still showing.
 ---@return boolean
@@ -1027,18 +1034,6 @@ function Scene.WaitFacing(unit) end
 --- A scene waits for the line to end.
 function Scene.WaitLine() end
 
---- A scripted camera scene at a point (commands refused).
----@param x number
----@param y number
-function Scene.Begin(x, y) end
-
---- A scripted camera scene on a unit.
----@param unit Unit
-function Scene.Follow(unit) end
-
---- Ends a scripted camera scene.
-function Scene.End() end
-
 -- Saved cameras, shot presets, pans and fades.
 Camera = {}
 
@@ -1051,7 +1046,7 @@ function Camera.Focus(players, x, y) end
 --- Cuts or blends to a saved camera.
 ---@param camera string
 ---@param seconds? number
-function Camera.To(camera, seconds) end
+function Camera.Show(camera, seconds) end
 
 --- A shot preset on its subjects: one unit, two, or a unit or region for a wide shot.
 ---@param kind Enum.Shot
@@ -1100,11 +1095,11 @@ function Effect.Play(key, effect, x, y, seconds) end
 ---@param intensity number
 ---@param radius number
 ---@param options? {seconds?: number, height?: number}
-function Effect.Light(key, x, y, colour, intensity, radius, options) end
+function Effect.PlayLight(key, x, y, colour, intensity, radius, options) end
 
 --- Ends an effect and light at once.
 ---@param key string
-function Effect.Stop(key) end
+function Effect.Remove(key) end
 
 -- Sounds and music for an audience.
 Sound = {}
@@ -1204,7 +1199,7 @@ function Ai.SetWaves(player, on) end
 
 --- Sends the next wave at once.
 ---@param player Player
-function Ai.AttackNow(player) end
+function Ai.SendWave(player) end
 
 --- Where its waves go.
 ---@param player Player
@@ -1218,7 +1213,7 @@ function Ai.SetBehaviour(player, behaviour) end
 
 --- A dormant computer player starts.
 ---@param player Player
-function Ai.Wake(player) end
+function Ai.Start(player) end
 
 -- Campaign variables and the campaign player's tech.
 Campaign = {}

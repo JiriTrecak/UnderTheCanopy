@@ -116,13 +116,13 @@ fn made(
     one(unit_handle(name))
 }
 
-pub fn spawn(api: &mut Api, a: &Args) -> Reply {
+pub fn activate(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).unit()?;
     if !api.named(name)?.scripted {
-        return Err(format!("{name} is not a scripted spawn"));
+        return Err(format!("{name} is not held for the script"));
     }
     if api.draft.spawned.iter().any(|s| s == name) {
-        return Err(format!("{name} was already spawned"));
+        return Err(format!("{name} was already activated"));
     }
     api.draft.spawned.push(name.to_string());
     let camp = api.script.camp_of(name).map(|c| c.id.clone());
@@ -251,10 +251,13 @@ pub fn get_name(_: &mut Api, a: &Args) -> Reply {
     one(Scalar::String(a.get(0).unit()?.to_string()))
 }
 
-/// The definition it was placed with (a map placement's, even after a transformation).
+/// Its definition now (`Unit.SetDefinition` changes it), else the one it was placed with.
 pub fn get_definition(api: &mut Api, a: &Args) -> Reply {
     let named = api.named(a.get(0).unit()?)?;
-    one(Scalar::String(named.definition.id.to_string()))
+    let definition = named
+        .entity
+        .map_or(named.definition, |e| api.catalog.get(e.definition));
+    one(Scalar::String(definition.id.to_string()))
 }
 
 pub fn get_owner(api: &mut Api, a: &Args) -> Reply {
@@ -320,7 +323,7 @@ pub fn set_health(api: &mut Api, a: &Args) -> Reply {
 
 /// Health restored against the unit's health when the run's effects apply, so two heals
 /// in a run add up, and a heal follows a change made earlier in it.
-pub fn heal(api: &mut Api, a: &Args) -> Reply {
+pub fn add_health(api: &mut Api, a: &Args) -> Reply {
     pools(api, a, |target, amount| MissionEffect::Heal {
         target,
         amount,
@@ -385,12 +388,12 @@ pub fn kill(api: &mut Api, a: &Args) -> Reply {
     one(Scalar::Boolean(true))
 }
 
-pub fn recover(api: &mut Api, a: &Args) -> Reply {
+pub fn restore(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).unit()?;
     if api.named(name)?.definition.kind != DefKind::Unit {
-        return Err("Recovery requires a unit".into());
+        return Err("Only a unit is restored".into());
     }
-    api.effect(MissionEffect::Recover {
+    api.effect(MissionEffect::Restore {
         placement: name.to_string(),
     })
 }
@@ -483,7 +486,7 @@ pub fn revive(api: &mut Api, a: &Args) -> Reply {
 
 /// An ordinary unit becomes another, keeping its identity and its share of health; false
 /// when it does not stand. A unit of nobody's may join an uncleared camp.
-pub fn transform(api: &mut Api, a: &Args) -> Reply {
+pub fn set_definition(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).unit()?;
     let entity = api.named(name)?.entity;
     let target = api.catalog.find(a.get(1).text()?);
@@ -494,7 +497,7 @@ pub fn transform(api: &mut Api, a: &Args) -> Reply {
             Some(camp) if owner == Owner::Nobody && !api.state.cleared_camps.contains(&camp.id) => {
                 Some(camp.id.clone())
             }
-            _ => return Err("Transformation requires an uncleared neutral camp".into()),
+            _ => return Err("camp must be an uncleared camp, for a unit of nobody's".into()),
         },
     };
     let target: Def = target
@@ -508,7 +511,7 @@ pub fn transform(api: &mut Api, a: &Args) -> Reply {
                 && b.abilities.is_none()
                 && b.camp_defense.is_some() == camp.is_some()
         })
-        .ok_or("Transformation target must be an ordinary unit with a matching camp assignment")?;
+        .ok_or("definition must be an ordinary unit, a camp's when camp is given")?;
     let Some(entity) = entity.filter(|e| e.unit.is_some() && alive(e)) else {
         api.release(name);
         return one(Scalar::Boolean(false));
@@ -522,7 +525,7 @@ pub fn transform(api: &mut Api, a: &Args) -> Reply {
         || b.camp_defense.is_some()
         || api.systems.contained(entity)
     {
-        return Err("Transformation requires an ordinary uncontained unit".into());
+        return Err("Only an ordinary unit outside any other changes definition".into());
     }
     api.effects.push(MissionEffect::Transform {
         placement: name.to_string(),
@@ -702,7 +705,7 @@ pub fn is_turning(api: &mut Api, a: &Args) -> Reply {
 }
 
 /// A clip of the unit's model, held while `loop`; `idle` ends the one it plays.
-pub fn animate(api: &mut Api, a: &Args) -> Reply {
+pub fn play_animation(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).unit()?;
     if api.named(name)?.definition.kind != DefKind::Unit {
         return Err("Only units play animations".into());
@@ -821,13 +824,14 @@ impl Api<'_> {
             None => vec![DefKind::Unit, DefKind::Building],
             Some(list) => list
                 .items()?
-                .map(|k| match k.text()? {
-                    "unit" => Ok(DefKind::Unit),
-                    "building" => Ok(DefKind::Building),
-                    "item" => Ok(DefKind::Item),
-                    _ => Err("kinds lists unit, building or item".to_string()),
+                .map(|k| {
+                    Ok(match k.text()? {
+                        "Unit" => DefKind::Unit,
+                        "Building" => DefKind::Building,
+                        _ => DefKind::Item,
+                    })
                 })
-                .collect::<Result<_, _>>()?,
+                .collect::<Result<_, String>>()?,
         };
         let limit = match filter.field("limit").opt() {
             None => MOST_FOUND,
@@ -859,7 +863,7 @@ impl Api<'_> {
         ))
     }
 
-    /// An order ends the pose a scene held the unit in (`Unit.Animate`): it walks or fights
+    /// An order ends the pose a scene held the unit in (`Unit.PlayAnimation`): it walks or fights
     /// from here. An animation started after the order in the same run stays.
     fn release(&mut self, name: &str) {
         self.draft.cinema.animations.retain(|x| x.placement != name);

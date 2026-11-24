@@ -66,10 +66,10 @@ const CAST: &str = "canopy_check_cast";
 /// earlier scene began here begins first (the objectives start afresh for each scene).
 const DRY_RUN: &str = concat!(
     "do ",
-    "local spawn, on = Unit.Spawn, Event.On ",
+    "local spawn, on = Unit.Activate, Event.On ",
     "local begin, complete, fail = Objective.Begin, Objective.Complete, Objective.Fail ",
     "local begun = {} ",
-    "Unit.Spawn = function(u) if Store.Get('canopy_check_cast') then return end return spawn(u) end ",
+    "Unit.Activate = function(u) if Store.Get('canopy_check_cast') then return end return spawn(u) end ",
     "Objective.Begin = function(id, ...) begun[id] = true return begin(id, ...) end ",
     "Objective.Complete = function(id) if not begun[id] then begun[id] = true begin(id) end return complete(id) end ",
     "Objective.Fail = function(id) if not begun[id] then begun[id] = true begin(id) end return fail(id) end ",

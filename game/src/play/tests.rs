@@ -1737,7 +1737,6 @@ fn a_maps_interface_builds_beside_the_games_and_answers_presses() {
         objective: String::new(),
         objectives: Default::default(),
         dialogue: None,
-        scene: None,
         paused: false,
         started: true,
         cinema: Default::default(),

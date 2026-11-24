@@ -583,7 +583,7 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
     let named = lua::mentions(body, &handles);
 
     // The cast the script makes appear.
-    let spawned_by_scene = lua::unit_calls(body, "Spawn", &handles);
+    let spawned_by_scene = lua::unit_calls(body, "Activate", &handles);
     let spawned = &mission(world)?.spawned;
     let mut spawns: Vec<String> = Vec::new();
     for id in lead.spawns.iter().chain(&named) {

@@ -246,7 +246,6 @@ fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::MissionView
             remaining: 0,
             until: 400,
         }),
-        scene: None,
         paused: false,
         started: true,
         cinema: Default::default(),

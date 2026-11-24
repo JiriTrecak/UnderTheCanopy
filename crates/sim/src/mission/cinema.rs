@@ -43,7 +43,7 @@ pub struct Cinema {
     /// Effect definitions played at points (`Effect.Play`), oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<PointEffect>,
-    /// Lights held at points (`Effect.Light`), oldest first.
+    /// Lights held at points (`Effect.PlayLight`), oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lights: Vec<PointLight>,
     /// The scene the script plays.

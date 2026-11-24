@@ -63,8 +63,6 @@ pub struct MissionState {
     /// The objective line the HUD shows.
     pub objective: String,
     pub dialogue: Option<Dialogue>,
-    /// A scripted camera scene; player commands are refused while one is set.
-    pub scene: Option<Scene>,
     /// Units turning toward scripted points, advanced every tick.
     pub facing: Vec<Facing>,
     pub next_dialogue: u32,
@@ -313,7 +311,6 @@ impl Default for MissionState {
             objective_states: BTreeMap::new(),
             objective: String::new(),
             dialogue: None,
-            scene: None,
             facing: Vec::new(),
             next_dialogue: 1,
             error: None,
@@ -366,23 +363,6 @@ pub struct Dialogue {
     pub remaining: u32,
     /// Game tick at which a line stops showing.
     pub until: u32,
-}
-
-/// A scripted camera scene.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Scene {
-    pub position: Milli,
-    pub camera: Option<Camera>,
-}
-
-/// A scene's shot on a unit: the view looks at it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Camera {
-    /// Placement id of the subject unit.
-    pub entity: String,
 }
 
 /// A unit turning toward a scripted point.

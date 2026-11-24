@@ -68,7 +68,7 @@ pub fn timer_get_remaining(api: &mut Api, a: &Args) -> Reply {
     })
 }
 
-pub fn timer_cancel(api: &mut Api, a: &Args) -> Reply {
+pub fn timer_remove(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).timer()?;
     api.draft.timers.retain(|t| t.name != name);
     none()

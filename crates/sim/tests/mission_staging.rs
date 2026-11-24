@@ -47,9 +47,9 @@ fn a_held_pose_lasts_until_the_unit_is_ordered() {
 local GUARD, SCOUT, STATUE = Unit.Get("guard"), Unit.Get("scout"), Unit.Get("statue")
 
 Event.On(Enum.Event.MatchStart, function()
-  GUARD:Animate("kneel", true)
-  SCOUT:Animate("kneel", true)
-  STATUE:Animate("sleep", true)
+  GUARD:PlayAnimation("kneel", true)
+  SCOUT:PlayAnimation("kneel", true)
+  STATUE:PlayAnimation("sleep", true)
 end)
 
 Event.On(Enum.Event.Tick, function(e)
@@ -109,7 +109,7 @@ local GUARD = Unit.Get("guard")
 
 Event.On(Enum.Event.MatchStart, function()
   GUARD:IssueMove(64, 60)
-  GUARD:Animate("kneel", true)
+  GUARD:PlayAnimation("kneel", true)
 end)
 "#,
     );
@@ -120,15 +120,15 @@ end)
 
 const LIGHTS: &str = r##"
 Event.On(Enum.Event.MatchStart, function()
-  Effect.Light("dawn", 60, 60, "#8a5cff", 20, 12, {seconds = 2})
+  Effect.PlayLight("dawn", 60, 60, "#8a5cff", 20, 12, {seconds = 2})
   Effect.Play("hum", "effect.glow", 60, 60)
   Effect.Play("puff", "effect.burst", 61, 60)
 end)
 
 Event.On(Enum.Event.Tick, function(e)
   if e.tick == 120 then
-    Effect.Light("dawn", 60, 60, "#8a5cff", 0, 12, {seconds = 1})
-    Effect.Stop("hum")
+    Effect.PlayLight("dawn", 60, 60, "#8a5cff", 0, 12, {seconds = 1})
+    Effect.Remove("hum")
   end
 end)
 "##;
@@ -198,7 +198,7 @@ Event.On(Enum.Event.MatchStart, function() Scene.Play("rise") end)
 
 function Scenes.rise()
   Scene.Wait(1)
-  Effect.Light("glow", 60, 60, "white", 8, 6, {seconds = 10})
+  Effect.PlayLight("glow", 60, 60, "white", 8, 6, {seconds = 10})
   Scene.Wait(20)
   Store.Set("done", true)
 end
@@ -332,7 +332,7 @@ fn a_death_nobody_caused_pays_no_bounty() {
     assert_eq!(amber(&world), start);
 }
 
-/// A unit asleep in a scene pose (`unit:Animate("sleep", true)`) picks no fight of its
+/// A unit asleep in a scene pose (`unit:PlayAnimation("sleep", true)`) picks no fight of its
 /// own, so an easter egg dozing in its flower stays there when enemies pass; awake, the
 /// same unit goes for the enemy in its aggro range, and an order or a wound wakes it.
 #[test]
@@ -356,7 +356,7 @@ fn a_sleeping_unit_picks_no_fight_until_woken() {
     );
 
     let asleep = || {
-        let mut world = mission(r#"Unit.Get("sentry"):Animate("sleep", true)"#).world();
+        let mut world = mission(r#"Unit.Get("sentry"):PlayAnimation("sleep", true)"#).world();
         steps(&mut world, 200);
         assert_eq!(error(&world), None);
         assert_eq!(x(&world), 63_000, "asleep, it stays");
