@@ -58,7 +58,7 @@ impl SavedSeat {
     pub fn save(&self, paths: &crate::paths::Paths) {
         let written = serde_json::to_vec(self)
             .map_err(anyhow::Error::from)
-            .and_then(|bytes| crate::settings::write_atomic(&paths.multiplayer_seat(), &bytes));
+            .and_then(|bytes| crate::files::write_atomic(&paths.multiplayer_seat(), &bytes));
         if let Err(error) = written {
             tracing::warn!(%error, "cannot keep the match's seat");
         }

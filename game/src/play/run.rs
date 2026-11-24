@@ -44,8 +44,6 @@ use winit::{
     window::Window,
 };
 
-/// Seconds per simulation tick (D3).
-const TICK_SECONDS: f32 = 0.025;
 /// PageUp/PageDown wheel pixels per millisecond (old `camera.zoomIn`).
 const KEY_ZOOM: f32 = 0.7;
 /// Radians per second a spectator turns with Q and E.
@@ -323,12 +321,7 @@ impl InMatch {
         }
         hud.minimap_area = loaded.scene.minimap;
         hud.players = players;
-        hud.palette = loaded
-            .scene
-            .colors
-            .iter()
-            .map(|c| c.map(|v| (srgb(v) * 255.0).round() as u8))
-            .collect();
+        hud.palette = palette_bytes(&loaded.scene.colors);
         hud.attach(ui);
         let interface = if layouts.is_empty() {
             super::interface::MapInterface::default()
@@ -1143,7 +1136,7 @@ impl InMatch {
             let won = outcome.winner == Some(canopy_content::placement::Owner::Player(me));
             self.sounds.end(host.audio, &self.content, won);
         }
-        let seconds = self.live.shown as f32 * TICK_SECONDS;
+        let seconds = (self.live.shown * crate::format::SECONDS_PER_TICK) as f32;
         let hour = self
             .loaded
             .day
@@ -1391,13 +1384,12 @@ pub(crate) fn world_ui_input(
     }
 }
 
-/// Linear → sRGB for a channel.
-pub(crate) fn srgb(v: f32) -> f32 {
-    if v <= 0.003_130_8 {
-        v * 12.92
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
+/// The players' colours (linear, by slot) as the sRGB bytes the HUD shows.
+pub(crate) fn palette_bytes(colors: &[[f32; 3]]) -> Vec<[u8; 3]> {
+    colors
+        .iter()
+        .map(|c| c.map(|v| (canopy_colour::linear_to_srgb(f64::from(v)) * 255.0).round() as u8))
+        .collect()
 }
 
 /// The ghost of the building being placed: its model at the snapped site, translucent,

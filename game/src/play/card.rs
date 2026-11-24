@@ -12,7 +12,7 @@ use super::{
     know::Knowledge,
     orders::{Targeting, commanded},
 };
-use crate::settings::Chord;
+use crate::{format::SECONDS_PER_TICK, settings::Chord};
 use canopy_content::{
     Id,
     abilities::{Activation, TargetingKind},
@@ -177,8 +177,6 @@ impl Command {
         }
     }
 }
-
-const SECONDS_PER_TICK: f64 = 0.025;
 
 /// The cost row icon id that stands for mana (no content icon exists).
 pub const MANA: &str = "mana";

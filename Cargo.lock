@@ -436,6 +436,7 @@ dependencies = [
  "base64",
  "canopy-assets",
  "canopy-audio",
+ "canopy-colour",
  "canopy-content",
  "canopy-editor",
  "canopy-net",

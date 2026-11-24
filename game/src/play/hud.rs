@@ -15,10 +15,13 @@ use super::{
     keys::{Keymap, Shortcut},
     know::Knowledge,
 };
-use crate::settings::Chord;
+use crate::{
+    format::{SECONDS_PER_TICK, thousands},
+    settings::Chord,
+};
 use canopy_content::{game::Kind, placement::Owner};
 use canopy_sim::{Action, economy::lane::Item, mission::TICKS_PER_SECOND, view::EntityView};
-use canopy_ui::{ActionKind, Color, Cost, NodeId, PointerButton, Tooltip, Ui};
+use canopy_ui::{ActionKind, Color, Cost, NodeId, PointerButton, Tooltip, Ui, text::escape};
 use std::collections::BTreeSet;
 
 /// Seconds a chat line shows while the chat is closed.
@@ -1098,7 +1101,7 @@ impl Hud {
                                 e.combat
                                     .as_ref()
                                     .map_or(c.cooldown_ticks, |s| s.stats.cooldown_ticks)
-                            ) * 0.025
+                            ) * SECONDS_PER_TICK
                         )
                     ),
                     None => tr!("hud.no-attack"),
@@ -1491,7 +1494,7 @@ impl Hud {
                 .content
                 .definition(income.item.as_str())
                 .map_or(income.item.as_str(), |i| i.name.as_str());
-            let seconds = f64::from(income.interval_ticks) / 40.0;
+            let seconds = f64::from(income.interval_ticks) * SECONDS_PER_TICK;
             status = Some(tr!(
                 "hud.income-status",
                 amount = income.amount,
@@ -1757,7 +1760,10 @@ impl Hud {
                         ui.set_visible(cd, true);
                         ui.set_value(cd, (rem as f32 / total.max(1) as f32).min(1.0));
                         if let Some(s) = ui.find_in(cd, "seconds") {
-                            ui.set_text(s, &((rem as f32 * 0.025).ceil() as u32).to_string());
+                            ui.set_text(
+                                s,
+                                &((f64::from(rem) * SECONDS_PER_TICK).ceil() as u32).to_string(),
+                            );
                         }
                     }
                     None => ui.set_visible(cd, false),
@@ -2532,11 +2538,6 @@ fn modifier_text(m: &canopy_content::items::ItemModifiers) -> String {
     out.join(" · ")
 }
 
-/// Escapes markup brackets in plain text.
-pub fn escape(text: &str) -> String {
-    text.replace('[', "[[")
-}
-
 fn trim(v: f64) -> String {
     let r = (v * 10.0).round() / 10.0;
     if r.fract() == 0.0 {
@@ -2544,19 +2545,6 @@ fn trim(v: f64) -> String {
     } else {
         format!("{r:.1}")
     }
-}
-
-/// A count with thousands separators (old `toLocaleString("en-US")`).
-fn thousands(value: u32) -> String {
-    let digits = value.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// A fallen hero's revival: the whole seconds left while a building works on it, `None`
@@ -2571,7 +2559,7 @@ pub(super) fn revival(k: &Knowledge, hero: u32) -> Option<Option<u32>> {
         }
         let total = policy.work_ticks + policy.work_ticks_per_level * entry.level.saturating_sub(1);
         let left = total.saturating_sub(entry.progress);
-        Some(Some((f64::from(left) * 0.025).ceil() as u32))
+        Some(Some((f64::from(left) * SECONDS_PER_TICK).ceil() as u32))
     })
 }
 

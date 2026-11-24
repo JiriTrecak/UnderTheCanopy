@@ -9,7 +9,7 @@
 
 pub mod keys;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use canopy_audio::AudioSettings;
 use canopy_render::{Preset, Quality};
 use serde::{Deserialize, Serialize};
@@ -440,20 +440,8 @@ impl Settings {
     /// Writes the settings atomically to `path`.
     pub fn save(&self, path: &Path) -> Result<()> {
         let text = serde_json::to_string_pretty(self)?;
-        write_atomic(path, text.as_bytes())
+        crate::files::write_atomic(path, text.as_bytes())
     }
-}
-
-/// Writes `bytes` to `path` through a temporary file in the same folder and a rename.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let dir = path.parent().context("a file in a folder")?;
-    std::fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
-    let temp = path.with_extension(format!(
-        "{}.tmp",
-        path.extension().and_then(|e| e.to_str()).unwrap_or("")
-    ));
-    std::fs::write(&temp, bytes).with_context(|| format!("cannot write {}", temp.display()))?;
-    std::fs::rename(&temp, path).with_context(|| format!("cannot replace {}", path.display()))
 }
 
 #[cfg(test)]

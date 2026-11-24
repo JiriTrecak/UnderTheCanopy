@@ -23,7 +23,7 @@
 //! the map and content identity, the mode when importing from a match) and adds it to
 //! the library under the file's name with a fresh id.
 
-use crate::settings::write_atomic;
+use crate::files::write_atomic;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};

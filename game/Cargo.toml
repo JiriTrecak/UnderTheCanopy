@@ -27,6 +27,7 @@ arboard.workspace = true
 base64.workspace = true
 canopy-assets = { path = "../crates/assets" }
 canopy-audio = { path = "../crates/audio" }
+canopy-colour = { path = "../crates/colour" }
 canopy-content = { path = "../crates/content" }
 canopy-editor = { path = "../crates/editor" }
 canopy-net = { path = "../crates/net" }

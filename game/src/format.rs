@@ -3,6 +3,9 @@
 
 use canopy_sim::mission::TICKS_PER_SECOND;
 
+/// Seconds of match time one tick lasts (D3).
+pub const SECONDS_PER_TICK: f64 = 1.0 / TICKS_PER_SECOND as f64;
+
 /// `1,234,567`.
 pub fn thousands(value: u32) -> String {
     let digits = value.to_string();

@@ -338,13 +338,9 @@ pub struct Ready {
 
 /// The wire form of an outcome: zero-based player slots.
 pub fn wire_outcome(outcome: &canopy_sim::state::Outcome) -> canopy_net::wire::WireOutcome {
-    let player = |o: &Owner| match o {
-        Owner::Player(p) => Some(*p),
-        Owner::Nobody => None,
-    };
     canopy_net::wire::WireOutcome {
-        winner: outcome.winner.as_ref().and_then(player),
-        defeated: outcome.defeated.iter().filter_map(player).collect(),
+        winner: outcome.winner.as_ref().and_then(Owner::slot),
+        defeated: outcome.defeated.iter().filter_map(Owner::slot).collect(),
     }
 }
 

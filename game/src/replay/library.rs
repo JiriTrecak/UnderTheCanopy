@@ -4,7 +4,7 @@
 //! overwritten by every match that ends or is left, so the latest one is never lost.
 
 use super::format::{self, EXTENSION, Header, Replay};
-use crate::settings::write_atomic;
+use crate::files::write_atomic;
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 

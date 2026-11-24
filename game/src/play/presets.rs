@@ -21,9 +21,10 @@ use glam::Vec3;
 use std::collections::BTreeMap;
 
 /// The letterbox's bars (config/ui/layouts/mission-hud.json), shares of the screen's
-/// height: a shot frames its subject in the picture between them.
-const BAR_TOP: f32 = 0.10;
-const BAR_BOTTOM: f32 = 0.21;
+/// height: a shot frames its subject in the picture between them; the mission HUD slides
+/// them in. The bottom one holds the speaker's portrait and line, as Warcraft III's does.
+pub const BAR_TOP: f32 = 0.10;
+pub const BAR_BOTTOM: f32 = 0.21;
 /// How much room a shot leaves round a whole actor: its height and its length times
 /// these show between the bars.
 const ROOM_TALL: f32 = 1.55;

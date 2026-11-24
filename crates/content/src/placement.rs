@@ -17,6 +17,16 @@ pub enum Owner {
     Player(u8),
 }
 
+impl Owner {
+    /// The zero-based player slot, if a player owns it.
+    pub fn slot(&self) -> Option<u8> {
+        match self {
+            Self::Player(slot) => Some(*slot),
+            Self::Nobody => None,
+        }
+    }
+}
+
 impl Serialize for Owner {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {

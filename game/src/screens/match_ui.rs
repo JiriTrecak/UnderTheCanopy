@@ -18,10 +18,6 @@ use canopy_ui::text::escape;
 
 /// Letterbox slide time, seconds.
 const LETTERBOX_SECONDS: f32 = 0.65;
-/// The letterbox bars over the view's height (`mh-bar-top`, `mh-bar-bottom`); the
-/// bottom one holds the speaker's portrait and line, as Warcraft III's does.
-const TOP_BAR: f32 = 0.10;
-const BOTTOM_BAR: f32 = 0.21;
 /// A skipped scene's jump hides under black that clears in this many ticks.
 const SKIP_FADE_TICKS: f32 = 24.0;
 /// The dialogue's bottom edge over the view's height, and the least
@@ -281,10 +277,18 @@ impl MissionHud {
         widgets::visible(ui, "mission-hud/top-bar", self.letterbox > 0.0);
         widgets::visible(ui, "mission-hud/bottom-bar", self.letterbox > 0.0);
         if let Some(n) = ui.find("mission-hud/top-bar") {
-            ui.set_shift(n, 0.0, -view_height * TOP_BAR * hidden);
+            ui.set_shift(
+                n,
+                0.0,
+                -view_height * crate::play::presets::BAR_TOP * hidden,
+            );
         }
         if let Some(n) = ui.find("mission-hud/bottom-bar") {
-            ui.set_shift(n, 0.0, view_height * BOTTOM_BAR * hidden);
+            ui.set_shift(
+                n,
+                0.0,
+                view_height * crate::play::presets::BAR_BOTTOM * hidden,
+            );
         }
         let skippable = m
             .cinema

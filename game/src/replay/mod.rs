@@ -70,10 +70,7 @@ pub fn build(
     recorded_at: u64,
 ) -> Result<Replay> {
     use canopy_content::placement::Owner;
-    let slot = |o: &Owner| match o {
-        Owner::Player(p) => Some(*p),
-        Owner::Nobody => None,
-    };
+    let slot = Owner::slot;
     let map = info.map_package.as_deref().map(pack_map).transpose()?;
     Ok(Replay {
         header: Header {
@@ -113,16 +110,6 @@ pub fn default_name(header: &Header) -> String {
         crate::saves::format_time(header.recorded_at).replace(':', "-"),
         header.result
     )
-}
-
-/// `mm:ss` (or `h:mm:ss`) of `ticks`.
-pub fn clock(ticks: u32) -> String {
-    let s = ticks / 40;
-    if s >= 3600 {
-        format!("{}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
-    } else {
-        format!("{}:{:02}", s / 60, s % 60)
-    }
 }
 
 /// The identity files of a map package (`Package::digest`'s), to carry in a replay.

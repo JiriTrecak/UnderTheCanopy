@@ -258,7 +258,7 @@ impl Rig {
         )));
 
         // The HUD.
-        let mut config = UiConfig::load(&paths.data.join("config/ui"))?;
+        let mut config = UiConfig::load(&paths.ui_config())?;
         crate::text::localize(&mut config, &paths.data);
         let mut ui = Ui::new(
             config,
@@ -270,12 +270,7 @@ impl Rig {
         let mut hud = Hud::new();
         hud.configure(&game.world.catalog().content, game.world.setup(), me);
         hud.minimap_area = loaded.scene.minimap;
-        hud.palette = loaded
-            .scene
-            .colors
-            .iter()
-            .map(|c| c.map(|v| (super::run::srgb(v) * 255.0).round() as u8))
-            .collect();
+        hud.palette = super::run::palette_bytes(&loaded.scene.colors);
         hud.attach(&mut ui);
         hud.map_stats = game
             .world

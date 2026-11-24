@@ -242,7 +242,12 @@ impl LiveScene {
             let aged: Vec<(&canopy_scene::live::Pop, f32)> = self
                 .pops
                 .iter()
-                .map(|p| (p, ((tick - f64::from(p.tick)) / 40.0) as f32))
+                .map(|p| {
+                    (
+                        p,
+                        ((tick - f64::from(p.tick)) * crate::format::SECONDS_PER_TICK) as f32,
+                    )
+                })
                 .collect();
             ui.pops(
                 &aged,

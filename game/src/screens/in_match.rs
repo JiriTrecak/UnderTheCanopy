@@ -201,12 +201,7 @@ impl Playing {
             .filter(|s| s.kind == canopy_sim::SlotKind::Ai)
             .map(|s| s.player)
             .collect();
-        let colors = loaded
-            .scene
-            .colors
-            .iter()
-            .map(|c| c.map(|v| (play::run::srgb(v) * 255.0).round() as u8))
-            .collect();
+        let colors = play::run::palette_bytes(&loaded.scene.colors);
         let networked = game.session.room().is_some();
         let recorder = game.recorder().filter(|_| start.info.is_some());
         let setup = game.world.setup().clone();

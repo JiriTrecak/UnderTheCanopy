@@ -2024,7 +2024,8 @@ impl Play {
             .map(|p| canopy_scene::world_ui::MinimapPing {
                 x: p.x as f32 + 0.5,
                 z: p.y as f32 + 0.5,
-                age: view.tick.saturating_sub(p.tick) as f32 * 0.025,
+                age: (f64::from(view.tick.saturating_sub(p.tick)) * crate::format::SECONDS_PER_TICK)
+                    as f32,
                 color: match p.owner {
                     canopy_content::placement::Owner::Player(slot) => colors
                         .get(usize::from(slot) % colors.len().max(1))
@@ -2175,14 +2176,7 @@ mod tests;
 fn script_pings(
     view: &canopy_sim::view::View,
 ) -> impl Iterator<Item = canopy_scene::world_ui::MinimapPing> + '_ {
-    let linear = |c: u8| {
-        let c = f32::from(c) / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
+    let linear = canopy_colour::srgb8_to_linear;
     view.mission
         .iter()
         .flat_map(|m| m.cinema.cues.iter())
@@ -2192,7 +2186,8 @@ fn script_pings(
                 Some(canopy_scene::world_ui::MinimapPing {
                     x: at.x as f32 / 1000.0,
                     z: at.y as f32 / 1000.0,
-                    age: view.tick.saturating_sub(c.start) as f32 * 0.025,
+                    age: (f64::from(view.tick.saturating_sub(c.start))
+                        * crate::format::SECONDS_PER_TICK) as f32,
                     color: color.map(linear),
                 })
             }

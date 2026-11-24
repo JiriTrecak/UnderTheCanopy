@@ -392,7 +392,7 @@ fn preview(
         if elapsed > LONGEST {
             eprintln!(
                 "Scenes.{scene} still plays after {} s: stopped",
-                LONGEST / 40
+                LONGEST / canopy_sim::mission::TICKS_PER_SECOND
             );
             break;
         }

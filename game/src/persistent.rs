@@ -12,7 +12,7 @@
 //! writes back its own player's when the match is decided or left; replays and tools
 //! keep nothing.
 
-use crate::{paths::Paths, settings::write_atomic};
+use crate::{files::write_atomic, paths::Paths};
 use anyhow::{Context as _, Result};
 use canopy_sim::mission::sandbox::Scalar;
 use serde::{Deserialize, Serialize};
