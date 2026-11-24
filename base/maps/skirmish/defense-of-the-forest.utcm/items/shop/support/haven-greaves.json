@@ -13,19 +13,13 @@
       "maxMana": 150,
       "moveSpeedPermille": 150
     },
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "healthRegenPerSecond": 3.5
-      }
-    },
     "ai": {
       "preference": "wounded-ally",
       "intervalTicks": 20
     },
     "abilities": [
-      "ability.lanes.item-haven-greaves"
+      "ability.lanes.item-haven-greaves",
+      "ability.lanes.item-haven-greaves-aura"
     ]
   },
   "recipe": [

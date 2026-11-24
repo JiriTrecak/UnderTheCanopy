@@ -9,13 +9,9 @@
     "damage": 0,
     "armor": 2,
     "maxHp": 0,
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "armor": 2
-      }
-    }
+    "abilities": [
+      "ability.lanes.item-capshield-aura"
+    ]
   },
   "recipe": [
     "item.lanes.shieldbug-ring",

@@ -7,12 +7,12 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 0,
-    "active": {
-      "target": "self",
-      "radius": 0,
-      "cooldownTicks": 400,
-      "mana": 80
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.items.moon-dew"
+    ]
   }
 }

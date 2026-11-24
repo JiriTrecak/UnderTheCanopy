@@ -13,12 +13,8 @@
     "modifiers": {
       "attackSpeedPermille": 150
     },
-    "onHit": {
-      "every": 3,
-      "radius": 2,
-      "targets": 3,
-      "damage": 45,
-      "damageType": "spell"
-    }
+    "abilities": [
+      "ability.items.tempest-antennae-strike"
+    ]
   }
 }

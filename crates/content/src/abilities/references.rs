@@ -75,9 +75,6 @@ fn item_problems(content: &Content, d: &Definition) -> Vec<String> {
     if uses > 1 {
         problems.push("An item has at most one ability that is not passive".to_string());
     }
-    if uses > 0 && effect.active().is_some() {
-        problems.push("An item's use is either its active or an ability, not both".to_string());
-    }
     problems
 }
 

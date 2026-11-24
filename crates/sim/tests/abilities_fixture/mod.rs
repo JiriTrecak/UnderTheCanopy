@@ -617,7 +617,17 @@ pub fn potion(id: &str, heal: u32, mana: u32, cooldown: u32) -> Value {
     if mana > 0 {
         release.push(json!({"op": "mana", "target": "caster", "amount": mana}));
     }
-    spell(id, "self", &["ally"], 0, 0, cooldown, 0, 0, Value::Array(release))
+    spell(
+        id,
+        "self",
+        &["ally"],
+        0,
+        0,
+        cooldown,
+        0,
+        0,
+        Value::Array(release),
+    )
 }
 
 /// Merges `extra` into `base` (shallow).

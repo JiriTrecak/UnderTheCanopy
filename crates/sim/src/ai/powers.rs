@@ -30,11 +30,6 @@ use canopy_content::abilities::{AiIntent, Control, TargetingKind};
 pub struct Gear {
     /// Item definition per slot.
     pub slots: Vec<Option<Def>>,
-    /// First tick each slot's active use is ready again.
-    pub ready: Vec<u32>,
-    pub mana: u32,
-    /// Ticks at which its abilities come off cooldown.
-    pub cooldowns: Vec<u32>,
 }
 
 /// Whether an own unit is casting: a cast whose preparation has begun.
@@ -54,20 +49,8 @@ pub fn stunned(f: &Frame, e: &Entity) -> bool {
 pub fn gear(f: &Frame, hero: &Known) -> Option<Gear> {
     let e = f.own_entity(hero)?;
     let equipment = e.equipment.as_ref().filter(|q| !q.slots.is_empty())?;
-    let caster = e.caster.as_deref();
     Some(Gear {
         slots: equipment.slots.clone(),
-        ready: (0..equipment.slots.len())
-            .map(|i| {
-                equipment
-                    .runtime
-                    .get(i)
-                    .and_then(Option::as_ref)
-                    .map_or(0, |r| r.ready_tick)
-            })
-            .collect(),
-        mana: caster.map_or(0, |c| c.mana),
-        cooldowns: caster.map_or_else(Vec::new, |c| c.cooldowns.values().copied().collect()),
     })
 }
 

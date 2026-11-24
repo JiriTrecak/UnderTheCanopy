@@ -36,17 +36,34 @@ fn slots(played: &Played, placement: &str) -> Vec<Option<String>> {
 
 fn gear_spec() -> Spec {
     let mut spec = Spec::default();
+    casting_hero(&mut spec);
+    let aura = |id: &str, relation: &str, modifiers: Value| {
+        let mut a = passive(
+            id,
+            json!([{"op": "status", "id": "aura", "target": "target", "amount": 1,
+                "polarity": if relation == "ally" { "positive" } else { "negative" },
+                "dispel": false, "modifiers": modifiers}]),
+        );
+        a["targeting"]["relations"] = json!([relation]);
+        a["targeting"]["allowSelf"] = json!(relation == "ally");
+        a["aura"] = json!({"radius": 6, "meleeOnly": false});
+        a
+    };
+    spec.abilities
+        .push(aura("ability.test.banner", "ally", json!({"armor": 3})));
+    spec.abilities
+        .push(aura("ability.test.gloom", "enemy", json!({"armor": -2})));
     spec.definitions.push(item("item.sword", json!({"type": "equipment", "damage": 5, "armor": 2, "maxHp": 50,
         "modifiers": {"attackSpeedPermille": 200, "healthRegenPerSecond": 2.0, "moveSpeedPermille": 100}})));
     spec.definitions.push(item(
         "item.banner",
         json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0,
-        "aura": {"radius": 6, "target": "allies", "modifiers": {"armor": 3}}}),
+        "abilities": ["ability.test.banner"]}),
     ));
     spec.definitions.push(item(
         "item.gloom",
         json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0,
-        "aura": {"radius": 6, "target": "enemies", "modifiers": {"armor": -2}}}),
+        "abilities": ["ability.test.gloom"]}),
     ));
     spec
 }
@@ -150,10 +167,11 @@ fn an_item_against_a_building_is_reached_from_the_heros_edge() {
 #[test]
 fn pickups_and_uses_are_validated() {
     let mut spec = gear_spec();
+    spec.abilities
+        .push(potion("ability.test.potion", 40, 0, 40));
     spec.definitions.push(item(
         "item.potion",
-        json!({"type": "consumable", "heal": 0,
-        "active": {"cooldownTicks": 40, "charges": 1, "target": "self", "radius": 0, "heal": 40}}),
+        json!({"type": "consumable", "charges": 1, "abilities": ["ability.test.potion"]}),
     ));
     let entities = vec![
         placed("a", "unit.hero", 100.0, 100.0, 1),
@@ -207,12 +225,17 @@ fn pickups_and_uses_are_validated() {
 #[test]
 fn consumables_heal_restore_and_grant_permanent_bonuses() {
     let mut spec = Spec::default();
-    spec.definitions.push(item("item.potion", json!({"type": "consumable", "heal": 0,
-        "active": {"cooldownTicks": 40, "charges": 2, "target": "self", "radius": 0, "heal": 40, "mana": 10}})));
-    spec.definitions.push(item("item.tome", json!({"type": "consumable", "heal": 0, "onPickup": true, "permanent": {"maxHp": 20, "damage": 2, "armor": 1}})));
+    casting_hero(&mut spec);
+    spec.abilities
+        .push(potion("ability.test.potion", 40, 10, 40));
+    spec.definitions.push(item(
+        "item.potion",
+        json!({"type": "consumable", "charges": 2, "abilities": ["ability.test.potion"]}),
+    ));
+    spec.definitions.push(item("item.tome", json!({"type": "consumable", "onPickup": true, "permanent": {"maxHp": 20, "damage": 2, "armor": 1}})));
     spec.definitions.push(item(
         "item.salve",
-        json!({"type": "consumable", "heal": 30, "onPickup": true, "permanent": {"maxMana": 5}}),
+        json!({"type": "consumable", "onPickup": true, "permanent": {"maxMana": 5}}),
     ));
     let entities = vec![
         placed("a", "unit.hero", 100.0, 100.0, 1),
@@ -238,7 +261,9 @@ fn consumables_heal_restore_and_grant_permanent_bonuses() {
     .play();
     let errors = played.errors();
     assert!(
-        errors.iter().any(|e| e == "message.item-is-cooling-down"),
+        errors
+            .iter()
+            .any(|e| e == "message.ability-is-cooling-down"),
         "{errors:?}"
     );
     let bonuses = played

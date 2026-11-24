@@ -382,6 +382,8 @@ pub struct Spells {
     casters: Vec<Option<CasterPolicy>>,
     /// The abilities each item definition gives its carrier (D207), by definition.
     items: Vec<Vec<BindingDecl>>,
+    /// The first item definition that gives each ability, by ability.
+    item_of: Vec<Option<Def>>,
     /// Damage type ids in combat rules order (sorted).
     damage_types: Vec<String>,
 }
@@ -404,6 +406,7 @@ impl Spells {
             ids: library.iter().map(|a| a.id.as_str().to_string()).collect(),
             casters: Vec::new(),
             items: Vec::new(),
+            item_of: vec![None; library.len()],
             damage_types,
         };
         spells.abilities = library.iter().map(|a| spells.compile(a)).collect();
@@ -474,7 +477,17 @@ impl Spells {
                     .collect()
             })
             .collect();
+        for (def, bindings) in spells.items.iter().enumerate() {
+            for b in bindings {
+                spells.item_of[usize::from(b.ability.0)].get_or_insert(Def(def as u16));
+            }
+        }
         spells
+    }
+
+    /// The item that gives `ability`, if an item does.
+    pub fn item_of(&self, ability: AbilityId) -> Option<Def> {
+        self.item_of[usize::from(ability.0)]
     }
 
     /// The abilities an item definition gives its carrier (D207).

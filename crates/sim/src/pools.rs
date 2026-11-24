@@ -12,6 +12,21 @@ use crate::{
 /// Accumulator units per point of health or mana: milli-points over a second's ticks.
 pub const POINT: u32 = 40_000;
 
+/// Health and mana follow their maxima down: carried items and statuses change them.
+pub fn follow_maxima(catalog: &crate::catalog::Catalog, state: &mut State) {
+    let tick = state.tick;
+    let economy = &state.economy;
+    for e in state.entities.iter_mut().filter(|e| e.active(tick)) {
+        let pools = Stats::pools(catalog, e, economy.researched(e.owner));
+        if let Some(hp) = &mut e.hp {
+            *hp = (*hp).min(pools.max_hp);
+        }
+        if let Some(c) = &mut e.caster {
+            c.mana = c.mana.min(pools.max_mana);
+        }
+    }
+}
+
 /// Health regeneration, step 3 (old `Regeneration.tick`). Lapsed flight forms land and
 /// health follows its maximum first.
 pub fn regenerate_health(ctx: &mut Ctx, state: &mut State) {

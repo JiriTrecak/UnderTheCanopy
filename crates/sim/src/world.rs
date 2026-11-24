@@ -614,9 +614,10 @@ impl World {
         self.motion.spatial.sync_bodies(&self.state);
         abilities::step::begin(&mut ctx!(self), &mut self.state);
         drop(s);
-        // Step 3: item effects and regeneration.
+        // Step 3: item charges, pools and regeneration.
         let s = step!("items");
-        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
+        crate::items::effects::regain(&self.catalog, &mut self.state);
+        crate::pools::follow_maxima(&self.catalog, &mut self.state);
         crate::pools::regenerate_health(&mut ctx!(self), &mut self.state);
         crate::neutrals::tick(&self.catalog, &mut self.state);
         drop(s);
@@ -660,10 +661,9 @@ impl World {
         let s = step!("movement");
         self.motion.move_units(&mut self.state, &self.teams);
         drop(s);
-        // Step 6: casters that arrived in range; item effects after movement.
+        // Step 6: casters that arrived in range.
         let s = step!("cast approach");
         abilities::step::after_movement(&mut ctx!(self), &mut self.state);
-        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 7: combat resolution on current sight, then deaths.
         let s = step!("combat resolve");
@@ -681,7 +681,7 @@ impl World {
         abilities::step::resolve(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 9: hero returns, revival, jobs, training, regrowth, upgrades, research,
-        // and items taken in reach.
+        // items taken in reach, stashes collected and recipes combined.
         let s = step!("economy advance");
         abilities::world_ops::tick_returns(&mut ctx!(self), &mut self.state);
         {
@@ -692,6 +692,7 @@ impl World {
         }
         crate::items::inventory::advance(&mut ctx!(self), &mut self.state);
         crate::items::courier::advance(&mut ctx!(self), &mut self.state);
+        crate::items::stash::collect(&self.catalog, &mut self.state);
         crate::items::inventory::combine(&self.catalog, &mut self.state);
         drop(s);
         // Step 10: the mission script.

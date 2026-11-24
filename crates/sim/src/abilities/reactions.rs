@@ -221,11 +221,25 @@ fn qualifies(
         return false;
     }
     let cost = library::value(spell, entry.rank, &trigger.mana_cost).max(0) as u32;
+    let catalog = ctx.catalog();
     let e = state.entities.get_mut(holder).expect("holder");
     let mana = e.caster.as_ref().map_or(0, |c| c.mana);
     if mana < cost {
         return false;
     }
+    // A trigger that spends its item's charges needs them (D213).
+    let item = match trigger.item_charges {
+        Some(charges) => {
+            let slot = crate::items::effects::slot_giving(catalog, e, entry.ability);
+            match slot.filter(|&slot| {
+                crate::items::effects::charges(catalog, e, slot).unwrap_or(0) >= charges
+            }) {
+                Some(slot) => Some((slot, charges)),
+                None => return false,
+            }
+        }
+        None => None,
+    };
     if cost > 0
         && let Some(c) = &mut e.caster
     {
@@ -246,6 +260,9 @@ fn qualifies(
                 expires: tick + duration,
             };
         }
+    }
+    if let Some((slot, charges)) = item {
+        crate::items::effects::take_charges(catalog, state, holder, slot, Some(charges));
     }
     true
 }
@@ -714,6 +731,36 @@ fn run(
             ctx.suppress -= 1;
         }
     }
+}
+
+/// Damage would kill `holder`: its first `lethal` trigger that qualifies saves it. It lives
+/// on at 1 health, and the trigger's operations run on it at once, before any later blow
+/// of the step. Whether one did.
+pub fn lethal(ctx: &mut Ctx, state: &mut State, holder: EntityId) -> bool {
+    if !answers(ctx, state, holder, TriggerEvent::Lethal) {
+        return false;
+    }
+    for entry in &entries(ctx, state, holder) {
+        for (index, trigger) in triggers(ctx, entry, TriggerEvent::Lethal) {
+            if !qualifies(ctx, state, holder, entry, index, trigger) {
+                continue;
+            }
+            state.entities.get_mut(holder).expect("holder").hp = Some(1);
+            ctx.suppress += 1;
+            invoke(
+                ctx,
+                state,
+                holder,
+                holder,
+                entry.ability,
+                entry.rank,
+                &trigger.operations,
+            );
+            ctx.suppress -= 1;
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether `other` is within a nearby trigger's radius of `holder` (other triggers: always).

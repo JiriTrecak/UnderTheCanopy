@@ -175,10 +175,6 @@ fn credited(
     if hero {
         let e = state.entities.get_mut(id).expect("dead");
         heroes::retain(e);
-        if let Some(q) = &mut e.equipment {
-            q.statuses.clear();
-            q.hits.clear();
-        }
         crate::items::tidy(e);
         if let Some(c) = &mut e.caster {
             c.pending = None;

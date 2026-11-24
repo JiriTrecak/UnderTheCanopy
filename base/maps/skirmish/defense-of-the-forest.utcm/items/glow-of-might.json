@@ -6,7 +6,6 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 0,
     "onPickup": true,
     "permanent": {
       "maxHp": 0,

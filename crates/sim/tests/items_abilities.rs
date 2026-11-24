@@ -56,7 +56,7 @@ fn spec() -> Spec {
         .push(item("item.shell", equipment(&["ability.test.shell"])));
     spec.definitions.push(item(
         "item.seeds",
-        json!({"type": "consumable", "heal": 0, "charges": 2, "abilities": ["ability.test.blink"]}),
+        json!({"type": "consumable", "charges": 2, "abilities": ["ability.test.blink"]}),
     ));
     spec
 }

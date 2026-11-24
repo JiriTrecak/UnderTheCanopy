@@ -1,7 +1,10 @@
 //! Items (old `itemEffects.ts`, `inventory.ts`, `itemModifiers.ts`, `itemValidation.ts` and
 //! the item half of `scenario/inventory.ts`): inventory slots, pickup and drop, equipment
-//! and permanent bonuses, item auras and statuses, actives, rescue, on-hit procs and item
-//! shields.
+//! and permanent bonuses, charges, shops, stashes and couriers.
+//!
+//! What an item does beyond its stats is abilities (D207, decision 8): its auras, its use,
+//! its procs and its rescue are its abilities' passives, triggers and casts, with their
+//! statuses, cooldowns and damage. Only the charges are the item's own.
 
 pub mod courier;
 pub mod effects;
@@ -12,7 +15,7 @@ pub mod stash;
 use crate::{
     abilities::library::Modifiers,
     catalog::{Catalog, Def},
-    entity::{Entity, EntityId},
+    entity::Entity,
 };
 use canopy_content::{Content, items::ItemEffect};
 use serde::{Deserialize, Serialize};
@@ -23,8 +26,6 @@ use serde_with::skip_serializing_none;
 pub struct ItemDecl {
     pub effect: ItemEffect,
     pub modifiers: Option<Modifiers>,
-    pub aura: Option<Modifiers>,
-    pub active_status: Option<Modifiers>,
     /// Flat equipment stats (equipment items).
     pub flat: Option<(u32, u32, u32)>,
 }
@@ -71,30 +72,18 @@ impl Items {
                 .iter()
                 .map(|d| {
                     let effect = d.item_effect.clone()?;
-                    let (modifiers, aura, active, flat) = match &effect {
+                    let (modifiers, flat) = match &effect {
                         ItemEffect::Equipment {
                             damage,
                             armor,
                             max_hp,
                             modifiers,
-                            aura,
-                            active,
                             ..
-                        } => (modifiers, aura, active, Some((*damage, *armor, *max_hp))),
-                        ItemEffect::Consumable {
-                            modifiers,
-                            aura,
-                            active,
-                            ..
-                        } => (modifiers, aura, active, None),
+                        } => (modifiers, Some((*damage, *armor, *max_hp))),
+                        ItemEffect::Consumable { modifiers, .. } => (modifiers, None),
                     };
                     Some(ItemDecl {
                         modifiers: modifiers.as_ref().map(Modifiers::of),
-                        aura: aura.as_ref().map(|a| Modifiers::of(&a.modifiers)),
-                        active_status: active
-                            .as_ref()
-                            .and_then(|a| a.status.as_ref())
-                            .map(|s| Modifiers::of(&s.modifiers)),
                         flat,
                         effect,
                     })
@@ -109,53 +98,19 @@ impl Items {
     }
 }
 
-/// Charges, cooldown and proc counter of one carried item (old `ItemRuntime`).
+/// The charges of one carried item (D213).
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemRuntime {
-    #[serde(default)]
-    pub ready_tick: u32,
-    #[serde(default)]
-    pub hits: u32,
     pub charges: Option<u32>,
-    /// When the next charge comes back (D213: `regainTicks`); 0 while none is due.
+    /// When the next charge comes back (`regainTicks`); 0 while none is due.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub regain_at: u32,
 }
 
 fn is_zero(v: &u32) -> bool {
     *v == 0
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ItemStatusKind {
-    Aura,
-    Active,
-    Rescue,
-}
-
-/// An item status on a unit (old `itemStatuses`).
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ItemStatus {
-    pub item: Def,
-    pub source: EntityId,
-    pub kind: ItemStatusKind,
-    pub expires: u32,
-    pub shield: Option<u32>,
-}
-
-/// Item damage queued for the next combat resolution (old `itemHits`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ItemHit {
-    pub item: Def,
-    pub target: EntityId,
-    pub damage: u32,
-    pub damage_type: u8,
 }
 
 /// Permanent bonuses from consumed power-ups (old `progression.bonuses`).
@@ -179,12 +134,6 @@ pub struct Equipment {
     /// Runtime of each slot's item.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runtime: Vec<Option<ItemRuntime>>,
-    /// Timed item effects on the unit: auras it stands in, actives it used, rescues.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub statuses: Vec<ItemStatus>,
-    /// Item damage it dealt, landed at the next combat resolution.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub hits: Vec<ItemHit>,
     pub bonuses: Option<Bonuses>,
     /// Ability upgrades kept for good (a consumed item's `permanent.upgrades`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -232,8 +181,8 @@ pub fn equipment(e: &mut Entity) -> &mut Equipment {
     e.equipment.get_or_insert_with(Default::default)
 }
 
-/// Equipment and item status modifiers (old `nonSpellModifiers`).
-pub fn non_spell_modifiers(catalog: &Catalog, e: &Entity, f: &mut dyn FnMut(&Modifiers)) {
+/// The modifiers of the items `e` carries (old `nonSpellModifiers`).
+pub fn modifiers(catalog: &Catalog, e: &Entity, f: &mut dyn FnMut(&Modifiers)) {
     let Some(q) = &e.equipment else {
         return;
     };
@@ -242,29 +191,12 @@ pub fn non_spell_modifiers(catalog: &Catalog, e: &Entity, f: &mut dyn FnMut(&Mod
             f(m);
         }
     }
-    for s in &q.statuses {
-        f(&status_modifiers(catalog, s));
-    }
 }
 
-/// What an item status changes (old `statusModifiers`).
-pub fn status_modifiers(catalog: &Catalog, s: &ItemStatus) -> Modifiers {
-    let decl = catalog.items.get(s.item);
-    match s.kind {
-        ItemStatusKind::Rescue => {
-            let mut m = Modifiers::default();
-            m.set(crate::abilities::library::Key::Invulnerable, 1.0);
-            m
-        }
-        ItemStatusKind::Aura => decl.and_then(|d| d.aura).unwrap_or_default(),
-        ItemStatusKind::Active => decl.and_then(|d| d.active_status).unwrap_or_default(),
-    }
-}
-
-/// Whether any non-spell modifier satisfies `test`.
+/// Whether the modifiers of any item `e` carries satisfy `test`.
 pub fn any_modifier(catalog: &Catalog, e: &Entity, test: impl Fn(&Modifiers) -> bool) -> bool {
     let mut any = false;
-    non_spell_modifiers(catalog, e, &mut |m| any |= test(m));
+    modifiers(catalog, e, &mut |m| any |= test(m));
     any
 }
 

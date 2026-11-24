@@ -344,15 +344,24 @@ fn is_ward(f: &Frame, item: Def) -> bool {
 
 /// Whether `item` heals when used (a consumable with health in it).
 fn heals(f: &Frame, item: Def) -> bool {
-    match &f.definition(item).item_effect {
-        Some(ItemEffect::Consumable { heal, active, .. }) => {
-            *heal > 0
-                || active
-                    .as_ref()
-                    .is_some_and(|a| a.heal.is_some_and(|h| h > 0))
-        }
-        _ => false,
-    }
+    let Some(ItemEffect::Consumable {
+        abilities: Some(list),
+        ..
+    }) = &f.definition(item).item_effect
+    else {
+        return false;
+    };
+    let spells = f.input.spells;
+    list.iter().any(|id| {
+        f.catalog().spells.find(id.as_str()).is_some_and(|a| {
+            spells
+                .ability(a)
+                .on_release
+                .iter()
+                .flat_map(canopy_content::abilities::Operation::effects)
+                .any(|e| matches!(e, canopy_content::abilities::Effect::Heal(_)))
+        })
+    })
 }
 
 /// A purchase: the shop, the ware, whether there is room for it (else the weakest slot to

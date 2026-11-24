@@ -80,7 +80,7 @@ fn content() -> Arc<Content> {
             definitions.push(named(
                 TELEPORT,
                 "item",
-                json!({"stackLimit": 1, "itemTier": 1, "itemEffect": {"type": "consumable", "heal": 0,
+                json!({"stackLimit": 1, "itemTier": 1, "itemEffect": {"type": "consumable",
                     "charges": 1, "abilities": ["ability.test.homeward"]}}),
             ));
             for d in definitions.iter_mut() {

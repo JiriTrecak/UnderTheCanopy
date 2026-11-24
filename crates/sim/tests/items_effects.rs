@@ -1,11 +1,11 @@
-//! Item effects in combat: actives (damage, heal, statuses with shields, cooldown
-//! refunds), rescue, on-hit procs, lifesteal and reflection, item blocking. Test-owned
-//! content only.
+//! What items do in combat, all through their abilities (decision 8): uses that strike and
+//! shield, a rescue from a lethal blow, weapon-hit procs, lifesteal and reflection, item
+//! blocking. Test-owned content only.
 
 mod abilities_fixture;
 
 use abilities_fixture::*;
-use canopy_sim::{abilities::EventKind, stats::Stats};
+use canopy_sim::stats::Stats;
 use serde_json::{Value, json};
 
 fn pick(actor: u32, target: u32, append: bool) -> Value {
@@ -20,22 +20,62 @@ fn max_hp(played: &Played, placement: &str) -> u32 {
     Stats::of(played.world.catalog(), played.entity(placement), &[]).max_hp
 }
 
+fn equipment(abilities: &[&str]) -> Value {
+    json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0, "abilities": abilities})
+}
+
 fn wand_spec() -> Spec {
     let mut spec = Spec::default();
-    spec.definitions.push(item("item.wand", json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0,
-        "active": {"cooldownTicks": 60, "target": "enemies", "radius": 8, "damage": 30, "damageType": "spell"}})));
-    spec.definitions.push(item("item.aegis", json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0,
-        "active": {"cooldownTicks": 200, "target": "self", "radius": 0, "status": {"durationTicks": 100, "shield": 50, "modifiers": {"controlImmune": true}}}})));
+    casting_hero(&mut spec);
+    let enemies = json!({"center": "caster", "radius": 8, "relations": ["enemy"]});
+    spec.abilities.push(spell(
+        "ability.test.wand",
+        "self",
+        &["ally"],
+        0,
+        0,
+        60,
+        0,
+        0,
+        json!([{"op": "damage", "target": "target", "query": enemies, "amount": 30, "damageType": "spell"}]),
+    ));
+    spec.abilities.push(spell(
+        "ability.test.aegis",
+        "self",
+        &["ally"],
+        0,
+        0,
+        200,
+        0,
+        0,
+        json!([{"op": "status", "id": "aegis", "target": "caster", "amount": 100, "polarity": "positive",
+            "dispel": false, "shield": 50, "modifiers": {"controlImmune": true}}]),
+    ));
+    spec.abilities.push(with(
+        passive("ability.test.amulet", json!([])),
+        json!({"triggers": [{"id": "rescue", "event": "lethal", "itemCharges": 1, "operations": [
+            {"op": "heal", "target": "caster", "amount": 0,
+                "scale": {"source": "recipient", "stat": "maxHealth", "permille": 300}},
+            {"op": "status", "id": "rescued", "target": "caster", "amount": 40, "polarity": "positive",
+                "dispel": false, "modifiers": {"invulnerable": true}}]}]}),
+    ));
+    spec.abilities.push(with(
+        passive("ability.test.fang", json!([])),
+        json!({"triggers": [{"id": "strike", "event": "weaponHit", "every": 2, "operations": [
+            {"op": "damage", "target": "target",
+                "query": {"center": "target", "radius": 2, "relations": ["enemy"], "maxTargets": 2},
+                "amount": 10, "damageType": "spell"}]}]}),
+    ));
+    spec.definitions
+        .push(item("item.wand", equipment(&["ability.test.wand"])));
+    spec.definitions
+        .push(item("item.aegis", equipment(&["ability.test.aegis"])));
     spec.definitions.push(item(
         "item.amulet",
-        json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0,
-        "rescue": {"healMaxPermille": 300, "invulnerableTicks": 40, "charges": 1}}),
+        json!({"type": "consumable", "charges": 1, "abilities": ["ability.test.amulet"]}),
     ));
-    spec.definitions.push(item(
-        "item.fang",
-        json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0,
-        "onHit": {"every": 2, "radius": 2, "targets": 2, "damage": 10, "damageType": "spell"}}),
-    ));
+    spec.definitions
+        .push(item("item.fang", equipment(&["ability.test.fang"])));
     spec.definitions.push(item(
         "item.leech",
         json!({"type": "equipment", "damage": 0, "armor": 0, "maxHp": 0,
@@ -72,14 +112,14 @@ fn active_items_strike_enemies_and_shield_the_hero() {
         played
             .errors()
             .iter()
-            .any(|e| e == "message.item-is-cooling-down")
+            .any(|e| e == "message.ability-is-cooling-down")
     );
     for (placement, hit) in [("f", true), ("g", true), ("h", false)] {
         let max = max_hp(&played, placement);
         assert_eq!(played.hp(placement) < max, hit, "{placement}");
     }
-    let equipment = played.entity("a").equipment.as_ref().unwrap();
-    let shield = equipment
+    let shield = played
+        .entity("a")
         .statuses
         .iter()
         .find_map(|s| s.shield)
@@ -106,6 +146,7 @@ fn rescue_saves_the_hero_once() {
     .play();
     let a = played.entity("a");
     assert!(!a.fallen, "the amulet caught the killing blow");
+    assert!(a.hp.is_some_and(|hp| hp > 1), "and healed the hero");
     assert!(
         a.equipment
             .as_ref()
@@ -115,7 +156,7 @@ fn rescue_saves_the_hero_once() {
 }
 
 #[test]
-fn on_hit_procs_lifesteal_and_reflection() {
+fn weapon_hit_procs_lifesteal_and_reflection() {
     let entities = vec![
         placed("a", "unit.hero", 100.0, 100.0, 1),
         placed("b", "item.fang", 100.0, 101.0, 0),
@@ -156,7 +197,6 @@ fn on_hit_procs_lifesteal_and_reflection() {
         played.hp("a") > bare.hp("a"),
         "lifesteal keeps the hero healthier"
     );
-    let _ = EventKind::Damaged;
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! The damage pipeline every hit goes through (old `Combat.damage`): spell damage
-//! multipliers and immunities, the damage-type matchup and armour, then invulnerability
-//! and item shields, then spell immunity, mana shields and spell shields.
+//! multipliers and immunities, the damage-type matchup and armour, then invulnerability,
+//! spell immunity, mana shields and shields.
 
 use super::{rules::DamageType, senses::Senses};
 use crate::{entity::EntityId, state::State, stats::Stats};
@@ -41,8 +41,10 @@ pub fn damage(
     let value = Stats::of(catalog, e, crate::stats::research(state, e.owner)).armor;
     let mitigated = senses.combat.mitigate_points(raw, kind, armor, value);
     let e = state.entities.get_mut(target).expect("target");
-    let after_items = crate::items::effects::absorb_with(catalog, e, mitigated);
-    crate::abilities::statuses::absorb(catalog, e, after_items, kind.0, spell.0)
+    if crate::abilities::statuses::invulnerable(catalog, e) {
+        return 0;
+    }
+    crate::abilities::statuses::absorb(catalog, e, mitigated, kind.0, spell.0)
 }
 
 /// Whether hits of `kind` cannot hurt the unit at all (old `spellDamageMultiplier === 0`).

@@ -188,7 +188,7 @@ Only inside a `death` trigger without `executor`: `{id, target: "caster", amount
 
 ## cooldown
 
-`{target, query?, filter?, amount (ticks, to 144000), scope: ability | all}` (D215): takes `amount` ticks off the recipient's running cooldown of this ability (`ability`) or of all its abilities and item uses (`all`); 144000 resets. The release has already started the spell's own cooldown, so a later operation can shorten it (a blow that resets on a kill: branch on a `result` condition with `stat: kills`).
+`{target, query?, filter?, amount (ticks, to 144000), scope: ability | others}` (D215): takes `amount` ticks off the recipient's running cooldown of this ability (`ability`) or of all its other abilities and item uses (`others`: a refresher never refreshes itself); 144000 resets. The release has already started the spell's own cooldown, so a later operation can shorten it (a blow that resets on a kill: branch on a `result` condition with `stat: kills`).
 
 ## sacrifice
 

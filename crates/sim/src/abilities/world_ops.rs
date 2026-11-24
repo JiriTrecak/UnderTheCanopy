@@ -1239,9 +1239,6 @@ fn enter_split(
     fresh.combat.cooldown = old.combat.cooldown;
     e.unit = Some(Box::new(fresh));
     e.statuses.clear();
-    if let Some(q) = &mut e.equipment {
-        q.statuses.clear();
-    }
     let record = Split {
         owner,
         camp,

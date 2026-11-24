@@ -1,4 +1,4 @@
-//! Step 7: combat resolution (old `Combat.resolve`). Item damage, shells and missiles land
+//! Step 7: combat resolution (old `Combat.resolve`). Script damage, shells and missiles land
 //! first, then units release their swings in id order; damage is summed per target and
 //! applied in id order, so every hit of a tick lands at once and two units can kill each
 //! other.
@@ -6,8 +6,8 @@
 //! Abilities and items take part where the old game wired them in: casting, charging,
 //! stunned, disarmed and ethereal units stand down; a release may be a weapon cast or an
 //! attack bonus; critical strikes, evasion, cleave, concealment bonuses and marks modify
-//! blows; hits proc items, lifesteal and reflection, apply weapon marks and record combat
-//! events for triggers; rescue items save units at zero health.
+//! blows; hits answer with lifesteal and reflection, apply weapon marks and record combat
+//! events for triggers; lethal triggers save units at zero health.
 
 use super::{
     Attack, charge,
@@ -200,7 +200,6 @@ fn queued_hits(ctx: &mut Ctx, state: &mut State) -> Vec<Hit> {
             ..Hit::default()
         })
         .collect();
-    extra.extend(crate::items::effects::drain_hits(state));
     super::projectiles::land_shells(&senses, state, &mut extra);
     super::projectiles::land_missiles(&senses, state, &mut extra);
     extra
@@ -413,7 +412,6 @@ fn swing(ctx: &mut Ctx, state: &mut State, a: EntityId, tally: &mut Tally, extra
         a,
         b,
         actual as u32,
-        weapon.damage_type,
     ));
     crate::abilities::reactions::combat_event(ctx, state, a, b, actual as u32, true, true);
     if actual > 0 {
@@ -504,7 +502,6 @@ fn land(ctx: &mut Ctx, state: &mut State, hit: &Hit, tally: &mut Tally, extra: &
             hit.source,
             hit.target,
             actual as u32,
-            hit.damage_type,
         ));
     }
     crate::abilities::reactions::combat_event(
@@ -556,7 +553,8 @@ fn hit_events(
     }
 }
 
-/// Applies the step's damage in id order; returns who died of it (rescue items save some).
+/// Applies the step's damage in id order; returns who died of it (lethal triggers save
+/// some).
 fn apply(ctx: &mut Ctx, state: &mut State, tally: Tally) -> Outcome {
     let catalog = ctx.senses.catalog;
     let mut outcome = Outcome::default();
@@ -567,7 +565,7 @@ fn apply(ctx: &mut Ctx, state: &mut State, tally: Tally) -> Outcome {
         *hp = (u64::from(*hp).saturating_sub(damage)) as u32;
         crate::abilities::clamp_pools(ctx, state, id);
         let dead = state.entities.get(id).is_some_and(|e| e.hp == Some(0))
-            && !crate::items::effects::rescue(ctx, state, id);
+            && !crate::abilities::reactions::lethal(ctx, state, id);
         if dead {
             outcome.dead.push(Dead {
                 id,

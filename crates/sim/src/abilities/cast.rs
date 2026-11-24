@@ -92,6 +92,23 @@ pub fn release_effects<'a>(
     out
 }
 
+/// Whether a self-cast only restores its caster's health or mana (a potion) and finds both
+/// pools it restores full: as a heal aimed at a healthy unit, it is refused.
+fn restores_nothing(spell: &Ability, rank: u8, caster: &Actor) -> bool {
+    let effects = release_effects(spell, rank, Side::Ally, caster, caster);
+    let restores = |e: &&Effect| match e {
+        Effect::Heal(h) => h.query.is_none(),
+        Effect::Mana(m) => m.query.is_none(),
+        _ => false,
+    };
+    !effects.is_empty()
+        && effects.iter().all(restores)
+        && !effects.iter().any(|e| match e {
+            Effect::Heal(_) => caster.hp < caster.max_hp,
+            _ => caster.mana < caster.max_mana,
+        })
+}
+
 fn delivery_count(spell: &Ability, rank: u8) -> usize {
     match &spell.delivery {
         Some(Delivery::Swarm { count, .. }) => library::value(spell, rank, count).max(0) as usize,
@@ -135,6 +152,9 @@ pub fn eligibility(
         }
         if !accepts(spell, caster, Side::Ally) {
             return Err("message.target-is-immune-to-this-spell");
+        }
+        if accepting && restores_nothing(spell, rank, caster) {
+            return Err("message.health-and-mana-are-already-full");
         }
         return validate_world(ctx, state, caster.id, aim, ability, rank);
     }

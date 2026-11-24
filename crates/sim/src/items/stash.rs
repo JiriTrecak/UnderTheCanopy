@@ -53,12 +53,7 @@ pub fn deposit(catalog: &Catalog, state: &mut State, owner: Owner, item: Def) {
             .saturating_add(r.initial)
             .min(r.max.unwrap_or(u32::MAX));
         held.runtime
-            .get_or_insert(ItemRuntime {
-                ready_tick: 0,
-                hits: 0,
-                charges: None,
-                regain_at: 0,
-            })
+            .get_or_insert_with(ItemRuntime::default)
             .charges = Some(to);
         return;
     }
