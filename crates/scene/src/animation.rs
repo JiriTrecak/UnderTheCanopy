@@ -428,7 +428,7 @@ pub struct UnitInputs<'a> {
     /// Ground speed in the model's own metres per second (world speed over the drawn
     /// scale), measured while moving: gaits with a `nominalSpeed` follow it.
     pub speed: Option<f32>,
-    /// A mission scene's animation (`mission.animate`): the state, the tick it began and
+    /// A map script's animation (`Unit.Animate`): the state, the tick it began and
     /// whether it is held. It plays while the unit stands and fights nothing.
     pub scripted: Option<(&'a str, u32, bool)>,
 }

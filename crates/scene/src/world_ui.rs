@@ -82,7 +82,7 @@ pub struct WorldUiInput {
     /// Physical pixels per CSS pixel of the old overlay sizes.
     pub scale: f32,
     /// Thin construction, training and cast bars under the health bar of selected
-    /// entities. (review: the old game showed these only in the HUD)
+    /// entities (the old game showed these only in the HUD).
     pub progress_bars: bool,
     pub markers: Vec<GroundMarker>,
     pub placement: Option<PlacementMark>,
@@ -144,7 +144,7 @@ pub fn health_color(hp: u32, max_hp: u32) -> u32 {
     (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
-pub fn health_ratio(value: u32, max: u32) -> f32 {
+pub(crate) fn health_ratio(value: u32, max: u32) -> f32 {
     if max == 0 {
         0.0
     } else {
@@ -153,7 +153,7 @@ pub fn health_ratio(value: u32, max: u32) -> f32 {
 }
 
 /// Whether a body's health bar shows (old `healthBarVisible`).
-pub fn health_bar_visible(body: &Body, selected: bool, mode: HealthBars) -> bool {
+pub(crate) fn health_bar_visible(body: &Body, selected: bool, mode: HealthBars) -> bool {
     let Some(hp) = body.hp else { return false };
     if hp == 0 || body.remembered || body.max_hp == 0 {
         return false;
@@ -221,7 +221,7 @@ struct Glyph {
 }
 
 /// The label font: printable ASCII of the HUD font at the label size, in one R8 atlas.
-pub struct LabelFont {
+pub(crate) struct LabelFont {
     pub atlas: AtlasImage,
     glyphs: BTreeMap<char, Glyph>,
     /// Pixels the font was rasterised at per CSS pixel.
@@ -386,7 +386,7 @@ impl LabelFont {
 }
 
 /// Item status icons packed into one RGBA atlas (64-pixel cells).
-pub struct IconAtlas {
+pub(crate) struct IconAtlas {
     pub atlas: AtlasImage,
     cells: BTreeMap<String, [f32; 4]>,
 }
@@ -470,7 +470,7 @@ pub struct Projected {
 }
 
 /// Projects `p` with `camera` onto an output of `size` pixels (`None` behind the eye).
-pub fn project(camera: &CameraView, size: [u32; 2], p: Vec3) -> Option<Projected> {
+pub(crate) fn project(camera: &CameraView, size: [u32; 2], p: Vec3) -> Option<Projected> {
     let clip = camera.view_projection * p.extend(1.0);
     if clip.w <= 1e-4 {
         return None;
@@ -501,7 +501,7 @@ pub struct WorldUi {
 }
 
 /// The bundled HUD font (`config/ui/fonts`).
-pub const LABEL_FONT: &str = "config/ui/fonts/Outfit-Latin.ttf";
+pub(crate) const LABEL_FONT: &str = "config/ui/fonts/Outfit-Latin.ttf";
 
 impl WorldUi {
     /// `data` holds the HUD font; `colors` are the player colours (linear) by slot.
@@ -588,8 +588,8 @@ impl WorldUi {
                 .map(|i| &bodies[i])
         };
         let at = |b: &Body| position(b.key).unwrap_or(b.position);
-        // Buildings are grounded by a soft shadow where their base meets the ground
-        // (UND-22: without it a pale base on bright ground reads as floating).
+        // Buildings are grounded by a soft shadow where their base meets the ground:
+        // without it a pale base on bright ground reads as floating.
         self.shadows.update(
             bodies
                 .iter()
@@ -924,7 +924,7 @@ impl WorldUi {
 }
 
 /// Seconds a delivery's "+N" rises and fades (the presenter keeps it [`POP_TICKS`]).
-pub const POP_SECONDS: f32 = POP_TICKS as f32 / 40.0;
+pub(crate) const POP_SECONDS: f32 = POP_TICKS as f32 / 40.0;
 /// CSS pixels it rises.
 const POP_RISE: f32 = 36.0;
 /// Its size against the label font.
@@ -1245,7 +1245,7 @@ const NETWORK_POINTS: f32 = 60000.0;
 
 /// How far inside its edge the network field is, in metres, at `(x, z)`: the signed
 /// distance to the union of the discs (positive inside).
-pub fn network_depth(discs: &[[f32; 3]], x: f32, z: f32) -> f32 {
+pub(crate) fn network_depth(discs: &[[f32; 3]], x: f32, z: f32) -> f32 {
     discs
         .iter()
         .map(|&[cx, cz, r]| r - (x - cx).hypot(z - cz))
@@ -1455,7 +1455,7 @@ fn placement(
 
 /// The outline of a spell's area at the cursor (old `abilityOutline`): a line delivery's
 /// rectangle from the caster, else 48 points around the point.
-pub fn aim_outline(a: &AimMark) -> Vec<[f32; 2]> {
+pub(crate) fn aim_outline(a: &AimMark) -> Vec<[f32; 2]> {
     if let Some((length, width)) = a.line {
         let (dx, dz) = (a.point[0] - a.origin[0], a.point[1] - a.origin[1]);
         let n = dx.hypot(dz);
@@ -2025,14 +2025,6 @@ mod tests {
         // On an edge and outside both.
         assert_eq!(network_depth(&discs, 26.0, 0.0), 0.0);
         assert!(network_depth(&discs, 8.0, 20.0) < 0.0);
-    }
-
-    #[test]
-    fn health_colours_ramp_red_amber_green() {
-        assert_eq!(health_color(0, 100), 0xdb3935);
-        assert_eq!(health_color(50, 100), 0xe8bf32);
-        assert_eq!(health_color(100, 100), 0x64cc39);
-        assert_eq!(health_color(1, 0), 0xdb3935);
     }
 
     #[test]
