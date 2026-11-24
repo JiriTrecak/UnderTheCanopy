@@ -379,6 +379,10 @@ impl Play<'_, '_> {
     /// Defenders hold their ground: they walk back home when idle and away, break off when
     /// drawn too far, and join a neighbour in a fight. Units the script ordered elsewhere
     /// take that place as their home; units on other script orders are left alone.
+    ///
+    /// Not a neutral camp's guard ([`crate::camps::provoke`]): a camp is one group that rises
+    /// together at the map's aggro range, while a player's posts are a base's scattered
+    /// defenders, each answering only a neighbour already in the fight.
     pub(super) fn defend(&mut self, m: &mut Memory) {
         let marching: Vec<EntityId> = m
             .waves

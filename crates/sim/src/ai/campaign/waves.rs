@@ -147,7 +147,9 @@ impl Play<'_, '_> {
             } else {
                 let centre = self.centre(&wave.units);
                 // A line's path (D198): the wave walks its regions in turn, on to the next
-                // once its middle is inside one, then to its target.
+                // once its middle is inside one, then to its target. Not a script route
+                // (`Unit.IssueRoute`, one unit each, re-issued): a wave moves as one body, so
+                // its leg is done when the body is there, stragglers and all.
                 let path = &self.plan.ai.waves[wave.line as usize].path;
                 let mut advanced = false;
                 let waypoint = loop {

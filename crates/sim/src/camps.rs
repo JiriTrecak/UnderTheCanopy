@@ -271,8 +271,10 @@ pub fn answer(
 
 /// A camp member struck by a player's unit, or one that found one in its aggro range,
 /// calls its whole camp (Warcraft III's creeps answer together): every member not walking
-/// home is alarmed by `source` ([`Member::alarm`]), a passive camp's too. A member already alarmed by `source`
-/// stops the call, so a fight rings its camp once.
+/// home is alarmed by `source` ([`Member::alarm`]), a passive camp's too. A member already
+/// alarmed by `source` stops the call, so a fight rings its camp once. A mission's
+/// computer players guard their posts their own way (`ai::campaign`'s `defend`): scattered
+/// defenders that help only a neighbour already fighting.
 pub fn provoke(
     senses: &crate::combat::Senses,
     state: &mut State,
