@@ -69,17 +69,7 @@ pub(super) fn commit(
     let root = session.root.clone();
     let map = session.map.as_mut()?;
     let terrain = &mut map.authoring.terrain;
-    let before = (
-        terrain.heights.0.clone(),
-        terrain.water_heights.0.clone(),
-        terrain.blocks.clone(),
-        terrain.shape.clone(),
-        terrain.ramps.clone(),
-        terrain.outlines.clone(),
-        terrain.blocks_base.clone(),
-        terrain.curves.clone(),
-        terrain.water_flow.0.clone(),
-    );
+    let before = terrain.clone();
     let prior = blocks.clone();
     change(&mut blocks);
     // The outlines (D191) laid over the base layer again, the edit's cells in it.
@@ -93,158 +83,18 @@ pub(super) fn commit(
         }
         None => blocks.apply(terrain),
     }
-    if terrain.blocks == before.2
-        && terrain.shape == before.3
-        && terrain.ramps == before.4
-        && terrain.outlines == before.5
-        && terrain.blocks_base == before.6
-        && terrain.curves == before.7
-        && terrain.water_flow.0 == before.8
+    if terrain.blocks == before.blocks
+        && terrain.shape == before.shape
+        && terrain.ramps == before.ramps
+        && terrain.outlines == before.outlines
+        && terrain.blocks_base == before.blocks_base
+        && terrain.curves == before.curves
+        && terrain.water_flow == before.water_flow
     {
         return None;
     }
-    let vertices = terrain.vertices();
-    let span = terrain.span();
-    // The blocks as a patch over what changed (a block a cell, a few megabytes whole on
-    // the largest map), or whole when the map had none.
-    let blocks = terrain.blocks.clone().unwrap_or_default().0;
-    let mut commands = match &before.2 {
-        Some(old) if old.0.len() == blocks.len() => {
-            patch(&root, "terrain/blocks.grid", &old.0, &blocks, span)
-                .into_iter()
-                .collect()
-        }
-        _ => vec![Command::Grid {
-            document: format!("{root}/terrain/blocks.grid"),
-            element: Sample::Rgba8,
-            width: span,
-            height: span,
-            bytes: blocks,
-        }],
-    };
-    commands.push(Command::Grid {
-        document: format!("{root}/terrain/blocked.grid"),
-        element: Sample::U8,
-        width: span,
-        height: span,
-        bytes: terrain.blocked.clone().unwrap_or_default().0,
-    });
-    // The sculpted ground (D122), whole: a few megabytes at the largest.
-    if let Some(shape) = &terrain.shape
-        && terrain.shape != before.3
-    {
-        commands.push(Command::Grid {
-            document: format!("{root}/terrain/shape.grid"),
-            element: Sample::I16,
-            width: canopy_content::map::shape::corners(terrain.size) as u32,
-            height: canopy_content::map::shape::corners(terrain.size) as u32,
-            bytes: shape.0.clone(),
-        });
-    } else if terrain.shape.is_none() && before.3.is_some() {
-        commands.push(Command::Delete {
-            document: format!("{root}/terrain/shape.grid"),
-        });
-    }
-    // The ramps (D160), whole: a few lines of JSON.
-    if terrain.ramps != before.4 {
-        let document = format!("{root}/{}", canopy_content::map::package::RAMPS_FILE);
-        let value = serde_json::to_value(&terrain.ramps).unwrap_or_default();
-        commands.push(if terrain.ramps.is_empty() {
-            Command::Delete { document }
-        } else if before.4.is_empty() {
-            Command::Create {
-                document,
-                value: serde_json::json!({ "ramps": value }),
-            }
-        } else {
-            Command::Set {
-                document,
-                pointer: "/ramps".into(),
-                value,
-                at: None,
-            }
-        });
-    }
-    // The outlines (D191), whole: a few lines of JSON.
-    if terrain.outlines != before.5 {
-        let document = format!("{root}/{}", canopy_content::map::package::OUTLINES_FILE);
-        let value = serde_json::to_value(&terrain.outlines).unwrap_or_default();
-        commands.push(if terrain.outlines.is_empty() {
-            Command::Delete { document }
-        } else if before.5.is_empty() {
-            Command::Create {
-                document,
-                value: serde_json::json!({ "outlines": value }),
-            }
-        } else {
-            Command::Set {
-                document,
-                pointer: "/outlines".into(),
-                value,
-                at: None,
-            }
-        });
-    }
-    // The lakes, ramps on outlines, rivers and hills (D191), whole: a few lines of JSON.
-    if terrain.curves != before.7 {
-        let document = format!("{root}/{}", canopy_content::map::package::CURVES_FILE);
-        let value = serde_json::to_value(&terrain.curves).unwrap_or_default();
-        commands.push(if terrain.curves.is_empty() {
-            Command::Delete { document }
-        } else if before.7.is_empty() {
-            Command::Create { document, value }
-        } else {
-            Command::Set {
-                document,
-                pointer: String::new(),
-                value,
-                at: None,
-            }
-        });
-    }
-    // The rivers' flow (D191), whole when it changed.
-    if terrain.water_flow.0 != before.8 {
-        commands.push(Command::Grid {
-            document: format!("{root}/terrain/water-flow.grid"),
-            element: Sample::Rgba8,
-            width: span,
-            height: span,
-            bytes: terrain.water_flow.0.clone(),
-        });
-    }
-    // The base layer under them, as a patch over what changed (whole when it is new).
-    if terrain.blocks_base != before.6 {
-        let document = format!("{root}/{}", canopy_content::map::package::BLOCKS_BASE_FILE);
-        match (&before.6, &terrain.blocks_base) {
-            (_, None) => commands.push(Command::Delete { document }),
-            (Some(old), Some(new)) if old.0.len() == new.0.len() => commands.extend(patch(
-                &root,
-                canopy_content::map::package::BLOCKS_BASE_FILE,
-                &old.0,
-                &new.0,
-                span,
-            )),
-            (_, Some(new)) => commands.push(Command::Grid {
-                document,
-                element: Sample::Rgba8,
-                width: span,
-                height: span,
-                bytes: new.0.clone(),
-            }),
-        }
-    }
-    for (file, old, new) in [
-        ("terrain/heights.grid", &before.0, &terrain.heights.0),
-        (
-            "terrain/water-heights.grid",
-            &before.1,
-            &terrain.water_heights.0,
-        ),
-    ] {
-        if let Some(patch) = patch(&root, file, old, new, vertices) {
-            commands.push(patch);
-        }
-    }
+    let mut commands = grid_commands(&root, Some(&before), terrain);
+    commands.extend(json_commands(&root, Some(&before), terrain));
     session.own = true;
     session.stale = true;
     Some(step(session, label, commands))
@@ -993,6 +843,110 @@ pub(super) fn restore(session: &mut Session) {
         map.authoring.terrain = *original;
         session.stale = true;
     }
+}
+
+/// The commands that bring the map package's grids from `before` to `after`: each that
+/// changed as a patch over what changed (4-byte samples, the same size), else whole,
+/// deleted where `after` has none. A new map has no `before`.
+pub(crate) fn grid_commands(
+    root: &str,
+    before: Option<&canopy_content::map::TerrainData>,
+    after: &canopy_content::map::TerrainData,
+) -> Vec<Command> {
+    use canopy_content::map::grid::Element;
+    use canopy_content::map::package::terrain_grids;
+    let old: Vec<_> = before
+        .map(|b| terrain_grids(b).collect())
+        .unwrap_or_default();
+    let mut commands = Vec::new();
+    for (k, file) in terrain_grids(after).enumerate() {
+        let was = old.get(k).and_then(|o| o.grid.map(|g| (g, o.width)));
+        let document = format!("{root}/{}", file.path);
+        match (was, file.grid) {
+            (None, None) => {}
+            (Some(_), None) => commands.push(Command::Delete { document }),
+            (Some((old, _)), Some(new)) if old == new => {}
+            (Some((old, width)), Some(new))
+                if width == file.width
+                    && old.0.len() == new.0.len()
+                    && matches!(file.element, Element::F32 | Element::Rgba8) =>
+            {
+                commands.extend(patch(root, &file.path, &old.0, &new.0, file.width));
+            }
+            (_, Some(new)) => commands.push(Command::Grid {
+                document,
+                element: Sample::of(file.element),
+                width: file.width,
+                height: file.height,
+                bytes: new.0.clone(),
+            }),
+        }
+    }
+    commands
+}
+
+/// The commands that bring the map's terrain JSON documents (ramps, outlines, curves)
+/// from `before` to `after`: each written whole where it changed, created where it is
+/// new, deleted where it is empty now.
+pub(crate) fn json_commands(
+    root: &str,
+    before: Option<&canopy_content::map::TerrainData>,
+    after: &canopy_content::map::TerrainData,
+) -> Vec<Command> {
+    use canopy_content::map::package::{CURVES_FILE, OUTLINES_FILE, RAMPS_FILE};
+    let json = |v: serde_json::Result<serde_json::Value>| v.unwrap_or_default();
+    let documents = [
+        (
+            RAMPS_FILE,
+            "ramps",
+            after.ramps.is_empty(),
+            before.is_none_or(|b| b.ramps.is_empty()),
+            before.is_none_or(|b| b.ramps != after.ramps),
+            json(serde_json::to_value(&after.ramps)),
+        ),
+        (
+            OUTLINES_FILE,
+            "outlines",
+            after.outlines.is_empty(),
+            before.is_none_or(|b| b.outlines.is_empty()),
+            before.is_none_or(|b| b.outlines != after.outlines),
+            json(serde_json::to_value(&after.outlines)),
+        ),
+        (
+            CURVES_FILE,
+            "",
+            after.curves.is_empty(),
+            before.is_none_or(|b| b.curves.is_empty()),
+            before.is_none_or(|b| b.curves != after.curves),
+            json(serde_json::to_value(&after.curves)),
+        ),
+    ];
+    let mut commands = Vec::new();
+    for (file, key, empty, had_none, changed, value) in documents {
+        if !changed || (empty && had_none) {
+            continue;
+        }
+        let document = format!("{root}/{file}");
+        commands.push(match (empty, had_none, key) {
+            (true, _, _) => Command::Delete { document },
+            (false, true, "") => Command::Create { document, value },
+            (false, true, key) => Command::Create {
+                document,
+                value: serde_json::json!({ key: value }),
+            },
+            (false, false, key) => Command::Set {
+                document,
+                pointer: if key.is_empty() {
+                    String::new()
+                } else {
+                    format!("/{key}")
+                },
+                value,
+                at: None,
+            },
+        });
+    }
+    commands
 }
 
 /// The rectangle of 4-byte samples where `new` differs from `old`, as a patch.

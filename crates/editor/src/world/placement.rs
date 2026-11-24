@@ -157,7 +157,7 @@ pub(super) fn place(
     let land = landing(content, placing, at, session.blocks.free);
     let (x, z) = (land.x, land.z);
     session.map.as_ref()?;
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let list = |v: &serde_json::Value| v.as_array().cloned().unwrap_or_default();
     let entities = list(&docs.map["entities"]);
     let fresh = |prefix: &str, taken: Vec<String>| {
@@ -254,7 +254,7 @@ pub(super) fn place(
                 session,
                 "Place scenery",
                 vec![Command::Insert {
-                    document: session.path("scenery.json"),
+                    document: session.path(canopy_content::map::package::SCENERY_FILE),
                     pointer: "/objects".into(),
                     index: objects.len(),
                     value: object,

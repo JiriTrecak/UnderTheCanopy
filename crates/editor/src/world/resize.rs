@@ -2,16 +2,15 @@
 //! keeping its place on it. One operation for the Map panel and MCP; it builds commands
 //! only and knows nothing of egui.
 
-use crate::document::{Command, Sample};
+use super::{grid_commands, json_commands};
+use crate::document::Command;
 use crate::map::Session;
 use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use canopy_content::map::MAP_HALO;
 use canopy_content::map::blocks::{Block, BlockKind, Blocks};
-use canopy_content::map::package::{
-    BLOCKS_BASE_FILE, CURVES_FILE, DETAILS_FILE, MAP_FILE, OUTLINES_FILE, PATCHES_FILE, RAMPS_FILE,
-    SCENERY_FILE,
-};
+use canopy_content::map::grid::Grid;
+use canopy_content::map::package::{DETAILS_FILE, MAP_FILE, PATCHES_FILE, SCENERY_FILE};
 use canopy_content::map::paint::{PAINT_PER_CELL, Paint};
 use serde_json::{Value, json};
 
@@ -58,9 +57,22 @@ pub fn resize(
         dz: i64::from(z) - i64::from(area.z),
         total,
     };
-    let blocks = moved_blocks(&old, shift, [x, z, width, height]);
-    let terrain = blocks.terrain(total);
-    let (span, vertices) = (terrain.span(), terrain.vertices());
+    let old_terrain = &map.authoring.terrain;
+    let mut terrain = moved_blocks(&old, shift, [x, z, width, height]).terrain(total);
+    // The painted ground (D188), the walls' and the grass's cells move with it.
+    if let Some(weights) = &old_terrain.weights {
+        let moved = shift
+            .paint(&Paint::decode(weights, old_terrain.size)?)
+            .encode();
+        terrain.weights = (!moved.0.is_empty()).then_some(moved);
+    }
+    let span = terrain.span();
+    let cells = |grid: &Option<Grid>| {
+        grid.as_ref()
+            .map(|g| shift.cells(g, old_terrain.span(), span))
+    };
+    terrain.walls = cells(&old_terrain.walls);
+    terrain.grass_cover = cells(&old_terrain.grass_cover);
     let map_doc = session.path(MAP_FILE);
     let set = |document: &str, pointer: &str, value: Value| Command::Set {
         document: document.to_string(),
@@ -105,13 +117,6 @@ pub fn resize(
             c
         })
     });
-    let grid = |file: &str, element: Sample, side: u32, bytes: &[u8]| Command::Grid {
-        document: session.path(&format!("terrain/{file}.grid")),
-        element,
-        width: side,
-        height: side,
-        bytes: bytes.to_vec(),
-    };
     let mut commands = vec![
         set(&map_doc, "/size", json!(total)),
         set(
@@ -133,99 +138,10 @@ pub fn resize(
         ),
         // Bases (D167) move with the ground; one whose hall spot leaves the map goes.
         set(&map_doc, "/bases", shift.list(&docs.map["bases"], &at_xz)),
-        grid("heights", Sample::F32, vertices, &terrain.heights.0),
-        grid(
-            "water-heights",
-            Sample::F32,
-            vertices,
-            &terrain.water_heights.0,
-        ),
-        grid("water-flow", Sample::Rgba8, span, &terrain.water_flow.0),
     ];
     commands.extend(mission_commands(&map_doc, &docs.map["mission"], shift));
-    if let Some(blocks) = &terrain.blocks {
-        commands.push(grid("blocks", Sample::Rgba8, span, &blocks.0));
-    }
-    if let Some(blocked) = &terrain.blocked {
-        commands.push(grid("blocked", Sample::U8, span, &blocked.0));
-    }
-    if old.shape.is_some() {
-        let document = session.path("terrain/shape.grid");
-        commands.push(match &terrain.shape {
-            Some(shape) => {
-                let n = canopy_content::map::shape::corners(total) as u32;
-                Command::Grid {
-                    document,
-                    element: Sample::I16,
-                    width: n,
-                    height: n,
-                    bytes: shape.0.clone(),
-                }
-            }
-            None => Command::Delete { document },
-        });
-    }
-    let whole = |file: &str, had: bool, empty: bool, pointer: &str, value: Value| {
-        let document = session.path(file);
-        had.then(|| match empty {
-            true => Command::Delete { document },
-            false => set(&document, pointer, value),
-        })
-    };
-    commands.extend(whole(
-        CURVES_FILE,
-        !old.curves.is_empty(),
-        terrain.curves.is_empty(),
-        "",
-        serde_json::to_value(&terrain.curves).map_err(|e| e.to_string())?,
-    ));
-    commands.extend(whole(
-        RAMPS_FILE,
-        !old.ramps.is_empty(),
-        terrain.ramps.is_empty(),
-        "/ramps",
-        json!(terrain.ramps),
-    ));
-    commands.extend(whole(
-        OUTLINES_FILE,
-        !old.outlines.is_empty(),
-        terrain.outlines.is_empty(),
-        "/outlines",
-        json!(terrain.outlines),
-    ));
-    if old.has_layers() {
-        let base = session.path(BLOCKS_BASE_FILE);
-        commands.push(match &terrain.blocks_base {
-            Some(grid) => Command::Grid {
-                document: base,
-                element: Sample::Rgba8,
-                width: span,
-                height: span,
-                bytes: grid.0.clone(),
-            },
-            None => Command::Delete { document: base },
-        });
-    }
-    // The painted ground (D188) moves with it, whole cells.
-    let old_terrain = &map.authoring.terrain;
-    if let Some(weights) = &old_terrain.weights {
-        let paint = Paint::decode(weights, old_terrain.size)?;
-        let document = session.path("terrain/paint.grid");
-        let moved = shift.paint(&paint).encode();
-        commands.push(match moved.0.is_empty() {
-            true => Command::Delete { document },
-            false => {
-                let side = canopy_content::map::paint::side(total);
-                Command::Grid {
-                    document,
-                    element: Sample::U8,
-                    width: side as u32,
-                    height: (moved.0.len() / side) as u32,
-                    bytes: moved.0,
-                }
-            }
-        });
-    }
+    commands.extend(grid_commands(&session.root, Some(old_terrain), &terrain));
+    commands.extend(json_commands(&session.root, Some(old_terrain), &terrain));
     // Ground details (D133) move with the ground; those off the map go.
     if docs.details {
         let details: Vec<_> = map
@@ -307,29 +223,35 @@ impl Shift {
         )
     }
 
+    /// A grid of a byte a cell (halo included), `old_span` across, on the new map.
+    fn cells(self, old: &Grid, old_span: u32, span: u32) -> Grid {
+        Grid(self.samples(&old.0, old_span as usize, span as usize, 1))
+    }
+
+    /// One cell-sized layer of `per` samples a cell, `old_side` samples across, moved onto
+    /// one `side` across (what falls off goes, new ground is 0).
+    fn samples(self, old: &[u8], old_side: usize, side: usize, per: i64) -> Vec<u8> {
+        let (di, dj) = (self.dx * per, self.dz * per);
+        let n = old_side as i64;
+        let mut moved = vec![0u8; side * side];
+        for j in 0..side as i64 {
+            for i in 0..side as i64 {
+                let (oi, oj) = (i - di, j - dj);
+                if (0..n).contains(&oi) && (0..n).contains(&oj) {
+                    moved[(j * side as i64 + i) as usize] = old[(oj * n + oi) as usize];
+                }
+            }
+        }
+        moved
+    }
+
     /// The painted weights on the new map, whole cells moved.
     fn paint(self, old: &Paint) -> Paint {
         let side = canopy_content::map::paint::side(self.total);
-        let (di, dj) = (
-            self.dx * i64::from(PAINT_PER_CELL),
-            self.dz * i64::from(PAINT_PER_CELL),
-        );
-        let n = old.side as i64;
         let layers = old
             .layers
             .iter()
-            .map(|layer| {
-                let mut moved = vec![0u8; side * side];
-                for j in 0..side as i64 {
-                    for i in 0..side as i64 {
-                        let (oi, oj) = (i - di, j - dj);
-                        if (0..n).contains(&oi) && (0..n).contains(&oj) {
-                            moved[(j * side as i64 + i) as usize] = layer[(oj * n + oi) as usize];
-                        }
-                    }
-                }
-                moved
-            })
+            .map(|layer| self.samples(layer, old.side, side, i64::from(PAINT_PER_CELL)))
             .collect();
         Paint { side, layers }
     }

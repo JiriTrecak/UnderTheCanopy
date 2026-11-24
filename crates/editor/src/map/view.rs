@@ -197,7 +197,7 @@ pub(crate) fn delete_all(
                 .is_some_and(|id| has(Picked::Object, id))
         })
         .collect();
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let remove = |document: &str, array: &str, mut indices: Vec<usize>| {
         indices.sort_unstable_by(|a, b| b.cmp(a));
         indices
@@ -212,7 +212,7 @@ pub(crate) fn delete_all(
     commands.extend(remove(&map_doc, "entities", entity_indices));
     commands.extend(remove(&map_doc, "camps", gone_camps));
     commands.extend(remove(
-        &session.path("scenery.json"),
+        &session.path(canopy_content::map::package::SCENERY_FILE),
         "objects",
         gone_objects,
     ));
@@ -286,7 +286,7 @@ pub fn remove_area(
             .filter(|i| inside(&objects[*i], "/x", "/z"))
             .collect();
     }
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let remove = |document: &str, array: &str, mut indices: Vec<usize>| {
         indices.sort_unstable_by(|a, b| b.cmp(a));
         indices
@@ -308,7 +308,7 @@ pub fn remove_area(
     commands.extend(remove(&map_doc, "entities", entity_indices));
     commands.extend(remove(&map_doc, "camps", gone_camps));
     commands.extend(remove(
-        &session.path("scenery.json"),
+        &session.path(canopy_content::map::package::SCENERY_FILE),
         "objects",
         gone_objects,
     ));
@@ -349,7 +349,7 @@ pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Ed
         label: label.to_string(),
         context: Context {
             editor: Kind::Maps,
-            document: session.path("map.json"),
+            document: session.path(canopy_content::map::package::MAP_FILE),
             pointer: None,
         },
         commands,
@@ -370,7 +370,7 @@ pub fn place_camp(
     let Some(map) = session.map.as_ref() else {
         return Err("the map is not loaded".into());
     };
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let entities = docs.map["entities"].as_array().map_or(0, Vec::len);
     let insert = |pointer: &str, index: usize, value: Value| Command::Insert {
         document: map_doc.clone(),

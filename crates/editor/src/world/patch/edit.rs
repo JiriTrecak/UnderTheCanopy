@@ -179,7 +179,7 @@ pub fn step(
         return Err(format!("A map holds at most {MAX_DETAILS} details"));
     }
     let mut commands = vec![Command::Set {
-        document: session.path("scenery.json"),
+        document: session.path(canopy_content::map::package::SCENERY_FILE),
         pointer: "/objects".into(),
         value: Value::Array(objects),
         at: None,

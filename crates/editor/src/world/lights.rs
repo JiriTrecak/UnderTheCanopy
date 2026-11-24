@@ -420,7 +420,7 @@ pub fn edit(
     fields: &[Field],
 ) -> Option<Edit> {
     let commands = commands(
-        &session.path("scenery.json"),
+        &session.path(canopy_content::map::package::SCENERY_FILE),
         &docs.scenery["objects"],
         |asset| lookup.light(asset).cloned(),
         ids,

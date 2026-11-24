@@ -58,7 +58,7 @@ fn set_state(
     state: &InitialState,
     merge: Option<&str>,
 ) -> Edit {
-    let document = session.path("map.json");
+    let document = session.path(canopy_content::map::package::MAP_FILE);
     let pointer = format!("/entities/{index}/initialState");
     let value = serde_json::to_value(state).unwrap_or(Value::Null);
     let empty = value.as_object().is_none_or(|o| o.is_empty());
@@ -444,7 +444,7 @@ pub fn turn(
                     && let Ok((rotation, x, z)) = turned
                 {
                     let commands = super::turn_commands(
-                        &session.path("map.json"),
+                        &session.path(canopy_content::map::package::MAP_FILE),
                         index,
                         entity,
                         rotation,

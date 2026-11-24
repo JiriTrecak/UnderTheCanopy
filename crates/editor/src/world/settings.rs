@@ -78,7 +78,7 @@ pub(super) fn set(session: &Session, label: &str, pointer: &str, value: Value) -
         session,
         label,
         vec![Command::Set {
-            document: session.path("map.json"),
+            document: session.path(canopy_content::map::package::MAP_FILE),
             pointer: pointer.into(),
             value,
             at: None,
@@ -689,7 +689,7 @@ pub(crate) fn environment_edit(
     label: &str,
     fields: &[(&str, Option<Value>)],
 ) -> Edit {
-    let document = session.path("map.json");
+    let document = session.path(canopy_content::map::package::MAP_FILE);
     let environment = docs
         .map
         .pointer("/landscape/environment")
@@ -1338,7 +1338,7 @@ fn number(
 /// Field `field` of scenery.json's object `index`, as one undo step (a drag merges into
 /// one).
 fn object_set(session: &Session, label: &str, index: usize, field: &str, value: f64) -> Edit {
-    let document = session.path("scenery.json");
+    let document = session.path(canopy_content::map::package::SCENERY_FILE);
     let pointer = format!("/objects/{index}/{field}");
     let merge = format!("{document}{pointer}");
     let mut edit = step(

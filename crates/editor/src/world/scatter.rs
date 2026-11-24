@@ -821,7 +821,7 @@ pub fn step(session: &Session, label: &str, objects: Vec<Value>) -> Edit {
         session,
         label,
         vec![Command::Set {
-            document: session.path("scenery.json"),
+            document: session.path(canopy_content::map::package::SCENERY_FILE),
             pointer: "/objects".into(),
             value: Value::Array(objects),
             at: None,

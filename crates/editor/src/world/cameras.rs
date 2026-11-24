@@ -168,7 +168,7 @@ pub fn place(session: &Session, docs: &Docs, x: f64, z: f64) -> Result<Edit, Str
         "id": id, "x": x, "y": z, "height": 1.5, "distance": 24.0,
         "pitch": 22.0, "yaw": 0.0, "fov": 40.0,
     });
-    let document = session.path("map.json");
+    let document = session.path(canopy_content::map::package::MAP_FILE);
     let command = if mission.get("cameras").is_some() {
         Command::Insert {
             document,
@@ -197,7 +197,7 @@ pub fn shift(session: &Session, docs: &Docs, id: &str, delta: (f64, f64)) -> Vec
     };
     let f = |v: &Value| v.as_f64().unwrap_or(0.0);
     let set = |field: &str, value: f64| Command::Set {
-        document: session.path("map.json"),
+        document: session.path(canopy_content::map::package::MAP_FILE),
         pointer: format!("/mission/cameras/{i}/{field}"),
         value: value.into(),
         at: None,
@@ -224,7 +224,7 @@ pub fn remove(session: &Session, docs: &Docs, items: &[(Picked, String)]) -> Vec
     gone.sort_unstable_by(|a, b| b.cmp(a));
     gone.into_iter()
         .map(|i| Command::Remove {
-            document: session.path("map.json"),
+            document: session.path(canopy_content::map::package::MAP_FILE),
             pointer: format!("/mission/cameras/{i}"),
         })
         .collect()

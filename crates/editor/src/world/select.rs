@@ -207,7 +207,7 @@ pub(super) fn move_selection(
     if dx == 0.0 && dz == 0.0 {
         return Vec::new();
     }
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let set = |document: &str, pointer: String, value: serde_json::Value| Command::Set {
         document: document.to_string(),
         pointer,
@@ -294,7 +294,7 @@ pub(super) fn move_selection(
                 .as_array()
                 .and_then(|o| o.iter().enumerate().find(|(_, o)| o["id"] == id))
             {
-                let doc = session.path("scenery.json");
+                let doc = session.path(canopy_content::map::package::SCENERY_FILE);
                 out.push(set(
                     &doc,
                     format!("/objects/{i}/x"),
@@ -733,7 +733,7 @@ pub(super) fn lift_selection(
     let Some(objects) = docs.scenery["objects"].as_array() else {
         return Vec::new();
     };
-    let document = session.path("scenery.json");
+    let document = session.path(canopy_content::map::package::SCENERY_FILE);
     objects
         .iter()
         .enumerate()
@@ -772,7 +772,7 @@ pub(super) fn turn_selection(
     };
     let terrain = sim_terrain(session, content);
     let map = session.map.clone()?;
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let set = |document: &str, pointer: String, value: serde_json::Value| Command::Set {
         document: document.to_string(),
         pointer,
@@ -848,11 +848,15 @@ pub(super) fn turn_selection(
                     let yaw = o["yaw"].as_f64().unwrap_or(0.0);
                     let turned = (yaw + by.to_radians()).rem_euclid(std::f64::consts::TAU);
                     commands.push(set(
-                        &session.path("scenery.json"),
+                        &session.path(canopy_content::map::package::SCENERY_FILE),
                         format!("/objects/{i}/yaw"),
                         serde_json::json!(turned),
                     ));
-                    commands.extend(patch::detach(&session.path("scenery.json"), i, o));
+                    commands.extend(patch::detach(
+                        &session.path(canopy_content::map::package::SCENERY_FILE),
+                        i,
+                        o,
+                    ));
                 }
             }
             Picked::Camera => {

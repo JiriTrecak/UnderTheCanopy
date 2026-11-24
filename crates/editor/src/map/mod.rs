@@ -884,7 +884,7 @@ fn new_map_of(
     size: u32,
     biome: &str,
 ) -> Result<Vec<crate::document::Command>, String> {
-    use crate::document::{Command, Sample};
+    use crate::document::Command;
     use canopy_content::map::blocks::Blocks;
     use serde_json::json;
     canopy_content::Id::new(id)?;
@@ -929,14 +929,6 @@ fn new_map_of(
         }
     }
     let terrain = Blocks::flat(size).terrain(size);
-    let (span, vertices) = (terrain.span(), terrain.vertices());
-    let grid = |file: &str, element: Sample, side: u32, bytes: &[u8]| Command::Grid {
-        document: format!("{root}/terrain/{file}.grid"),
-        element,
-        width: side,
-        height: side,
-        bytes: bytes.to_vec(),
-    };
     let mut commands = vec![
         Command::Create {
             document: format!("{root}/package.json"),
@@ -957,21 +949,8 @@ fn new_map_of(
             document: format!("{root}/scenery.json"),
             value: json!({"objects": []}),
         },
-        grid("heights", Sample::F32, vertices, &terrain.heights.0),
-        grid(
-            "water-heights",
-            Sample::F32,
-            vertices,
-            &terrain.water_heights.0,
-        ),
-        grid("water-flow", Sample::Rgba8, span, &terrain.water_flow.0),
     ];
-    if let Some(blocks) = &terrain.blocks {
-        commands.push(grid("blocks", Sample::Rgba8, span, &blocks.0));
-    }
-    if let Some(blocked) = &terrain.blocked {
-        commands.push(grid("blocked", Sample::U8, span, &blocked.0));
-    }
+    commands.extend(crate::world::grid_commands(root, None, &terrain));
     Ok(commands)
 }
 
