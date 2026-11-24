@@ -18,6 +18,7 @@
 //! twin gets the same lake and ramps.
 
 use super::Symmetry;
+use super::curve::{CURVE, HANDLE, distance_to_segment, mirror, size};
 use crate::map::Session;
 use crate::tabs::Edit;
 use crate::theme::*;
@@ -193,16 +194,6 @@ impl Change {
 /// A point to the centimetre, as outlines are stored.
 pub fn snap(p: [f32; 2]) -> [f32; 2] {
     p.map(|v| (v * 100.0).round() / 100.0)
-}
-
-fn size(session: &Session) -> u32 {
-    session.map.as_ref().map_or(0, |m| m.size)
-}
-
-/// The mirror of point `p` on the session's map.
-fn mirror(session: &Session) -> impl Fn([f32; 2]) -> [f32; 2] + use<> {
-    let (symmetry, size) = (session.blocks.symmetry, size(session));
-    move |p| snap(symmetry.point(p, size))
 }
 
 /// The twin of outline `index` in the mirror: another whose points are its points
@@ -1009,16 +1000,8 @@ pub struct View<'a> {
 const GOLD: Color32 = Color32::from_rgb(255, 214, 120);
 const RED: Color32 = Color32::from_rgb(240, 90, 80);
 /// How near on screen a handle or the curve takes a click, pixels.
-const HANDLE: f32 = 12.0;
-const CURVE: f32 = 9.0;
 /// How near on screen to the curve Add ramp shows and lays a ramp, pixels.
 const RAMP_REACH: f32 = 28.0;
-
-fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
-    let ab = b - a;
-    let t = ((p - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
-    p.distance(a + ab * t)
-}
 
 /// The Outline tool in the view: draws the outlines, takes clicks, drags and keys.
 pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
@@ -1541,6 +1524,44 @@ fn finish(session: &mut Session, points: &[[f32; 2]], edits: &mut Vec<Edit>) {
             session.blocks.outline.refused = None;
         }
         Err(why) => session.blocks.outline.refused = Some(why),
+    }
+}
+
+/// Runs a curve tool's `show` with the view it draws in and takes the pointer from.
+pub(super) fn in_view(
+    session: &mut Session,
+    f: &super::frame::Frame,
+    show: impl FnOnce(&mut Session, &View) -> Vec<Edit>,
+) -> Vec<Edit> {
+    let Some(map) = session.map.clone() else {
+        return Vec::new();
+    };
+    let to_screen = |q: Vec3| f.project(q);
+    let ground = |x: f32, z: f32| crate::map::tools::ground_at(&map, x, z);
+    let view = View {
+        painter: &f.painter,
+        to_screen: &to_screen,
+        ground: &ground,
+        response: f.response,
+        input: f.input,
+        at: f.column.map(|(_, p)| [p.x, p.z]),
+        keys: f.keys(),
+        dismissing: session.blocks.dismissing,
+    };
+    show(session, &view)
+}
+
+/// The Outline tool takes its own clicks and drags.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn clicks(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+    ) {
+        pass.edits.extend(in_view(session, f, show));
     }
 }
 

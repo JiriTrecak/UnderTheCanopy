@@ -15,6 +15,7 @@
 //! seed alone: the same stroke lays the same pieces. A stroke is one undo step: the
 //! map's `scenery.json` objects, the untouched ones exactly as they were.
 
+use super::geom::{Chance, Field, distance};
 use crate::document::Command;
 use crate::map::Session;
 use crate::tabs::Edit;
@@ -557,73 +558,10 @@ impl Ground {
     }
 }
 
-/// Chances that come the same on every machine (SplitMix64), one stream for each point
-/// of a stroke.
-pub(crate) struct Chance(u64);
-
-impl Chance {
-    pub(crate) fn new(seed: u64, stream: u64) -> Self {
-        let mut chance = Chance(seed ^ stream.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        chance.next();
-        chance
-    }
-
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// From 0 up to, not including, 1.
-    pub(crate) fn unit(&mut self) -> f32 {
-        (self.next() >> 40) as f32 / (1u64 << 24) as f32
-    }
-}
-
-/// Where pieces lie, for keeping new ones off them.
-pub(crate) struct Field {
-    cell: f32,
-    cells: HashMap<(i32, i32), Vec<[f32; 3]>>,
-}
-
-impl Field {
-    pub(crate) fn new(widest: f32) -> Self {
-        Self {
-            cell: (2.0 * widest).max(1.0),
-            cells: HashMap::new(),
-        }
-    }
-
-    fn key(&self, x: f32, z: f32) -> (i32, i32) {
-        (
-            (x / self.cell).floor() as i32,
-            (z / self.cell).floor() as i32,
-        )
-    }
-
-    pub(crate) fn add(&mut self, x: f32, z: f32, r: f32) {
-        self.cells
-            .entry(self.key(x, z))
-            .or_default()
-            .push([x, z, r]);
-    }
-
-    pub(crate) fn free(&self, x: f32, z: f32, r: f32) -> bool {
-        let (cx, cz) = self.key(x, z);
-        for dz in -1..=1 {
-            for dx in -1..=1 {
-                for &[ox, oz, or] in self.cells.get(&(cx + dx, cz + dz)).into_iter().flatten() {
-                    let near = SPACING * (r + or);
-                    if (ox - x).powi(2) + (oz - z).powi(2) < near * near {
-                        return false;
-                    }
-                }
-            }
-        }
-        true
-    }
+/// Where pieces lie, for keeping new ones off them; `widest` is the largest reach to
+/// come.
+pub(crate) fn field(widest: f32) -> Field {
+    Field::new((2.0 * widest).max(1.0), SPACING)
 }
 
 /// Lays `lay` along `path` (world cells) on `ground`: over the brush's circle at its
@@ -655,15 +593,15 @@ fn scatter_beside(ground: &Ground, lay: &Lay, path: &[[f32; 2]], beside: &[Laid]
         .map(|p| p.weight * PI * (p.radius * (p.scale[0] + p.scale[1]) * 0.5).powi(2))
         .sum::<f32>()
         / total;
-    let mut field = Field::new(widest);
+    let mut field = field(widest);
     let ids: Vec<&str> = lay.ids().collect();
     for (id, x, z, r) in &ground.pieces {
         if ids.contains(&id.as_str()) {
-            field.add(*x, *z, *r);
+            field.add(*x, *z, *r, 0);
         }
     }
     for l in beside {
-        field.add(l.x, l.z, radius_of(lay, l));
+        field.add(l.x, l.z, radius_of(lay, l), 0);
     }
     let radius = lay.radius;
     for (i, &[x, z]) in path.iter().enumerate() {
@@ -712,14 +650,14 @@ fn scatter_beside(ground: &Ground, lay: &Lay, path: &[[f32; 2]], beside: &[Laid]
                 .unwrap_or(&lay.pieces[lay.pieces.len() - 1]);
             let scale = piece.scale[0] + (piece.scale[1] - piece.scale[0]) * size;
             let r = piece.radius * scale;
-            if !field.free(px, pz, r) {
+            if !field.free(px, pz, r, 0) {
                 continue;
             }
             match ground.fits(lay, px, pz, r) {
                 Some(kept) if keep < kept => {}
                 _ => continue,
             }
-            field.add(px, pz, r);
+            field.add(px, pz, r, 0);
             out.push(Laid {
                 scenery: piece.scenery.clone(),
                 x: rounded(px),
@@ -734,28 +672,6 @@ fn scatter_beside(ground: &Ground, lay: &Lay, path: &[[f32; 2]], beside: &[Laid]
 
 pub(crate) fn rounded(v: f32) -> f32 {
     (v * 100.0).round() / 100.0
-}
-
-/// How far (`x`, `z`) is from the line through `path`.
-fn distance(path: &[[f32; 2]], x: f32, z: f32) -> f32 {
-    let to = |a: [f32; 2], b: [f32; 2]| {
-        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-        let length = dx * dx + dz * dz;
-        let t = if length > 1e-6 {
-            (((x - a[0]) * dx + (z - a[1]) * dz) / length).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        (x - a[0] - dx * t).hypot(z - a[1] - dz * t)
-    };
-    match path {
-        [] => f32::INFINITY,
-        [only] => to(*only, *only),
-        _ => path
-            .windows(2)
-            .map(|w| to(w[0], w[1]))
-            .fold(f32::INFINITY, f32::min),
-    }
 }
 
 /// The ids of the objects of `objects` (`scenery.json`'s) that `lay`'s pieces are and
@@ -905,7 +821,7 @@ pub fn step(session: &Session, label: &str, objects: Vec<Value>) -> Edit {
         session,
         label,
         vec![Command::Set {
-            document: session.path("scenery.json"),
+            document: session.path(canopy_content::map::package::SCENERY_FILE),
             pointer: "/objects".into(),
             value: Value::Array(objects),
             at: None,
@@ -1026,6 +942,88 @@ pub fn preview(
     .unwrap_or_default();
     brush.preview = Some((path.len(), erase, shown.clone()));
     shown
+}
+
+/// The Scatter brush in the view: its ring, and while dragging where the stroke lays its
+/// pieces (or, with Shift, the pieces it takes away); they become scenery when it ends.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn hover(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        _op: &mut super::BlockOp,
+        _c: (i32, i32),
+        p: glam::Vec3,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.ring(map, p, f.radius, egui::Color32::from_white_alpha(200));
+        }
+    }
+
+    fn drag(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        op: &super::BlockOp,
+        _drag: &super::Drag,
+        p: glam::Vec3,
+    ) {
+        let Some(map) = session.map.as_ref() else {
+            return;
+        };
+        f.ring(map, p, f.radius, egui::Color32::from_white_alpha(200));
+        let Some(content) = f.content else {
+            return;
+        };
+        let color = if f.shift {
+            egui::Color32::from_rgb(240, 90, 80)
+        } else {
+            egui::Color32::from_rgb(140, 220, 120)
+        };
+        let symmetry = session.blocks.symmetry;
+        let shown = preview(
+            map,
+            &mut session.blocks.scatter,
+            symmetry,
+            content,
+            &op.path,
+            f.shift,
+        );
+        for [x, z, r] in shown {
+            let y = crate::map::tools::ground_at(map, x, z);
+            f.ring(map, glam::Vec3::new(x, y, z), r.max(0.3), color);
+        }
+    }
+
+    fn pointed(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.mirrored_ring(map);
+        }
+    }
+
+    /// The stroke becomes one step of scenery.
+    fn finish(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: super::BlockOp,
+        _grabbed: bool,
+    ) {
+        if let (Some(content), Some(docs)) = (f.content, f.docs) {
+            pass.edits
+                .extend(finish(session, content, docs, &op.path, f.shift));
+        }
+    }
 }
 
 #[cfg(test)]

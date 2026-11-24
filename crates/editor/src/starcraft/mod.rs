@@ -664,7 +664,10 @@ pub fn import(
         .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
         .map_or(map.clone(), |g| g.map);
     let trees = crate::map::tools::tree_kinds(content);
-    if let Ok(image) = crate::map::preview::render(&generated, &|a| trees.iter().any(|t| t == a)) {
+    let colours = crate::map::preview::player_colours(data);
+    if let Ok(image) =
+        crate::map::preview::render(&generated, &colours, &|a| trees.iter().any(|t| t == a))
+    {
         let _ =
             crate::map::preview::webp(&image).map(|b| std::fs::write(dir.join("preview.webp"), b));
     }

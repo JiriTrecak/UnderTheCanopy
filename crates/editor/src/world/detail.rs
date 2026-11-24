@@ -8,6 +8,7 @@
 //! the picture under the pointer holds still. A stroke is one undo step: the map's
 //! `details.json` whole.
 
+use super::geom::{Chance, Field, Lying, distance};
 use crate::document::Command;
 use crate::map::Session;
 use crate::tabs::Edit;
@@ -204,31 +205,6 @@ fn reach(piece: &DetailPiece, size: f32) -> f32 {
     0.5 * size * aspect(piece).sqrt() * flat
 }
 
-/// Chances that come the same on every machine (SplitMix64), one stream for each point
-/// of a stroke.
-struct Chance(u64);
-
-impl Chance {
-    fn new(seed: u64, stream: u64) -> Self {
-        let mut chance = Chance(seed ^ stream.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        chance.next();
-        chance
-    }
-
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// From 0 up to, not including, 1.
-    fn unit(&mut self) -> f32 {
-        (self.next() >> 40) as f32 / (1u64 << 24) as f32
-    }
-}
-
 /// What a set's pieces are by name: their group's place among the set's layers, and the
 /// piece.
 fn by_name(set: &DetailSet) -> HashMap<&str, (usize, &DetailPiece)> {
@@ -242,70 +218,24 @@ fn by_name(set: &DetailSet) -> HashMap<&str, (usize, &DetailPiece)> {
         .collect()
 }
 
-/// A detail lying in a [`Field`]: its place, its reach and its group.
-type Lying = (f32, f32, f32, usize);
-
-/// Where details of each group lie, for keeping new ones off them.
-struct Field {
-    cell: f32,
-    cells: HashMap<(i32, i32), Vec<Lying>>,
-}
-
-impl Field {
-    /// The details of `set` among `details`; `widest` is the largest reach to come.
-    fn new(details: &[Detail], set: &DetailSet, widest: f32) -> Self {
-        let names = by_name(set);
-        let known: Vec<Lying> = details
-            .iter()
-            .filter(|d| d.set == set.id)
-            .filter_map(|d| {
-                let (group, piece) = names.get(d.piece.as_str())?;
-                Some((d.x as f32, d.z as f32, reach(piece, d.size as f32), *group))
-            })
-            .collect();
-        let widest = known.iter().fold(widest, |w, k| w.max(k.2));
-        let mut field = Field {
-            cell: (SPACING * 2.0 * widest).max(1.0),
-            cells: HashMap::new(),
-        };
-        for (x, z, r, group) in known {
-            field.add(x, z, r, group);
-        }
-        field
+/// Where `set`'s details among `details` lie by group, for keeping new ones off them;
+/// `widest` is the largest reach to come.
+fn field(details: &[Detail], set: &DetailSet, widest: f32) -> Field {
+    let names = by_name(set);
+    let known: Vec<Lying> = details
+        .iter()
+        .filter(|d| d.set == set.id)
+        .filter_map(|d| {
+            let (group, piece) = names.get(d.piece.as_str())?;
+            Some((d.x as f32, d.z as f32, reach(piece, d.size as f32), *group))
+        })
+        .collect();
+    let widest = known.iter().fold(widest, |w, k| w.max(k.2));
+    let mut field = Field::new((SPACING * 2.0 * widest).max(1.0), SPACING);
+    for (x, z, r, group) in known {
+        field.add(x, z, r, group);
     }
-
-    fn key(&self, x: f32, z: f32) -> (i32, i32) {
-        (
-            (x / self.cell).floor() as i32,
-            (z / self.cell).floor() as i32,
-        )
-    }
-
-    fn add(&mut self, x: f32, z: f32, r: f32, group: usize) {
-        self.cells
-            .entry(self.key(x, z))
-            .or_default()
-            .push((x, z, r, group));
-    }
-
-    /// Whether a detail of `group` reaching `r` may lie at (`x`, `z`).
-    fn free(&self, x: f32, z: f32, r: f32, group: usize) -> bool {
-        let (cx, cz) = self.key(x, z);
-        for dz in -1..=1 {
-            for dx in -1..=1 {
-                let Some(cell) = self.cells.get(&(cx + dx, cz + dz)) else {
-                    continue;
-                };
-                for &(ox, oz, or, other) in cell {
-                    let near = SPACING * (r + or);
-                    if other == group && (ox - x).powi(2) + (oz - z).powi(2) < near * near {
-                        return false;
-                    }
-                }
-            }
-        }
-        true
-    }
+    field
 }
 
 fn round(value: f32) -> f64 {
@@ -351,7 +281,7 @@ pub fn scatter(details: &mut Vec<Detail>, lay: &Lay, path: &[[f32; 2]]) -> usize
         area += across * across;
     }
     let area = (area / lay.pieces.len() as f32).max(1e-4);
-    let mut field = Field::new(details, lay.set, widest);
+    let mut field = field(details, lay.set, widest);
     let before = details.len();
     for (i, &[x, z]) in path.iter().enumerate() {
         let mut chance = Chance::new(lay.seed, i as u64);
@@ -449,28 +379,6 @@ pub fn stamp(
         patch: None,
     });
     1
-}
-
-/// How far (`x`, `z`) is from the line through `path`.
-fn distance(path: &[[f32; 2]], x: f32, z: f32) -> f32 {
-    let to = |a: [f32; 2], b: [f32; 2]| {
-        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
-        let length = dx * dx + dz * dz;
-        let t = if length > 1e-6 {
-            (((x - a[0]) * dx + (z - a[1]) * dz) / length).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        (x - a[0] - dx * t).hypot(z - a[1] - dz * t)
-    };
-    match path {
-        [] => f32::INFINITY,
-        [only] => to(*only, *only),
-        _ => path
-            .windows(2)
-            .map(|w| to(w[0], w[1]))
-            .fold(f32::INFINITY, f32::min),
-    }
 }
 
 /// Takes away the details in `scope` whose middle lies within `radius` of `path`; with
@@ -700,6 +608,84 @@ pub fn step(session: &Session, label: &str, exists: bool, details: &[Detail]) ->
         }
     };
     crate::map::view::step(session, label, vec![command])
+}
+
+/// The Detail brush in the view: its ring, the stroke shown as it goes (on the dressed
+/// world, which it lays on), one step when it ends.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn hover(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        _op: &mut super::BlockOp,
+        _c: (i32, i32),
+        p: glam::Vec3,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.ring(
+                map,
+                p,
+                f.radius.max(0.15),
+                egui::Color32::from_white_alpha(200),
+            );
+        }
+    }
+
+    fn drag(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: &super::BlockOp,
+        _drag: &super::Drag,
+        p: glam::Vec3,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.ring(
+                map,
+                p,
+                f.radius.max(0.15),
+                egui::Color32::from_white_alpha(200),
+            );
+        }
+        pass.stroke = f.dressed.then(|| (op.path.clone(), [p.x, p.z], f.shift));
+    }
+
+    fn pointed(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.mirrored_ring(map);
+        }
+    }
+
+    /// The stroke becomes a step; without the map's documents it is given up.
+    fn finish(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: super::BlockOp,
+        _grabbed: bool,
+    ) {
+        let pointer = f
+            .column
+            .map(|(_, p)| [p.x, p.z])
+            .or(op.path.last().copied());
+        match (f.docs, pointer) {
+            (Some(docs), Some(pointer)) if f.dressed => {
+                pass.edits
+                    .extend(finish(session, docs.details, &op.path, pointer, f.shift));
+            }
+            _ => abandon(session),
+        }
+    }
 }
 
 #[cfg(test)]

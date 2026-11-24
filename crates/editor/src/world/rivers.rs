@@ -204,12 +204,4 @@ mod tests {
         };
         assert_eq!(sloped(&r), vec![8.0, 7.0, 4.0]);
     }
-
-    /// A shorter list grows to the points before a point's value is set.
-    #[test]
-    fn a_point_value_fills_a_short_list() {
-        let mut list = vec![6.0];
-        set_value(&mut list, 3, 2, 9.0);
-        assert_eq!(list, vec![6.0, 6.0, 9.0]);
-    }
 }

@@ -285,7 +285,8 @@ fn capital(word: &str) -> String {
         .unwrap_or_default()
 }
 
-fn size(session: &Session) -> u32 {
+/// The session's map's size in cells (0 without a map).
+pub(super) fn size(session: &Session) -> u32 {
     session.map.as_ref().map_or(0, |m| m.size)
 }
 
@@ -481,10 +482,13 @@ pub(super) fn value(
 
 const GOLD: Color32 = Color32::from_rgb(255, 214, 120);
 /// How near on screen a handle or the curve takes a click, pixels.
-const HANDLE: f32 = 12.0;
-const CURVE: f32 = 9.0;
+/// How near a press must be to a point's handle, and to a curve's line, in points
+/// (D192), for the curve tools and the Outline tool alike.
+pub(super) const HANDLE: f32 = 12.0;
+pub(super) const CURVE: f32 = 9.0;
 
-fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
+/// How far screen point `p` is from the segment `a`–`b`.
+pub(super) fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     let ab = b - a;
     let t = ((p - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
     p.distance(a + ab * t)
@@ -871,6 +875,25 @@ pub fn panel_tail<T: Course>(
                 .size(11.5)
                 .color(Color32::from_rgb(240, 90, 80)),
         );
+    }
+}
+
+/// A curve tool (River, Hill) in the view: it takes its own clicks and drags.
+pub struct Hooks<T>(std::marker::PhantomData<T>);
+
+pub(super) const RIVERS: Hooks<canopy_content::map::curves::River> =
+    Hooks(std::marker::PhantomData);
+pub(super) const HILLS: Hooks<canopy_content::map::curves::Hill> = Hooks(std::marker::PhantomData);
+
+impl<T: Course + Sync> super::Tool for Hooks<T> {
+    fn clicks(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+    ) {
+        pass.edits
+            .extend(super::outlines::in_view(session, f, show::<T>));
     }
 }
 

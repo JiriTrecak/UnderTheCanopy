@@ -1,8 +1,7 @@
-//! The map editor (docs/editor.md, M3): an open map is a [`Session`] over the map
-//! package's documents and grids in the store. The viewport draws an editor [`Scene`]
-//! built from the map (terrain, water, trees and props, mines,
-//! creeps and start halls); brushes change the grids directly, and a stroke becomes one
-//! undo step of grid patches when it ends.
+//! An open map (docs/editor.md): a [`Session`] over the map package's documents and grids
+//! in the store, reloaded as its documents change; the world built from it off the editor
+//! thread ([`WorldKey`] decides when it must be made again) and the [`Scene`] placed on
+//! it; new maps. Edits are the block editor's (`crate::world`).
 
 pub mod convert;
 pub mod picture;
@@ -18,6 +17,9 @@ use canopy_sim::terrain::field::HeightField;
 use glam::{Mat4, Quat, Vec3};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+
+/// The folder under `maps/` a new map goes in when none is named.
+pub const DEFAULT_MAP_FOLDER: &str = "skirmish";
 
 /// What the viewport draws of a map: its world, made only when what it is made from
 /// changes (on another thread when it costs), and the models standing in it, placed
@@ -63,7 +65,7 @@ pub struct WorldKey {
 
 /// `biome` without its ground layers' numbers and tiles (tiling, blend, edge, breakup,
 /// tint, rotation, offset, albedo and normal): the terrain takes those without being made again (the
-/// Ground textures window, D171), so a world made in one serves the other.
+/// Ground textures window, D172), so a world made in one serves the other.
 pub fn world_biome(
     biome: &canopy_render::environment::BiomeConfig,
 ) -> canopy_render::environment::BiomeConfig {
@@ -101,11 +103,13 @@ impl WorldKey {
         biome: &canopy_render::environment::BiomeConfig,
     ) -> Self {
         let mut map = map.clone();
-        map.authoring.details.clear();
+        // What `fits` ignores.
         map.name.clear();
         map.description = None;
         map.music = None;
-        // Where ground units can walk depends on what stands there too.
+        map.bases.clear();
+        map.authoring.details.clear();
+        map.authoring.patches.clear();
         if view != crate::world::View::Pathing {
             map.entities.clear();
             map.player_starts.clear();
@@ -127,26 +131,54 @@ impl WorldKey {
         map: &UtcMap,
         view: crate::world::View,
         outside: u64,
-        biome: &canopy_render::environment::BiomeConfig,
+        biome_config: &canopy_render::environment::BiomeConfig,
     ) -> bool {
         let _span = tracing::info_span!("world_key").entered();
-        let (a, b) = (&self.map, map);
+        // Every field is either compared or ignored here, so a new one fails to compile
+        // until it is classed.
+        let UtcMap {
+            size,
+            biome,
+            sandbox,
+            initial_exploration,
+            landscape,
+            playable,
+            authoring,
+            // Where ground units can walk depends on what stands there too.
+            mission,
+            player_starts,
+            entities,
+            camps,
+            // Names and music change no world; bases draw their decals by themselves.
+            name: _,
+            description: _,
+            music: _,
+            bases: _,
+        } = map;
+        let canopy_content::map::SavedScene {
+            terrain,
+            objects,
+            // Details are laid again by themselves; patches made scenery, compared above.
+            details: _,
+            patches: _,
+        } = authoring;
+        let a = &self.map;
         self.view == view
             && self.outside == outside
-            && self.biome == world_biome(biome)
-            && a.size == b.size
-            && a.biome == b.biome
-            && a.sandbox == b.sandbox
-            && a.initial_exploration == b.initial_exploration
-            && a.landscape == b.landscape
-            && a.playable == b.playable
-            && a.authoring.objects == b.authoring.objects
-            && a.authoring.terrain == b.authoring.terrain
+            && self.biome == world_biome(biome_config)
+            && a.size == *size
+            && a.biome == *biome
+            && a.sandbox == *sandbox
+            && a.initial_exploration == *initial_exploration
+            && a.landscape == *landscape
+            && a.playable == *playable
+            && a.authoring.objects == *objects
+            && a.authoring.terrain == *terrain
             && (view != crate::world::View::Pathing
-                || (a.entities == b.entities
-                    && a.player_starts == b.player_starts
-                    && a.camps == b.camps
-                    && a.mission == b.mission))
+                || (a.entities == *entities
+                    && a.player_starts == *player_starts
+                    && a.camps == *camps
+                    && a.mission == *mission))
     }
 }
 
@@ -852,7 +884,7 @@ fn new_map_of(
     size: u32,
     biome: &str,
 ) -> Result<Vec<crate::document::Command>, String> {
-    use crate::document::{Command, Sample};
+    use crate::document::Command;
     use canopy_content::map::blocks::Blocks;
     use serde_json::json;
     canopy_content::Id::new(id)?;
@@ -897,14 +929,6 @@ fn new_map_of(
         }
     }
     let terrain = Blocks::flat(size).terrain(size);
-    let (span, vertices) = (terrain.span(), terrain.vertices());
-    let grid = |file: &str, element: Sample, side: u32, bytes: &[u8]| Command::Grid {
-        document: format!("{root}/terrain/{file}.grid"),
-        element,
-        width: side,
-        height: side,
-        bytes: bytes.to_vec(),
-    };
     let mut commands = vec![
         Command::Create {
             document: format!("{root}/package.json"),
@@ -925,21 +949,8 @@ fn new_map_of(
             document: format!("{root}/scenery.json"),
             value: json!({"objects": []}),
         },
-        grid("heights", Sample::F32, vertices, &terrain.heights.0),
-        grid(
-            "water-heights",
-            Sample::F32,
-            vertices,
-            &terrain.water_heights.0,
-        ),
-        grid("water-flow", Sample::Rgba8, span, &terrain.water_flow.0),
     ];
-    if let Some(blocks) = &terrain.blocks {
-        commands.push(grid("blocks", Sample::Rgba8, span, &blocks.0));
-    }
-    if let Some(blocked) = &terrain.blocked {
-        commands.push(grid("blocked", Sample::U8, span, &blocked.0));
-    }
+    commands.extend(crate::world::grid_commands(root, None, &terrain));
     Ok(commands)
 }
 
@@ -1018,7 +1029,7 @@ mod tests {
             "flat",
             "Flat",
             256,
-            "test-match",
+            "test-biome",
         )
         .unwrap();
         let map_root = "maps/skirmish/flat.utcm";

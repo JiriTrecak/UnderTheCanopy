@@ -201,7 +201,7 @@ fn index_of(docs: &Docs, id: &str) -> Option<usize> {
 
 /// The step that puts `base` on the map: in place of the base with its id, or added.
 pub fn put(session: &Session, docs: &Docs, base: &Base, label: &str) -> Edit {
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let command = match (index_of(docs, &base.id), docs.map["bases"].as_array()) {
         (Some(i), _) => Command::Set {
             document: map_doc,
@@ -233,7 +233,7 @@ pub fn remove(session: &Session, docs: &Docs, ids: &[&str]) -> Vec<Command> {
     indices
         .into_iter()
         .map(|i| Command::Remove {
-            document: session.path("map.json"),
+            document: session.path(canopy_content::map::package::MAP_FILE),
             pointer: format!("/bases/{i}"),
         })
         .collect()
@@ -246,7 +246,7 @@ pub fn shift(session: &Session, docs: &Docs, id: &str, delta: (f64, f64)) -> Vec
     };
     let b = &docs.map["bases"][i];
     let f = |v: &Value| v.as_f64().unwrap_or(0.0);
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     vec![
         Command::Set {
             document: map_doc.clone(),

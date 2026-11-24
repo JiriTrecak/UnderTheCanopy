@@ -7,7 +7,15 @@ pub mod workbench;
 
 use serde_json::{Value, json};
 
-use crate::world::settings::AtmosphereInfo;
+/// An atmosphere the picker offers: id, name, what it is about.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AtmosphereInfo {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// Its sky, sun and lower hemisphere colours, linear (none where it takes its base's).
+    pub colors: [Option<[f32; 3]>; 3],
+}
 
 /// Every atmosphere of `content`, by name, for pickers.
 pub fn infos(content: &canopy_content::Content) -> Vec<AtmosphereInfo> {

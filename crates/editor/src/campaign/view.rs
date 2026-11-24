@@ -15,6 +15,7 @@ use crate::library::Kind as Editor;
 use crate::tabs::Edit;
 use crate::theme::*;
 use crate::widgets::*;
+use crate::widgets::{field_label, section};
 use canopy_content::Content;
 use egui::{Align2, Color32, FontId, Frame, Margin, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
@@ -1126,17 +1127,6 @@ fn label_width(label: &str) -> f32 {
     label.chars().count() as f32 * 0.9 + 1.0
 }
 
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(14.0);
-    ui.label(eyebrow(title));
-    ui.add_space(4.0);
-}
-
-fn field(ui: &mut Ui, name: &str) {
-    ui.add_space(6.0);
-    ui.label(RichText::new(name).size(11.0).color(MUTED));
-}
-
 /// A single-line text field; the new text when typed.
 fn line(ui: &mut Ui, value: &str) -> Option<String> {
     let mut text = value.to_string();
@@ -1198,7 +1188,7 @@ fn settings_panel(
     ui.label(RichText::new("Campaign").size(15.0).color(TEXT).strong());
     ui.label(RichText::new(&root).size(10.5).color(FAINT).monospace());
     section(ui, "Meta");
-    field(ui, "Name");
+    field_label(ui, "Name");
     let package = format!("{root}/package.json");
     let set_package = |ctx: &mut Ctx, label: &str, pointer: &str, value: String| {
         ctx.edits.push(Edit {
@@ -1216,11 +1206,11 @@ fn settings_panel(
     if let Some(name) = line(ui, manifest["name"].as_str().unwrap_or_default()) {
         set_package(ctx, "Campaign name", "/name", name);
     }
-    field(ui, "Description");
+    field_label(ui, "Description");
     if let Some(d) = multiline(ui, manifest["description"].as_str().unwrap_or_default(), 3) {
         set_package(ctx, "Campaign description", "/description", d);
     }
-    field(ui, "Race the player plays");
+    field_label(ui, "Race the player plays");
     let race = text(campaign, "race").to_string();
     let races: Vec<(String, String)> = ctx
         .content
@@ -1281,7 +1271,7 @@ fn settings_panel(
     }
     let images = ctx.choices("assets/interface/");
     section(ui, "Art");
-    field(ui, "Background of the campaign screen");
+    field_label(ui, "Background of the campaign screen");
     let background = text(campaign, "background").to_string();
     if let Some(v) = picker(
         ui,
@@ -1295,7 +1285,7 @@ fn settings_panel(
     ) {
         ctx.set_optional("Campaign background", campaign, "", "background", &v);
     }
-    field(ui, "Card for choosing the campaign");
+    field_label(ui, "Card for choosing the campaign");
     let card = text(campaign, "card").to_string();
     if let Some(v) = picker(
         ui,
@@ -1377,7 +1367,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
         return;
     }
     section(ui, "Step");
-    field(ui, "Id (progress and Play from here name it)");
+    field_label(ui, "Id (progress and Play from here name it)");
     let id = text(&step, "id").to_string();
     if let Some(v) = line(ui, &id) {
         let new = super::slug(&v);
@@ -1419,7 +1409,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                 .color(ERROR),
         );
     }
-    field(ui, "Title");
+    field_label(ui, "Title");
     let shown = ctx.say(text(&step, "title"));
     if let Some(v) = line(ui, &shown) {
         ctx.edit_text(
@@ -1458,7 +1448,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                label: &str,
                field_name: &str,
                aspect: f32| {
-        field(ui, label);
+        field_label(ui, label);
         let current = text(&step, field_name).to_string();
         if let Some(v) = picker(
             ui,
@@ -1526,7 +1516,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                         ) {
                             ctx.set_optional("Page art", page, &pointer, "art", &v);
                         }
-                        field(ui, "Text");
+                        field_label(ui, "Text");
                         let shown = ctx.say(text(page, "text"));
                         if let Some(v) = multiline(ui, &shown, 4) {
                             ctx.edit_text(
@@ -1545,7 +1535,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                                     .color(ERROR),
                             );
                         }
-                        field(ui, "Narration");
+                        field_label(ui, "Narration");
                         if let Some(v) = sound(
                             ui,
                             ("narration", ctx.document, i, p),
@@ -1647,7 +1637,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                 }
             });
             section(ui, "Loading screen");
-            field(ui, "Chapter line");
+            field_label(ui, "Chapter line");
             let shown = ctx.say(text(&step, "chapterLine"));
             if let Some(v) = line(ui, &shown) {
                 let place = (&step, &step, at.as_str());
@@ -1661,7 +1651,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                 );
             }
             art(ui, ctx, state, "Illustration", "art", 16.0 / 9.0);
-            field(ui, "Story");
+            field_label(ui, "Story");
             let shown = ctx.say(text(&step, "story"));
             if let Some(v) = multiline(ui, &shown, 6) {
                 let place = (&step, &step, at.as_str());
@@ -1705,7 +1695,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
             }
         }
         Some(StepKind::Cinematic) => {
-            field(ui, "What it will show");
+            field_label(ui, "What it will show");
             let shown = ctx.say(text(&step, "note"));
             if let Some(v) = multiline(ui, &shown, 5) {
                 let place = (&step, &step, at.as_str());

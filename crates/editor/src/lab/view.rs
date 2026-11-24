@@ -7,7 +7,7 @@ use crate::document::{Command, Context, Store};
 use crate::library::Kind;
 use crate::tabs::Edit;
 use crate::theme::*;
-use crate::widgets::eyebrow;
+use crate::widgets::section;
 use canopy_content::{
     Content, Id,
     game::Kind as DefKind,
@@ -1208,7 +1208,7 @@ fn tool_strip(ui: &mut Ui, session: &mut Session, view: Rect) {
         .fixed_pos(pos2(view.center().x, view.bottom() - 14.0))
         .constrain_to(view)
         .show(ui.ctx(), |ui| {
-            crate::world::strip_frame().show(ui, |ui| {
+            crate::widgets::strip_frame().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     for tool in Tool::ALL {
                         let on = session.tool == tool;
@@ -1278,12 +1278,6 @@ fn status(painter: &egui::Painter, session: &Session, lab: &Lab, rect: Rect) {
 }
 
 // ----- the panel ------------------------------------------------------------------------
-
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(14.0);
-    ui.label(eyebrow(title));
-    ui.add_space(4.0);
-}
 
 fn panel_ui(
     ui: &mut Ui,

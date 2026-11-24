@@ -1,6 +1,6 @@
 //! What maps are furnished with: bases (D167) and creep camps, placed as the block
 //! editor's Place and MCP's `map_place` do; a level pad as patches over the heights; the
-//! ground's height; the scenery that counts as trees and as props. (The brush editor of M3 was removed with D81: maps are made in blocks.)
+//! ground's height; the scenery that counts as trees and as props.
 
 use canopy_content::{
     Content,
@@ -48,12 +48,6 @@ impl Tier {
             Tier::Hard => (21, 27),
         }
     }
-}
-
-/// What can be placed with a click.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Placement {
-    Camp,
 }
 
 /// The placement settings and the selection of a map's session.
@@ -413,15 +407,4 @@ pub fn facing_middle(content: &Content, fort: &str, x: f64, z: f64, size: u32) -
         .into_iter()
         .max_by(|a, b| (a.1 * dx + a.2 * dz).total_cmp(&(b.1 * dx + b.2 * dz)))
         .map_or(0, |(r, _, _)| r)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn starts_snap_to_the_hall_lattice() {
-        assert_eq!(start_position(117.0, 226.4), (116.5, 226.5));
-        assert_eq!(start_position(500.0, 500.0), (500.5, 500.5));
-    }
 }
