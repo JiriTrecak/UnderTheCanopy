@@ -845,7 +845,7 @@ fn a_unit_without_a_placement_shows_its_animation() {
         Event.On(Enum.Event.MatchStart, function() Timer.After(0.1, "pose") end)
         Event.On(Enum.Event.Timer, function()
           for _, unit in ipairs(Unit.Find({near = {x = 63, y = 60, radius = 1}})) do
-            unit:Animate("attack")
+            unit:PlayAnimation("attack")
           end
         end, {name = "pose"})
     "#,
