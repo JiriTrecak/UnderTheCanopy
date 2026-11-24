@@ -11,7 +11,8 @@
 //! functions are the simulation's own (`libm`, D4), and no memory address shows through
 //! `tostring`, `string.format` or an error. Lua's `^` (the platform's `pow`) is refused when a
 //! chunk compiles: scripts write `math.pow`. Every run is bounded by an instruction count
-//! (deterministic: it counts VM instructions, never time), a string size and its memory.
+//! (deterministic: it counts VM instructions, never time) and its memory; what crosses to
+//! the API, by string and table sizes.
 //!
 //! `require("name")` loads a script library (D205): `scripts/<name>.lua` of a package,
 //! folders joined with `.`, run once per run in the script's environment.
@@ -23,25 +24,29 @@
 //!
 //! The campaign autoplay's plans (`crate::autoplay`) run in this same environment.
 
-use super::hook;
 use mlua::{
-    AnyUserData, Lua, LuaOptions, MetaMethod, MultiValue, StdLib, Table, UserData, UserDataMethods,
-    Value, chunk::ChunkMode,
+    AnyUserData, HookTriggers, Lua, LuaOptions, MetaMethod, MultiValue, StdLib, Table, UserData,
+    UserDataMethods, Value, VmState, chunk::ChunkMode,
 };
 use serde::{Deserialize, Serialize};
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
+    rc::Rc,
     sync::Arc,
 };
 
 /// VM instructions per run, top-level chunk included.
 pub const INSTRUCTION_LIMIT: u32 = 1_000_000;
-/// Bytes in any string held by the running function.
+/// Instructions between two looks at the count. Lua counts every instruction itself and
+/// calls the hook after each batch, so the limit strikes at the same instruction on every
+/// machine while the hook costs almost nothing.
+const INSTRUCTION_BATCH: u32 = 1_000;
+/// Bytes in a string crossing to the API.
 pub const STRING_LIMIT: usize = 65_536;
-/// Bytes a sandbox's Lua state may allocate: far above any map's needs, it keeps a script
-/// that builds tables of large strings from exhausting the machine. Lua asks for the same
-/// bytes on every machine, so the limit strikes deterministically.
+/// Bytes a sandbox's Lua state may allocate: far above any map's needs, it stops a script
+/// that doubles a string or builds tables of large ones before it exhausts the machine.
+/// Lua asks for the same bytes on every machine, so the limit strikes deterministically.
 pub const MEMORY_LIMIT: usize = 64 << 20;
 /// Script length in UTF-16 code units, as maps measure it.
 pub const SCRIPT_LIMIT: usize = 64_000;
@@ -157,7 +162,8 @@ impl Scalar {
 /// The result of a successful run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ran {
-    /// VM instructions executed, top-level chunk included.
+    /// VM instructions executed, top-level chunk included, in whole batches of
+    /// [`INSTRUCTION_BATCH`].
     pub instructions: u32,
     /// The scene the host asked for: `Some(true)` when its function returned, `Some(false)`
     /// when a wait ended the run first.
@@ -293,8 +299,9 @@ pub fn execute(
 
 /// Runs a compiled script once, as [`execute`] does.
 pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran, String> {
+    let setup = tracing::info_span!("script setup").entered();
     let lua = state().map_err(|e| message(&e))?;
-    hook::install(&lua).map_err(|e| message(&e))?;
+    let instructions = count_instructions(&lua).map_err(|e| message(&e))?;
     let active = Cell::new(false);
     let suspended = Cell::new(false);
     let failure = RefCell::new(None::<String>);
@@ -437,7 +444,11 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
             required(lua, &env, &loaded, &program.libraries, name)
         })?;
         globals.raw_set("require", require)?;
-        load_compiled(&lua, &program.main, CHUNK, globals.clone())?.call::<()>(())?;
+        let main = load_compiled(&lua, &program.main, CHUNK, globals.clone())?;
+        drop(setup);
+        tracing::info_span!("script top level")
+            .in_scope(|| main.call::<()>(()))?;
+        let _handlers = tracing::info_span!("script handlers").entered();
         // The run's events, each to its handlers in the order they were registered.
         let heard: Vec<(String, Scalar)> = handlers
             .borrow()
@@ -477,7 +488,7 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
     });
     match result {
         Ok(()) => Ok(Ran {
-            instructions: hook::instructions(&lua),
+            instructions: instructions.get(),
             scene,
         }),
         // An API refusal is reported as the API phrased it, not as mlua wrapped it.
@@ -573,7 +584,7 @@ pub fn scene_names(
 ) -> Result<Vec<String>, String> {
     let program = Program::compile(source, libraries)?;
     let lua = state().map_err(|e| message(&e))?;
-    hook::install(&lua).map_err(|e| message(&e))?;
+    count_instructions(&lua).map_err(|e| message(&e))?;
     let mut names = (|| -> mlua::Result<Vec<String>> {
         let globals = environment(&lua)?;
         // Every function answers a stand-in whose methods answer it again, so a top level
@@ -639,6 +650,26 @@ pub(crate) fn state_with(extra: StdLib) -> mlua::Result<Lua> {
 
 fn state() -> mlua::Result<Lua> {
     state_with(StdLib::NONE)
+}
+
+/// Counts the instructions `lua` runs from now on, in batches of [`INSTRUCTION_BATCH`],
+/// and stops the run once they pass [`INSTRUCTION_LIMIT`].
+fn count_instructions(lua: &Lua) -> mlua::Result<Rc<Cell<u32>>> {
+    let counted = Rc::new(Cell::new(0));
+    let counter = counted.clone();
+    lua.set_hook(
+        HookTriggers::new().every_nth_instruction(INSTRUCTION_BATCH),
+        move |_, _| {
+            counter.set(counter.get() + INSTRUCTION_BATCH);
+            if counter.get() > INSTRUCTION_LIMIT {
+                return Err(mlua::Error::runtime(format!(
+                    "The script ran more than {INSTRUCTION_LIMIT} instructions"
+                )));
+            }
+            Ok(VmState::Continue)
+        },
+    )?;
+    Ok(counted)
 }
 
 /// The functions of the base library a script may call, all deterministic.
@@ -1035,6 +1066,12 @@ fn scalar(value: Value, depth: usize) -> Result<Scalar, String> {
         Value::Boolean(b) => Scalar::Boolean(b),
         Value::Integer(i) => Scalar::Integer(i),
         Value::Number(n) => Scalar::Number(n),
+        Value::String(s) if s.as_bytes().len() > STRING_LIMIT => {
+            return Err(format!(
+                "Strings the API takes hold at most {} KiB",
+                STRING_LIMIT >> 10
+            ));
+        }
         Value::String(s) => Scalar::String(utf8(&s)?),
         Value::UserData(ud) => match ud.borrow::<HandleData>() {
             Ok(h) => Scalar::Handle(h.0.clone()),
