@@ -15,8 +15,6 @@
 //! - Decisions, in the old order: ability learning and casting ([`powers`]), heroes and
 //!   items, strategy (every `strategyTicks`), economy (every `economyTicks`), reactions
 //!   (every decision), operations (every `operationTicks`).
-//! - [`bots`]: a seat with neither workers nor buildings plays its heroes instead, one
-//!   mode per file, through the same frame and commands.
 //! - [`continuity`]: orders already in progress are kept rather than reissued.
 //!
 //! # Commands
@@ -33,7 +31,6 @@
 //! rebuilt from the player's knowledge on load. The only randomness is the placement
 //! cursor, seeded from the match seed and the player.
 
-pub mod bots;
 pub mod campaign;
 pub mod continuity;
 pub mod economy;
@@ -605,14 +602,6 @@ impl Brains {
 fn think(f: &Frame, s: &mut Memory) -> Vec<Command> {
     let tick = f.tick;
     let rules = f.rules;
-    // A seat with neither workers nor buildings plays its heroes (D198).
-    if bots::hero_only(f) {
-        let mut beat = Beat::new(f, s);
-        powers::ability_actions(&mut beat);
-        tactics::hero_actions(&mut beat);
-        bots::play(&mut beat);
-        return beat.finish();
-    }
     operations::observe(f, s);
     let mut beat = Beat::new(f, s);
     // Skill and item management and immediate survival claim their actors first.

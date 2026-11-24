@@ -220,21 +220,6 @@ fn cast_one(
     // short of mana keeps its cost: cheaper spells wait rather than spend it.
     let ultimate = order.first().map_or(0, |(.., d)| unlocked_at(d)).max(2);
     let mut reserve = 0u32;
-    // Hero play (D219) weighs enemy heroes above creeps and keeps ultimates for heroes.
-    let hero_play = super::bots::hero_only(f);
-    // A retreating hero (OpenHyperAI) casts at enemies only to stop a chaser right on it.
-    let retreating = hero_play
-        && b.s
-            .heroes
-            .plans
-            .iter()
-            .any(|p| p.hero == k.id && p.mode == super::bots::Mode::Retreat && p.desire > 500);
-    let chased = observed.iter().any(|t| {
-        t.unit
-            && f.get(t.id.0)
-                .is_some_and(|x| x.hostile == Some(true) && f.def(x).is_hero())
-            && abilities::actor::within(t.position, me.position, 4000)
-    });
     for (_, binding, rank, d) in order {
         let Some(ai) = d.ai.as_ref().filter(|_| d.allows(Control::Ai)) else {
             continue;
@@ -252,13 +237,6 @@ fn cast_one(
             reserve = reserve.max(cost);
         }
         if rank == 0 || cooling || caster_state.mana < cost + reserve {
-            continue;
-        }
-        if retreating
-            && !chased
-            && ai.preference == canopy_content::abilities::AiPreference::Enemy
-            && ai.intent.is_none_or(|i| i != AiIntent::Escape)
-        {
             continue;
         }
         // An active toggle stays on while the fight is near; a stance with a declared
@@ -312,16 +290,7 @@ fn cast_one(
             continue;
         }
         let corpses = abilities::corpses::visible(spells, state, me);
-        let own = binding == d.id;
-        let focus = if hero_play {
-            abilities::ai::Focus {
-                heroes: 3.0,
-                heroes_only: own && unlocked_at(d) >= ultimate,
-            }
-        } else {
-            abilities::ai::Focus::default()
-        };
-        let score_with = |aim: &abilities::program::Aim, focus: abilities::ai::Focus| {
+        let score = |aim: &abilities::program::Aim| {
             abilities::ai::player_score(
                 spells,
                 state,
@@ -333,10 +302,9 @@ fn cast_one(
                 ai.preference,
                 &corpses,
                 ai.threat_radius,
-                focus,
+                abilities::ai::Focus::default(),
             )
         };
-        let score = |aim: &abilities::program::Aim| score_with(aim, focus);
         let t = &spell.targeting;
         let pool: Vec<&Actor> = if t.kind == TargetingKind::Caster {
             vec![me]
@@ -388,33 +356,6 @@ fn cast_one(
         let Some(&(id, at, _)) = candidates.first() else {
             continue;
         };
-        // In hero play a spell of its own that reaches no enemy hero (farming creeps) is
-        // cast only while 39% of the mana pool stays after it (OpenHyperAI's
-        // `IsAllowedToSpam`); a retreating hero spends nothing on creeps.
-        if hero_play
-            && own
-            && cost > 0
-            && ai.preference == canopy_content::abilities::AiPreference::Enemy
-        {
-            let aim = if t.kind == TargetingKind::Point {
-                abilities::program::Aim::Point(at)
-            } else {
-                match observed.iter().find(|a| a.id.0 == id) {
-                    Some(a) => abilities::program::Aim::Unit(Box::new(a.clone())),
-                    None => continue,
-                }
-            };
-            let only = abilities::ai::Focus {
-                heroes: 1.0,
-                heroes_only: true,
-            };
-            let left = u64::from(caster_state.mana.saturating_sub(cost));
-            if score_with(&aim, only) <= 0.0
-                && (left * 100 < u64::from(me.max_mana) * 39 || retreating)
-            {
-                continue;
-            }
-        }
         let (aim, reason) = if t.kind == TargetingKind::Point {
             (
                 cast::Aim::Point(Milli {

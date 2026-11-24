@@ -463,6 +463,10 @@ end, {name = "wells"})
 local RESPAWN = {12, 15, 18, 21, 24, 26, 28, 30, 32, 34, 36, 44, 46, 48, 50, 52, 54, 65, 70, 75,
                  80, 85, 90, 95, 100}
 
+local function respawn(level)
+  return RESPAWN[math.min(math.max(level, 1), #RESPAWN)] * (rate() == 2 and 0.75 or 1)
+end
+
 -- Gold to every hero player of a side.
 local function side_gold(side, amount)
   for _, p in ipairs(Player.GetAll()) do
@@ -476,8 +480,7 @@ end
 Event.On(Enum.Event.UnitDied, function(e)
   if not hero_player(e.owner) then return end
   local level = e.unit:GetLevel() or 1
-  local wait = RESPAWN[math.min(level, #RESPAWN)] * (rate() == 2 and 0.75 or 1)
-  Timer.After(wait, "revive." .. e.unit:GetName(), {hero = e.unit, side = side_of(e.owner).name})
+  Timer.After(respawn(level), "revive." .. e.unit:GetName(), {hero = e.unit, side = side_of(e.owner).name})
   local gold = (100 + 10 * level + (Store.Get("first-blood") and 0 or 135)) * rate()
   if hero_player(e.killer) then
     e.killer:AddStock("item.nectar", gold)
@@ -783,4 +786,83 @@ Event.On(Enum.Event.Timer, function()
   end
 end, {name = "gourds"})
 
+-- The computer seats' heroes are the map's own bots (mission.computers: script), told the
+-- map as data: each side's lanes (the routes its waves walk), structures, fountain and
+-- shops; the camps, the wells and their glows; the items they treat apart.
+local Bots = require("dotf.bots")
 
+-- A side's structures by name: their lane, tier on it (1 the outermost; the base's 3), and
+-- what they are.
+local function structures(side)
+  local out = {[side .. ".heart"] = {lane = "mid", tier = 4, heart = true},
+               [side .. ".tower.1"] = {lane = "mid", tier = 3},
+               [side .. ".tower.2"] = {lane = "mid", tier = 3}}
+  for _, lane in ipairs({{"north", "n", {9, 6, 3}}, {"mid", "m", {10, 7, 4}}, {"south", "s", {11, 8, 5}}}) do
+    for tier, n in ipairs(lane[3]) do
+      out[side .. ".tower." .. n] = {lane = lane[1], tier = tier}
+    end
+    for _, kind in ipairs({"melee", "ranged"}) do
+      out[side .. ".barracks." .. lane[2] .. "." .. kind] = {lane = lane[1], tier = 3, barracks = true}
+    end
+  end
+  return out
+end
+
+local function point(region) return {region:GetCenter()} end
+
+local function shop(name, reach, stash)
+  local unit = Unit.Get(name)
+  local x, y = unit:GetPosition()
+  return {unit = unit, x = x, y = y, reach = reach, stash = stash}
+end
+
+-- Each side's own home shop (with its stash) and both secret shops; reach is the shop's
+-- range past its footprint.
+local SECRET_SHOPS = {shop("west.secret-shop", 9), shop("east.secret-shop", 9)}
+
+local function bot_side(side, team, safe, off)
+  local fx, fy = Unit.Get(side.name .. ".fountain"):GetPosition()
+  local home = point(side.fountain)
+  return {
+    name = side.name, team = team, colony = side.colony, home = home, heal = home,
+    fountain = {x = fx, y = fy, reach = 13},
+    lanes = {north = side.lanes[1], mid = side.lanes[2], south = side.lanes[3]},
+    mid = "mid", safe = safe, off = off,
+    structures = structures(side.name),
+    shops = {shop(side.name .. ".shop", 29, 6), SECRET_SHOPS[1], SECRET_SHOPS[2]},
+  }
+end
+
+local camps = {}
+for i, camp in ipairs(CAMPS) do
+  local x, y = 0, 0
+  for _, u in ipairs(camp.units) do x, y = x + u[2], y + u[3] end
+  camps[i] = {id = camp.id, x = x / #camp.units, y = y / #camp.units, radius = 9}
+end
+
+local power_ups = {}
+for _, glow in ipairs(GLOWS) do power_ups[glow] = true end
+
+Bots.Play({
+  -- Both sides' left lanes face the other's right: the West's safe lane is the south.
+  sides = {bot_side(SIDES[1], 1, "south", "north"), bot_side(SIDES[2], 2, "north", "south")},
+  camps = camps,
+  wells = {point(Region.Get(WELLS[1])), point(Region.Get(WELLS[2]))},
+  power_ups = power_ups,
+  slots = 6,
+  gold = "item.nectar",
+  teleports = {
+    ["item.lanes.homeward-seed"] = {mana = 75, channel = 3, buildings = true, buildings_only = true},
+    ["item.lanes.wayfarer-wings"] = {mana = 0, channel = 3, buildings = true},
+    ["item.lanes.wayfarer-wings-ii"] = {mana = 0, channel = 3, buildings = true},
+  },
+  wards = {
+    ["item.lanes.watcher-bloom"] = {range = 7, seconds = 360, radius = 23},
+    ["item.lanes.vigil-moth"] = {range = 7, seconds = 420, radius = 15},
+  },
+  courier = {definition = COURIER, binding = "deliver"},
+  learn_last = {["attribute-bonus"] = true},
+  respawn = respawn,
+  nobody = NOBODY,
+  size = 448,
+})

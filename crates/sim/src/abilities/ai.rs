@@ -41,13 +41,13 @@ struct World<'a> {
     /// units as they were when the cast began, as the old scorer did (autocast and camps,
     /// D25).
     sequential: bool,
-    /// How the player AI weighs enemy heroes (hero play, D219); plain for everyone else.
+    /// How the caller weighs heroes (a script's hero bots, D219); plain for everyone else.
     focus: Focus,
 }
 
-/// How a computer player weighs its targets (D219). Hero play values what a spell does to
-/// heroes above what it does to creeps, keeps an ultimate for heroes alone, and does not
-/// stun a hero another disable already holds.
+/// How a cast's worth weighs its targets (D219): hero bots (`Unit.FindCasts`) value what a
+/// spell does to heroes above what it does to creeps, score an ultimate for heroes alone, and
+/// do not stun a hero another disable already holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Focus {
     /// What happens to a hero counts this many times.
