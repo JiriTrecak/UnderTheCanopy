@@ -1784,3 +1784,75 @@ fn a_scripted_kill_from_nobody_names_no_killer() {
     steps(&mut world, 12);
     assert_eq!(variable(&world, "nobody"), boolean(true));
 }
+
+/// What a script needs to play a seat as a player would (Defense of the Forest's bots): one
+/// read of every unit a player sees, a unit's order, a shop's wares, a purchase as the
+/// owner's command, what an item is and what a kill pays.
+#[test]
+fn a_script_reads_orders_and_shops_as_a_player() {
+    let fixture = Mission::new(
+        r#"
+        local hero, STALL = Unit.Get("buyer"), Unit.Get("stall")
+        Event.On(Enum.Event.MatchStart, function()
+          local mine = 0
+          for _, r in ipairs(Unit.FindInfo({owners = {Player.Get(1)}})) do
+            if r.unit == hero and r.hero and r.range == 1 and r.damage == 1 then mine = mine + 1 end
+          end
+          Store.Set("mine", mine)
+          local ware = STALL:GetWares(hero)[1]
+          Store.Set("ware", ware.item .. ware.stock .. #ware.price)
+          Store.Set("tier", Item.GetInfo("item.charm").tier)
+          Store.Set("bounty", Unit.Get("cart"):GetBounty()[1].amount)
+          Store.Set("stash", #Player.Get(1):GetStash())
+          hero:IssueBuy(STALL, "item.charm")
+          hero:IssueMove(70, 60)
+        end)
+        Event.On(Enum.Event.Tick, function(e)
+          if e.tick == 4 then
+            local order = hero:GetOrder()
+            Store.Set("order", order.kind .. order.x .. order.y)
+            Store.Set("items", #hero:GetItems())
+          end
+        end)
+    "#,
+    )
+    .entity(json!({"id": "stall", "definition": "building.stall", "position": {"x": 61.5, "y": 55.5}, "owner": "none", "initialState": {"construction": "complete"}}))
+    .entity(json!({"id": "cart", "definition": "unit.cart", "position": {"x": 80, "y": 80}, "owner": "none"}))
+    // A hero that sees: a shop sells only to a player who sees it.
+    .entity(unit("buyer", "unit.captain", 60.0, 58.0));
+    let mut world = fixture.world();
+    steps(&mut world, 8);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "mine"), int(1));
+    assert_eq!(variable(&world, "ware"), string("item.charm20"));
+    assert_eq!(variable(&world, "tier"), int(1));
+    assert_eq!(variable(&world, "bounty"), int(30));
+    assert_eq!(variable(&world, "stash"), int(0));
+    assert_eq!(variable(&world, "order"), string("Move7060"));
+    assert_eq!(variable(&world, "items"), int(1));
+}
+
+/// A map whose script plays its computer seats (`mission.computers: script`) gets no
+/// skirmish AI for them; the script still knows them as computers. Without the declaration
+/// the skirmish AI plays them.
+#[test]
+fn a_map_may_play_its_computer_seats_itself() {
+    let fixture = Mission::new(
+        r#"
+        Event.On(Enum.Event.MatchStart, function()
+          Store.Set("computer", Player.Get(1):IsComputer())
+        end)
+    "#,
+    );
+    let mut setup = setup();
+    setup.slots[0].kind = canopy_sim::SlotKind::Ai;
+    let skirmish = World::new(content(), &fixture.map(), setup.clone()).expect("a match");
+    assert_eq!(skirmish.ai_summaries().len(), 1);
+    let mut map = fixture.map();
+    map.mission.as_mut().expect("a mission").computers =
+        Some(canopy_content::map::Computers::Script);
+    let mut scripted = World::new(content(), &map, setup).expect("a match");
+    assert!(scripted.ai_summaries().is_empty());
+    steps(&mut scripted, 4);
+    assert_eq!(variable(&scripted, "computer"), boolean(true));
+}

@@ -39,8 +39,8 @@ pub use camera::{
 };
 pub use library::{MAP_GROUPS, MapFile, folder, library};
 pub use mission::{
-    MAX_CHOICES, MAX_OPTIONS, MAX_STATS, MapOption, MapStat, Mission, Objective, OptionChoice,
-    Region, Victory, option_id,
+    Computers, MAX_CHOICES, MAX_OPTIONS, MAX_STATS, MapOption, MapStat, Mission, Objective,
+    OptionChoice, Region, Victory, option_id,
 };
 pub use patch::Patch;
 pub use players::{

@@ -168,7 +168,7 @@ fn main() -> Result<(), String> {
         }
         if score {
             for f in world.state().facts.iter().filter(|f| f.id >= next_fact) {
-                if f.message == "Bounty" {
+                if f.message == "message.bounty" {
                     *bounties.entry(f.owner).or_default() += 1;
                 }
             }

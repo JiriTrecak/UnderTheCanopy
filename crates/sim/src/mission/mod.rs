@@ -83,14 +83,14 @@ impl Runtime {
     /// Turns scripted units, then runs the script when due. True when the run put a unit
     /// somewhere at once (a skipped scene), so the spatial model's bodies need syncing.
     pub fn tick(&mut self, state: &mut State, catalog: &Catalog) -> bool {
-        self.run(state, catalog) && self.placed()
+        self.run(state, catalog, None) && self.placed()
     }
 
     /// Step 10 of the tick: [`Runtime::tick`], then what the run left for the world's
     /// context (statuses, kills, removals, doodads' ground). The world follows the
     /// aftermath with its own models.
     pub fn step(&mut self, ctx: &mut crate::abilities::Ctx, state: &mut State) -> Aftermath {
-        if !self.run(state, ctx.catalog()) {
+        if !self.run(state, ctx.catalog(), Some(ctx)) {
             return Aftermath::default();
         }
         effect::settle(&self.effects, ctx, state);
@@ -103,9 +103,20 @@ impl Runtime {
         }
     }
 
-    /// Whether the script ran and succeeded this tick, keeping the run's effects.
-    fn run(&mut self, state: &mut State, catalog: &Catalog) -> bool {
-        match tick(state, catalog, &self.script, &systems::Live { catalog }) {
+    /// Whether the script ran and succeeded this tick, keeping the run's effects. With the
+    /// abilities' context the run sees as players see and can weigh casts.
+    fn run(
+        &mut self,
+        state: &mut State,
+        catalog: &Catalog,
+        spells: Option<&crate::abilities::Ctx>,
+    ) -> bool {
+        match tick(
+            state,
+            catalog,
+            &self.script,
+            &systems::Live { catalog, spells },
+        ) {
             Some(effects) => {
                 self.effects = effects;
                 true
@@ -377,7 +388,16 @@ pub fn apply_effects(
             }
             mission.spawned.push(placement.clone());
         }
-        effect::apply(effect, state, catalog, script, &systems::Live { catalog });
+        effect::apply(
+            effect,
+            state,
+            catalog,
+            script,
+            &systems::Live {
+                catalog,
+                spells: None,
+            },
+        );
     }
 }
 

@@ -41,6 +41,7 @@ The seats: their stock, heroes, units and sides.
 | `Player.GetHeroes(player: Player)` | {Unit} | The player's heroes, fallen ones too (never images). *(reads)* |
 | `Player.GetUnitCount(player: Player, definition: id)` | integer | Living, finished units or buildings of a definition. *(reads)* |
 | `Player.FindUnits(player: Player, filter?: UnitFilter)` | {Unit} | The player's units matching a filter (as Unit.Find). *(reads)* |
+| `Player.GetStash(player: Player)` | {id} | The items waiting in the player's stash for its courier (D214), in order. *(reads)* |
 | `Player.AddResearch(player: Player, research: id)` | — | The player knows a research as if finished: its stat bonuses and ranks apply to their units. Maps change stats this way. |
 | `Player.RemoveResearch(player: Player, research: id)` | — | The player loses a research and its bonuses. |
 | `Player.HasResearch(player: Player, research: id)` | boolean | Whether the player knows the research. *(reads)* |
@@ -68,14 +69,18 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.Create(definition: id, owner: Player, x: cell, y: cell, options?: {facing?: number(-360..360), camp?: string})` | Unit | A unit or complete building, from the next tick; a unit of nobody's may join a camp of the map's. |
 | `Unit.Activate(unit: Unit)` | — | Brings in a placement the map holds for the script. |
 | `Unit.Remove(unit: Unit)` | — | Takes the unit out of the match without a death. |
-| `Unit.Find(filter?: UnitFilter)` | {Unit} | Living units and buildings that match, in the order they came into the match, at most 100. *(reads)* |
+| `Unit.Find(filter?: UnitFilter)` | {Unit} | Living units and buildings that match, in the order they came into the match, at most 1,000. *(reads)* |
+| `Unit.FindInfo(filter?: UnitFilter)` | {table} | Unit.GetInfo of every unit Unit.Find finds, in one call: a script that weighs many units reads them so. *(reads)* |
 | `Unit.FindNearest(x: number, y: number, filter?: UnitFilter)` | Unit | The nearest living unit or building to a point that matches the filter (as Unit.Find); nil when none. *(reads)* |
 | `Unit.IsValid(unit: Unit)` | boolean | Whether the unit exists (alive, fallen or placed for later). *(reads)* |
 | `Unit.IsAlive(unit: Unit)` | boolean | Whether it stands and lives. *(reads)* |
 | `Unit.IsHero(unit: Unit)` | boolean | Whether it is a hero (an image of one is not). *(reads)* |
 | `Unit.IsBuilding(unit: Unit)` | boolean | Whether it is a building. *(reads)* |
 | `Unit.IsItem(unit: Unit)` | boolean | Whether it is an item lying on the ground. *(reads)* |
-| `Unit.GetInfo(unit: Unit)` | table | {name, definition, owner, health, maxHealth, mana, maxMana, level, hero, building, x, y, facing}; nil when gone. *(reads)* |
+| `Unit.GetInfo(unit: Unit)` | table | {unit, name, definition, owner, health, maxHealth, mana, maxMana, level, hero (an image of one is not), building, item, x, y, facing, armour, healthRegen, manaRegen (a second), radius (its body, cells), contained, speed? (cells a second), order? (Enum.Order), target? (the unit it fights or chases), range?, damage?, cooldown?, windup?, missileSpeed? (its weapon: reach between bodies, a blow before armour, seconds between blows and before one lands, cells a second; a tower's is its crew's)}; nil when gone. *(reads)* |
+| `Unit.GetOrder(unit: Unit)` | table? | Its current order: {kind: Enum.Order, target?: Unit, x?, y?, binding?}; nil when it has none. *(reads)* |
+| `Unit.GetBounty(unit: Unit)` | table | What killing it pays its killer at the match's reward rate: a list of {item, amount}, one for each currency. *(reads)* |
+| `Unit.GetAttackDamage(unit: Unit, target: Unit)` | integer | What one of its blows deals the target, after the target's armour (a tower's, its crew's); nil outside a match. *(reads)* |
 | `Unit.GetName(unit: Unit)` | string | The name the script knows it by. *(reads)* |
 | `Unit.GetDefinition(unit: Unit)` | id | Its definition. *(reads)* |
 | `Unit.GetOwner(unit: Unit)` | Player | Who holds it. *(reads)* |
@@ -115,8 +120,18 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.IssueFollow(unit: Unit, target: Unit)` | — | Orders it to follow a unit. |
 | `Unit.IssueStop(unit: Unit)` | — | Stops what it does. |
 | `Unit.IssueRoute(unit: Unit, regions: {Region})` | — | Attack-moves through the regions in turn (a lane). |
-| `Unit.IssueCast(unit: Unit, binding: string(64), target?: Unit\|cell, y?: cell)` | — | Orders an ability by its binding on the unit: at a unit, a point (x, y), or itself when no target; the unit walks into range first. |
+| `Unit.IssueCast(unit: Unit, binding: string(64), target?: Unit\|cell, y?: cell)` | — | Orders an ability by its binding on the unit (a carried item's use as item-<slot>): at a unit, a point (x, y), or itself when no target; the unit walks into range first. |
+| `Unit.IssueHold(unit: Unit)` | — | Holds its ground: it fights only what comes within its reach. |
+| `Unit.IssuePickup(unit: Unit, item: Unit)` | — | Walks to an item on the ground and takes it. |
+| `Unit.IssueUseItem(unit: Unit, item: id, target?: Unit\|cell, y?: cell)` | — | Uses a carried item: its ability at a unit, a point (x, y) or itself when no target, or its plain use. |
+| `Unit.GetItemCooldown(unit: Unit, item: id)` | number | Seconds until a carried item's use is ready again (0: ready). *(reads)* |
+| `Unit.GetWares(unit: Unit, buyer?: Unit)` | {table} | A shop's listed wares, each {item, stock, price, parts}: the price a list of {item, amount}; to a buyer, what it pays for an item with a recipe bought whole and how many of its carried parts go in (D208). *(reads)* |
+| `Unit.IssueBuy(unit: Unit, shop: Unit, item: id)` | — | Buys a ware as the unit's owner would: the shop hands it to the owner's buyer in its reach, or a home shop puts it in the stash. |
+| `Unit.IssueSell(unit: Unit, item: id, shop: Unit)` | — | Carries a carried item to the shop and sells it. |
 | `Unit.GetAbilities(unit: Unit)` | {table} | Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready. *(reads)* |
+| `Unit.GetNextLearn(unit: Unit)` | string? | The ability binding a computer would learn next with the hero (breadth first, an ultimate as soon as it may); nil without a point to spend. *(reads)* |
+| `Unit.IssueLearn(unit: Unit, binding: string(64))` | — | Learns the next rank of an ability as its owner would: with a skill point, at the level it needs. |
+| `Unit.FindCast(unit: Unit, options?: {heroPlay?: boolean, retreating?: boolean})` | table? | The cast a computer would make with the unit now, among what its owner sees: {binding, target?, x?, y?} (an item's use as item-<slot>, which IssueCast takes); nil when none is worth it. heroPlay weighs enemy heroes above creeps, keeps ultimates for heroes and spends little mana on creeps; retreating casts at enemies only to stop a hero chasing it. *(reads)* |
 | `Unit.GetAbilityRank(unit: Unit, binding: string(64))` | integer | The rank learned of the ability (0: not learned). *(reads)* |
 | `Unit.SetAbilityRank(unit: Unit, binding: string(64), rank: integer)` | — | Sets the rank learned of the ability, 0 to its last. |
 | `Unit.GetCooldown(unit: Unit, binding: string(64))` | number | Seconds until the ability is ready again (0: ready). *(reads)* |
@@ -137,6 +152,7 @@ Items on the ground.
 | Function | Returns | |
 |---|---|---|
 | `Item.Create(definition: id, x: cell, y: cell)` | Unit | An item lying on the ground. |
+| `Item.GetInfo(item: id)` | table | What an item is: {kind (Equipment, Consumable), price? (a list of {item, amount}), tier?, damage?, armour?, maxHealth?, onPickup?, modifiers? (its stats by their authored names), abilities (its use among them), parts? (its recipe), usedIn (recipes it is a part of)}. *(reads)* |
 
 ## Region
 
@@ -360,7 +376,7 @@ Named tables the signatures take.
 
 | Table | Fields | |
 |---|---|---|
-| `UnitFilter` | `{owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {Enum.Kind}, limit?: integer(1..100)}` | Which living units and buildings a search finds; every field narrows it. |
+| `UnitFilter` | `{owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {Enum.Kind}, visibleTo?: Player, limit?: integer(1..1000)}` | Which living units and buildings a search finds; every field narrows it. |
 | `Bonus` | `{maxHealth?: number(-1e5..1e5), maxMana?: number(-1e5..1e5), damage?: number(-1e4..1e4), armour?: number(-1000..1000), healthRegen?: number(-1000..1000), manaRegen?: number(-1000..1000), attackSpeed?: number(-100..1000), moveSpeed?: number(-100..1000), damagePercent?: number(-100..1000)}` | A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent. |
 | `ShotOptions` | `{side?: Enum.Side, distance?: number(1..400), height?: number(-20..200), fov?: number(10..100), roll?: number(-90..90), seconds?: number(0..600)}` | How a shot frames its subjects, and the seconds it blends in. |
 
@@ -379,6 +395,7 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 | `Enum.Audience` | All |
 | `Enum.Alliance` | Ally, Enemy, Team, Neutral |
 | `Enum.Kind` | Unit, Building, Item |
+| `Enum.Order` | Move, AttackMove, Hold, Patrol, Follow, Attack, Garrison, Gather, Construct, Cast, Pickup, Deliver, Courier |
 
 ## Events
 

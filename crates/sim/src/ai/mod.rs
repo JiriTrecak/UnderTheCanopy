@@ -15,8 +15,6 @@
 //! - Decisions, in the old order: ability learning and casting ([`powers`]), heroes and
 //!   items, strategy (every `strategyTicks`), economy (every `economyTicks`), reactions
 //!   (every decision), operations (every `operationTicks`).
-//! - [`bots`]: a seat with neither workers nor buildings plays its heroes instead, one
-//!   mode per file, through the same frame and commands.
 //! - [`continuity`]: orders already in progress are kept rather than reissued.
 //!
 //! # Commands
@@ -33,7 +31,6 @@
 //! rebuilt from the player's knowledge on load. The only randomness is the placement
 //! cursor, seeded from the match seed and the player.
 
-pub mod bots;
 pub mod campaign;
 pub mod continuity;
 pub mod economy;
@@ -299,7 +296,8 @@ pub struct Brains {
 }
 
 impl Brains {
-    /// The AIs of the match's AI slots. `scales` gives placements' appearance scales.
+    /// The AIs of the match's AI slots, but for a map whose script plays its computer seats
+    /// (`mission.computers`). `scales` gives placements' appearance scales.
     pub fn new(
         catalog: &crate::catalog::Catalog,
         map: &canopy_content::map::UtcMap,
@@ -307,10 +305,15 @@ impl Brains {
         setup: &MatchSetup,
         scales: std::collections::BTreeMap<String, f64>,
     ) -> Self {
+        let scripted = map
+            .mission
+            .as_ref()
+            .and_then(|m| m.computers)
+            .is_some_and(|c| c == canopy_content::map::Computers::Script);
         let mut slots: Vec<&crate::setup::Slot> = setup
             .slots
             .iter()
-            .filter(|s| s.kind == crate::setup::SlotKind::Ai)
+            .filter(|s| s.kind == crate::setup::SlotKind::Ai && !scripted)
             .collect();
         slots.sort_by_key(|s| s.player);
         if slots.is_empty() {
@@ -593,14 +596,6 @@ impl Brains {
 fn think(f: &Frame, s: &mut Memory) -> Vec<Command> {
     let tick = f.tick;
     let rules = f.rules;
-    // A seat with neither workers nor buildings plays its heroes (D198).
-    if bots::hero_only(f) {
-        let mut beat = Beat::new(f, s);
-        powers::ability_actions(&mut beat);
-        tactics::hero_actions(&mut beat);
-        bots::play(&mut beat);
-        return beat.finish();
-    }
     operations::observe(f, s);
     let mut beat = Beat::new(f, s);
     // Skill and item management and immediate survival claim their actors first.

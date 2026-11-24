@@ -8419,6 +8419,7 @@
         "description": "stat.defense-of-the-forest.intelligence.description",
         "icon": "asset.icons.defense-of-the-forest.stat-intelligence"
       }
-    ]
+    ],
+    "computers": "script"
   }
 }
