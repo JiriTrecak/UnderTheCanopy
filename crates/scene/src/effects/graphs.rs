@@ -7,7 +7,7 @@
 //! ends keeps stepping, without births, until its longest-lived particle is gone.
 
 use canopy_assets::{
-    BillboardMode, CookedEffect, CookedGraph, CookedSpawner, EVENT_VEC4S, EffectTable,
+    BillboardMode, CookedEffect, CookedSpawner, EVENT_VEC4S, EffectLayer, EffectTable,
 };
 use canopy_render::graph_fx::{
     GraphDraw, GraphFrame, GraphLayerUniform, GraphMode, GraphStep, MAX_STEPS, PART_RECORDS,
@@ -122,7 +122,7 @@ impl Instance {
 
 /// Births of `graph` in the layer time `[t0, t1)`. `end` is when spawners that run
 /// "while the effect plays" stop.
-fn births(graph: &CookedGraph, t0: f64, t1: f64, end: f64) -> u32 {
+fn births(graph: &EffectLayer, t0: f64, t1: f64, end: f64) -> u32 {
     graph
         .spawners
         .iter()
@@ -152,7 +152,9 @@ fn births(graph: &CookedGraph, t0: f64, t1: f64, end: f64) -> u32 {
                 } else {
                     end
                 };
-                let born = |t: f64| (rate * (t.min(stop) - start).max(0.0)).floor();
+                // Born before `t`: the first as the stream starts, then one every 1/rate.
+                // (A hair less, so a stream's span in f32 never adds one past its end.)
+                let born = |t: f64| (rate * (t.min(stop) - start) - 1e-4).ceil().max(0.0);
                 (born(t1) - born(t0)).max(0.0) as u32
             }
             CookedSpawner::Curved {
@@ -208,6 +210,8 @@ pub struct CueEnds {
     pub carrier: Option<Vec3>,
     /// The cue plays on past its effect's duration (a sustained layer, a status).
     pub persistent: bool,
+    /// How large the effect plays (positions, speeds and sizes; 1: as authored).
+    pub scale: f32,
 }
 
 impl Default for CueEnds {
@@ -218,6 +222,7 @@ impl Default for CueEnds {
             team: [1.0; 3],
             carrier: None,
             persistent: false,
+            scale: 1.0,
         }
     }
 }
@@ -231,6 +236,10 @@ pub struct Placed {
     pub source: Vec3,
     pub target: Vec3,
     pub team: [f32; 3],
+    /// How fast the emitter moves, world space.
+    pub velocity: Vec3,
+    /// How large the effect plays.
+    pub scale: f32,
     /// Seconds the effect plays before its layers stop (infinite: until its cue ends).
     pub end: f64,
 }
@@ -264,7 +273,7 @@ impl GraphRuntime {
     pub fn new(table: &EffectTable) -> Self {
         let mut program_of = BTreeMap::new();
         for (e, effect) in table.effects.iter().enumerate() {
-            for g in 0..effect.graphs.len() {
+            for g in 0..effect.layers.len() {
                 let next = program_of.len() as u32;
                 program_of.insert((e as u16, g as u16), next);
             }
@@ -292,7 +301,7 @@ impl GraphRuntime {
     pub fn programs<'t>(&self, table: &'t EffectTable) -> Vec<&'t str> {
         let mut out = vec![""; self.program_of.len()];
         for (&(e, g), &p) in &self.program_of {
-            out[p as usize] = &table.effects[usize::from(e)].graphs[usize::from(g)].wgsl;
+            out[p as usize] = &table.effects[usize::from(e)].layers[usize::from(g)].wgsl;
         }
         out
     }
@@ -329,10 +338,10 @@ impl GraphRuntime {
         let instance = self.instances.get_mut(&id).expect("just inserted");
         let mut linger = 0.0f64;
         instance.each(&mut |i| {
-            linger = linger.max(f64::from(def.graphs[usize::from(i.graph)].max_life));
+            linger = linger.max(f64::from(def.layers[usize::from(i.graph)].max_life));
         });
-        let cooked = &def.graphs[usize::from(graph)];
-        let here = Mat4::from_rotation_translation(rotation, root);
+        let cooked = &def.layers[usize::from(graph)];
+        let here = Mat4::from_scale_rotation_translation(Vec3::splat(ends.scale), rotation, root);
         // A world-space layer keeps the pose it started at; where its unit walks on is
         // where its emitter is carried to.
         let emitter = if cooked.world {
@@ -373,7 +382,7 @@ impl GraphRuntime {
             // Back in time: start again and catch up.
             instance.each_mut(&mut |i| {
                 out.clear_pool.push((i.pool, i.pool_len));
-                let renderers = def.graphs[usize::from(i.graph)].renderers.len().max(1) as u32;
+                let renderers = def.layers[usize::from(i.graph)].renderers.len().max(1) as u32;
                 out.clear_parts.push((i.parts, i.capacity * renderers));
                 i.time = 0.0;
                 i.spawned = 0;
@@ -385,7 +394,7 @@ impl GraphRuntime {
             f64::from(def.duration)
         };
         // Layers only the CPU plays (lights, models, sounds) have nothing to simulate.
-        if !cooked.renderers.is_empty() || !cooked.channels.is_empty() {
+        if cooked.simulated() {
             Self::advance(instance, def, age, end, true, out);
         } else {
             instance.time = age;
@@ -396,6 +405,8 @@ impl GraphRuntime {
             source,
             target,
             team: ends.team,
+            velocity: emitter.transform_vector3(velocity),
+            scale: ends.scale,
             end,
         })
     }
@@ -411,7 +422,7 @@ impl GraphRuntime {
         seed: u32,
         out: &mut GraphFrame,
     ) -> Option<Instance> {
-        let cooked = &def.graphs[usize::from(graph)];
+        let cooked = &def.layers[usize::from(graph)];
         let renderers = cooked.renderers.len().max(1) as u32;
         let capacity = cooked.capacity.max(1);
         let records = capacity * cooked.stride;
@@ -447,8 +458,8 @@ impl GraphRuntime {
             linger: 0.0,
             children: Vec::new(),
         };
-        for (g, child) in def.graphs.iter().enumerate() {
-            if child.parent.is_none_or(|p| p.graph != u32::from(graph)) {
+        for (g, child) in def.layers.iter().enumerate() {
+            if child.parent.is_none_or(|p| p.layer != u32::from(graph)) {
                 continue;
             }
             let g = g as u16;
@@ -468,7 +479,7 @@ impl GraphRuntime {
 
     /// Gives an instance's ranges, and its children's, back.
     fn free(&mut self, def: &CookedEffect, instance: Instance) {
-        let renderers = def.graphs[usize::from(instance.graph)]
+        let renderers = def.layers[usize::from(instance.graph)]
             .renderers
             .len()
             .max(1) as u32;
@@ -512,7 +523,7 @@ impl GraphRuntime {
         from: Option<From>,
         out: &mut GraphFrame,
     ) {
-        let cooked = &def.graphs[usize::from(instance.graph)];
+        let cooked = &def.layers[usize::from(instance.graph)];
         let renderers = cooked.renderers.len().max(1) as u32;
         let (count, events_in, channel, per_parent, parent_base, parent_stride) = match from {
             Some(p) => (
@@ -574,7 +585,7 @@ impl GraphRuntime {
         }
         instance.time = t1;
         for c in 0..instance.children.len() {
-            let Some(parent) = def.graphs[usize::from(instance.children[c].graph)].parent else {
+            let Some(parent) = def.layers[usize::from(instance.children[c].graph)].parent else {
                 continue;
             };
             let from = From {
@@ -626,7 +637,7 @@ impl GraphRuntime {
                 Self::advance(instance, def, to, 0.0, false, out);
             }
             instance.each(&mut |i| {
-                let cooked = &def.graphs[usize::from(i.graph)];
+                let cooked = &def.layers[usize::from(i.graph)];
                 let renderers = cooked.renderers.len().max(1) as u32;
                 for (r, renderer) in cooked.renderers.iter().enumerate() {
                     out.draws.push(GraphDraw {
@@ -748,8 +759,8 @@ pub fn track_births(
 mod tests {
     use super::*;
 
-    fn graph(spawners: Vec<CookedSpawner>) -> CookedGraph {
-        CookedGraph {
+    fn graph(spawners: Vec<CookedSpawner>) -> EffectLayer {
+        EffectLayer {
             id: "g".into(),
             start: 0.0,
             at_source: false,

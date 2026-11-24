@@ -55,7 +55,6 @@ impl PlayOptions {
             ..Self::default()
         }
     }
-
 }
 
 struct Source {
