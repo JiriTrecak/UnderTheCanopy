@@ -2,52 +2,37 @@
 //! atmospheres, effect graphs and campaigns.
 
 use super::*;
+use canopy_editor::Kind;
+use serde_json::{Value, json};
 
 /// The map editor's Layout mode (D191) on maps of the data's base package: each map whole
 /// (`layout-<map>`), near its middle (`-near`) and with its readouts (`-readouts`).
 /// `CANOPY_LAYOUT_MAPS` names the maps (`<group>/<id>`, comma-separated; Test Match when
 /// unset), so `--data` can point at another checkout or the local lab.
 pub(super) fn editor_layout(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        for _ in 0..n {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
+    let mut editor = EditorRig::new(rig, paths);
     let maps = std::env::var("CANOPY_LAYOUT_MAPS").unwrap_or_else(|_| "test/test-match".into());
     editor.select(Kind::Maps);
     for map in maps.split(',').map(str::trim).filter(|m| !m.is_empty()) {
         let name = map.rsplit('/').next().unwrap_or(map);
         editor.open_document(&format!("maps/{map}.utcm/map.json"));
-        settle(&mut editor, rig, 40);
+        editor.settle(40);
         editor.set_block_tool("layout");
         editor.set_block_tool("select");
-        settle(&mut editor, rig, 10);
-        shoot(&mut editor, rig, &format!("layout-{name}"))?;
+        editor.settle(10);
+        editor.shoot(&format!("layout-{name}"))?;
         editor.set_layout_readouts(true);
-        settle(&mut editor, rig, 10);
-        shoot(&mut editor, rig, &format!("layout-{name}-readouts"))?;
+        editor.settle(10);
+        editor.shoot(&format!("layout-{name}-readouts"))?;
         editor.set_layout_readouts(false);
         if let Some(size) = editor.map_size() {
             let middle = size as f32 / 2.0;
             editor.set_layout_view([middle, middle], 9.0);
-            settle(&mut editor, rig, 6);
-            shoot(&mut editor, rig, &format!("layout-{name}-near"))?;
+            editor.settle(6);
+            editor.shoot(&format!("layout-{name}-near"))?;
         }
         editor.set_block_tool("terrain");
-        settle(&mut editor, rig, 4);
+        editor.settle(4);
     }
     Ok(())
 }
@@ -56,40 +41,20 @@ pub(super) fn editor_layout(rig: &mut Rig, paths: &Paths) -> Result<()> {
 /// self. `CANOPY_CAPTURE_ATMOSPHERE` names the atmosphere document and
 /// `CANOPY_CAPTURE_STAGE` the map package folder (defaults: the first of each).
 pub(super) fn atmospheres(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        let start = Instant::now();
-        let mut i = 0;
-        while i < n || (editor.checking() && start.elapsed() < Duration::from_secs(20)) {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-            i += 1;
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
+    let mut editor = EditorRig::new(rig, paths);
     editor.select(Kind::Atmospheres);
     let stage = std::env::var("CANOPY_CAPTURE_STAGE").ok();
     match std::env::var("CANOPY_CAPTURE_ATMOSPHERE") {
         Ok(document) => editor.open_document(&document),
         Err(_) => editor.open_first(1),
     }
-    settle(&mut editor, rig, 10);
+    editor.checked(10);
     editor.set_atmosphere_view("one", stage.as_deref());
-    settle(&mut editor, rig, 90);
-    shoot(&mut editor, rig, "editor-atmosphere")?;
+    editor.checked(90);
+    editor.shoot("editor-atmosphere")?;
     editor.set_atmosphere_view("compare", stage.as_deref());
-    settle(&mut editor, rig, 40);
-    shoot(&mut editor, rig, "editor-atmosphere-compare")?;
+    editor.checked(40);
+    editor.shoot("editor-atmosphere-compare")?;
     Ok(())
 }
 
@@ -97,25 +62,7 @@ pub(super) fn atmospheres(rig: &mut Rig, paths: &Paths) -> Result<()> {
 /// take. `CANOPY_CAPTURE_EFFECT` names the effect document (default: the first effect
 /// with graph layers).
 pub(super) fn effect_graph(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::Editor;
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str, frames: u32| -> Result<()> {
-        let start = Instant::now();
-        let mut n = 0;
-        while n < frames || (editor.checking() && start.elapsed() < Duration::from_secs(20)) {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(10));
-            n += 1;
-        }
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
+    let mut editor = EditorRig::new(rig, paths);
     // `CANOPY_CAPTURE_TICKS` (comma-separated) picks the moments.
     let ticks: Vec<u32> = std::env::var("CANOPY_CAPTURE_TICKS")
         .ok()
@@ -125,13 +72,13 @@ pub(super) fn effect_graph(rig: &mut Rig, paths: &Paths) -> Result<()> {
     if let Ok(id) = std::env::var("CANOPY_CAPTURE_ABILITY") {
         editor.select(canopy_editor::Kind::Abilities);
         // The library knows the ability once the first check is in.
-        shoot(&mut editor, rig, "ability-library", 4)?;
+        editor.shoot_checked(4, "ability-library")?;
         editor.open_stage(&id);
-        shoot(&mut editor, rig, "ability-stage-open", 30)?;
+        editor.shoot_checked(30, "ability-stage-open")?;
         editor.stage_cast();
         for tick in ticks {
             editor.stage_seek(tick);
-            shoot(&mut editor, rig, &format!("ability-stage-{tick}"), 8)?;
+            editor.shoot_checked(8, &format!("ability-stage-{tick}"))?;
         }
         return Ok(());
     }
@@ -147,7 +94,7 @@ pub(super) fn effect_graph(rig: &mut Rig, paths: &Paths) -> Result<()> {
         Err(_) => {
             // The libraries are read with the first frames.
             for _ in 0..4 {
-                editor.run_headless(rig.size, rig.scale, &rig.gpu);
+                editor.run();
             }
             let list = editor
                 .run_tool("list_elements", serde_json::json!({ "editor": "effects" }))
@@ -178,48 +125,41 @@ pub(super) fn effect_graph(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor.show_graph();
     // The previews loop: a few moments of them.
     for (i, frames) in [40u32, 12, 12].into_iter().enumerate() {
-        shoot(&mut editor, rig, &format!("effect-graph-{i}"), frames)?;
+        editor.shoot_checked(frames as usize, &format!("effect-graph-{i}"))?;
     }
     let id = std::env::var("CANOPY_CAPTURE_EFFECT_ID")
         .ok()
         .or(id)
         .context("CANOPY_CAPTURE_EFFECT_ID names the effect's id")?;
     editor.open_stage(&id);
-    shoot(&mut editor, rig, "effect-stage-open", 30)?;
+    editor.shoot_checked(30, "effect-stage-open")?;
     editor.stage_cast();
     for tick in ticks {
         editor.stage_seek(tick);
-        shoot(&mut editor, rig, &format!("effect-stage-{tick}"), 8)?;
+        editor.shoot_checked(8, &format!("effect-stage-{tick}"))?;
     }
     Ok(())
 }
 
 pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        // A few frames (egui sizes panels and text from the previous frame), and until the
-        // check of the latest edits is in.
-        let start = Instant::now();
-        let mut frames = 0;
-        while frames < 4 || (editor.checking() && start.elapsed() < Duration::from_secs(20)) {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(10));
-            frames += 1;
-        }
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
+    let mut editor = EditorRig::new(rig, paths);
+    libraries(&mut editor, paths)?;
+    ability_stage(&mut editor)?;
+    asset_preview(&mut editor)?;
+    map_view(&mut editor)?;
+    lights(&mut editor)?;
+    test_in_game(&mut editor)?;
+    drop(editor);
+    editor_campaigns(rig, paths)
+}
+
+/// The ability library with an unsaved edit, a finished assistant conversation, the
+/// races and units.
+fn libraries(editor: &mut EditorRig, paths: &Paths) -> Result<()> {
     editor.select(Kind::Abilities);
-    shoot(&mut editor, rig, "editor-empty")?;
+    editor.shoot_checked(4, "editor-empty")?;
     editor.open_first(3);
-    shoot(&mut editor, rig, "editor-abilities")?;
+    editor.shoot_checked(4, "editor-abilities")?;
     // An unsaved edit: marks in the tab, the library and the header (nothing is saved).
     if let Some(document) = editor.active_document() {
         // Its name is in the text library (D96), under its id.
@@ -239,7 +179,7 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
                 }],
             )
             .map_err(anyhow::Error::msg)?;
-        shoot(&mut editor, rig, "editor-unsaved")?;
+        editor.shoot_checked(4, "editor-unsaved")?;
         // A broken edit: the check lists it.
         let document = editor.active_document().unwrap_or_default();
         editor
@@ -254,11 +194,11 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             )
             .map_err(anyhow::Error::msg)?;
         editor.show_problems(true);
-        shoot(&mut editor, rig, "editor-problems")?;
+        editor.shoot_checked(4, "editor-problems")?;
         editor.show_problems(false);
     }
     editor.set_assistant(true);
-    shoot(&mut editor, rig, "editor-assistant")?;
+    editor.shoot_checked(4, "editor-assistant")?;
     // A finished conversation: what the user asked, Claude's notes and text, its tool
     // calls (open, with their answers), as a thread holds them.
     let thread = serde_json::json!([
@@ -294,24 +234,28 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         thread.as_array().cloned().unwrap_or_default(),
         false,
     );
-    shoot(&mut editor, rig, "editor-assistant-thread")?;
+    editor.shoot_checked(4, "editor-assistant-thread")?;
     editor.assistant_thread("Settings", Vec::new(), true);
-    shoot(&mut editor, rig, "editor-assistant-settings")?;
+    editor.shoot_checked(4, "editor-assistant-settings")?;
     editor.assistant_provider("openai");
-    shoot(&mut editor, rig, "editor-assistant-settings-openai")?;
+    editor.shoot_checked(4, "editor-assistant-settings-openai")?;
     editor.assistant_provider("anthropic");
     editor.set_assistant(false);
     editor.select(Kind::Races);
     editor.open_first(1);
-    shoot(&mut editor, rig, "editor-races")?;
+    editor.shoot_checked(4, "editor-races")?;
     editor.select(Kind::Units);
     editor.open_first(1);
-    shoot(&mut editor, rig, "editor-units")?;
+    editor.shoot_checked(4, "editor-units")?;
     editor.show_sheet("form");
-    shoot(&mut editor, rig, "editor-units-form")?;
+    editor.shoot_checked(4, "editor-units-form")?;
     editor.show_sheet("json");
-    shoot(&mut editor, rig, "editor-units-json")?;
+    editor.shoot_checked(4, "editor-units-json")?;
     editor.show_sheet("");
+    Ok(())
+}
+
+fn ability_stage(editor: &mut EditorRig) -> Result<()> {
     // The ability stage: a unit's projectile spell cast at an enemy in the editor's own
     // viewport, caught in flight; then a hero's area spell on a few enemies.
     {
@@ -345,71 +289,42 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         for (ability, after, name) in takes.into_iter().flatten() {
             editor.open_stage(ability.id.as_str());
             for _ in 0..6 {
-                editor.run_headless(rig.size, rig.scale, &rig.gpu);
+                editor.run();
             }
             editor.stage_cast();
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
+            editor.run();
             editor.stage_seek(ability.cast.prepare_ticks + after);
-            shoot(&mut editor, rig, name)?;
+            editor.shoot_checked(4, name)?;
         }
     }
+    Ok(())
+}
+
+fn asset_preview(editor: &mut EditorRig) -> Result<()> {
     // An asset: its overview, its clip playing in the preview.
     editor.select(Kind::Assets);
     editor.open("asset.models.units.neutral-violet-sporeling");
     for _ in 0..4 {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
+        editor.run();
     }
     editor.play_clip(3);
-    for _ in 0..8 {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    shoot(&mut editor, rig, "editor-asset")?;
+    editor.settle(8);
+    editor.shoot_checked(4, "editor-asset")?;
+    Ok(())
+}
+
+/// The map view: edited in blocks, a start moved where its room is clear.
+fn map_view(editor: &mut EditorRig) -> Result<()> {
     editor.select(Kind::Maps);
     editor.open_first(1);
     // The map view builds its scene once the content check has passed.
-    for _ in 0..40 {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    shoot(&mut editor, rig, "editor-maps")?;
+    editor.settle(40);
+    editor.shoot_checked(4, "editor-maps")?;
     // Editing the map through its view, in blocks: a raised stroke, a start.
-    let frame = |editor: &mut Editor, rig: &mut Rig, events: Vec<egui::Event>| {
-        editor.run_headless_with(rig.size, rig.scale, &rig.gpu, events);
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    let ui_scale = rig.scale;
-    let point = move |x: f32, y: f32| egui::pos2(x / ui_scale, y / ui_scale);
-    let press = |p: egui::Pos2, pressed: bool| egui::Event::PointerButton {
-        pos: p,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-    let drag = |editor: &mut Editor, rig: &mut Rig, from: (f32, f32), to: (f32, f32)| {
-        let a = point(from.0, from.1);
-        frame(editor, rig, vec![egui::Event::PointerMoved(a)]);
-        frame(editor, rig, vec![press(a, true)]);
-        for i in 1..=20 {
-            let t = i as f32 / 20.0;
-            let p = point(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
-            frame(editor, rig, vec![egui::Event::PointerMoved(p)]);
-        }
-        let b = point(to.0, to.1);
-        frame(editor, rig, vec![press(b, false)]);
-        frame(editor, rig, vec![]);
-    };
-    let click = |editor: &mut Editor, rig: &mut Rig, at: (f32, f32)| {
-        let p = point(at.0, at.1);
-        frame(editor, rig, vec![egui::Event::PointerMoved(p)]);
-        frame(editor, rig, vec![press(p, true)]);
-        frame(editor, rig, vec![press(p, false)]);
-        frame(editor, rig, vec![]);
-    };
     editor.undo_all();
     editor.set_block_tool("raise");
     editor.set_block_symmetry("off", true);
-    drag(&mut editor, rig, (760.0, 640.0), (1000.0, 700.0));
+    editor.drag((760.0, 640.0), (1000.0, 700.0));
     // The start moves where its room (turned to the middle) is clear: the first spot
     // that takes it.
     editor.set_block_tool("place");
@@ -420,9 +335,9 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         (1300.0, 800.0),
         (1150.0, 850.0),
     ] {
-        click(&mut editor, rig, at);
+        editor.click(at);
         for _ in 0..20 {
-            frame(&mut editor, rig, vec![]);
+            editor.frame(vec![]);
         }
         if editor.unsaved().iter().any(|d| d.ends_with("map.json")) {
             break;
@@ -435,22 +350,26 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             && unsaved.iter().any(|d| d.ends_with("map.json")),
         "the blocks, the stroke and the start are unsaved edits: {unsaved:?}"
     );
-    shoot(&mut editor, rig, "editor-map-edited")?;
+    editor.shoot_checked(4, "editor-map-edited")?;
     editor.undo_all();
     for _ in 0..5 {
-        frame(&mut editor, rig, vec![]);
+        editor.frame(vec![]);
     }
     anyhow::ensure!(
         editor.unsaved().is_empty(),
         "undo takes every map edit back"
     );
+    Ok(())
+}
+
+fn lights(editor: &mut EditorRig) -> Result<()> {
     // The light layer (M7) on the depth bench lit with a grid of lanterns (placed here: the
     // base package's maps carry no lights), in the generated world: every light with its
     // reach, a box of them selected, made blue as one step (as map_lights does it), the
     // budget overlay, the sun picked.
     editor.open_document("maps/test/test-editor.utcm/map.json");
     for _ in 0..60 {
-        frame(&mut editor, rig, vec![]);
+        editor.frame(vec![]);
     }
     let lanterns: Vec<serde_json::Value> = (0..16)
         .map(|k| {
@@ -475,12 +394,12 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor.set_block_tool("lights:none");
     editor.set_map_camera([96.0, 48.0], 70.0, 0.0, 0.95);
     for _ in 0..30 {
-        frame(&mut editor, rig, vec![]);
+        editor.frame(vec![]);
     }
-    shoot(&mut editor, rig, "editor-lights")?;
-    let (w, h) = (rig.size[0] as f32, rig.size[1] as f32);
-    drag(&mut editor, rig, (w * 0.30, h * 0.36), (w * 0.62, h * 0.62));
-    shoot(&mut editor, rig, "editor-lights-selected")?;
+    editor.shoot_checked(4, "editor-lights")?;
+    let (w, h) = (editor.rig.size[0] as f32, editor.rig.size[1] as f32);
+    editor.drag((w * 0.30, h * 0.36), (w * 0.62, h * 0.62));
+    editor.shoot_checked(4, "editor-lights-selected")?;
     let path: Vec<String> = (0..16).map(|k| format!("lantern.{k}")).collect();
     editor
         .run_tool(
@@ -493,28 +412,31 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         )
         .map_err(anyhow::Error::msg)?;
     for _ in 0..30 {
-        frame(&mut editor, rig, vec![]);
+        editor.frame(vec![]);
     }
-    shoot(&mut editor, rig, "editor-lights-edited")?;
+    editor.shoot_checked(4, "editor-lights-edited")?;
     editor.set_block_tool("lights:budget");
     editor.set_map_camera([96.0, 96.0], 200.0, 0.0, 1.1);
     for _ in 0..20 {
-        frame(&mut editor, rig, vec![]);
+        editor.frame(vec![]);
     }
-    let hover = point(w * 0.45, h * 0.5);
-    frame(&mut editor, rig, vec![egui::Event::PointerMoved(hover)]);
-    frame(&mut editor, rig, vec![]);
-    shoot(&mut editor, rig, "editor-lights-budget")?;
+    let hover = editor.point(w * 0.45, h * 0.5);
+    editor.frame(vec![egui::Event::PointerMoved(hover)]);
+    editor.frame(vec![]);
+    editor.shoot_checked(4, "editor-lights-budget")?;
     editor.set_block_tool("select");
     editor.undo_all();
     for _ in 0..5 {
-        frame(&mut editor, rig, vec![]);
+        editor.frame(vec![]);
     }
     anyhow::ensure!(
         editor.unsaved().is_empty(),
         "undo takes the lights' edit back"
     );
+    Ok(())
+}
 
+fn test_in_game(editor: &mut EditorRig) -> Result<()> {
     // Test in game: the editor's checked data (a renamed race: its name is in the text
     // library, D96) plays a skirmish, and the game's own data is back once the match is
     // left.
@@ -530,7 +452,7 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             }],
         )
         .map_err(anyhow::Error::msg)?;
-    shoot(&mut editor, rig, "editor-before-test")?;
+    editor.shoot_checked(4, "editor-before-test")?;
     let content = editor.checked_content().context("a check passed")?;
     anyhow::ensure!(
         content
@@ -540,14 +462,19 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             .is_some_and(|r| r.name == "Ants (editor test)"),
         "the checked data has the unsaved edit"
     );
-    rig.game
+    editor
+        .rig
+        .game
         .test_in_game(content.clone(), None, None, None, false)
         .map_err(anyhow::Error::msg)?;
-    rig.until("the test match", Duration::from_secs(180), |g| {
-        g.flow.in_match()
-    })?;
+    editor
+        .rig
+        .until("the test match", Duration::from_secs(180), |g| {
+            g.flow.in_match()
+        })?;
     // The world itself plays the editor's data (not the files on disk).
-    let played = rig
+    let played = editor
+        .rig
         .game
         .playing
         .as_ref()
@@ -565,13 +492,18 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             .is_some_and(|r| r.name == "Ants (editor test)"),
         "the match plays the editor's data"
     );
-    rig.settle(2.0);
-    rig.shoot("editor-test-match")?;
-    rig.game.apply(Intent::LeaveMatch);
-    rig.until("the main menu", Duration::from_secs(30), |g| {
-        matches!(g.flow.screen(), Screen::MainMenu)
-    })?;
-    anyhow::ensure!(rig.game.test_finished(), "the test ends at the main menu");
+    editor.rig.settle(2.0);
+    editor.rig.shoot("editor-test-match")?;
+    editor.rig.game.apply(Intent::LeaveMatch);
+    editor
+        .rig
+        .until("the main menu", Duration::from_secs(30), |g| {
+            matches!(g.flow.screen(), Screen::MainMenu)
+        })?;
+    anyhow::ensure!(
+        editor.rig.game.test_finished(),
+        "the test ends at the main menu"
+    );
     // An ability's encounter: a hero near the player's start, allies and creeps around.
     let hero = content
         .definitions
@@ -579,14 +511,19 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
         .find(|d| d.behaviors.progression.is_some() && d.behaviors.abilities.is_some())
         .map(|d| d.id.to_string())
         .context("a hero with abilities")?;
-    rig.game
+    editor
+        .rig
+        .game
         .test_in_game(content.clone(), None, None, Some(hero.clone()), false)
         .map_err(anyhow::Error::msg)?;
-    rig.until("the encounter", Duration::from_secs(180), |g| {
-        g.flow.in_match()
-    })?;
-    rig.settle(2.0);
-    let knowledge = rig
+    editor
+        .rig
+        .until("the encounter", Duration::from_secs(180), |g| {
+            g.flow.in_match()
+        })?;
+    editor.rig.settle(2.0);
+    let knowledge = editor
+        .rig
         .game
         .playing
         .as_ref()
@@ -602,16 +539,18 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             .any(|e| knowledge.catalog.id(e.definition()).as_str() == hero),
         "the encounter's hero is in the match"
     );
-    rig.shoot("editor-encounter")?;
-    rig.game.apply(Intent::LeaveMatch);
-    rig.until("the main menu", Duration::from_secs(30), |g| {
-        matches!(g.flow.screen(), Screen::MainMenu)
-    })?;
+    editor.rig.shoot("editor-encounter")?;
+    editor.rig.game.apply(Intent::LeaveMatch);
+    editor
+        .rig
+        .until("the main menu", Duration::from_secs(30), |g| {
+            matches!(g.flow.screen(), Screen::MainMenu)
+        })?;
     anyhow::ensure!(
-        rig.game.test_finished(),
+        editor.rig.game.test_finished(),
         "the encounter ends at the main menu"
     );
-    let own = rig.game.data.as_ref().context("data")?;
+    let own = editor.rig.game.data.as_ref().context("data")?;
     anyhow::ensure!(
         own.content
             .rules
@@ -620,7 +559,7 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
             .is_some_and(|r| r.name != "Ants (editor test)"),
         "the game's own data is back"
     );
-    editor_campaigns(rig, paths)
+    Ok(())
 }
 
 /// The editor's campaign tools (docs/editor.md "Campaigns") on the package's first
@@ -628,43 +567,35 @@ pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
 /// its steps with art, a mission selected, a story selected, a mission's Tech view (all of
 /// it, a contradiction in red, and only its changes), its Players, and the warnings.
 pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    use serde_json::{Value, json};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        // Frames until the check is in, and time for the art to decode.
-        let start = Instant::now();
-        let mut frames = 0;
-        while frames < 24 || (editor.checking() && start.elapsed() < Duration::from_secs(30)) {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(15));
-            frames += 1;
-        }
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
-    let tool = |editor: &mut Editor, name: &str, args: Value| {
-        editor
-            .campaign_tool(name, args)
-            .map_err(|e| anyhow::anyhow!("{name}: {e}"))
-    };
+    let mut editor = EditorRig::new(rig, paths);
+    let campaign = build_campaign(&mut editor)?;
+    campaign_steps(&mut editor, &campaign)?;
+    campaign_drafts(&mut editor, &campaign)?;
+    campaign_tech(&mut editor, &campaign)
+}
+
+/// What [`build_campaign`] made: the campaign's document and id, its missions (step and
+/// map) and its race's tech tree's nodes.
+struct Campaign {
+    document: String,
+    id: String,
+    missions: Vec<(usize, String)>,
+    nodes: Vec<Value>,
+}
+
+/// The editor's campaign tool `name`.
+fn campaign_tool(editor: &mut canopy_editor::Editor, name: &str, args: Value) -> Result<Value> {
+    editor
+        .campaign_tool(name, args)
+        .map_err(|e| anyhow::anyhow!("{name}: {e}"))
+}
+
+/// The package's first campaign with more steps, missions with tech and computer players.
+fn build_campaign(editor: &mut EditorRig) -> Result<Campaign> {
     editor.select(Kind::Campaigns);
     editor.open_first(1);
     // The first check passes before missions can make their maps.
-    for _ in 0..4 {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
-    }
-    let start = Instant::now();
-    while editor.checking() && start.elapsed() < Duration::from_secs(30) {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
-        std::thread::sleep(Duration::from_millis(15));
-    }
+    editor.checked(4);
     let document = editor.active_document().context("a campaign")?;
     let root = document
         .strip_suffix("/campaign.json")
@@ -719,8 +650,8 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
         ),
     ];
     for (kind, title, fields) in added {
-        let step = tool(
-            &mut editor,
+        let step = campaign_tool(
+            editor,
             "add_campaign_step",
             json!({"campaign": id, "kind": kind, "title": title}),
         )?["index"]
@@ -732,13 +663,13 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
             .into_iter()
             .filter(|(_, v)| !v.is_null())
             .collect();
-        tool(
-            &mut editor,
+        campaign_tool(
+            editor,
             "set_campaign_step",
             json!({"campaign": id, "step": step, "fields": fields}),
         )?;
     }
-    let listed = tool(&mut editor, "campaign_steps", json!({"campaign": id}))?;
+    let listed = campaign_tool(editor, "campaign_steps", json!({"campaign": id}))?;
     let missions: Vec<(usize, String)> = listed["steps"]
         .as_array()
         .into_iter()
@@ -757,8 +688,8 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
     // second; in the third, a building blocked though a unit it trains stays new (a
     // contradiction, in red).
     let (first, second, third) = (missions[0].0, missions[1].0, missions[2].0);
-    let tree = tool(
-        &mut editor,
+    let tree = campaign_tool(
+        editor,
         "mission_tech_tree",
         json!({"campaign": id, "step": first}),
     )?;
@@ -785,16 +716,17 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
         })
         .filter_map(|n| n["id"].as_str().map(str::to_string))
         .collect();
-    let set = |editor: &mut Editor, step: usize, ids: Vec<(String, &str)>| -> Result<()> {
-        let set: serde_json::Map<String, Value> =
-            ids.into_iter().map(|(id, s)| (id, json!(s))).collect();
-        tool(
-            editor,
-            "set_mission_tech",
-            json!({"campaign": id, "step": step, "set": set}),
-        )?;
-        Ok(())
-    };
+    let set =
+        |editor: &mut canopy_editor::Editor, step: usize, ids: Vec<(String, &str)>| -> Result<()> {
+            let set: serde_json::Map<String, Value> =
+                ids.into_iter().map(|(id, s)| (id, json!(s))).collect();
+            campaign_tool(
+                editor,
+                "set_mission_tech",
+                json!({"campaign": id, "step": step, "set": set}),
+            )?;
+            Ok(())
+        };
     let mut one = Vec::new();
     if let Some(hall) = halls.first() {
         one.push((hall.clone(), "new"));
@@ -804,17 +736,17 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
         one.push((b.clone(), "new"));
         one.extend(under(b).into_iter().take(2).map(|u| (u, "new")));
     }
-    set(&mut editor, first, one)?;
+    set(editor, first, one)?;
     let mut two = Vec::new();
     if let Some(hall) = halls.get(1) {
         two.push((hall.clone(), "new"));
         two.extend(under(hall).into_iter().map(|u| (u, "new")));
     }
-    set(&mut editor, second, two)?;
+    set(editor, second, two)?;
     if let Some(b) = buildings.get(2).or(buildings.first()) {
         let mut three = vec![(b.clone(), "blocked")];
         three.extend(under(b).into_iter().rev().take(1).map(|u| (u, "new")));
-        set(&mut editor, third, three)?;
+        set(editor, third, three)?;
     }
     // The first mission's computer players: an enemy sending waves of the race's
     // fighters, an ally holding its base.
@@ -825,7 +757,7 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
         .skip(1)
         .take(3)
         .collect();
-    let race = tool(&mut editor, "campaign_steps", json!({"campaign": id}))?["race"]
+    let race = campaign_tool(editor, "campaign_steps", json!({"campaign": id}))?["race"]
         .as_str()
         .unwrap_or_default()
         .to_string();
@@ -841,8 +773,8 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
     first_wave["hero"] = json!(true);
     let mut late = wave(600, 120, &[3, 2, 2]);
     late["target"] = json!("nearest");
-    tool(
-        &mut editor,
+    campaign_tool(
+        editor,
         "set_mission_players",
         json!({"map": missions[0].1.clone(), "players": [
             {"player": 2, "race": race, "team": "enemy",
@@ -851,24 +783,47 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
              "ai": {"behaviour": "base", "rebuild": false}},
         ]}),
     )?;
+    Ok(Campaign {
+        document,
+        id,
+        missions,
+        nodes,
+    })
+}
 
+/// The campaign's steps, a mission and a story selected, and its warnings.
+fn campaign_steps(editor: &mut EditorRig, campaign: &Campaign) -> Result<()> {
+    let Campaign {
+        document, missions, ..
+    } = campaign;
+    let first = missions[0].0;
     editor.select(Kind::Campaigns);
-    editor.open_document(&document);
-    editor.select_campaign_step(&document, None);
-    shoot(&mut editor, rig, "editor-campaign")?;
-    editor.select_campaign_step(&document, Some(first));
-    shoot(&mut editor, rig, "editor-campaign-mission")?;
-    editor.select_campaign_step(&document, Some(1));
-    shoot(&mut editor, rig, "editor-campaign-story")?;
+    editor.open_document(document);
+    editor.select_campaign_step(document, None);
+    editor.shoot_checked(24, "editor-campaign")?;
+    editor.select_campaign_step(document, Some(first));
+    editor.shoot_checked(24, "editor-campaign-mission")?;
+    editor.select_campaign_step(document, Some(1));
+    editor.shoot_checked(24, "editor-campaign-story")?;
     editor.show_problems(true);
-    shoot(&mut editor, rig, "editor-campaign-problems")?;
+    editor.shoot_checked(24, "editor-campaign-problems")?;
     editor.show_problems(false);
+    Ok(())
+}
+
+fn campaign_drafts(editor: &mut EditorRig, campaign: &Campaign) -> Result<()> {
+    let Campaign {
+        document,
+        id,
+        nodes,
+        ..
+    } = campaign;
     // Draft mode (D110): drafts after the early access line, a mission outlined with its
     // tabletop and beats, a cinematic's shots, the story's outline and the read-through.
     // The line and drafts the campaign holds, else made here.
-    let ids = |editor: &mut Editor| -> Result<Vec<String>> {
+    let ids = |editor: &mut canopy_editor::Editor| -> Result<Vec<String>> {
         Ok(
-            tool(editor, "campaign_steps", json!({"campaign": id}))?["steps"]
+            campaign_tool(editor, "campaign_steps", json!({"campaign": id}))?["steps"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -876,10 +831,10 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
                 .collect(),
         )
     };
-    let have = ids(&mut editor)?;
+    let have = ids(editor)?;
     if !have.iter().any(|s| s == "early-access") {
-        tool(
-            &mut editor,
+        campaign_tool(
+            editor,
             "add_campaign_step",
             json!({"campaign": id, "kind": "earlyAccess", "id": "early-access"}),
         )?;
@@ -889,19 +844,19 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
         ("pressure-vaults", "The Pressure Vaults"),
     ] {
         if !have.iter().any(|s| s == step) {
-            tool(
-                &mut editor,
+            campaign_tool(
+                editor,
                 "add_campaign_step",
                 json!({"campaign": id, "kind": "mission", "title": title, "id": step, "draft": true}),
             )?;
         }
     }
-    let at = ids(&mut editor)?
+    let at = ids(editor)?
         .iter()
         .position(|s| s == "engine-yards")
         .map_or(0, |i| i + 1);
-    tool(
-        &mut editor,
+    campaign_tool(
+        editor,
         "add_campaign_step",
         json!({"campaign": id, "kind": "cinematic", "title": "A Night at the Glass", "id": "night-at-the-glass", "draft": true, "at": at}),
     )?;
@@ -912,8 +867,8 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
         .take(3)
         .collect();
     let hero = |n: usize| json!(heroes.get(n).cloned().unwrap_or_default());
-    tool(
-        &mut editor,
+    campaign_tool(
+        editor,
         "set_campaign_outline",
         json!({"campaign": id, "step": "engine-yards", "fields": {
             "kinds": ["defend", "timed"],
@@ -956,8 +911,8 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
             ]}
         }}),
     )?;
-    tool(
-        &mut editor,
+    campaign_tool(
+        editor,
         "set_campaign_outline",
         json!({"campaign": id, "step": "night-at-the-glass", "fields": {
             "purpose": "The first sign the substance wants her.", "location": "The camp at night", "madeAs": "scene", "tension": 2,
@@ -968,67 +923,63 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
             ]
         }}),
     )?;
-    tool(
-        &mut editor,
+    campaign_tool(
+        editor,
         "set_campaign_outline",
         json!({"campaign": id, "step": "pressure-vaults", "fields": {
             "kinds": ["dungeon"], "pitch": "Into the beetle works.", "tension": 3, "cast": [{"who": hero(0)}]
         }}),
     )?;
-    let order = ids(&mut editor)?;
+    let order = ids(editor)?;
     let index = |step: &str| order.iter().position(|s| s == step);
-    editor.select_campaign_step(&document, index("engine-yards"));
-    shoot(&mut editor, rig, "editor-campaign-drafts")?;
-    editor.set_campaign_mode(&document, "outline");
-    shoot(&mut editor, rig, "editor-campaign-outline-mission")?;
-    editor.select_campaign_step(&document, index("night-at-the-glass"));
-    shoot(&mut editor, rig, "editor-campaign-outline-cinematic")?;
-    editor.select_campaign_step(&document, Some(1));
-    shoot(&mut editor, rig, "editor-campaign-outline-story")?;
-    editor.set_campaign_mode(&document, "read-through");
-    shoot(&mut editor, rig, "editor-campaign-read-through")?;
-    editor.set_campaign_mode(&document, "steps");
+    editor.select_campaign_step(document, index("engine-yards"));
+    editor.shoot_checked(24, "editor-campaign-drafts")?;
+    editor.set_campaign_mode(document, "outline");
+    editor.shoot_checked(24, "editor-campaign-outline-mission")?;
+    editor.select_campaign_step(document, index("night-at-the-glass"));
+    editor.shoot_checked(24, "editor-campaign-outline-cinematic")?;
+    editor.select_campaign_step(document, Some(1));
+    editor.shoot_checked(24, "editor-campaign-outline-story")?;
+    editor.set_campaign_mode(document, "read-through");
+    editor.shoot_checked(24, "editor-campaign-read-through")?;
+    editor.set_campaign_mode(document, "steps");
+    Ok(())
+}
+
+/// A mission's Tech view and its map's Players.
+fn campaign_tech(editor: &mut EditorRig, campaign: &Campaign) -> Result<()> {
+    let Campaign { missions, .. } = campaign;
+    let third = missions[2].0;
     // The Tech view of the first mission's map, then the third mission's (its blocked
     // building and the contradiction), then only what the third changes.
     editor.open_mission(&missions[0].1, true);
-    for _ in 0..40 {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    shoot(&mut editor, rig, "editor-campaign-tech")?;
+    editor.settle(40);
+    editor.shoot_checked(24, "editor-campaign-tech")?;
     editor.set_tech_view(Some(third), false);
-    shoot(&mut editor, rig, "editor-campaign-tech-contradiction")?;
+    editor.shoot_checked(24, "editor-campaign-tech-contradiction")?;
     editor.set_tech_view(Some(third), true);
-    shoot(&mut editor, rig, "editor-campaign-tech-changes")?;
+    editor.shoot_checked(24, "editor-campaign-tech-changes")?;
     editor.set_tech_view(None, false);
     // The map itself with its Players in the panel.
     editor.set_block_view("blocks");
-    for _ in 0..20 {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
-        std::thread::sleep(Duration::from_millis(25));
-    }
+    editor.settle(20);
     // The panel scrolled down to the players and their waves.
     let over = egui::pos2(
-        (rig.size[0] as f32 - 150.0) / rig.scale,
-        (rig.size[1] as f32 * 0.6) / rig.scale,
+        (editor.rig.size[0] as f32 - 150.0) / editor.rig.scale,
+        (editor.rig.size[1] as f32 * 0.6) / editor.rig.scale,
     );
     for _ in 0..6 {
-        editor.run_headless_with(
-            rig.size,
-            rig.scale,
-            &rig.gpu,
-            vec![
-                egui::Event::PointerMoved(over),
-                egui::Event::MouseWheel {
-                    unit: egui::MouseWheelUnit::Point,
-                    delta: egui::vec2(0.0, -120.0),
-                    phase: egui::TouchPhase::Move,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-        );
+        editor.frame(vec![
+            egui::Event::PointerMoved(over),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -120.0),
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
     }
-    shoot(&mut editor, rig, "editor-campaign-players")?;
+    editor.shoot_checked(24, "editor-campaign-players")?;
     let unsaved = editor.unsaved();
     anyhow::ensure!(
         unsaved.iter().any(|d| d.ends_with("campaign.json"))
@@ -1039,7 +990,7 @@ pub(super) fn editor_campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
     );
     editor.undo_all();
     for _ in 0..4 {
-        editor.run_headless(rig.size, rig.scale, &rig.gpu);
+        editor.run();
     }
     anyhow::ensure!(
         editor.unsaved().is_empty(),

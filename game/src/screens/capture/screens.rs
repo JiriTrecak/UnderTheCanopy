@@ -660,7 +660,15 @@ pub(super) fn feedback_match(rig: &mut Rig) -> Result<()> {
 }
 
 pub(super) fn a_match(rig: &mut Rig) -> Result<()> {
-    let data = rig.game.data.clone().context("booted")?;
+    let mine = match_hud(rig)?;
+    mission_hud(rig)?;
+    game_menu(rig, &mine)?;
+    results(rig)
+}
+
+/// The match, its HUD with a selection and chat, and the interface hidden; the units
+/// selected (control group 1).
+fn match_hud(rig: &mut Rig) -> Result<Vec<u32>> {
     start_skirmish(rig)?;
     rig.shoot("loading")?;
     rig.until("the match", Duration::from_secs(180), |g| g.flow.in_match())?;
@@ -714,7 +722,12 @@ pub(super) fn a_match(rig: &mut Rig) -> Result<()> {
             .is_some_and(|p| !p.game.play.interface_hidden),
         "the game menu brings the interface back"
     );
+    Ok(mine)
+}
 
+/// The mission HUD and a cinematic line over the match, from a sample mission state.
+fn mission_hud(rig: &mut Rig) -> Result<()> {
+    let data = rig.game.data.clone().context("booted")?;
     // The mission HUD with a sample mission state.
     let mut hud = MissionHud::new(vec![
         objective("gather", "Gather 200 amber", "", false),
@@ -788,7 +801,12 @@ pub(super) fn a_match(rig: &mut Rig) -> Result<()> {
         rig.game.prepare_ui(&rig.gpu, &mut rig.renderer, 1.0);
     }
     rig.shoot_as_is("mission-cinematic-sample")?;
+    Ok(())
+}
 
+/// A connection problem, the game menu and its save page, the saves, a loaded save,
+/// leaving and the confirmation.
+fn game_menu(rig: &mut Rig, mine: &[u32]) -> Result<()> {
     // A connection problem as a networked match shows it.
     rig.game.match_menu.problem = Some((
         "Out of sync".into(),
@@ -838,7 +856,7 @@ pub(super) fn a_match(rig: &mut Rig) -> Result<()> {
         .as_ref()
         .map(|p| p.game.play.groups.get(0).to_vec());
     anyhow::ensure!(
-        groups.as_deref() == Some(mine.as_slice()),
+        groups.as_deref() == Some(mine),
         "control group 1 comes back with the save: {groups:?}"
     );
     rig.shoot("match-loaded")?;
@@ -865,7 +883,11 @@ pub(super) fn a_match(rig: &mut Rig) -> Result<()> {
         rig.game.apply(Intent::Back);
     }
     rig.game.apply(Intent::Back);
+    Ok(())
+}
 
+/// The result: a surrender, then a decided match with its replay saved.
+fn results(rig: &mut Rig) -> Result<()> {
     // The result: a surrender, then a decided match.
     rig.game.decided(None, true);
     rig.settle(0.3);

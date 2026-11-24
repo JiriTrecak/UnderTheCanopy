@@ -2,30 +2,14 @@
 //! view: the combat lab's scenarios, ramps, a biome's edge kit, and the block editor.
 
 use super::*;
+use canopy_editor::Kind;
 
 /// The combat lab (docs/editor.md): prepared scenarios at their start, mid-run with the
 /// debug layers, and the unit held up longest inspected.
 pub(super) fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        for _ in 0..n {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
+    let mut editor = EditorRig::new(rig, paths);
     editor.select(Kind::Lab);
-    settle(&mut editor, rig, 20);
+    editor.settle(20);
     /// A scenario, the ticks run, the camera's cell, distance and pitch, the layers on.
     type LabShot<'a> = (&'a str, u32, f32, f32, f32, f32, &'a [&'a str]);
     let shots: [LabShot; 12] = [
@@ -94,7 +78,7 @@ pub(super) fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
     for (id, ticks, x, z, distance, pitch, layers) in shots {
         let document = format!("@labs/{id}.lab.json");
         editor.open_document(&document);
-        settle(&mut editor, rig, 40);
+        editor.settle(40);
         for layer in [
             "routes", "vectors", "tried", "states", "detours", "sectors", "orders", "bodies",
         ] {
@@ -108,13 +92,13 @@ pub(super) fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
         if ticks > 0 {
             editor.lab_inspect_held_up(&document);
         }
-        settle(&mut editor, rig, 12);
-        shoot(&mut editor, rig, &format!("lab-{id}-{ticks}"))?;
+        editor.settle(12);
+        editor.shoot(&format!("lab-{id}-{ticks}"))?;
     }
     // A Raider walked by hand through a hundred idle allies.
     let document = "@labs/through-a-hundred.lab.json";
     editor.open_document(document);
-    settle(&mut editor, rig, 40);
+    editor.settle(40);
     for layer in ["routes", "vectors", "tried", "states", "detours"] {
         editor.lab_layer(document, layer, true);
     }
@@ -125,8 +109,8 @@ pub(super) fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
     for ticks in [60, 160] {
         editor.lab_run(document, ticks - ran);
         ran = ticks;
-        settle(&mut editor, rig, 10);
-        shoot(&mut editor, rig, &format!("lab-through-a-hundred-{ticks}"))?;
+        editor.settle(10);
+        editor.shoot(&format!("lab-through-a-hundred-{ticks}"))?;
     }
     Ok(())
 }
@@ -140,38 +124,12 @@ pub(super) fn lab(rig: &mut Rig, paths: &Paths) -> Result<()> {
 /// preview in Split. With `CANOPY_SHOW_BACKING=1` the terrain's backing is magenta, so
 /// any sheer ground with no rock before it shows and can be counted.
 pub(super) fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
     use serde_json::json;
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let frame = |editor: &mut Editor, rig: &mut Rig, events: Vec<egui::Event>| {
-        editor.run_headless_with(rig.size, rig.scale, &rig.gpu, events);
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        for _ in 0..n {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
+    let mut editor = EditorRig::new(rig, paths);
     const MAP: &str = "ramp-bench";
     editor.select(Kind::Maps);
-    settle(&mut editor, rig, 10);
-    let tool = |editor: &mut Editor, name: &str, mut args: serde_json::Value| {
-        args["map"] = json!(MAP);
-        editor
-            .run_tool(name, args)
-            .map_err(|e| anyhow::anyhow!("{name}: {e}"))
-    };
+    editor.settle(10);
+    editor.map = Some(MAP.into());
     editor
         .run_tool(
             "create_map",
@@ -179,15 +137,13 @@ pub(super) fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
         )
         .map_err(|e| anyhow::anyhow!("create_map: {e}"))?;
     editor.open_document(&format!("maps/test/{MAP}.utcm/map.json"));
-    settle(&mut editor, rig, 30);
+    editor.settle(30);
     // The plain at level 1, the plateau at level 3 east of x = 128.
-    tool(
-        &mut editor,
+    editor.tool(
         "map_blocks",
         json!({"op": "level", "from": [0, 0], "to": [255, 255], "level": 1}),
     )?;
-    tool(
-        &mut editor,
+    editor.tool(
         "map_blocks",
         json!({"op": "level", "from": [128, 0], "to": [255, 255], "level": 3}),
     )?;
@@ -200,55 +156,51 @@ pub(super) fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
         ("natural", 194.0, 3, 4, 2, "natural"),
     ];
     for (case, z, width, length, cut, edges) in cases {
-        tool(
-            &mut editor,
-            "map_ramps",
-            json!({"op": "place", "at": [126, z], "width": width, "length": length,
+        editor
+            .tool(
+                "map_ramps",
+                json!({"op": "place", "at": [126, z], "width": width, "length": length,
                 "cut": cut, "edges": edges}),
-        )
-        .map_err(|e| anyhow::anyhow!("{case}: {e}"))?;
+            )
+            .map_err(|e| anyhow::anyhow!("{case}: {e}"))?;
     }
-    settle(&mut editor, rig, 10);
+    editor.settle(10);
     let game = canopy_render::camera::GAME_PITCH_DEGREES.to_radians();
     let above = 89.0f32.to_radians();
     // From the plain, looking east at the plateau's face (the eye west of the focus).
     let west = -std::f32::consts::FRAC_PI_2;
-    let views = |editor: &mut Editor, rig: &mut Rig, case: &str, z: f32| -> Result<()> {
+    let views = |editor: &mut EditorRig, case: &str, z: f32| -> Result<()> {
         editor.set_block_view("generated");
         for (name, pitch, distance) in [("game", game, 70.0), ("above", above, 80.0)] {
             editor.set_map_camera([124.0, z], distance, west, pitch);
-            settle(editor, rig, 60);
-            shoot(editor, rig, &format!("editor-ramp-{case}-{name}"))?;
+            editor.settle(60);
+            editor.shoot(&format!("editor-ramp-{case}-{name}"))?;
         }
         Ok(())
     };
     for (case, z, ..) in cases {
-        views(&mut editor, rig, case, z)?;
+        views(&mut editor, case, z)?;
     }
     // The natural one a block wider, through the panel's command.
-    let widened = tool(
-        &mut editor,
-        "map_ramps",
-        json!({"op": "change", "index": 3, "width": 4}),
-    )?;
+    let widened = editor.tool("map_ramps", json!({"op": "change", "index": 3, "width": 4}))?;
     println!("  widened: {}", widened["done"]);
-    settle(&mut editor, rig, 10);
-    views(&mut editor, rig, "natural-wide", 196.0)?;
+    editor.settle(10);
+    views(&mut editor, "natural-wide", 196.0)?;
     // The four in the blocks.
     editor.set_block_view("blocks");
     editor.set_map_camera([118.0, 118.0], 190.0, west, 0.95);
-    settle(&mut editor, rig, 20);
-    shoot(&mut editor, rig, "editor-ramp-blocks")?;
+    editor.settle(20);
+    editor.shoot("editor-ramp-blocks")?;
     // The Ramp tool's preview over the edge between two ramps, in Split.
     editor.set_block_view("split");
     editor.set_block_tool("ramp");
     editor.set_map_camera([124.0, 66.0], 70.0, west, 0.9);
-    settle(&mut editor, rig, 60);
+    editor.settle(60);
     if let Some(p) = editor.map_screen_point([127.0, 9.0, 66.0]) {
-        frame(&mut editor, rig, vec![egui::Event::PointerMoved(p)]);
-        settle(&mut editor, rig, 6);
+        editor.frame(vec![egui::Event::PointerMoved(p)]);
+        editor.settle(6);
     }
-    shoot(&mut editor, rig, "editor-ramp-tool")?;
+    editor.shoot("editor-ramp-tool")?;
     editor.set_block_tool("select");
     editor.set_block_view("blocks");
     Ok(())
@@ -263,25 +215,7 @@ pub(super) fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
 /// (`<biome>-kit-<view>-game`, `-above`). With `CANOPY_SHOW_BACKING=1` the terrain's
 /// backing is magenta, so any of it that shows can be counted.
 pub(super) fn biome_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
     use serde_json::json;
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        for _ in 0..n {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
     let biome = match std::env::var("CANOPY_KIT_BIOME") {
         Ok(biome) => biome,
         Err(_) => (rig.game.data.as_ref())
@@ -291,18 +225,12 @@ pub(super) fn biome_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
             .default_biome
             .clone(),
     };
+    let mut editor = EditorRig::new(rig, paths);
     const MAP: &str = "kit-bench";
     let document = format!("maps/test/{MAP}.utcm/map.json");
     editor.select(Kind::Maps);
-    settle(&mut editor, rig, 10);
-    let tool = |editor: &mut Editor, name: &str, mut args: serde_json::Value| {
-        if args.get("map").is_none() && name != "edit" {
-            args["map"] = json!(MAP);
-        }
-        editor
-            .run_tool(name, args)
-            .map_err(|e| anyhow::anyhow!("{name}: {e}"))
-    };
+    editor.settle(10);
+    editor.map = Some(MAP.into());
     editor
         .run_tool(
             "create_map",
@@ -311,9 +239,8 @@ pub(super) fn biome_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
         )
         .map_err(|e| anyhow::anyhow!("create_map: {e}"))?;
     editor.open_document(&document);
-    settle(&mut editor, rig, 30);
-    tool(
-        &mut editor,
+    editor.settle(30);
+    editor.tool(
         "edit",
         json!({"label": "No players; noon", "commands": [
             {"op": "set", "document": document, "pointer": "/playerStarts", "value": []},
@@ -335,42 +262,38 @@ pub(super) fn biome_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
                 "scale": 1.0})
         })
         .collect();
-    tool(
-        &mut editor,
+    editor.tool(
         "edit",
         json!({"label": "Rocks", "commands": [{"op": "set",
             "document": format!("maps/test/{MAP}.utcm/scenery.json"),
             "pointer": "/objects", "value": objects}]}),
     )?;
-    settle(&mut editor, rig, 10);
+    editor.settle(10);
     // The plain at level 1; the plateau (level 2): a run 16…96 along z = 56 and an arm
     // reaching south to z = 80 at its west end; deep water east of it.
-    let blocks = |editor: &mut Editor, args: serde_json::Value| tool(editor, "map_blocks", args);
-    blocks(
-        &mut editor,
+    editor.tool(
+        "map_blocks",
         json!({"op": "level", "from": [0, 0], "to": [127, 127], "level": 1}),
     )?;
-    blocks(
-        &mut editor,
+    editor.tool(
+        "map_blocks",
         json!({"op": "level", "from": [16, 16], "to": [95.9, 55.9], "level": 2}),
     )?;
-    blocks(
-        &mut editor,
+    editor.tool(
+        "map_blocks",
         json!({"op": "level", "from": [16, 56], "to": [39.9, 79.9], "level": 2}),
     )?;
-    blocks(
-        &mut editor,
+    editor.tool(
+        "map_blocks",
         json!({"op": "paint", "from": [96, 8], "to": [119.9, 71.9], "kind": "deep"}),
     )?;
-    tool(
-        &mut editor,
+    editor.tool(
         "map_ramps",
         json!({"op": "place", "at": [76, 57], "width": 3, "length": 4, "cut": 0,
             "edges": "straight"}),
     )?;
-    settle(&mut editor, rig, 10);
-    let placed = tool(
-        &mut editor,
+    editor.settle(10);
+    let placed = editor.tool(
         "read_document",
         json!({"document": format!("maps/test/{MAP}.utcm/scenery.json")}),
     )?;
@@ -393,115 +316,68 @@ pub(super) fn biome_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
     for (name, focus, distance) in views {
         for (pose, pitch) in [("game", game), ("above", above)] {
             editor.set_map_camera(focus, distance, 0.0, pitch);
-            settle(&mut editor, rig, 60);
-            shoot(&mut editor, rig, &format!("{biome}-kit-{name}-{pose}"))?;
+            editor.settle(60);
+            editor.shoot(&format!("{biome}-kit-{name}-{pose}"))?;
         }
     }
     Ok(())
 }
 
+/// The block editor on the test map Test Match: edits, its tools and pickers, symmetry,
+/// a lasso, pathing, the generated world and the split view.
 pub(super) fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
-    use canopy_editor::{Editor, Kind};
-    let format = CAPTURE_FORMAT.remove_srgb_suffix();
-    let mut editor = Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
-    let ui_scale = rig.scale;
-    let frame = |editor: &mut Editor, rig: &mut Rig, events: Vec<egui::Event>| {
-        editor.run_headless_with(rig.size, rig.scale, &rig.gpu, events);
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    let settle = |editor: &mut Editor, rig: &mut Rig, n: usize| {
-        for _ in 0..n {
-            editor.run_headless(rig.size, rig.scale, &rig.gpu);
-            std::thread::sleep(Duration::from_millis(25));
-        }
-    };
-    let shoot = |editor: &mut Editor, rig: &mut Rig, name: &str| -> Result<()> {
-        let mut encoder = rig
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        editor.paint(&mut encoder, &rig.target.ui_view);
-        rig.gpu.queue.submit([encoder.finish()]);
-        rig.save(name)
-    };
-    let point = move |x: f32, y: f32| egui::pos2(x / ui_scale, y / ui_scale);
-    let press = |p: egui::Pos2, pressed: bool| egui::Event::PointerButton {
-        pos: p,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-    let drag = |editor: &mut Editor, rig: &mut Rig, from: (f32, f32), to: (f32, f32)| {
-        let a = point(from.0, from.1);
-        frame(editor, rig, vec![egui::Event::PointerMoved(a)]);
-        frame(editor, rig, vec![press(a, true)]);
-        for i in 1..=12 {
-            let t = i as f32 / 12.0;
-            let p = point(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
-            frame(editor, rig, vec![egui::Event::PointerMoved(p)]);
-        }
-        frame(editor, rig, vec![press(point(to.0, to.1), false)]);
-        frame(editor, rig, vec![]);
-    };
-    let click = |editor: &mut Editor, rig: &mut Rig, at: (f32, f32)| {
-        let p = point(at.0, at.1);
-        frame(editor, rig, vec![egui::Event::PointerMoved(p)]);
-        frame(editor, rig, vec![press(p, true)]);
-        frame(editor, rig, vec![press(p, false)]);
-        frame(editor, rig, vec![]);
-    };
+    let mut editor = EditorRig::new(rig, paths);
+    blocks_edited(&mut editor)?;
+    blocks_tools(&mut editor)?;
+    blocks_symmetry_and_split(&mut editor)
+}
+
+/// The block view with its problems, then a raise, a ramp and a cut.
+fn blocks_edited(editor: &mut EditorRig) -> Result<()> {
     editor.select(Kind::Maps);
     editor.open_document("maps/test/test-match.utcm/map.json");
-    settle(&mut editor, rig, 60);
+    editor.settle(60);
     // Frame time in the block view (the editor draws every frame it is shown).
     let started = Instant::now();
-    settle(&mut editor, rig, 30);
+    editor.settle(30);
     let frame_ms = (started.elapsed().as_secs_f32() * 1000.0 - 30.0 * 25.0) / 30.0;
     tracing::info!(frame_ms, "block view frame");
-    shoot(&mut editor, rig, "editor-blocks")?;
+    editor.shoot("editor-blocks")?;
     editor.show_problems(true);
-    settle(&mut editor, rig, 4);
-    shoot(&mut editor, rig, "editor-blocks-problems")?;
+    editor.settle(4);
+    editor.shoot("editor-blocks-problems")?;
     editor.show_problems(false);
     editor.set_block_tool("raise");
-    drag(&mut editor, rig, (900.0, 560.0), (1040.0, 640.0));
+    editor.drag((900.0, 560.0), (1040.0, 640.0));
     editor.set_block_tool("ramp");
-    click(&mut editor, rig, (1050.0, 600.0));
+    editor.click((1050.0, 600.0));
     editor.set_block_tool("cut");
-    click(&mut editor, rig, (895.0, 555.0));
-    settle(&mut editor, rig, 30);
-    shoot(&mut editor, rig, "editor-blocks-edited")?;
+    editor.click((895.0, 555.0));
+    editor.settle(30);
+    editor.shoot("editor-blocks-edited")?;
     editor.undo_all();
+    Ok(())
+}
 
+/// The blocks with a ramp being dragged, the cell brush, the strip's pickers, Place,
+/// a selection dragged, and the world generated from the blocks and edited.
+fn blocks_tools(editor: &mut EditorRig) -> Result<()> {
     // The blocks, a ramp being dragged, the cell brush, and the world generated from them.
     editor.open_document("maps/test/test-match.utcm/map.json");
-    settle(&mut editor, rig, 60);
+    editor.settle(60);
     editor.set_block_view("blocks");
-    settle(&mut editor, rig, 30);
-    shoot(&mut editor, rig, "editor-blocks-frost")?;
+    editor.settle(30);
+    editor.shoot("editor-blocks-frost")?;
     editor.set_block_tool("ramp");
-    let (a, b) = (point(880.0, 420.0), point(1040.0, 560.0));
-    frame(&mut editor, rig, vec![egui::Event::PointerMoved(a)]);
-    frame(&mut editor, rig, vec![press(a, true)]);
-    for i in 1..=10 {
-        let t = i as f32 / 10.0;
-        frame(
-            &mut editor,
-            rig,
-            vec![egui::Event::PointerMoved(a + (b - a) * t)],
-        );
-    }
-    shoot(&mut editor, rig, "editor-blocks-ramp-drag")?;
-    frame(&mut editor, rig, vec![press(b, false)]);
-    settle(&mut editor, rig, 10);
+    let (a, b) = (editor.point(880.0, 420.0), editor.point(1040.0, 560.0));
+    editor.hold_drag(a, b, 10);
+    editor.shoot("editor-blocks-ramp-drag")?;
+    editor.frame(vec![press(b, false)]);
+    editor.settle(10);
     editor.set_block_tool("cells");
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(point(1300.0, 700.0))],
-    );
-    settle(&mut editor, rig, 4);
-    shoot(&mut editor, rig, "editor-blocks-cells")?;
+    editor.frame(vec![egui::Event::PointerMoved(editor.point(1300.0, 700.0))]);
+    editor.settle(4);
+    editor.shoot("editor-blocks-cells")?;
     // The strip's pickers open: kinds, faces, what Place puts down.
     for (tool, name) in [
         ("paint", "editor-blocks-picker-kinds"),
@@ -510,177 +386,123 @@ pub(super) fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
     ] {
         editor.set_block_tool(tool);
         editor.open_block_picker();
-        settle(&mut editor, rig, 4);
-        shoot(&mut editor, rig, name)?;
-        let escape = |pressed| egui::Event::Key {
-            key: egui::Key::Escape,
-            physical_key: None,
-            pressed,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        };
-        frame(&mut editor, rig, vec![escape(true), escape(false)]);
+        editor.settle(4);
+        editor.shoot(name)?;
+        editor.escape();
     }
     // Place shows where it lands: a start's hall footprint on the building lattice.
     editor.set_block_tool("place");
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(point(1180.0, 640.0))],
-    );
-    settle(&mut editor, rig, 4);
-    shoot(&mut editor, rig, "editor-blocks-place-hover")?;
+    editor.frame(vec![egui::Event::PointerMoved(editor.point(1180.0, 640.0))]);
+    editor.settle(4);
+    editor.shoot("editor-blocks-place-hover")?;
     // A rectangle drawn round several things selects them all.
     editor.set_block_tool("select");
-    let (a, b) = (point(800.0, 560.0), point(1060.0, 800.0));
-    frame(&mut editor, rig, vec![egui::Event::PointerMoved(a)]);
-    frame(&mut editor, rig, vec![press(a, true)]);
-    for i in 1..=10 {
-        let t = i as f32 / 10.0;
-        frame(
-            &mut editor,
-            rig,
-            vec![egui::Event::PointerMoved(a + (b - a) * t)],
-        );
-    }
-    shoot(&mut editor, rig, "editor-blocks-select-drag")?;
-    frame(&mut editor, rig, vec![press(b, false)]);
-    settle(&mut editor, rig, 6);
-    shoot(&mut editor, rig, "editor-blocks-select-many")?;
+    let (a, b) = (editor.point(800.0, 560.0), editor.point(1060.0, 800.0));
+    editor.hold_drag(a, b, 10);
+    editor.shoot("editor-blocks-select-drag")?;
+    editor.frame(vec![press(b, false)]);
+    editor.settle(6);
+    editor.shoot("editor-blocks-select-many")?;
     // Dragging the selection: it follows the pointer, block by block, red where it
     // may not stand.
-    let (a, b) = (point(1050.0, 590.0), point(1250.0, 700.0));
-    frame(&mut editor, rig, vec![egui::Event::PointerMoved(a)]);
-    frame(&mut editor, rig, vec![press(a, true)]);
-    for i in 1..=10 {
-        let t = i as f32 / 10.0;
-        frame(
-            &mut editor,
-            rig,
-            vec![egui::Event::PointerMoved(a + (b - a) * t)],
-        );
-    }
-    settle(&mut editor, rig, 4);
-    shoot(&mut editor, rig, "editor-blocks-move-drag")?;
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::Key {
-            key: egui::Key::Escape,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        }],
-    );
-    frame(&mut editor, rig, vec![press(a, false)]);
-    settle(&mut editor, rig, 6);
+    let (a, b) = (editor.point(1050.0, 590.0), editor.point(1250.0, 700.0));
+    editor.hold_drag(a, b, 10);
+    editor.settle(4);
+    editor.shoot("editor-blocks-move-drag")?;
+    editor.frame(vec![key(egui::Key::Escape, true)]);
+    editor.frame(vec![press(a, false)]);
+    editor.settle(6);
     editor.undo_all();
     editor.set_block_tool("cells");
     editor.set_block_view("generated");
     let started = Instant::now();
-    settle(&mut editor, rig, 1);
+    editor.settle(1);
     let build_ms = started.elapsed().as_secs_f32() * 1000.0;
-    settle(&mut editor, rig, 40);
+    editor.settle(40);
     tracing::info!(build_ms, "generated view build");
-    shoot(&mut editor, rig, "editor-blocks-generated")?;
+    editor.shoot("editor-blocks-generated")?;
     // An edit in the generated view, and how long the world takes to follow it.
     editor.set_block_tool("raise");
     let started = Instant::now();
-    click(&mut editor, rig, (700.0, 800.0));
-    settle(&mut editor, rig, 1);
+    editor.click((700.0, 800.0));
+    editor.settle(1);
     tracing::info!(
         edit_ms = started.elapsed().as_secs_f32() * 1000.0,
         "generated view edit"
     );
-    settle(&mut editor, rig, 20);
-    shoot(&mut editor, rig, "editor-blocks-generated-edited")?;
+    editor.settle(20);
+    editor.shoot("editor-blocks-generated-edited")?;
     editor.undo_all();
+    Ok(())
+}
 
+/// Point symmetry, a lasso, pathing, and the blocks beside the generated world.
+fn blocks_symmetry_and_split(editor: &mut EditorRig) -> Result<()> {
     // Frozen Dream with point symmetry: a brush stroke and its mirrored twin.
     editor.open_document("maps/test/test-match.utcm/map.json");
-    settle(&mut editor, rig, 60);
+    editor.settle(60);
     editor.set_block_view("blocks");
     editor.set_block_tool("raise");
     editor.set_block_symmetry("point", true);
-    settle(&mut editor, rig, 30);
-    let (a, b) = (point(900.0, 500.0), point(1100.0, 640.0));
-    frame(&mut editor, rig, vec![egui::Event::PointerMoved(a)]);
-    frame(&mut editor, rig, vec![press(a, true)]);
-    for i in 1..=10 {
-        let t = i as f32 / 10.0;
-        frame(
-            &mut editor,
-            rig,
-            vec![egui::Event::PointerMoved(a + (b - a) * t)],
-        );
-    }
-    shoot(&mut editor, rig, "editor-blocks-symmetry")?;
-    frame(&mut editor, rig, vec![press(b, false)]);
-    settle(&mut editor, rig, 20);
-    shoot(&mut editor, rig, "editor-blocks-symmetry-done")?;
+    editor.settle(30);
+    let (a, b) = (editor.point(900.0, 500.0), editor.point(1100.0, 640.0));
+    editor.hold_drag(a, b, 10);
+    editor.shoot("editor-blocks-symmetry")?;
+    editor.frame(vec![press(b, false)]);
+    editor.settle(20);
+    editor.shoot("editor-blocks-symmetry-done")?;
     editor.set_block_symmetry("off", false);
     editor.undo_all();
     // A lasso: a loop drawn with Level, the blocks inside it taking the level.
     editor.set_block_tool("level");
     editor.set_block_lasso(true);
-    settle(&mut editor, rig, 4);
-    let centre = point(1050.0, 640.0);
-    frame(
-        &mut editor,
-        rig,
-        vec![egui::Event::PointerMoved(centre + egui::vec2(120.0, 0.0))],
-    );
-    frame(
-        &mut editor,
-        rig,
-        vec![press(centre + egui::vec2(120.0, 0.0), true)],
-    );
+    editor.settle(4);
+    let centre = editor.point(1050.0, 640.0);
+    editor.frame(vec![egui::Event::PointerMoved(
+        centre + egui::vec2(120.0, 0.0),
+    )]);
+    editor.frame(vec![press(centre + egui::vec2(120.0, 0.0), true)]);
     for i in 1..=24 {
         let a = i as f32 / 24.0 * std::f32::consts::TAU;
         let p = centre + egui::vec2(a.cos() * 120.0, a.sin() * 80.0);
-        frame(&mut editor, rig, vec![egui::Event::PointerMoved(p)]);
+        editor.frame(vec![egui::Event::PointerMoved(p)]);
     }
-    shoot(&mut editor, rig, "editor-blocks-lasso")?;
-    frame(
-        &mut editor,
-        rig,
-        vec![press(centre + egui::vec2(120.0, 0.0), false)],
-    );
-    settle(&mut editor, rig, 10);
+    editor.shoot("editor-blocks-lasso")?;
+    editor.frame(vec![press(centre + egui::vec2(120.0, 0.0), false)]);
+    editor.settle(10);
     editor.set_block_lasso(false);
     editor.undo_all();
     editor.set_block_view("generated");
-    settle(&mut editor, rig, 40);
-    shoot(&mut editor, rig, "editor-blocks-dream-generated")?;
+    editor.settle(40);
+    editor.shoot("editor-blocks-dream-generated")?;
     // Where ground units walk, cell by cell.
     editor.set_block_view("pathing");
-    settle(&mut editor, rig, 40);
-    shoot(&mut editor, rig, "editor-blocks-dream-pathing")?;
+    editor.settle(40);
+    editor.shoot("editor-blocks-dream-pathing")?;
     // The blocks and the generated world side by side, then with the panels hidden.
     editor.set_block_view("split");
-    settle(&mut editor, rig, 60);
-    shoot(&mut editor, rig, "editor-blocks-dream-split")?;
+    editor.settle(60);
+    editor.shoot("editor-blocks-dream-split")?;
     // An edit in the blocks: the world follows two seconds after it.
     editor.set_block_tool("raise");
-    let (a, b) = (point(560.0, 560.0), point(700.0, 640.0));
-    frame(&mut editor, rig, vec![egui::Event::PointerMoved(a)]);
-    frame(&mut editor, rig, vec![press(a, true)]);
-    frame(&mut editor, rig, vec![egui::Event::PointerMoved(b)]);
-    frame(&mut editor, rig, vec![press(b, false)]);
-    settle(&mut editor, rig, 10);
-    shoot(&mut editor, rig, "editor-blocks-dream-split-edited")?;
+    let (a, b) = (editor.point(560.0, 560.0), editor.point(700.0, 640.0));
+    editor.frame(vec![egui::Event::PointerMoved(a)]);
+    editor.frame(vec![press(a, true)]);
+    editor.frame(vec![egui::Event::PointerMoved(b)]);
+    editor.frame(vec![press(b, false)]);
+    editor.settle(10);
+    editor.shoot("editor-blocks-dream-split-edited")?;
     let started = Instant::now();
     while started.elapsed() < Duration::from_millis(2600) {
-        settle(&mut editor, rig, 5);
+        editor.settle(5);
     }
-    settle(&mut editor, rig, 10);
-    shoot(&mut editor, rig, "editor-blocks-dream-split-followed")?;
+    editor.settle(10);
+    editor.shoot("editor-blocks-dream-split-followed")?;
     editor.undo_all();
     editor.set_block_tool("level");
     editor.set_map_panels(false, false);
-    settle(&mut editor, rig, 40);
-    shoot(&mut editor, rig, "editor-blocks-dream-split-wide")?;
+    editor.settle(40);
+    editor.shoot("editor-blocks-dream-split-wide")?;
     editor.set_map_panels(false, true);
     editor.set_block_view("blocks");
     Ok(())

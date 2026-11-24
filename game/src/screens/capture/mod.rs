@@ -282,6 +282,174 @@ impl Rig {
     }
 }
 
+/// The editor rendered offscreen into the rig's target, for the editor's groups and the
+/// benches. It derefs to the [`canopy_editor::Editor`] it drives.
+struct EditorRig<'a> {
+    editor: canopy_editor::Editor,
+    rig: &'a mut Rig,
+    /// The map [`EditorRig::tool`] names when its arguments name none.
+    map: Option<String>,
+}
+
+impl<'a> EditorRig<'a> {
+    fn new(rig: &'a mut Rig, paths: &Paths) -> Self {
+        let format = CAPTURE_FORMAT.remove_srgb_suffix();
+        let editor =
+            canopy_editor::Editor::headless(&rig.gpu, format, crate::app::editor_setup(paths));
+        Self {
+            editor,
+            rig,
+            map: None,
+        }
+    }
+
+    /// One frame with `events`.
+    fn frame(&mut self, events: Vec<egui::Event>) {
+        let rig = &self.rig;
+        self.editor
+            .run_headless_with(rig.size, rig.scale, &rig.gpu, events);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    /// One frame at once.
+    fn run(&mut self) {
+        let rig = &self.rig;
+        self.editor.run_headless(rig.size, rig.scale, &rig.gpu);
+    }
+
+    /// `n` frames, a moment apart (worlds build and art decodes on other threads).
+    fn settle(&mut self, n: usize) {
+        for _ in 0..n {
+            let rig = &self.rig;
+            self.editor.run_headless(rig.size, rig.scale, &rig.gpu);
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    /// At least `n` frames, and until the check of the latest edits is in.
+    fn checked(&mut self, n: usize) {
+        let start = Instant::now();
+        let mut frames = 0;
+        while frames < n || (self.editor.checking() && start.elapsed() < Duration::from_secs(30)) {
+            let rig = &self.rig;
+            self.editor.run_headless(rig.size, rig.scale, &rig.gpu);
+            std::thread::sleep(Duration::from_millis(15));
+            frames += 1;
+        }
+    }
+
+    /// Paints the last frame and writes it.
+    fn shoot(&mut self, name: &str) -> Result<()> {
+        let gpu = &self.rig.gpu;
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        self.editor.paint(&mut encoder, &self.rig.target.ui_view);
+        gpu.queue.submit([encoder.finish()]);
+        self.rig.save(name)
+    }
+
+    /// Shoots once [`EditorRig::checked`] with `n` frames.
+    fn shoot_checked(&mut self, n: usize, name: &str) -> Result<()> {
+        self.checked(n);
+        self.shoot(name)
+    }
+
+    /// A target pixel as egui's logical point.
+    fn point(&self, x: f32, y: f32) -> egui::Pos2 {
+        egui::pos2(x / self.rig.scale, y / self.rig.scale)
+    }
+
+    /// A primary click at the target pixel `at`.
+    fn click(&mut self, at: (f32, f32)) {
+        let p = self.point(at.0, at.1);
+        self.frame(vec![egui::Event::PointerMoved(p)]);
+        self.frame(vec![press(p, true)]);
+        self.frame(vec![press(p, false)]);
+        self.frame(vec![]);
+    }
+
+    /// A primary drag between target pixels, in twelve steps.
+    fn drag(&mut self, from: (f32, f32), to: (f32, f32)) {
+        let a = self.point(from.0, from.1);
+        self.frame(vec![egui::Event::PointerMoved(a)]);
+        self.frame(vec![press(a, true)]);
+        for i in 1..=12 {
+            let t = i as f32 / 12.0;
+            let p = self.point(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+            self.frame(vec![egui::Event::PointerMoved(p)]);
+        }
+        self.frame(vec![press(self.point(to.0, to.1), false)]);
+        self.frame(vec![]);
+    }
+
+    /// The pointer moved from `a` toward `b` in `steps`, pressed and not let go.
+    fn hold_drag(&mut self, a: egui::Pos2, b: egui::Pos2, steps: usize) {
+        self.frame(vec![egui::Event::PointerMoved(a)]);
+        self.frame(vec![press(a, true)]);
+        for i in 1..=steps {
+            let t = i as f32 / steps as f32;
+            self.frame(vec![egui::Event::PointerMoved(a + (b - a) * t)]);
+        }
+    }
+
+    /// Escape pressed.
+    fn escape(&mut self) {
+        self.frame(vec![
+            key(egui::Key::Escape, true),
+            key(egui::Key::Escape, false),
+        ]);
+    }
+
+    /// Runs the editor's MCP tool `name`; the bench's map is named when `args` names
+    /// none (an `edit` names its documents itself).
+    fn tool(&mut self, name: &str, mut args: serde_json::Value) -> Result<serde_json::Value> {
+        if let Some(map) = &self.map
+            && args.get("map").is_none()
+            && name != "edit"
+        {
+            args["map"] = serde_json::json!(map);
+        }
+        self.editor
+            .run_tool(name, args)
+            .map_err(|e| anyhow::anyhow!("{name}: {e}"))
+    }
+}
+
+impl std::ops::Deref for EditorRig<'_> {
+    type Target = canopy_editor::Editor;
+    fn deref(&self) -> &Self::Target {
+        &self.editor
+    }
+}
+
+impl std::ops::DerefMut for EditorRig<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.editor
+    }
+}
+
+/// The primary button at `p`.
+fn press(p: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos: p,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+/// A key without modifiers.
+fn key(key: egui::Key, pressed: bool) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
 /// Renders the sweep's groups, or the group `only`, to PNGs in `out`.
 pub fn run(
     paths: &Paths,
