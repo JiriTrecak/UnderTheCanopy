@@ -93,7 +93,7 @@ local function line(flag, unit, text, speaker)
     return false
   end
   Store.Set(flag, true)
-  Talk.Speak(unit, text, { speaker = speaker })
+  Unit.Say(unit, text, { speaker = speaker })
   return true
 end
 
@@ -121,6 +121,11 @@ local function column(p)
   end
 end
 
+-- Clicks on the frog (the easter egg counts them).
+Event.On(Enum.Event.UnitClicked, function()
+  Store.Set("frog.clicks", (Store.Get("frog.clicks") or 0) + 1)
+end, { units = { FROG } })
+
 Event.On(Enum.Event.MatchStart, function()
   Camera.FadeOut(0)
   play("opening")
@@ -129,14 +134,14 @@ end)
 
 -- The column falls with its Queen.
 Event.On(Enum.Event.UnitDied, function()
-  Match.Lose()
+  Match.Lose(P1)
 end, { units = { QUEEN } })
 
 -- A Reaver Queen starves without prey (Ravenous); the deep pool feeds Ashka until the
 -- Queen comes for her.
 Event.On(Enum.Event.Timer, function()
   if Store.Get("opened") and not Scene.GetPlaying() and not Store.Get("ashka_seen") and ASHKA:IsAlive() then
-    ASHKA:Recover()
+    ASHKA:Restore()
   end
 end, { name = "ravenous" })
 
@@ -156,9 +161,9 @@ Event.On(Enum.Event.UnitDied, function()
     return
   end
   Store.Set("patrol_woken", true)
-  Ai.Wake(PATROL)
-  if not QUEEN:GiveItem("item.scout-whistle") then
-    WHISTLE:Spawn()
+  Ai.Start(PATROL)
+  if not QUEEN:AddItem("item.scout-whistle") then
+    WHISTLE:Activate()
   end
 end, { units = WEBS })
 
@@ -244,7 +249,7 @@ Event.On(Enum.Event.Tick, function()
   elseif not Store.Get("found") and not RUBBLE:IsAlive() then
     if not Store.Get("survivors_woken") then
       Store.Set("survivors_woken", true)
-      Ai.Wake(SURVIVORS)
+      Ai.Start(SURVIVORS)
       return
     end
     Store.Set("found", true)
@@ -262,7 +267,7 @@ Event.On(Enum.Event.Tick, function()
   end
 
   -- 10. The easter egg: the frog on the lily pool, clicked ten times.
-  if not Store.Get("frog") and FROG:IsAlive() and FROG:GetClicks() >= 10 then
+  if not Store.Get("frog") and FROG:IsAlive() and (Store.Get("frog.clicks") or 0) >= 10 then
     Store.Set("frog", true)
     play("frog")
   end
@@ -271,10 +276,10 @@ end)
 -- The opening: fade in on the column already running along the root path; Tiv runs up.
 function Scenes.opening()
   Scene.SetCinematic(true)
-  Camera.To("open-road", 0)
+  Camera.Show("open-road", 0)
   column(at.walk1)
   Camera.FadeIn(2.5)
-  Camera.To("open-follow", 6)
+  Camera.Show("open-follow", 6)
   Scene.Wait(1.5)
   TIV:IssueMove(at.tiv_meet[1], at.tiv_meet[2])
   Scene.WaitArrived(QUEEN)
@@ -283,14 +288,14 @@ function Scenes.opening()
   TIV:IssueFace(at.walk1[1], at.walk1[2])
   Scene.WaitFacing()
   Camera.Shot(Enum.Shot.Over, { QUEEN, TIV })
-  Talk.Speak(TIV, "line.hollow-brood.my-queen-the-hollow-s", { speaker = "speaker.tiv" })
-  Talk.Speak(TIV, "line.hollow-brood.we-sent-scouts-not-one", { speaker = "speaker.tiv" })
+  Unit.Say(TIV, "line.hollow-brood.my-queen-the-hollow-s", { speaker = "speaker.tiv" })
+  Unit.Say(TIV, "line.hollow-brood.we-sent-scouts-not-one", { speaker = "speaker.tiv" })
   Camera.Shot(Enum.Shot.Over, { TIV, QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.mother-ashka-would-never-let", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.mother-ashka-would-never-let", { speaker = "speaker.aurelith" })
   Camera.Shot(Enum.Shot.Single, { QUEEN })
-  QUEEN:Animate("spell")
-  Talk.Speak(QUEEN, "line.hollow-brood.then-we-go-and-ask", { speaker = "speaker.aurelith" })
-  Camera.To("open-wide", 3)
+  QUEEN:PlayAnimation("spell")
+  Unit.Say(QUEEN, "line.hollow-brood.then-we-go-and-ask", { speaker = "speaker.aurelith" })
+  Camera.Show("open-wide", 3)
   column(at.walk2)
   TIV:IssueMove(at.tiv_lead[1], at.tiv_lead[2])
   Scene.Wait(2.5)
@@ -305,12 +310,12 @@ end
 -- One of the Hollow's watch staggers out of the ferns towards them and falls.
 function Scenes.sentry()
   Scene.SetCinematic(true)
-  Camera.To("sentry", 1.2)
+  Camera.Show("sentry", 1.2)
   QUEEN:IssueMove(at.sentry_q[1], at.sentry_q[2])
   if Store.Get("tiv_ok") then
     TIV:IssueMove(at.sentry_t[1], at.sentry_t[2])
   end
-  SENTRY:Spawn()
+  SENTRY:Activate()
   SENTRY:IssueMove(at.sentry_fall[1], at.sentry_fall[2])
   Scene.WaitArrived(QUEEN)
   QUEEN:IssueFace(at.sentry_fall[1], at.sentry_fall[2])
@@ -324,13 +329,13 @@ function Scenes.sentry()
   end
   SENTRY:Damage(5000)
   Camera.Shot(Enum.Shot.Single, { QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.this-was-one-of-ashka", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.this-was-one-of-ashka", { speaker = "speaker.aurelith" })
   if Store.Get("tiv_ok") then
     Camera.Shot(Enum.Shot.Over, { QUEEN, TIV })
-    Talk.Speak(TIV, "line.hollow-brood.split-open-as-if-something", { speaker = "speaker.tiv" })
+    Unit.Say(TIV, "line.hollow-brood.split-open-as-if-something", { speaker = "speaker.tiv" })
     Camera.Shot(Enum.Shot.Over, { TIV, QUEEN })
   end
-  Talk.Speak(QUEEN, "line.hollow-brood.stay-close-whatever-did-this", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.stay-close-whatever-did-this", { speaker = "speaker.aurelith" })
   Scene.SetCinematic(false)
   Camera.Reset(1.2)
 end
@@ -338,7 +343,7 @@ end
 -- The Queen comes to the webs' mouth; Tiv runs to his brother; Kesh turns from one to the other.
 function Scenes.patrol()
   Scene.SetCinematic(true)
-  Camera.To("webs", 1.0)
+  Camera.Show("webs", 1.0)
   QUEEN:IssueMove(at.webs_q[1], at.webs_q[2])
   KESH:IssueFace(at.webs_q[1], at.webs_q[2])
   PATROL2:IssueFace(at.webs_q[1], at.webs_q[2])
@@ -347,22 +352,22 @@ function Scenes.patrol()
     TIV:IssueMove(at.webs_t[1], at.webs_t[2])
     KESH:IssueFace(at.webs_t[1], at.webs_t[2])
     Camera.Shot(Enum.Shot.Single, { KESH })
-    Talk.Speak(KESH, "line.hollow-brood.tiv-tiv-i-knew-you", { speaker = "speaker.kesh" })
+    Unit.Say(KESH, "line.hollow-brood.tiv-tiv-i-knew-you", { speaker = "speaker.kesh" })
     Scene.WaitArrived(TIV)
     TIV:IssueFace(at.kesh[1], at.kesh[2])
     Camera.Shot(Enum.Shot.Over, { KESH, TIV })
-    Talk.Speak(TIV, "line.hollow-brood.hold-still-brother-these-webs", { speaker = "speaker.tiv" })
+    Unit.Say(TIV, "line.hollow-brood.hold-still-brother-these-webs", { speaker = "speaker.tiv" })
     KESH:IssueFace(at.webs_q[1], at.webs_q[2])
   else
     Camera.Shot(Enum.Shot.Single, { KESH })
-    Talk.Speak(KESH, "line.hollow-brood.light-the-queen-s-light", { speaker = "speaker.kesh" })
+    Unit.Say(KESH, "line.hollow-brood.light-the-queen-s-light", { speaker = "speaker.kesh" })
   end
   Camera.Shot(Enum.Shot.Single, { KESH })
-  Talk.Speak(KESH, "line.hollow-brood.we-tracked-the-hollow-s", { speaker = "speaker.kesh" })
+  Unit.Say(KESH, "line.hollow-brood.we-tracked-the-hollow-s", { speaker = "speaker.kesh" })
   QUEEN:IssueFace(at.kesh[1], at.kesh[2])
-  Talk.Speak(KESH, "line.hollow-brood.take-my-whistle-it-has", { speaker = "speaker.kesh" })
+  Unit.Say(KESH, "line.hollow-brood.take-my-whistle-it-has", { speaker = "speaker.kesh" })
   Camera.Shot(Enum.Shot.Single, { QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.then-walk-home-with-us", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.then-walk-home-with-us", { speaker = "speaker.aurelith" })
   KESH:SetOwner(P1)
   PATROL2:SetOwner(P1)
   if Store.Get("patrol_told") then
@@ -375,25 +380,25 @@ end
 -- From the rim the Hollow lies still; someone is digging behind the fallen tunnel.
 function Scenes.rim()
   Scene.SetCinematic(true)
-  Camera.To("rim-wide", 1.5)
+  Camera.Show("rim-wide", 1.5)
   QUEEN:IssueMove(at.rim_q[1], at.rim_q[2])
   if Store.Get("tiv_ok") then
     TIV:IssueMove(at.rim_t[1], at.rim_t[2])
   end
   Scene.Wait(1.0)
-  Talk.Speak(QUEEN, "line.hollow-brood.the-hollow-its-nest-still", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.the-hollow-its-nest-still", { speaker = "speaker.aurelith" })
   QUEEN:IssueFace(at.hollow_c[1], at.hollow_c[2])
   Camera.Shot(Enum.Shot.Single, { QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.but-nothing-down-there-moves", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.but-nothing-down-there-moves", { speaker = "speaker.aurelith" })
   if Store.Get("tiv_ok") then
     TIV:IssueFace(at.chamber[1], at.chamber[2]) -- towards the fallen tunnel
     Camera.Shot(Enum.Shot.Single, { TIV })
-    Talk.Speak(TIV, "line.hollow-brood.listen-digging-my-queen-behind", { speaker = "speaker.tiv" })
+    Unit.Say(TIV, "line.hollow-brood.listen-digging-my-queen-behind", { speaker = "speaker.tiv" })
     Camera.Shot(Enum.Shot.Single, { QUEEN })
   else
-    Talk.Speak(QUEEN, "line.hollow-brood.listen-someone-is-digging-behind", { speaker = "speaker.aurelith" })
+    Unit.Say(QUEEN, "line.hollow-brood.listen-someone-is-digging-behind", { speaker = "speaker.aurelith" })
   end
-  Talk.Speak(QUEEN, "line.hollow-brood.survivors-break-through-to-them", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.survivors-break-through-to-them", { speaker = "speaker.aurelith" })
   Objective.Complete("reach")
   Objective.Begin("survivors")
   Scene.SetCinematic(false)
@@ -403,7 +408,7 @@ end
 -- The survivors come out of the chamber, kneel to their Queen, and join her.
 function Scenes.survivors()
   Scene.SetCinematic(true)
-  Camera.To("chamber", 1.0)
+  Camera.Show("chamber", 1.0)
   NURSE:IssueMove(at.nurse[1], at.nurse[2])
   SURVIVOR1:IssueMove(at.s1[1], at.s1[2])
   SURVIVOR2:IssueMove(at.s2[1], at.s2[2])
@@ -416,21 +421,21 @@ function Scenes.survivors()
   SURVIVOR2:IssueFace(at.q_chamber[1], at.q_chamber[2])
   SURVIVOR3:IssueFace(at.q_chamber[1], at.q_chamber[2])
   -- They kneel to her where their walks end; the transfers below stand them up.
-  NURSE:Animate("kneel", true)
-  SURVIVOR1:Animate("kneel", true)
-  SURVIVOR2:Animate("kneel", true)
-  SURVIVOR3:Animate("kneel", true)
+  NURSE:PlayAnimation("kneel", true)
+  SURVIVOR1:PlayAnimation("kneel", true)
+  SURVIVOR2:PlayAnimation("kneel", true)
+  SURVIVOR3:PlayAnimation("kneel", true)
   Camera.Shot(Enum.Shot.Over, { QUEEN, NURSE })
-  Talk.Speak(NURSE, "line.hollow-brood.queen-aurelith-you-came-we", { speaker = "speaker.nurse-ardi" })
+  Unit.Say(NURSE, "line.hollow-brood.queen-aurelith-you-came-we", { speaker = "speaker.nurse-ardi" })
   Camera.Shot(Enum.Shot.Over, { NURSE, QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.what-happened-here", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.what-happened-here", { speaker = "speaker.aurelith" })
   Camera.Shot(Enum.Shot.Single, { NURSE })
-  Talk.Speak(NURSE, "line.hollow-brood.they-drank-from-the-deep", { speaker = "speaker.nurse-ardi" })
-  Talk.Speak(NURSE, "line.hollow-brood.mother-ashka-drank-first-and", { speaker = "speaker.nurse-ardi" })
+  Unit.Say(NURSE, "line.hollow-brood.they-drank-from-the-deep", { speaker = "speaker.nurse-ardi" })
+  Unit.Say(NURSE, "line.hollow-brood.mother-ashka-drank-first-and", { speaker = "speaker.nurse-ardi" })
   Camera.Shot(Enum.Shot.Single, { SURVIVOR1 })
-  Talk.Speak(SURVIVOR1, "line.hollow-brood.let-us-fight-beside-you", { speaker = "speaker.hollow-raider" })
+  Unit.Say(SURVIVOR1, "line.hollow-brood.let-us-fight-beside-you", { speaker = "speaker.hollow-raider" })
   Camera.Shot(Enum.Shot.Single, { QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.then-come-all-of-you", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.then-come-all-of-you", { speaker = "speaker.aurelith" })
   SURVIVOR1:SetOwner(P1)
   SURVIVOR2:SetOwner(P1)
   SURVIVOR3:SetOwner(P1)
@@ -444,13 +449,13 @@ end
 -- Ashka rises from the pool and turns to them, and does not know them.
 function Scenes.ashka()
   Scene.SetCinematic(true)
-  Camera.To("hollow-wide", 1.0)
+  Camera.Show("hollow-wide", 1.0)
   Scene.Wait(1.0)
-  Camera.To("ashka", 0)
+  Camera.Show("ashka", 0)
   if fx.ashka_rises then
     Effect.Play("ashka_rises", fx.ashka_rises, at.pool[1], at.pool[2])
   end
-  ASHKA:Animate("spell")
+  ASHKA:PlayAnimation("spell")
   QUEEN:IssueFace(at.ashka_meet[1], at.ashka_meet[2])
   if Store.Get("tiv_ok") then
     TIV:IssueFace(at.ashka_meet[1], at.ashka_meet[2])
@@ -461,15 +466,15 @@ function Scenes.ashka()
   ASHKA:IssueFace(Store.Get("qx"), Store.Get("qy"))
   Scene.WaitFacing(ASHKA)
   Camera.Shot(Enum.Shot.Over, { ASHKA, QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.mother-ashka-it-is-aurelith", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.mother-ashka-it-is-aurelith", { speaker = "speaker.aurelith" })
   Camera.Shot(Enum.Shot.Two, { QUEEN, ASHKA })
-  Talk.Speak(ASHKA, "line.hollow-brood.so-loud-the-song-is", { speaker = "speaker.mother-ashka" })
+  Unit.Say(ASHKA, "line.hollow-brood.so-loud-the-song-is", { speaker = "speaker.mother-ashka" })
   if Store.Get("tiv_ok") then
     Camera.Shot(Enum.Shot.Two, { QUEEN, TIV })
-    Talk.Speak(TIV, "line.hollow-brood.she-doesn-t-know-you", { seconds = 3, speaker = "speaker.tiv" })
+    Unit.Say(TIV, "line.hollow-brood.she-doesn-t-know-you", { seconds = 3, speaker = "speaker.tiv" })
   end
   Camera.Shot(Enum.Shot.Over, { ASHKA, QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.then-i-will-help-her", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.then-i-will-help-her", { speaker = "speaker.aurelith" })
   if not Store.Get("found") then
     Objective.SetText("line.hollow-brood.put-mother-ashka-to-rest")
   end
@@ -484,7 +489,7 @@ end
 function Scenes.closing()
   Scene.SetCinematic(true)
   -- From the side, the Queen standing over her; then the Queen past her, swearing.
-  Camera.To("closing", 0)
+  Camera.Show("closing", 0)
   Camera.Pan(Store.Get("ax") + 1.5, Store.Get("ay") + 1.5, 0)
   QUEEN:IssueMove(Store.Get("ax") + 3, Store.Get("ay") + 3)
   Scene.WaitArrived(QUEEN)
@@ -493,24 +498,24 @@ function Scenes.closing()
   if fx.ashka_falls then
     Effect.Play("ashka_falls", fx.ashka_falls, Store.Get("ax"), Store.Get("ay"))
   end
-  Talk.Say("speaker.mother-ashka", "unit.ants.reaver-queen", "line.hollow-brood.it-sang-to-us-we", { seconds = 6 })
+  Talk.Show("speaker.mother-ashka", "unit.ants.reaver-queen", "line.hollow-brood.it-sang-to-us-we", { seconds = 6 })
   Scene.WaitLine()
   Camera.Shot(Enum.Shot.Single, { QUEEN })
-  Talk.Speak(QUEEN, "line.hollow-brood.no-ant-will-drink-like", { speaker = "speaker.aurelith" })
+  Unit.Say(QUEEN, "line.hollow-brood.no-ant-will-drink-like", { speaker = "speaker.aurelith" })
   Scene.Wait(1.5)
   Camera.FadeOut(2.5)
   Scene.Wait(2.5)
   if Store.Get("found") then
     Objective.Complete("ashka")
   end
-  Match.Win()
+  Match.Win(P1)
 end
 
 -- The tree frog, clicked ten times: it croaks, hops away and leaves a Heartseed.
 function Scenes.frog()
-  Talk.Speak(FROG, "line.hollow-brood.rrrrribbit", { seconds = 2, speaker = "speaker.tree-frog" })
-  FROG:Animate("attack")
+  Unit.Say(FROG, "line.hollow-brood.rrrrribbit", { seconds = 2, speaker = "speaker.tree-frog" })
+  FROG:PlayAnimation("attack")
   Scene.Wait(0.6)
   FROG:IssueMove(at.frog_hop[1], at.frog_hop[2])
-  HEARTSEED:Spawn()
+  HEARTSEED:Activate()
 end

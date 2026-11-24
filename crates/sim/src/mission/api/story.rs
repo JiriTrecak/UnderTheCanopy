@@ -1,11 +1,11 @@
-//! `Objective` (the map's objectives and the objective line) and `Talk` (lines with
-//! portraits and lines units speak).
+//! `Objective` (the map's objectives and the objective line) and lines with portraits
+//! (`Talk.Show`, `Unit.Say`), each for an audience.
 
 use super::{Api, Arg, Args, Reply, alive, none, one, round};
 use crate::mission::{
-    TICKS_PER_SECOND, push_event,
+    Audience, TICKS_PER_SECOND, push_event,
     sandbox::Scalar,
-    state::{Dialogue, MapEvent, ObjectiveState},
+    state::{Dialogue, MapEvent, ObjectiveLine, ObjectiveState},
 };
 use canopy_content::map::Objective;
 
@@ -17,6 +17,8 @@ const READING_RATE: f64 = 15.0;
 const LINE_SECONDS: (f64, f64) = (2.5, 20.0);
 /// Seconds a voiced line stays after its voice ends.
 const VOICE_TAIL: f64 = 0.4;
+/// Lines and objective lines kept at once; the oldest go first.
+const MAX_LINES: usize = 32;
 
 impl<'a> Api<'a> {
     fn objective(&self, a: &Args) -> Result<&'a Objective, String> {
@@ -26,15 +28,18 @@ impl<'a> Api<'a> {
             .ok_or_else(|| format!("Unknown objective: {id}"))
     }
 
-    /// Whether a line still shows: a cinematic one until its paused time runs out.
+    /// Whether a line still shows to anyone.
     pub(super) fn dialogue_busy(&self) -> bool {
-        self.draft.dialogue.as_ref().is_some_and(|d| {
-            if d.cinematic {
-                d.remaining > 0
-            } else {
-                d.until > self.state.tick
-            }
-        })
+        self.draft.dialogue.iter().any(|d| self.showing(d))
+    }
+
+    /// Whether a line still shows: a cinematic one until its paused time runs out.
+    fn showing(&self, line: &Dialogue) -> bool {
+        if line.cinematic {
+            line.remaining > 0
+        } else {
+            line.until > self.state.tick
+        }
     }
 
     /// A line showing for `seconds`, else as long as it reads, and never shorter than its
@@ -47,10 +52,26 @@ impl<'a> Api<'a> {
         ticks.max(voice_ticks(self.catalog, line))
     }
 
+    /// A new line, in place of the lines over and those it covers: each player sees the
+    /// newest line that reaches them.
     fn show(&mut self, mut line: Dialogue) {
         line.id = self.draft.next_dialogue;
         self.draft.next_dialogue += 1;
-        self.draft.dialogue = Some(line);
+        let mut lines = std::mem::take(&mut self.draft.dialogue);
+        lines.retain(|d| self.showing(d) && !d.audience.within(&line.audience));
+        lines.push(line);
+        let extra = lines.len().saturating_sub(MAX_LINES);
+        lines.drain(..extra);
+        self.draft.dialogue = lines;
+    }
+
+    /// The objective line an audience's screens show.
+    fn objective_line(&mut self, audience: Audience, text: String) {
+        let lines = &mut self.draft.objective_lines;
+        lines.retain(|l| !l.audience.within(&audience));
+        lines.push(ObjectiveLine { audience, text });
+        let extra = lines.len().saturating_sub(MAX_LINES);
+        lines.drain(..extra);
     }
 }
 
@@ -71,16 +92,24 @@ fn voice_ticks(catalog: &crate::catalog::Catalog, line: &str) -> u32 {
     })
 }
 
-/// A primary objective starts only once no other primary one is active; it sets the line.
+/// A primary objective starts only once no other primary one is active for its audience;
+/// it sets their line.
 pub fn objective_begin(api: &mut Api, a: &Args) -> Reply {
     let objective = api.objective(a)?;
+    let audience = api.audience(a.get(1))?;
     if api.draft.objective_states.contains_key(&objective.id) {
         return Err(format!("Objective already started: {}", objective.id));
     }
+    let draft = &api.draft;
     if !objective.optional
         && api.script.objectives().iter().any(|other| {
             !other.optional
-                && api.draft.objective_states.get(&other.id) == Some(&ObjectiveState::Active)
+                && draft.objective_states.get(&other.id) == Some(&ObjectiveState::Active)
+                && draft
+                    .objective_audiences
+                    .get(&other.id)
+                    .unwrap_or(&Audience::EVERYONE)
+                    .overlaps(&audience)
         })
     {
         return Err("Complete the current primary objective before starting another".into());
@@ -88,6 +117,11 @@ pub fn objective_begin(api: &mut Api, a: &Args) -> Reply {
     api.draft
         .objective_states
         .insert(objective.id.clone(), ObjectiveState::Active);
+    if !audience.is_everyone() {
+        api.draft
+            .objective_audiences
+            .insert(objective.id.clone(), audience.clone());
+    }
     push_event(
         &mut api.draft,
         MapEvent::Objective {
@@ -96,7 +130,7 @@ pub fn objective_begin(api: &mut Api, a: &Args) -> Reply {
         },
     );
     if !objective.optional {
-        api.draft.objective = objective.description.clone();
+        api.objective_line(audience, objective.description.clone());
     }
     none()
 }
@@ -145,13 +179,15 @@ pub(super) fn objective_name(state: ObjectiveState) -> &'static str {
 }
 
 pub fn objective_set_text(api: &mut Api, a: &Args) -> Reply {
-    api.draft.objective = a.get(0).text()?.to_string();
+    let audience = api.audience(a.get(1))?;
+    api.objective_line(audience, a.get(0).text()?.to_string());
     none()
 }
 
 /// A line with a portrait, spoken by an actor of the portrait's definition when one is
-/// named; a cinematic line holds the game while it shows ([`crate::mission::pause`]).
-pub fn talk_say(api: &mut Api, a: &Args) -> Reply {
+/// named; a cinematic line holds the whole game while it shows ([`crate::mission::pause`]),
+/// so it is refused while more than one person plays.
+pub fn talk_show(api: &mut Api, a: &Args) -> Reply {
     let options = a.get(3);
     let cinematic = options
         .field("cinematic")
@@ -159,6 +195,10 @@ pub fn talk_say(api: &mut Api, a: &Args) -> Reply {
         .map(Arg::flag)
         .transpose()?
         .unwrap_or(false);
+    if cinematic && api.script.humans().len() > 1 {
+        return Err("A cinematic line holds the game: only while one person plays".into());
+    }
+    let audience = api.audience(options.field("players"))?;
     let id = a.get(1).text()?;
     let portrait = api
         .definition(id)
@@ -186,6 +226,7 @@ pub fn talk_say(api: &mut Api, a: &Args) -> Reply {
     let ticks = api.line_ticks(&line, seconds);
     api.show(Dialogue {
         id: 0,
+        audience,
         actor,
         speaker,
         portrait: portrait.id.clone(),
@@ -199,7 +240,7 @@ pub fn talk_say(api: &mut Api, a: &Args) -> Reply {
 }
 
 /// A living unit says a line under its own name, or the speaker's key given.
-pub fn talk_speak(api: &mut Api, a: &Args) -> Reply {
+pub fn unit_say(api: &mut Api, a: &Args) -> Reply {
     let speaker = api
         .entity(a.get(0).unit()?)?
         .filter(|e| e.unit.is_some() && alive(e))
@@ -207,6 +248,7 @@ pub fn talk_speak(api: &mut Api, a: &Args) -> Reply {
     let definition = api.catalog.get(speaker.definition);
     let line = a.get(1).text()?.to_string();
     let options = a.get(2);
+    let audience = api.audience(options.field("players"))?;
     let seconds = options
         .field("seconds")
         .opt()
@@ -220,6 +262,7 @@ pub fn talk_speak(api: &mut Api, a: &Args) -> Reply {
     };
     api.show(Dialogue {
         id: 0,
+        audience,
         actor: Some(speaker.id),
         speaker: name,
         portrait: definition.id.clone(),
@@ -232,6 +275,12 @@ pub fn talk_speak(api: &mut Api, a: &Args) -> Reply {
     none()
 }
 
-pub fn talk_is_busy(api: &mut Api, _: &Args) -> Reply {
-    one(Scalar::Boolean(api.dialogue_busy()))
+pub fn talk_is_busy(api: &mut Api, a: &Args) -> Reply {
+    let audience = api.audience(a.get(0))?;
+    let busy = api
+        .draft
+        .dialogue
+        .iter()
+        .any(|d| api.showing(d) && d.audience.overlaps(&audience));
+    one(Scalar::Boolean(busy))
 }

@@ -137,7 +137,7 @@ pub fn get_heroes(api: &mut Api, a: &Args) -> Reply {
     ))
 }
 
-pub fn count_units(api: &mut Api, a: &Args) -> Reply {
+pub fn get_unit_count(api: &mut Api, a: &Args) -> Reply {
     let owner = a.get(0).player()?;
     let id = a.get(1).text()?;
     let def = api
@@ -227,7 +227,7 @@ pub fn set_alliance(api: &mut Api, a: &Args) -> Reply {
     api.effect(MissionEffect::Alliance { a: p, b: q, allied })
 }
 
-pub fn share_vision(api: &mut Api, a: &Args) -> Reply {
+pub fn set_shared_vision(api: &mut Api, a: &Args) -> Reply {
     let (giver, receiver) = pair(a)?;
     let on = a.get(2).flag()?;
     api.effect(MissionEffect::ShareVision {

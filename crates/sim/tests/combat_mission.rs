@@ -47,7 +47,7 @@ fn recovery_restores_full_health_for_the_level() {
     let mut world = world(
         r#"local HERO = Unit.Get("hero")
            Event.On(Enum.Event.MatchStart, function() HERO:Damage(40) end)
-           Event.On(Enum.Event.Tick, function(e) if e.tick == 4 then HERO:Recover() end end)"#,
+           Event.On(Enum.Event.Tick, function(e) if e.tick == 4 then HERO:Restore() end end)"#,
     );
     steps(&mut world, 2);
     assert_eq!(hp(&world, "hero"), 60);

@@ -52,7 +52,7 @@ pub fn region_get_radius(api: &mut Api, a: &Args) -> Reply {
     one(Scalar::Number(api.region(a.get(0))?.radius))
 }
 
-pub fn region_contains(api: &mut Api, a: &Args) -> Reply {
+pub fn region_has_point(api: &mut Api, a: &Args) -> Reply {
     let r = api.region(a.get(0))?;
     let (x, y) = (a.get(1).number()?, a.get(2).number()?);
     let (dx, dy) = (x - f64::from(r.x), y - f64::from(r.y));
@@ -162,11 +162,12 @@ pub fn doodad_set_visible(api: &mut Api, a: &Args) -> Reply {
     })
 }
 
-/// An area shown to players for a while: `Enum.Audience.All` is every seated player.
+/// An area shown to players for a while: everyone is every seated player (observers see
+/// it all anyway).
 pub fn vision_reveal(api: &mut Api, a: &Args) -> Reply {
-    let players: Vec<u8> = match a.get(0).text() {
-        Ok(_) => api
-            .script
+    let audience = api.audience(a.get(0))?;
+    let players: Vec<u8> = if audience.is_everyone() {
+        api.script
             .teams
             .owners()
             .iter()
@@ -174,12 +175,10 @@ pub fn vision_reveal(api: &mut Api, a: &Args) -> Reply {
                 Owner::Player(p) => Some(*p),
                 Owner::Nobody => None,
             })
-            .collect(),
-        Err(_) => api.audience(a.get(0))?,
+            .collect()
+    } else {
+        audience.named().to_vec()
     };
-    if players.is_empty() {
-        return Err("Reveals to Enum.Audience.All, a Player, a Team or a list".into());
-    }
     let cell = f64::from(Milli::CELL);
     let (x, y) = (a.get(1).number()?, a.get(2).number()?);
     let radius = a.get(3).number()?;

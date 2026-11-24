@@ -11,6 +11,8 @@
 //! player commands to it), and what the world asks of it (paused, held, asleep).
 
 mod api;
+pub mod audience;
+#[cfg(feature = "check")]
 pub mod check;
 pub mod cinema;
 mod effect;
@@ -25,7 +27,8 @@ pub mod unit;
 pub mod view;
 
 pub use api::{CALL_LIMIT, MAX_DAMAGE};
-pub use effect::{CAMPAIGN_PLAYER, MissionEffect, StockChange};
+pub use audience::Audience;
+pub use effect::{MissionEffect, StockChange};
 pub use script::Script;
 pub use state::MissionState;
 pub use systems::{Current, Systems};
@@ -47,6 +50,7 @@ pub fn shape() -> sandbox::Shape<'static> {
     sandbox::Shape {
         functions: &FUNCTIONS,
         enums: spec::ENUMS,
+        events: spec::EVENTS,
     }
 }
 
@@ -147,30 +151,32 @@ pub fn pause(state: &mut State) -> bool {
     let Some(mission) = state.mission.as_mut() else {
         return false;
     };
-    let Some(dialogue) = mission
+    let mut paused = false;
+    for line in mission
         .dialogue
-        .as_mut()
+        .iter_mut()
         .filter(|d| d.cinematic && d.remaining > 0)
-    else {
-        return false;
-    };
-    dialogue.remaining -= 1;
-    if dialogue.remaining == 0 {
-        dialogue.until = tick;
+    {
+        line.remaining -= 1;
+        if line.remaining == 0 {
+            line.until = tick;
+        }
+        paused = true;
     }
-    mission.paused_ticks += 1;
-    true
+    if paused {
+        mission.paused_ticks += 1;
+    }
+    paused
 }
 
-/// Why player commands are refused right now: a scripted scene or cinematic line, or
-/// cinematic mode.
+/// Why player commands are refused right now: cinematic mode, or a cinematic line.
 pub fn blocks_commands(state: &State) -> Option<&'static str> {
     let mission = state.mission.as_ref()?;
     if mission.cinema.on && mission.error.is_none() {
         return Some("A cinematic is playing");
     }
-    let cinematic = mission.dialogue.as_ref().is_some_and(|d| d.remaining > 0);
-    (mission.scene.is_some() || cinematic).then_some("Cinematic dialogue is playing")
+    let cinematic = mission.dialogue.iter().any(|d| d.remaining > 0);
+    cinematic.then_some("Cinematic dialogue is playing")
 }
 
 /// Whether cinematic mode holds the battle this tick: units the script does not direct
@@ -193,58 +199,66 @@ pub fn held(state: &State, e: &Entity) -> bool {
             .is_some_and(|m| m.cinema.holds(e.placement.as_deref()))
 }
 
-/// The scene pose a sleeping unit holds (`Unit.Animate(unit, "sleep", true)`).
-pub const SLEEP: &str = "sleep";
-
-/// Whether `e` sleeps in a scene pose with nothing to do: it picks no fight of its own
-/// (a sleeping easter egg stays in its flower when enemies pass) until an order, the
-/// script's or its player's, wakes it, or it is hurt (Warcraft III's sleeping creeps).
+/// Whether `e` sleeps (`Unit.SetAsleep`) with nothing to do and its health whole: it
+/// picks no fight of its own (a sleeping easter egg stays in its flower when enemies pass)
+/// until an order, the script's or its player's, wakes it; hurt, it fights back (Warcraft
+/// III's sleeping creeps).
 pub fn asleep(catalog: &crate::catalog::Catalog, state: &State, e: &Entity) -> bool {
+    let Some(m) = state.mission.as_ref().filter(|m| !m.asleep.is_empty()) else {
+        return false;
+    };
     e.unit.as_ref().is_some_and(|u| u.order.is_none())
         && e.hp
             .is_some_and(|hp| hp >= crate::stats::max_hp(catalog, e))
-        && e.placement.as_deref().is_some_and(|p| {
-            state.mission.as_ref().is_some_and(|m| {
-                m.cinema
-                    .animations
-                    .iter()
-                    .any(|a| a.looping && a.name == SLEEP && a.placement == p)
-            })
-        })
+        && m.asleep.contains(&script_name(e))
 }
 
-/// The campaign player asks to skip the scene in play (Escape): the next tick plays the
-/// rest of it at once. Anything else asking, or nothing skippable playing, changes
-/// nothing.
+/// A player asks to skip the scene in play (Escape): the next tick plays the rest of it at
+/// once. A player outside the scene's audience asking, or nothing skippable playing,
+/// changes nothing.
 pub fn skip(state: &mut State, owner: canopy_content::placement::Owner) {
-    if owner != CAMPAIGN_PLAYER || state.outcome.is_some() {
+    if state.outcome.is_some() {
         return;
     }
     let Some(mission) = state.mission.as_mut().filter(|m| m.error.is_none()) else {
         return;
     };
-    if let Some(play) = mission.cinema.scene.as_mut().filter(|s| s.skippable) {
+    let player = audience::viewer(Some(owner));
+    if let Some(play) = mission
+        .cinema
+        .scene
+        .as_mut()
+        .filter(|s| s.skippable && player.is_some() && s.audience.reaches(player))
+    {
         play.skipping = true;
     }
 }
 
-/// The campaign player clicked entity `actor` to select it: a placed entity counts the
-/// click for `Unit.GetClicks`. Ignored during cinematics and from anyone else.
+/// A player clicked entity `actor` to select it: `UnitClicked`, when the script listens.
+/// Ignored during cinematics.
 pub fn clicked(state: &mut State, owner: canopy_content::placement::Owner, actor: u32) {
-    if owner != CAMPAIGN_PLAYER || state.outcome.is_some() || blocks_commands(state).is_some() {
+    if state.outcome.is_some()
+        || blocks_commands(state).is_some()
+        || !listens(state, Event::UnitClicked)
+    {
         return;
     }
-    let Some(placement) = state
+    let Some(unit) = state
         .entities
         .get(crate::entity::EntityId(actor))
         .filter(|e| alive(e))
-        .and_then(|e| e.placement.clone())
+        .map(script_name)
     else {
         return;
     };
     if let Some(mission) = state.mission.as_mut() {
-        let count = mission.clicks.entry(placement).or_default();
-        *count = count.saturating_add(1);
+        push_event(
+            mission,
+            state::MapEvent::Clicked {
+                unit,
+                player: owner,
+            },
+        );
     }
 }
 
@@ -327,16 +341,18 @@ pub fn tick(
         Err(message) => {
             let mission = state.mission.as_mut()?;
             mission.ended |= ending;
-            mission.scene = None;
             mission.facing.clear();
             // The player gets the game back.
             mission.cinema = cinema::Cinema::default();
             mission.error = Some(message.clone());
-            state.fact(
-                CAMPAIGN_PLAYER,
-                FactKind::Error,
-                format!("Mission script stopped: {message}"),
-            );
+            // Every person playing is told.
+            for &player in script.humans() {
+                state.fact(
+                    canopy_content::placement::Owner::Player(player),
+                    FactKind::Error,
+                    format!("Mission script stopped: {message}"),
+                );
+            }
             None
         }
     }
@@ -444,17 +460,19 @@ fn advance_facing(state: &mut State, catalog: &Catalog, systems: &dyn Systems) {
     }
 }
 
-/// A unit given an order leaves the pose a mission scene held it in (`Unit.Animate`):
-/// it walks or fights from here, as Warcraft III's units do.
+/// A unit given an order leaves the pose a mission scene held it in (`Unit.PlayAnimation`)
+/// and wakes (`Unit.SetAsleep`): it walks or fights from here, as Warcraft III's units do.
 pub fn released(state: &mut State, id: crate::entity::EntityId) {
-    let Some(placement) = state.entities.get(id).and_then(|e| e.placement.as_deref()) else {
+    let held = state
+        .mission
+        .as_ref()
+        .is_some_and(|m| !m.cinema.animations.is_empty() || !m.asleep.is_empty());
+    let Some(name) = state.entities.get(id).filter(|_| held).map(script_name) else {
         return;
     };
     if let Some(mission) = state.mission.as_mut() {
-        mission
-            .cinema
-            .animations
-            .retain(|a| a.placement != placement);
+        mission.cinema.animations.retain(|a| a.placement != name);
+        mission.asleep.retain(|a| *a != name);
     }
 }
 

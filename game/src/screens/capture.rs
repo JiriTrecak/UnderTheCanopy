@@ -237,6 +237,7 @@ fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::MissionView
         objectives,
         dialogue: Some(Dialogue {
             id: 1,
+            audience: Default::default(),
             actor: None,
             speaker: "Marshal".into(),
             portrait,
@@ -246,8 +247,8 @@ fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::MissionView
             remaining: 0,
             until: 400,
         }),
-        scene: None,
         paused: false,
+        clicks: false,
         started: true,
         cinema: Default::default(),
         animations: Vec::new(),

@@ -703,6 +703,7 @@ name = "canopy-sim"
 version = "0.5.2"
 dependencies = [
  "canopy-content",
+ "canopy-sim",
  "libm",
  "mlua",
  "rayon",

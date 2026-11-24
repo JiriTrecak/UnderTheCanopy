@@ -293,7 +293,7 @@ fn main() {
         let state = world.state();
         let clock = clock(state.tick);
         if let Some(mission) = &state.mission {
-            if let Some(line) = mission.dialogue.as_ref().filter(|d| d.id != said) {
+            if let Some(line) = mission.dialogue.last().filter(|d| d.id != said) {
                 said = line.id;
                 let say = |s: &str| content.text.say(s);
                 println!("{clock}  {}: {}", say(&line.speaker), say(&line.text));
@@ -317,9 +317,6 @@ fn main() {
     }
     report(&world);
     let state = world.state();
-    if let Some(mission) = state.mission.as_ref().filter(|m| !m.clicks.is_empty()) {
-        println!("        clicks {:?}", mission.clicks);
-    }
     match &state.outcome {
         Some(outcome) => println!(
             "{}  outcome: winner {:?}, defeated {:?}",

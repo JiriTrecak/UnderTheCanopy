@@ -146,7 +146,7 @@ pub struct State {
     /// Alliances a script set over the lobby's teams (`Player.SetAlliance`, D204).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alliances: Vec<crate::teams::Alliance>,
-    /// Players who see what another sees (`Player.ShareVision`, D204): `(giver, receiver)`,
+    /// Players who see what another sees (`Player.SetSharedVision`, D204): `(giver, receiver)`,
     /// ascending.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_vision: Vec<(u8, u8)>,

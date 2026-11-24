@@ -1,5 +1,6 @@
-//! What units carry and wield: hero items and their charges, shops' wares, abilities by
-//! binding, cooldowns and statuses by ability, and the script's own bonuses and stats.
+//! What units carry and wield: hero items and their charges, shops' wares, abilities and
+//! their cooldowns by binding, statuses by ability (a script may place any ability's), and
+//! the script's own bonuses and stats.
 
 use super::{Api, Arg, Args, Reply, alive, one, seconds_to_ticks};
 use crate::{
@@ -90,12 +91,12 @@ pub fn has_item(api: &mut Api, a: &Args) -> Reply {
     one(Scalar::Boolean(has))
 }
 
-pub fn give_item(api: &mut Api, a: &Args) -> Reply {
+pub fn add_item(api: &mut Api, a: &Args) -> Reply {
     let item = api.item(a.get(1).text()?)?;
     api.exchange(a.get(0).unit()?, None, Some(item))
 }
 
-pub fn take_item(api: &mut Api, a: &Args) -> Reply {
+pub fn remove_item(api: &mut Api, a: &Args) -> Reply {
     let item = api.item(a.get(1).text()?)?;
     api.exchange(a.get(0).unit()?, Some(item), None)
 }
@@ -163,7 +164,7 @@ pub fn set_bonus(api: &mut Api, a: &Args) -> Reply {
         max_hp: whole("maxHealth")?,
         max_mana: whole("maxMana")?,
         damage: whole("damage")?,
-        armor: whole("armor")?,
+        armor: whole("armour")?,
         health_regen: field("healthRegen")?,
         mana_regen: field("manaRegen")?,
         attack_speed_permille: permille("attackSpeed")?,
@@ -313,26 +314,24 @@ fn seconds_until(ready: u32, tick: u32) -> Scalar {
 }
 
 pub fn get_cooldown(api: &mut Api, a: &Args) -> Reply {
-    let e = api.living(a.get(0).unit()?)?;
-    let ability = api.ability_id(a.get(1).text()?)?;
+    let (e, _, decl) = binding(api, a)?;
     let ready = e
         .caster
         .as_ref()
-        .and_then(|c| c.cooldowns.get(&ability).copied())
+        .and_then(|c| c.cooldowns.get(&decl.ability).copied())
         .unwrap_or(0);
     one(seconds_until(ready, api.state.tick))
 }
 
 pub fn reset_cooldown(api: &mut Api, a: &Args) -> Reply {
-    let e = api.living(a.get(0).unit()?)?;
-    let ability = match a.get(1).opt() {
-        None => None,
-        Some(id) => Some(api.ability_id(id.text()?)?),
+    let (target, ability) = match a.get(1).opt() {
+        None => (api.living(a.get(0).unit()?)?.id, None),
+        Some(_) => {
+            let (e, _, decl) = binding(api, a)?;
+            (e.id, Some(decl.ability))
+        }
     };
-    api.effect(MissionEffect::Cooldown {
-        target: e.id,
-        ability,
-    })
+    api.effect(MissionEffect::Cooldown { target, ability })
 }
 
 /// What a status call names: a living unit, an ability and, when named, one of its

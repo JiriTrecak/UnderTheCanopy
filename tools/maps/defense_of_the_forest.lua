@@ -128,7 +128,7 @@ local function attribute_bonus(total, primary)
   local damage = primary == "all" and (total.str + total.agi + total.int) * 0.45 or total[primary]
   return {
     maxHealth = total.str * 22, healthRegen = total.str * 0.1,
-    armor = total.agi / 6, attackSpeed = total.agi,
+    armour = total.agi / 6, attackSpeed = total.agi,
     maxMana = total.int * 12, manaRegen = total.int * 0.05,
     damage = damage,
   }
@@ -151,7 +151,7 @@ end
 
 -- The forest calls out what happens, with the face of who did it.
 local function announce(portrait, line, seconds)
-  Talk.Say("speaker.lanes.forest", portrait, "line.defense-of-the-forest." .. line,
+  Talk.Show("speaker.lanes.forest", portrait, "line.defense-of-the-forest." .. line,
     {seconds = seconds or 3})
 end
 
@@ -694,7 +694,7 @@ end
 local function picked()
   if all_chosen() then
     local timer = Timer.Get("pick")
-    if timer then timer:Cancel() end
+    if timer then timer:Remove() end
     begin_waves()
   else
     pick_views()
