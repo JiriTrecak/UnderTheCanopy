@@ -270,13 +270,23 @@ mod tests {
         }
         ui.frame(0.0);
         let screens = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/screens");
-        let mut missing = Vec::new();
-        for entry in std::fs::read_dir(&screens).expect("screens") {
-            let path = entry.expect("a file").path();
-            // The capture harness (a folder) drives rows made at run time.
-            if path.extension().is_none_or(|e| e != "rs") {
-                continue;
+        let mut sources = Vec::new();
+        let mut folders = vec![screens.clone()];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).expect("a folder") {
+                let path = entry.expect("a file").path();
+                if path.is_dir() {
+                    // The capture harness drives rows made at run time.
+                    if !path.ends_with("capture") {
+                        folders.push(path);
+                    }
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    sources.push(path);
+                }
             }
+        }
+        let mut missing = Vec::new();
+        for path in sources {
             let source = std::fs::read_to_string(&path).expect("source");
             for literal in source.split('"').skip(1).step_by(2) {
                 let node = literal.split('/').next().unwrap_or_default();
