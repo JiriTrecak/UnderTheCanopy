@@ -365,6 +365,55 @@ def crack_web(n, rng):
 
 # --- Output -----------------------------------------------------------------------------
 
+def mask(alpha):
+    """A white sprite whose alpha is `alpha`: the same look additive or covering."""
+    return np.ones_like(alpha), np.clip(alpha, 0, 1), None
+
+
+def mask_disc(n):
+    """A hard disc, its rim smoothed over a texel."""
+    x, y = grid(n)
+    r = np.hypot(x, y)
+    return mask(1 - smooth(1 - 2.0 / n, 1, r))
+
+
+def mask_fresnel(n):
+    """A disc fading to its rim like a glassy orb (1 - r²)."""
+    x, y = grid(n)
+    r = np.hypot(x, y)
+    return mask((1 - np.minimum(r * r, 1)) * (1 - smooth(1 - 2.0 / n, 1, r)))
+
+
+def mask_ring(n):
+    """A soft ring from 0.83 to 1 of the radius."""
+    x, y = grid(n)
+    r = np.hypot(x, y)
+    return mask(smooth(0.83, 0.89, r) * (1 - smooth(0.93, 1.0, r)))
+
+
+def mask_glow(n):
+    """A round glow falling off to its rim, squared."""
+    x, y = grid(n)
+    g = 1 - smooth(0, 1, np.hypot(x, y))
+    return mask(g * g)
+
+
+def mask_pillar(n):
+    """A column seen from its side: as wide as its base at the bottom, three tenths of it
+    at the top, fading in above its foot and out towards its top."""
+    x, y = grid(n)
+    v = (y + 1) * 0.5
+    width = 1.0 - 0.7 * v
+    inside = 1 - smooth(width - 2.0 / n, width, np.abs(x))
+    return mask(inside * smooth(0, 0.18, v) * (1 - smooth(0.55, 1, v)))
+
+
+def mask_line(n):
+    """A soft line across the texture's height: a strip's soft edges."""
+    x, y = grid(n)
+    return mask(1 - smooth(0.15, 1.0, np.abs(y)))
+
+
 def normalise(img):
     return np.clip(img / max(1e-6, img.max()), 0.0, 1.0)
 
@@ -372,7 +421,7 @@ def normalise(img):
 def write(package, name, title, grey, alpha=None, flipbook=None):
     folder = os.path.join(package, 'assets', 'effects', 'fx', name)
     os.makedirs(folder, exist_ok=True)
-    grey = normalise(grey)
+    grey = normalise(grey) if grey.max() > 0 else grey
     # Additive textures carry their brightness in RGB with alpha 1 (additive layers are
     # weighted by alpha too); covering ones (smoke) their coverage in alpha.
     alpha = np.ones_like(grey) if alpha is None else np.clip(alpha, 0, 1)
@@ -428,6 +477,12 @@ def library():
         'crack-web': ('Ground crack web', lambda: crack_web(512, rng(11))),
         'flame': ('Flame lick 8×8', lambda: (atlas(flame(128, rng(13)), 8, 8), None, (8, 8))),
         'smoke': ('Smoke puff 8×8', 'smoke'),
+        'mask-disc': ('Disc', lambda: mask_disc(256)),
+        'mask-fresnel': ('Glassy orb', lambda: mask_fresnel(256)),
+        'mask-ring': ('Thin ring', lambda: mask_ring(512)),
+        'mask-glow': ('Round glow', lambda: mask_glow(256)),
+        'mask-pillar': ('Column from the side', lambda: mask_pillar(256)),
+        'mask-line': ('Soft line', lambda: mask_line(128)),
     }
     return items, rng
 

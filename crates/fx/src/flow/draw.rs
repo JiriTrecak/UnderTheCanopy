@@ -45,6 +45,7 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
         };
         let along = out.mul(owner, along, Val::Lit(vec![tiling]));
         out.feed(&p, "along", along);
+        shade(out, owner, &p, look);
         return;
     }
     let p = out.prim(owner, "billboard", &[("size", size), ("colour", colour)]);
@@ -54,6 +55,19 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     if let (Some(f), Some(fb)) = (look.frame.clone(), look.flipbook) {
         out.feed(&p, "frame", f);
         out.feed(&p, "flipbook", Val::Lit(fb.to_vec()));
+        if look.next_frame.is_some() {
+            out.feed(&p, "crossfade", Val::Lit(vec![1.0]));
+        }
+    }
+    shade(out, owner, &p, look);
+    if let Some(ramp) = &look.ramp
+        && let Some(n) = out.nodes.iter_mut().find(|n| n.id == p)
+    {
+        n.inputs
+            .insert("ramp".into(), crate::Value::Curve(ramp.clone()));
+    }
+    if let Some(softness) = look.softness {
+        out.feed(&p, "softness", Val::Lit(vec![softness]));
     }
     let Some(node) = node else {
         return;
@@ -64,6 +78,10 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     out.text(&p, "blend", &blend);
     let soft = out.number(node, "soft");
     out.feed(&p, "soft", Val::Lit(vec![soft]));
+    let core = out.number(node, "core");
+    if core > 0.0 {
+        out.feed(&p, "core", Val::Lit(vec![core]));
+    }
     let facing = out.choice(node, "facing");
     let (mode, axis) = match facing.as_str() {
         "ground" => ("plane", Some(Val::Lit(vec![0.0, 1.0, 0.0]))),
@@ -85,4 +103,30 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     if let Some(a) = axis {
         out.feed(&p, "axis", a);
     }
+}
+
+/// Feeds renderer primitive `p` the chain's shading: additivity (below 0: the renderer's
+/// blend), erosion threshold, heat and the next flipbook frame.
+fn shade(out: &mut Out, owner: &str, p: &str, look: &Look) {
+    let parts = [
+        look.additive.clone(),
+        look.erosion.clone(),
+        look.heat.clone(),
+        look.next_frame.clone(),
+    ];
+    if parts.iter().all(Option::is_none) {
+        return;
+    }
+    let [additive, erosion, heat, next] = parts;
+    let shade = out.out(
+        owner,
+        "compose",
+        &[
+            ("x", additive.unwrap_or(Val::Lit(vec![-1.0]))),
+            ("y", erosion.unwrap_or(Val::Lit(vec![0.0]))),
+            ("z", heat.unwrap_or(Val::Lit(vec![1.0]))),
+            ("w", next.unwrap_or(Val::Lit(vec![0.0]))),
+        ],
+    );
+    out.feed(p, "shade", shade);
 }

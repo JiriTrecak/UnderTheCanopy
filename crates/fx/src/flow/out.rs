@@ -25,6 +25,14 @@ pub(super) struct Look {
     pub(super) rotation: Option<Val>,
     pub(super) frame: Option<Val>,
     pub(super) flipbook: Option<[f64; 2]>,
+    /// The flipbook frame after `frame`, when frames cross-fade.
+    pub(super) next_frame: Option<Val>,
+    /// Shading's additivity, erosion and heat over life, its ramp and erosion softness.
+    pub(super) additive: Option<Val>,
+    pub(super) erosion: Option<Val>,
+    pub(super) heat: Option<Val>,
+    pub(super) ramp: Option<Curve>,
+    pub(super) softness: Option<f64>,
     pub(super) stretch: Option<Val>,
     /// The Shape's sample before its offset (Launch's "outward").
     pub(super) shape: Option<Val>,
@@ -135,6 +143,11 @@ impl<'g> Out<'g> {
         n.inputs.get(name)
     }
 
+    /// Whether a setting is given on the node or wired (optional settings apply only then).
+    pub(super) fn is_set(&self, node: &Node, name: &str) -> bool {
+        self.setting(node, name).is_some() || self.wired(node, name).is_some()
+    }
+
     pub(super) fn wired(&self, node: &Node, pin: &str) -> Option<String> {
         let to = format!("{}.{pin}", node.id);
         self.graph
@@ -224,6 +237,18 @@ impl<'g> Out<'g> {
                 };
                 let c = self.keys(&node, name);
                 let id = self.prim(&node.id, "curve", &[]);
+                if let Some(n) = self.nodes.iter_mut().find(|n| n.id == id) {
+                    n.inputs.insert("curve".into(), Value::Curve(c));
+                }
+                Val::Out(format!("{id}.value"))
+            }
+            "curveOverTime" => {
+                let c = self.keys(&node, "curve");
+                let period = self.number(&node, "period").max(1e-3);
+                let age = self.out(&node.id, "age", &[]);
+                let cycles = self.mul(&node.id, age, Val::Lit(vec![1.0 / period]));
+                let x = self.out(&node.id, "fract", &[("x", cycles)]);
+                let id = self.prim(&node.id, "curve", &[("x", x)]);
                 if let Some(n) = self.nodes.iter_mut().find(|n| n.id == id) {
                     n.inputs.insert("curve".into(), Value::Curve(c));
                 }

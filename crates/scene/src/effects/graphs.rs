@@ -11,7 +11,7 @@ use canopy_assets::{
 };
 use canopy_render::graph_fx::{
     GraphDraw, GraphFrame, GraphLayerUniform, GraphMode, GraphStep, MAX_STEPS, PART_RECORDS,
-    POOL_VEC4S,
+    PART_VEC4S, POOL_VEC4S, RAMP_KEYS,
 };
 use glam::{Mat4, Quat, Vec3};
 use std::collections::BTreeMap;
@@ -83,8 +83,14 @@ struct Instance {
     source: Vec3,
     target: Vec3,
     team: [f32; 3],
-    /// Where the emitter has travelled to in its own space (a missile's head).
+    /// Where the emitter has travelled to in its own space (a missile's head), and how
+    /// fast, from the frames seen (the layer time of the last).
     carrier: Vec3,
+    carrier_velocity: Vec3,
+    carried_at: f64,
+    /// World-space layers: the emitter's pose when the cue started (it stays; the carrier
+    /// moves through it).
+    anchored: Option<Mat4>,
     /// Shown this frame (its cue is live).
     seen: bool,
     /// Seconds an ended instance still steps.
@@ -121,10 +127,16 @@ fn births(graph: &CookedGraph, t0: f64, t1: f64, end: f64) -> u32 {
         .spawners
         .iter()
         .map(|s| match *s {
-            CookedSpawner::Burst { count, time } => {
+            CookedSpawner::Burst { count, time, every } => {
+                let n = count.max(0.0).round() as u32;
                 let time = f64::from(time);
-                if (t0 <= time && time < t1) || (time < 0.0 && t0 == 0.0) {
-                    count.max(0.0).round() as u32
+                if every > 0.0 {
+                    // Bursts at `time + k · every` within the step, while the effect plays.
+                    let every = f64::from(every);
+                    let upto = |t: f64| ((t.min(end) - time) / every).ceil().max(0.0);
+                    (upto(t1) - upto(t0)).max(0.0) as u32 * n
+                } else if (t0 <= time && time < t1) || (time < 0.0 && t0 == 0.0) {
+                    n
                 } else {
                     0
                 }
@@ -194,6 +206,8 @@ pub struct CueEnds {
     pub target: Vec3,
     pub team: [f32; 3],
     pub carrier: Option<Vec3>,
+    /// The cue plays on past its effect's duration (a sustained layer, a status).
+    pub persistent: bool,
 }
 
 impl Default for CueEnds {
@@ -203,8 +217,22 @@ impl Default for CueEnds {
             target: Vec3::ZERO,
             team: [1.0; 3],
             carrier: None,
+            persistent: false,
         }
     }
+}
+
+/// Where a graph cue's emitter stands this frame: its transform and, in its space, where
+/// it has travelled to, its caster and target, and the team colour.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Placed {
+    pub emitter: Mat4,
+    pub carrier: Vec3,
+    pub source: Vec3,
+    pub target: Vec3,
+    pub team: [f32; 3],
+    /// Seconds the effect plays before its layers stop (infinite: until its cue ends).
+    pub end: f64,
 }
 
 /// What an event-born instance steps from: its parent instance's event records, the
@@ -291,15 +319,11 @@ impl GraphRuntime {
         rotation: Quat,
         ends: CueEnds,
         out: &mut GraphFrame,
-    ) {
-        let Some(&program) = self.program_of.get(&(effect, graph)) else {
-            return;
-        };
+    ) -> Option<Placed> {
+        let &program = self.program_of.get(&(effect, graph))?;
         let def: &CookedEffect = &table.effects[usize::from(effect)];
         if !self.instances.contains_key(&id) {
-            let Some(instance) = self.create(def, effect, graph, program, seed, out) else {
-                return;
-            };
+            let instance = self.create(def, effect, graph, program, seed, out)?;
             self.instances.insert(id, instance);
         }
         let instance = self.instances.get_mut(&id).expect("just inserted");
@@ -307,10 +331,31 @@ impl GraphRuntime {
         instance.each(&mut |i| {
             linger = linger.max(f64::from(def.graphs[usize::from(i.graph)].max_life));
         });
-        let emitter = Mat4::from_rotation_translation(rotation, root);
-        let local = |p: Vec3| rotation.inverse() * (p - root);
+        let cooked = &def.graphs[usize::from(graph)];
+        let here = Mat4::from_rotation_translation(rotation, root);
+        // A world-space layer keeps the pose it started at; where its unit walks on is
+        // where its emitter is carried to.
+        let emitter = if cooked.world {
+            *instance.anchored.get_or_insert(here)
+        } else {
+            here
+        };
+        let to_local = emitter.inverse();
+        let local = |p: Vec3| to_local.transform_point3(p);
         let (source, target) = (local(ends.source), local(ends.target));
-        let carrier = ends.carrier.map_or(Vec3::ZERO, local);
+        let carrier = match ends.carrier {
+            Some(at) => local(at),
+            None if cooked.world => local(root),
+            None => Vec3::ZERO,
+        };
+        let moved = age - instance.carried_at;
+        let velocity = if moved > 1e-4 && moved < 0.5 && instance.carried_at > 0.0 {
+            (carrier - instance.carrier) / moved as f32
+        } else if moved.abs() <= 1e-4 {
+            instance.carrier_velocity
+        } else {
+            Vec3::ZERO
+        };
         instance.each_mut(&mut |i| {
             i.seen = true;
             i.emitter = emitter;
@@ -318,6 +363,8 @@ impl GraphRuntime {
             i.target = target;
             i.team = ends.team;
             i.carrier = carrier;
+            i.carrier_velocity = velocity;
+            i.carried_at = age;
         });
         // Each generation of children may outlive the one before it; particles that live
         // on (beams' points end themselves when the effect stops) are not waited for.
@@ -332,12 +379,25 @@ impl GraphRuntime {
                 i.spawned = 0;
             });
         }
-        let end = if def.looping {
+        let end = if def.looping || ends.persistent || cooked.sustain {
             f64::INFINITY
         } else {
             f64::from(def.duration)
         };
-        Self::advance(instance, def, age, end, true, out);
+        // Layers only the CPU plays (lights, models, sounds) have nothing to simulate.
+        if !cooked.renderers.is_empty() || !cooked.channels.is_empty() {
+            Self::advance(instance, def, age, end, true, out);
+        } else {
+            instance.time = age;
+        }
+        Some(Placed {
+            emitter,
+            carrier,
+            source,
+            target,
+            team: ends.team,
+            end,
+        })
     }
 
     /// A new instance of graph `graph` and, under it, of every graph born of its events;
@@ -380,6 +440,9 @@ impl GraphRuntime {
             target: Vec3::ZERO,
             team: [1.0; 3],
             carrier: Vec3::ZERO,
+            carrier_velocity: Vec3::ZERO,
+            carried_at: 0.0,
+            anchored: None,
             seen: true,
             linger: 0.0,
             children: Vec::new(),
@@ -487,7 +550,7 @@ impl GraphRuntime {
                 } else {
                     0.0
                 },
-                render_base: instance.parts * 4,
+                render_base: instance.parts * PART_VEC4S,
                 renderers,
                 events_out: instance.events,
                 events_in,
@@ -503,6 +566,7 @@ impl GraphRuntime {
                 target: instance.target.extend(1.0).to_array(),
                 team: [instance.team[0], instance.team[1], instance.team[2], 1.0],
                 carrier: instance.carrier.extend(0.0).to_array(),
+                carrier_velocity: instance.carrier_velocity.extend(0.0).to_array(),
             },
         });
         if from.is_none() {
@@ -582,7 +646,15 @@ impl GraphRuntime {
                         distort: renderer.distort,
                         soft: renderer.soft,
                         flipbook: renderer.flipbook,
-                        render_base: i.parts * 4,
+                        crossfade: renderer.crossfade,
+                        core: renderer.core,
+                        ramp: ramp(renderer.ramp.as_deref()),
+                        ramp_keys: renderer
+                            .ramp
+                            .as_ref()
+                            .map_or(0, |r| r.len().min(RAMP_KEYS) as u32),
+                        softness: renderer.softness,
+                        render_base: i.parts * PART_VEC4S,
                         renderer: r as u32,
                         renderers,
                         particles: i.capacity,
@@ -598,6 +670,79 @@ impl GraphRuntime {
     }
 }
 
+/// A renderer's ramp as the draw uniform holds it.
+fn ramp(keys: Option<&[(f32, [f32; 3])]>) -> [[f32; 4]; RAMP_KEYS] {
+    let mut out = [[0.0; 4]; RAMP_KEYS];
+    for (slot, (at, c)) in out.iter_mut().zip(keys.unwrap_or(&[])) {
+        *slot = [*at, c[0], c[1], c[2]];
+    }
+    out
+}
+
+/// Births of a CPU-played layer up to `age` seconds, newest last, as (spawn index, layer
+/// time born) for those still alive within `life` seconds; `end` stops streams that run
+/// while the effect plays. Born when the GPU would bear them (evenly within a step).
+pub fn track_births(
+    spawners: &[canopy_fx::compile::Spawner],
+    age: f64,
+    life: f64,
+    end: f64,
+) -> Vec<(u32, f64)> {
+    use canopy_fx::compile::Spawner;
+    let mut out = Vec::new();
+    let mut index = 0u32;
+    let from = age - life;
+    for s in spawners {
+        match *s {
+            Spawner::Burst { count, time, every } => {
+                let n = count.max(0.0).round() as u32;
+                let time = f64::from(time).max(0.0);
+                let times: Vec<f64> = if every > 0.0 {
+                    let every = f64::from(every);
+                    let last = ((age.min(end) - time) / every).floor();
+                    let first = ((from - time) / every).floor().max(0.0);
+                    (first as u32..=last.max(-1.0) as u32)
+                        .map(|k| time + f64::from(k) * every)
+                        .filter(|&t| t <= age && t > from && t <= end)
+                        .collect()
+                } else {
+                    vec![time]
+                        .into_iter()
+                        .filter(|&t| t <= age && t > from)
+                        .collect()
+                };
+                for t in times {
+                    out.extend((0..n).map(|k| (index + k, t)));
+                    index += n;
+                }
+                index += 1 << 20;
+            }
+            Spawner::Rate {
+                rate,
+                start,
+                duration,
+                ..
+            } => {
+                let (rate, start) = (f64::from(rate).max(1e-6), f64::from(start));
+                let stop = if duration > 0.0 {
+                    start + f64::from(duration)
+                } else {
+                    end
+                };
+                let last = ((age.min(stop) - start) * rate).floor();
+                let first = ((from - start) * rate).ceil().max(0.0);
+                if last >= first {
+                    for k in first as u32..=last as u32 {
+                        out.push((index + k, start + f64::from(k) / rate));
+                    }
+                }
+                index += 1 << 20;
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -609,6 +754,10 @@ mod tests {
             at_source: false,
             follow: true,
             offset: [0.0; 3],
+            sustain: false,
+            world: false,
+            travel: None,
+            track: None,
             wgsl: String::new(),
             stride: 3,
             capacity: 64,
@@ -633,12 +782,19 @@ mod tests {
             CookedSpawner::Burst {
                 count: 1.0,
                 time: 0.0,
+                every: 0.0,
+            },
+            // Three a quarter second while the effect plays: at 0.1, 0.35, 0.6 and 0.85.
+            CookedSpawner::Burst {
+                count: 3.0,
+                time: 0.1,
+                every: 0.25,
             },
         ]);
         let total: u32 = (0..120)
             .map(|i| births(&g, f64::from(i) * STEP, f64::from(i + 1) * STEP, 1.0))
             .sum();
-        assert_eq!(total, 8 + 1);
+        assert_eq!(total, 8 + 1 + 4 * 3);
         // Coarser steps, the same particles.
         let coarse: u32 = (0..20)
             .map(|i| births(&g, f64::from(i) * 0.1, f64::from(i + 1) * 0.1, 1.0))

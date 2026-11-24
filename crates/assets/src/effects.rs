@@ -55,7 +55,20 @@ pub struct CookedGraph {
     /// Particles move with their anchored unit.
     pub follow: bool,
     pub offset: [f32; 3],
-    /// The `birth` and `update` kernels with their prelude.
+    /// Plays as long as its cue lasts (a status, a finite binding's end), not the effect.
+    #[serde(default)]
+    pub sustain: bool,
+    /// The emitter moves through a still world: particles stay where they are born as it
+    /// moves on (a trail behind a walking unit).
+    #[serde(default)]
+    pub world: bool,
+    /// The emitter travels from the caster to the target.
+    #[serde(default)]
+    pub travel: Option<CookedTravel>,
+    /// What the CPU plays of it: lights, models and sounds (`canopy_fx::track`).
+    #[serde(default)]
+    pub track: Option<canopy_fx::track::Track>,
+    /// The `birth` and `update` kernels with their prelude (empty: nothing for the GPU).
     pub wgsl: String,
     /// Vec4s per particle record.
     pub stride: u32,
@@ -75,6 +88,15 @@ pub struct CookedGraph {
     /// the child slots each parent particle owns. Such a graph has no cue of its own: its
     /// parent's instance steps it.
     pub parent: Option<CookedParent>,
+}
+
+/// An emitter travelling from the caster to the target over `duration` seconds (a
+/// delivery's flight when the binding takes its duration from it), `arc` metres high at
+/// the middle.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CookedTravel {
+    pub duration: f32,
+    pub arc: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -107,8 +129,14 @@ pub const EVENT_VEC4S: u32 = canopy_fx::compile::EVENT_VEC4S;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum CookedSpawner {
-    /// `count` particles `time` seconds into the layer.
-    Burst { count: f32, time: f32 },
+    /// `count` particles `time` seconds into the layer, again every `every` seconds while
+    /// the effect plays (0: once).
+    Burst {
+        count: f32,
+        time: f32,
+        #[serde(default)]
+        every: f32,
+    },
     /// `rate` a second from `start` for `duration` seconds (0: while the effect plays).
     Rate {
         rate: f32,
@@ -150,6 +178,18 @@ pub struct CookedRenderer {
     pub soft: f32,
     /// Flipbook columns and rows.
     pub flipbook: [u32; 2],
+    /// Flipbook frames cross-fade into the next.
+    #[serde(default)]
+    pub crossfade: bool,
+    /// How much the densest part of each sprite burns white (0–1).
+    #[serde(default)]
+    pub core: f32,
+    /// Colours the texture's brightness: `(at, linear rgb)` keys.
+    #[serde(default)]
+    pub ramp: Option<ColourCurve>,
+    /// Width of the eroding edge.
+    #[serde(default)]
+    pub softness: f32,
 }
 
 /// The runtime primitive a layer draws with.
@@ -443,16 +483,45 @@ impl EffectLayer {
     /// The layer that times and anchors graph `index` of an effect `duration` seconds
     /// long: cues treat it as any layer, and the scene hands it to the graph runtime.
     pub fn for_graph(index: u32, graph: &CookedGraph, duration: f32) -> Self {
+        use canopy_fx::track::Output;
+        let outputs = graph.track.as_ref().map_or(&[][..], |t| &t.outputs[..]);
+        let light = outputs.iter().any(|o| matches!(o, Output::Light { .. }));
+        let model = outputs.iter().find_map(|o| match o {
+            Output::Mesh {
+                model,
+                rotation,
+                clip,
+                speed,
+                looping,
+                ..
+            } => Some(CookedModel {
+                model: model.clone(),
+                rotation: *rotation,
+                animation: clip.as_ref().map(|c| (c.clone(), *speed, *looping)),
+            }),
+            _ => None,
+        });
         Self {
             id: graph.id.clone(),
             graph: Some(index),
-            primitive: Primitive::Graph,
-            motion: Motion::Graph,
+            primitive: if light {
+                Primitive::Light
+            } else {
+                Primitive::Graph
+            },
+            motion: if graph.travel.is_some() {
+                Motion::Missile
+            } else {
+                Motion::Graph
+            },
             start: graph.start,
-            duration,
+            duration: graph.travel.map_or(duration, |t| t.duration),
+            sustain: graph.sustain,
             at_source: graph.at_source,
             follow: graph.follow,
             offset: graph.offset,
+            arc_height: graph.travel.map_or(0.0, |t| t.arc),
+            model,
             ..Self::default()
         }
     }

@@ -523,7 +523,33 @@ pub struct GraphLayer {
     pub follow: Option<bool>,
     /// Metres from the anchor (y up).
     pub offset: Option<Vec3>,
+    /// Plays as long as its cue lasts (a status, a finite binding's end) rather than the
+    /// effect's duration.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sustain: bool,
+    /// `world`: the emitter moves through a still world, so particles stay where they are
+    /// born as it moves on (a trail behind a walking unit); `local` (default): they move
+    /// with it.
+    #[serde(default, skip_serializing_if = "is_local")]
+    pub space: EmitterSpace,
+    /// The emitter travels from the caster to the target.
+    pub travel: Option<Travel>,
     pub graph: canopy_fx::Graph,
+}
+
+fn is_local(space: &EmitterSpace) -> bool {
+    *space == EmitterSpace::Local
+}
+
+/// An emitter travelling from the caster to the target over `duration_ticks` (a
+/// delivery's flight when the binding takes its duration from it), `arc_height` metres
+/// high at the middle; a delivery in flight carries it where the missile is.
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Travel {
+    pub duration_ticks: u32,
+    pub arc_height: Option<f64>,
 }
 
 impl GraphLayer {
@@ -534,6 +560,30 @@ impl GraphLayer {
             .iter()
             .filter_map(|n| match n.inputs.get("texture") {
                 Some(canopy_fx::Value::Text(asset)) => Some(asset.as_str()),
+                _ => None,
+            })
+    }
+
+    /// The asset ids its Mesh nodes draw.
+    pub fn models(&self) -> impl Iterator<Item = &str> {
+        self.graph
+            .nodes
+            .iter()
+            .filter(|n| n.kind == "mesh")
+            .filter_map(|n| match n.inputs.get("model") {
+                Some(canopy_fx::Value::Text(asset)) => Some(asset.as_str()),
+                _ => None,
+            })
+    }
+
+    /// The sound events its Sound nodes play.
+    pub fn sounds(&self) -> impl Iterator<Item = &str> {
+        self.graph
+            .nodes
+            .iter()
+            .filter(|n| n.kind == "sound")
+            .filter_map(|n| match n.inputs.get("sound") {
+                Some(canopy_fx::Value::Text(event)) => Some(event.as_str()),
                 _ => None,
             })
     }

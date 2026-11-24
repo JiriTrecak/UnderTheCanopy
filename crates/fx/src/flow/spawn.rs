@@ -37,13 +37,18 @@ pub(super) fn spawner(out: &mut Out, node: &Node, look: &mut Look) {
             look.event_born = true;
         }
         _ => {
-            let (count, time) = (out.number(node, "count"), out.number(node, "time"));
+            let (count, time, every) = (
+                out.number(node, "count"),
+                out.number(node, "time"),
+                out.number(node, "every"),
+            );
             out.prim(
                 id,
                 "burst",
                 &[
                     ("count", Val::Lit(vec![count])),
                     ("time", Val::Lit(vec![time])),
+                    ("every", Val::Lit(vec![every])),
                 ],
             );
             look.count = Some(count);
@@ -149,6 +154,23 @@ pub(super) fn launch(out: &mut Out, node: &Node, look: &mut Look) {
         "up" => Val::Lit(vec![0.0, 1.0, 0.0]),
         "axis" => Val::Lit(normalized(&axis)),
         "random" => out.out(id, "randomDirection", &[]),
+        "cap" => {
+            // Evenly over the sphere between the inner and outer cones (full openings).
+            let half = |deg: f64| (deg * 0.5).to_radians().cos();
+            let (outer, inner) = (
+                half(out.number(node, "angle")),
+                half(out.number(node, "inner")),
+            );
+            out.out(
+                id,
+                "capDirection",
+                &[
+                    ("axis", Val::Lit(normalized(&axis))),
+                    ("inner", Val::Lit(vec![inner])),
+                    ("outer", Val::Lit(vec![outer])),
+                ],
+            )
+        }
         "cone" => {
             let spread = (out.number(node, "angle").to_radians() * 0.5).tan();
             let d = out.out(id, "randomDirection", &[]);
@@ -164,13 +186,14 @@ pub(super) fn launch(out: &mut Out, node: &Node, look: &mut Look) {
     let speed = out.range(node, "speed");
     let mut v = out.mul(id, dir, speed);
     let inherit = out.number(node, "inherit");
-    if look.event_born && inherit != 0.0 {
-        let e = out.prim(id, "event", &[]);
-        let pv = out.mul(
-            id,
-            Val::Out(format!("{e}.velocity")),
-            Val::Lit(vec![inherit]),
-        );
+    if inherit != 0.0 {
+        let from = if look.event_born {
+            let e = out.prim(id, "event", &[]);
+            Val::Out(format!("{e}.velocity"))
+        } else {
+            out.out(id, "emitterVelocity", &[])
+        };
+        let pv = out.mul(id, from, Val::Lit(vec![inherit]));
         v = out.add(id, v, pv);
     }
     out.prim(id, "setVelocity", &[("velocity", v)]);

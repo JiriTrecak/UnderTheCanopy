@@ -71,6 +71,8 @@ const WHITE_FADE: &[(f64, &[f64])] = &[
 /// A flat curve at 1.
 pub(super) const FLAT: &[(f64, &[f64])] = &[(0.0, &[1.0]), (1.0, &[1.0])];
 const LINEAR: &[(f64, &[f64])] = &[(0.0, &[0.0]), (1.0, &[1.0])];
+const NONE: &[(f64, &[f64])] = &[(0.0, &[0.0]), (1.0, &[0.0])];
+const WHITE: &[(f64, &[f64])] = &[(0.0, &[1.0, 1.0, 1.0, 1.0]), (1.0, &[1.0, 1.0, 1.0, 1.0])];
 
 /// The authoring nodes.
 pub static NODES: &[FlowDef] = &[
@@ -85,6 +87,7 @@ pub static NODES: &[FlowDef] = &[
             range("life", &[1.0, 1.0]),
             number("count", 10.0),
             number("time", 0.0),
+            number("every", 0.0),
             number("rate", 20.0),
             number("delay", 0.0),
             number("duration", 0.0),
@@ -100,7 +103,7 @@ pub static NODES: &[FlowDef] = &[
             choice("ends", "life", &["life", "effect"]),
             number("fade", 0.0),
         ],
-        help: "Births and lives: a burst of `count` at `time`; a stream of `rate` a second after `delay` for `duration` (0: while the effect plays), times `rateCurve` over that span (a spray that tapers off); or at another layer's Emit, one per event or, with `spray` seconds, a stream of `rate` a second from each event for that long. Each particle lives `life` seconds, or `ends` with the effect, fading out over `fade` seconds.",
+        help: "Births and lives: a burst of `count` at `time` (again every `every` seconds while the effect plays, unless 0); a stream of `rate` a second after `delay` for `duration` (0: while the effect plays), times `rateCurve` over that span (a spray that tapers off); or at another layer's Emit, one per event or, with `spray` seconds, a stream of `rate` a second from each event for that long. Each particle lives `life` seconds, or `ends` with the effect, fading out over `fade` seconds.",
     },
     FlowDef {
         kind: "shape",
@@ -142,14 +145,15 @@ pub static NODES: &[FlowDef] = &[
             choice(
                 "direction",
                 "outward",
-                &["outward", "up", "axis", "cone", "random"],
+                &["outward", "up", "axis", "cone", "cap", "random"],
             ),
             vector("axis", &[0.0, 1.0, 0.0]),
             number("angle", 30.0),
+            number("inner", 0.0),
             range("speed", &[2.0, 4.0]),
             number("inherit", 0.0),
         ],
-        help: "Start velocity: outward from the shape, up, along `axis`, in a cone of `angle` degrees around it, or random; `speed` metres a second; `inherit` the share of the parent's velocity.",
+        help: "Start velocity: outward from the shape, up, along `axis`, in a cone of `angle` degrees around it, evenly over the cap of the sphere between `inner` and `angle` degrees (each the cone's full opening), or random; `speed` metres a second; `inherit` the share of the parent particle's velocity (or, for particles not born of events, of the emitter's).",
     },
     FlowDef {
         kind: "physics",
@@ -161,8 +165,9 @@ pub static NODES: &[FlowDef] = &[
             vector("gravity", &[0.0, 0.0, 0.0]),
             number("drag", 0.0),
             vector("wind", &[0.0, 0.0, 0.0]),
+            choice("dragGravity", "on", &["on", "off"]),
         ],
-        help: "Gravity (metres a second², up is +y), drag (how fast velocity eases to the wind) and wind.",
+        help: "Gravity (metres a second², up is +y), drag (how fast velocity eases to the wind) and wind; with `dragGravity` off, drag slows only the launch and gravity pulls at full strength.",
     },
     FlowDef {
         kind: "turbulence",
@@ -259,8 +264,9 @@ pub static NODES: &[FlowDef] = &[
             vector("shift", &[0.0, 0.0, 0.0]),
             number("hue", 0.0),
             choice("team", "off", &["off", "on"]),
+            range("opacity", &[1.0, 1.0]),
         ],
-        help: "Colour and alpha over life (values above 1 glow), times a brightness per particle, shifted in hue, saturation and value; `hue` turns each particle's hue by a random amount up to that share of the colour wheel; `team` on tints it by the owner's player colour.",
+        help: "Colour and alpha over life (values above 1 glow), times a brightness per particle, shifted in hue, saturation and value; `hue` turns each particle's hue by a random amount up to that share of the colour wheel; `team` on tints it by the owner's player colour; `opacity` scales its alpha alone.",
     },
     FlowDef {
         kind: "spin",
@@ -286,8 +292,30 @@ pub static NODES: &[FlowDef] = &[
             number("loops", 1.0),
             number("fps", 30.0),
             choice("start", "first", &["first", "random"]),
+            choice("repeat", "loop", &["loop", "once", "pingpong"]),
+            choice("blend", "off", &["off", "on"]),
         ],
-        help: "Frames of an atlas: played over life (`loops` times), at `fps`, or one random frame.",
+        help: "Frames of an atlas: played over life (`loops` times), at `fps`, or one random frame; `repeat` loops them, holds the last or plays back and forth; `blend` cross-fades each frame into the next.",
+    },
+    FlowDef {
+        kind: "shading",
+        title: "Shading",
+        group: Group::Appearance,
+        flow: Flow::Through,
+        expand: Some(appearance::shading),
+        settings: &[
+            Setting {
+                name: "ramp",
+                kind: Kind::Gradient,
+                default: Default::Keys(WHITE),
+                wired: false,
+            },
+            curve("heat", FLAT),
+            curve("erosion", NONE),
+            number("softness", 0.1),
+            curve("additive", FLAT),
+        ],
+        help: "How the texture is shaded over life, each only when set: its brightness, times `heat`, picks its colour from `ramp` (a white core, an orange body, a red rim); `erosion` cuts texels whose alpha falls below it (`softness` wide), so sprites break up from their thin edges; `additive` says how much each adds light (1) or covers (0).",
     },
     FlowDef {
         kind: "emit",
@@ -331,8 +359,9 @@ pub static NODES: &[FlowDef] = &[
             ),
             vector("axis", &[0.0, 1.0, 0.0]),
             number("soft", 0.0),
+            number("core", 0.0),
         ],
-        help: "Textured sprites with the particles' size, colour, spin and frame: facing the camera, flat on the ground, along `axis` or along their velocity.",
+        help: "Textured sprites with the particles' size, colour, spin and frame: facing the camera, flat on the ground, along `axis` or along their velocity; `soft` metres fade where they meet the scene; `core` (0–1) burns their densest part white.",
     },
     FlowDef {
         kind: "ribbon",
@@ -346,6 +375,40 @@ pub static NODES: &[FlowDef] = &[
             number("tiling", 1.0),
         ],
         help: "A strip through the particles in birth order (each parent's children a strip of their own), as wide as their size.",
+    },
+    FlowDef {
+        kind: "light",
+        title: "Light",
+        group: Group::Draw,
+        flow: Flow::Sink,
+        expand: None,
+        settings: &[number("strength", 1.0)],
+        help: "A point light at each particle: Colour over life gives its colour (times its alpha and `strength`), Size over life its reach in metres. Lights follow the Spawner, Shape, Path and appearance nodes; ranges take their middle.",
+    },
+    FlowDef {
+        kind: "mesh",
+        title: "Mesh",
+        group: Group::Draw,
+        flow: Flow::Sink,
+        expand: None,
+        settings: &[
+            text("model", ""),
+            vector("rotation", &[0.0, 0.0, 0.0]),
+            text("clip", ""),
+            number("speed", 1.0),
+            choice("loop", "on", &["on", "off"]),
+            choice("facing", "fixed", &["fixed", "travel"]),
+        ],
+        help: "A model at each particle: scaled by Size over life, tinted by Colour over life (its alpha the model's opacity), turned by `rotation` (degrees) and Spin about its up axis, or along its travel; playing `clip` at `speed`.",
+    },
+    FlowDef {
+        kind: "sound",
+        title: "Sound",
+        group: Group::Draw,
+        flow: Flow::Sink,
+        expand: None,
+        settings: &[text("sound", "")],
+        help: "Plays a sound event as each particle is born, where it is; a looping sound holds while the particle lives.",
     },
     // Values.
     FlowDef {
@@ -365,6 +428,15 @@ pub static NODES: &[FlowDef] = &[
         expand: None,
         settings: &[curve("curve", FADE_IN_OUT)],
         help: "A curve sampled by the particle's life.",
+    },
+    FlowDef {
+        kind: "curveOverTime",
+        title: "Curve over time",
+        group: Group::Values,
+        flow: Flow::Value,
+        expand: None,
+        settings: &[curve("curve", FADE_IN_OUT), number("period", 1.0)],
+        help: "A curve over `period` seconds of the particle's age, repeating: a pulse, a flicker, a slow breath.",
     },
     FlowDef {
         kind: "gradientOverLife",

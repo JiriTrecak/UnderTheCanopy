@@ -1128,7 +1128,18 @@ impl EffectEvaluator {
         let effect = &table.effects[e];
         let l = &effect.layers[usize::from(cue.layer)];
         if let Some(graph) = l.graph {
-            self.graphs.cue(
+            let carrier = match (cue.flight, l.motion) {
+                (Some(f), _) => Some(f.position),
+                // A travelling layer without a flight runs its straight path, arcing.
+                (None, Motion::Missile) => {
+                    let k = time.t.min(1.0);
+                    let mut p = cue.origin.lerp(cue.destination, k);
+                    p.y += 4.0 * l.arc_height * k * (1.0 - k);
+                    Some(p)
+                }
+                _ => None,
+            };
+            let placed = self.graphs.cue(
                 table,
                 cue.id,
                 cue.effect,
@@ -1141,10 +1152,14 @@ impl EffectEvaluator {
                     source: cue.origin,
                     target: cue.destination,
                     team: cue.team.unwrap_or([1.0; 3]),
-                    carrier: cue.flight.map(|f| f.position),
+                    carrier,
+                    persistent: time.persistent,
                 },
                 &mut out.graph,
             );
+            if let (Some(placed), Some(track)) = (placed, &effect.graphs[graph as usize].track) {
+                track_parts(cue, track, f64::from(time.age), &placed, out, models);
+            }
             return;
         }
         let texture = self.layer_textures[usize::from(cue.effect)][usize::from(cue.layer)];
@@ -1900,6 +1915,113 @@ impl EffectEvaluator {
                 quad.color = v4(Vec3::from_array(trail.color), 0.0);
                 quad.look = [trail.opacity, 0.0, 0.0, 0.0];
                 out.ribbons.push(quad);
+            }
+        }
+    }
+}
+
+/// The lights and models of a layer the CPU plays (`canopy_fx::track`), `age` seconds into
+/// its cue.
+fn track_parts(
+    cue: &CueView,
+    track: &canopy_fx::track::Track,
+    age: f64,
+    placed: &super::graphs::Placed,
+    out: &mut EffectFrame,
+    models: &mut Vec<ActorInstance>,
+) {
+    use canopy_fx::track::{Ends, Output};
+    let life = f64::from(track.life.max(1e-4));
+    // Particles that end with the effect live until it stops, then fade.
+    let (span, stopped) = if track.ends_with_effect {
+        (age + 1.0, (age - placed.end).max(0.0))
+    } else {
+        (life, 0.0)
+    };
+    if track.ends_with_effect && stopped > f64::from(track.fade) {
+        return;
+    }
+    let fading = if track.fade > 0.0 {
+        (stopped / f64::from(track.fade)) as f32
+    } else {
+        0.0
+    };
+    let ends = Ends {
+        carrier: placed.carrier.to_array(),
+        born_at: placed.carrier.to_array(),
+        source: placed.source.to_array(),
+        target: placed.target.to_array(),
+        team: placed.team,
+    };
+    for (_, born) in super::graphs::track_births(&track.spawners, age, span, placed.end) {
+        let particle_age = (age - born) as f32;
+        let sample = track.sample(particle_age, fading, &ends);
+        let position = placed
+            .emitter
+            .transform_point3(Vec3::from_array(sample.position));
+        let colour = Vec3::new(sample.colour[0], sample.colour[1], sample.colour[2]);
+        for output in &track.outputs {
+            match output {
+                Output::Light { strength } => {
+                    let color = colour * sample.colour[3] * strength;
+                    if color.max_element() > 0.0 && out.lights.len() < MAX_EFFECT_LIGHTS {
+                        out.lights.push(PointLight {
+                            position: position.to_array(),
+                            range: sample.size,
+                            color: color.to_array(),
+                            pad: 0.0,
+                        });
+                    }
+                }
+                Output::Mesh {
+                    rotation,
+                    speed,
+                    looping,
+                    travel,
+                    ..
+                } => {
+                    let Some((model, clip)) = cue.model else {
+                        continue;
+                    };
+                    let turn =
+                        Quat::from_euler(EulerRot::XYZ, rotation[0], rotation[1], rotation[2]);
+                    let heading = placed
+                        .emitter
+                        .transform_vector3(Vec3::from_array(sample.heading));
+                    let facing = if *travel {
+                        let along = heading.try_normalize().unwrap_or_else(|| {
+                            (cue.destination - cue.origin).normalize_or(Vec3::Y)
+                        });
+                        Quat::from_rotation_arc(Vec3::Y, along) * turn
+                    } else {
+                        cue.rotation * Quat::from_rotation_y(sample.rotation) * turn
+                    };
+                    let (count, pose) = model_pose(clip, particle_age, *speed, *looping);
+                    let mut poses = [Pose::default(); MAX_POSES];
+                    poses[0] = pose;
+                    models.push(ActorInstance {
+                        model,
+                        transform: Mat4::from_scale_rotation_translation(
+                            Vec3::splat(sample.size),
+                            facing,
+                            position,
+                        ),
+                        owner_color: None,
+                        opacity: 1.0,
+                        poses,
+                        pose_count: count,
+                        tint: [
+                            colour.x,
+                            colour.y,
+                            colour.z,
+                            sample.colour[3].clamp(0.0, 1.0) * 0.999,
+                        ],
+                        activity: 0.0,
+                        aim: None,
+                        posed: None,
+                    });
+                }
+                Output::Sound { .. } => {}
             }
         }
     }

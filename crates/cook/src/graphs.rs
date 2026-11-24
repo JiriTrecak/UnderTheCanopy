@@ -7,7 +7,7 @@
 use crate::effects::seconds;
 use canopy_assets::{
     BillboardMode, CookedChannel, CookedGraph, CookedParent, CookedRenderer, CookedSpawner,
-    EffectLayer, EventWhen,
+    CookedTravel, EffectLayer, EventWhen,
 };
 use canopy_content::effects::{GraphLayer, LayerAnchor, VisualEffect};
 
@@ -89,6 +89,9 @@ pub struct GraphPlacement {
     pub at_source: bool,
     pub follow: bool,
     pub offset: [f32; 3],
+    pub sustain: bool,
+    pub world: bool,
+    pub travel: Option<CookedTravel>,
 }
 
 /// A graph layer compiled for the runtime (the cooker and the editor's live previews
@@ -138,6 +141,10 @@ pub fn cook_program(
                 distort: r.blend == Blend::Distort,
                 soft: r.soft,
                 flipbook: r.flipbook,
+                crossfade: r.crossfade,
+                core: r.core,
+                ramp: r.ramp.clone(),
+                softness: r.softness,
             }
         })
         .collect();
@@ -147,13 +154,19 @@ pub fn cook_program(
         at_source: placement.at_source,
         follow: placement.follow,
         offset: placement.offset,
+        sustain: placement.sustain,
+        world: placement.world,
+        travel: placement.travel,
+        track: None,
         capacity: compiled.capacity(duration),
         stride: compiled.stride,
         spawners: compiled
             .spawners
             .iter()
             .map(|s| match *s {
-                Spawner::Burst { count, time } => CookedSpawner::Burst { count, time },
+                Spawner::Burst { count, time, every } => {
+                    CookedSpawner::Burst { count, time, every }
+                }
                 Spawner::Rate {
                     rate,
                     start,
@@ -227,6 +240,12 @@ fn placement(g: &GraphLayer, id: String) -> GraphPlacement {
             .offset
             .as_ref()
             .map_or([0.0; 3], |o| [o.x as f32, o.y as f32, o.z as f32]),
+        sustain: g.sustain,
+        world: g.space == canopy_content::effects::EmitterSpace::World,
+        travel: g.travel.as_ref().map(|t| CookedTravel {
+            duration: seconds(t.duration_ticks.max(1)),
+            arc: t.arc_height.unwrap_or(0.0) as f32,
+        }),
     }
 }
 
@@ -237,6 +256,7 @@ fn placement(g: &GraphLayer, id: String) -> GraphPlacement {
 pub fn cook_effect_graphs(
     effect: &VisualEffect,
     texture: impl Fn(&str) -> Option<String>,
+    model: impl Fn(&str) -> Option<String>,
 ) -> EffectGraphs {
     let _span = tracing::info_span!("cook_effect_graphs").entered();
     let duration = seconds(effect.duration_ticks.max(1));
@@ -244,12 +264,21 @@ pub fn cook_effect_graphs(
     for g in effect.graphs.iter().filter(|g| g.enabled) {
         for (id, part) in canopy_fx::flow::parts(&g.id, &g.graph) {
             match cook_graph(placement(g, id), &part, duration, &texture) {
-                Ok((cooked, missing)) => {
+                Ok((mut cooked, missing)) => {
                     out.problems.extend(
                         missing
                             .into_iter()
                             .map(|asset| format!("{}: no image in asset {asset}", g.id)),
                     );
+                    match canopy_fx::track::track(&part) {
+                        Ok(track) => {
+                            cooked.track =
+                                track.map(|t| models(t, &model, &mut out.problems, &g.id))
+                        }
+                        Err(problems) => out
+                            .problems
+                            .extend(problems.into_iter().map(|p| format!("{}: {p}", g.id))),
+                    }
                     out.graphs.push(cooked);
                 }
                 Err(problems) => out
@@ -271,6 +300,24 @@ pub fn cook_effect_graphs(
     out
 }
 
+/// `track` with its Mesh outputs' asset ids turned into pack entries.
+fn models(
+    mut track: canopy_fx::track::Track,
+    model: impl Fn(&str) -> Option<String>,
+    problems: &mut Vec<String>,
+    layer: &str,
+) -> canopy_fx::track::Track {
+    for output in &mut track.outputs {
+        if let canopy_fx::track::Output::Mesh { model: asset, .. } = output {
+            match model(asset) {
+                Some(entry) => *asset = entry,
+                None => problems.push(format!("{layer}: no model in asset {asset}")),
+            }
+        }
+    }
+    track
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,6 +329,10 @@ mod tests {
             at_source: false,
             follow: true,
             offset: [0.0; 3],
+            sustain: false,
+            world: false,
+            travel: None,
+            track: None,
             wgsl: String::new(),
             stride: 4,
             capacity,

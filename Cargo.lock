@@ -688,6 +688,7 @@ dependencies = [
  "anyhow",
  "canopy-assets",
  "canopy-content",
+ "canopy-fx",
  "canopy-render",
  "canopy-sim",
  "cosmic-text",

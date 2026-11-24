@@ -127,9 +127,11 @@ impl Preview {
         cooked.duration = duration;
         cooked.looping = effect.looping;
         cooked.layers.retain(|l| l.graph.is_none());
-        let graphs = canopy_cook::graphs::cook_effect_graphs(effect, |asset| {
-            content.image_path(asset).map(str::to_string)
-        });
+        let graphs = canopy_cook::graphs::cook_effect_graphs(
+            effect,
+            |asset| content.image_path(asset).map(str::to_string),
+            |asset| content.asset(asset).and_then(|a| a.file.clone()),
+        );
         self.problems.extend(graphs.problems);
         cooked.layers.extend(graphs.layers);
         cooked.graphs = graphs.graphs;

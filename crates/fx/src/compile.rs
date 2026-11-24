@@ -23,13 +23,14 @@ pub const WORKGROUP: u32 = 64;
 /// Vec4s of a particle record before its stored values.
 pub const HEADER_VEC4S: u32 = 3;
 /// Vec4s of a renderer's part record.
-pub const PART_VEC4S: u32 = 4;
+pub const PART_VEC4S: u32 = 5;
 
 /// When particles are born, evaluated by the runtime on the CPU.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Spawner {
-    /// `count` particles at `time` seconds into the effect.
-    Burst { count: f32, time: f32 },
+    /// `count` particles at `time` seconds into the effect, again every `every` seconds
+    /// while it plays (0: once).
+    Burst { count: f32, time: f32, every: f32 },
     /// `rate` a second from `start` for `duration` seconds (0: while the effect plays),
     /// times `curve` over that span when it has one ([`RATE_SAMPLES`] even samples).
     Rate {
@@ -106,6 +107,14 @@ pub struct Renderer {
     pub soft: f32,
     /// Flipbook columns and rows (1 × 1: a still texture).
     pub flipbook: [u32; 2],
+    /// Cross-fades each flipbook frame into the next.
+    pub crossfade: bool,
+    /// How much the densest part of each sprite burns white (0–1).
+    pub core: f32,
+    /// Colours the texture's brightness (0–1): linear RGB keys.
+    pub ramp: Option<Vec<(f32, [f32; 3])>>,
+    /// Width of the eroding edge (0–1).
+    pub softness: f32,
 }
 
 /// A compiled layer.
@@ -140,7 +149,14 @@ impl Layer {
             .spawners
             .iter()
             .map(|s| match *s {
-                Spawner::Burst { count, .. } => count.max(0.0),
+                Spawner::Burst { count, every, .. } => {
+                    let bursts = if every > 0.0 {
+                        (self.max_life / every).ceil() + 1.0
+                    } else {
+                        1.0
+                    };
+                    count.max(0.0) * bursts
+                }
                 Spawner::Rate {
                     rate,
                     duration: d,
@@ -1013,11 +1029,12 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
             };
             let _ = writeln!(
                 wgsl,
-                "    write_ribbon(slot, {r}u, p.index, {}, {}, {}, {}, {});",
+                "    write_ribbon(slot, {r}u, p.index, {}, {}, {}, {}, {}, {});",
                 pin("position"),
                 pin("width"),
                 pin("colour"),
                 pin("along"),
+                pin("shade"),
                 pin("enabled"),
             );
             continue;
@@ -1041,13 +1058,14 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
         };
         let _ = writeln!(
             wgsl,
-            "    write_part(slot, {r}u, {}, {}, {}, {}, {}, {}, {});",
+            "    write_part(slot, {r}u, {}, {}, {}, {}, {}, {}, {}, {});",
             pin("position"),
             pin("size"),
             pin("colour"),
             pin("axis"),
             pin("rotation"),
             pin("frame"),
+            pin("shade"),
             pin("enabled"),
         );
     }
@@ -1090,6 +1108,7 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
                 "burst" => Spawner::Burst {
                     count: first("count"),
                     time: first("time"),
+                    every: first("every").max(0.0),
                 },
                 _ => Spawner::Rate {
                     rate: first("rate"),
@@ -1106,6 +1125,8 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
             }
         })
         .collect();
+    let first =
+        |n: &crate::check::Checked, name: &str| n.numbers(name).first().copied().unwrap_or(0.0);
     let renderers = renderers
         .iter()
         .map(|&i| {
@@ -1135,6 +1156,25 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
                     flipbook.first().copied().unwrap_or(1.0).max(1.0) as u32,
                     flipbook.get(1).copied().unwrap_or(1.0).max(1.0) as u32,
                 ],
+                crossfade: !ribbon && first(n, "crossfade") > 0.5,
+                core: if ribbon {
+                    0.0
+                } else {
+                    first(n, "core").clamp(0.0, 1.0)
+                },
+                ramp: match (!ribbon).then(|| n.input("ramp")) {
+                    Some(Source::Curve(c)) => Some(
+                        c.keys
+                            .iter()
+                            .map(|k| {
+                                let v = |i: usize| k.v.get(i).copied().unwrap_or(1.0) as f32;
+                                (k.t as f32, [v(0), v(1), v(2)])
+                            })
+                            .collect(),
+                    ),
+                    _ => None,
+                },
+                softness: if ribbon { 0.1 } else { first(n, "softness") },
             }
         })
         .collect();

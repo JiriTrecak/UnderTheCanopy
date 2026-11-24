@@ -149,6 +149,9 @@ impl NodePreviews {
             at_source: false,
             follow: true,
             offset: [0.0; 3],
+            sustain: false,
+            world: false,
+            travel: None,
         };
         let image = |asset: &str| content.image_path(asset).map(str::to_string);
         let id_of = |l: &Value| {
@@ -482,6 +485,7 @@ impl NodePreviews {
                         target: PREVIEW_TARGET,
                         team: PREVIEW_TEAM,
                         carrier: None,
+                        persistent: false,
                     },
                     &mut graph,
                 );
