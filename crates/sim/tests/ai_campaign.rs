@@ -466,7 +466,7 @@ fn bases_replace_defenders_and_rebuild_for_free() {
     let mut world = start(&map(
         Vec::new(),
         json!([enemy(json!({"behaviour": "base"}))]),
-        "",
+        r#"Event.On(Enum.Event.ConstructionFinished, function() Store.Set("rebuilt", 1) end)"#,
     ));
     run(&mut world, 10);
     let guard = placed(&world, "p2-g1").unwrap().id;
@@ -493,6 +493,8 @@ fn bases_replace_defenders_and_rebuild_for_free() {
     assert_eq!(house_at(&world).map(|h| h.0), Some(true));
     run(&mut world, 40);
     assert_eq!(house_at(&world), Some((false, Some(200))));
+    let store = &world.state().mission.as_ref().unwrap().store;
+    assert!(store.contains_key("rebuilt"), "scripts hear the rebuild");
     // Nothing of this cost anything.
     assert!(world.state().wallets[&P2].values().all(|&v| v == 0));
 }
