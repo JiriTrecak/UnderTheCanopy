@@ -16,7 +16,9 @@ Each sound layer's clip becomes a sound event under the package's `sounds/effect
 as a status lasts: the old player froze such layers at their start and held them, and so
 do their graphs (`sustain`). Prints what it could not carry over exactly.
 """
+import decimal
 import json
+import re
 import math
 import os
 import sys
@@ -812,6 +814,20 @@ def main():
         del args[i:i + 2]
     conv = Converter(status)
     converted = 0
+    def write(path, value):
+        # The editor's file format (serde_json, ryu): small numbers down to 1e-5 in
+        # decimals, smaller ones as `1.5e-6`.
+        def number(m):
+            mantissa, exponent = m.group(1), int(m.group(2))
+            if exponent <= 5:
+                return format(decimal.Decimal(m.group(0)), 'f')
+            return '%se-%d' % (mantissa, exponent)
+
+        text = json.dumps(value, indent=2, ensure_ascii=False)
+        text = re.sub(r'(?<=[\s\[:])(-?\d+(?:\.\d+)?)e-(\d+)(?=[\s,\]])', number, text)
+        with open(path, 'w') as f:
+            f.write(text + '\n')
+
     for package in args:
         root = os.path.join(package, 'effects')
         for dirpath, _, files in os.walk(root):
@@ -823,16 +839,12 @@ def main():
                 if not effect.get('layers') or all('graph' in l for l in effect['layers']):
                     continue
                 out = conv.effect(effect, package, path)
-                with open(path, 'w') as f:
-                    json.dump(out, f, indent=2, ensure_ascii=False)
-                    f.write('\n')
+                write(path, out)
                 converted += 1
     for package, rel, event in conv.sounds:
         p = os.path.join(package, 'sounds', rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, 'w') as f:
-            json.dump(event, f, indent=2, ensure_ascii=False)
-            f.write('\n')
+        write(p, event)
     print('converted %d effects, %d sound events' % (converted, len(conv.sounds)))
     for n in conv.notes:
         print('  ' + n)
