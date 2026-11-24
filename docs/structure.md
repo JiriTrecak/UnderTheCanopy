@@ -35,7 +35,7 @@ Phase 2 adds one native editor (docs/plan.md, phase 2).
 ## Dependency rules
 
 - Crates never depend on `game/`.
-- `canopy-sim` depends only on `canopy-content` (and deterministic math and Lua). No I/O, no clocks, no threads it doesn't own deterministically.
+- `canopy-sim` depends only on `canopy-content` (and deterministic math, Lua and `rayon` for order-merged parallel work, D116). No I/O, no clocks, no threads it doesn't own deterministically.
 - `canopy-render` never sees simulation types; `canopy-scene` is the only bridge.
 - Content is always passed in. No code names a shipped content id (`unit.ants.warrior`, a race, a map); tests use their own fixtures.
 
