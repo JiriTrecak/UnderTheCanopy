@@ -371,8 +371,8 @@ fn terrain() -> Value {
     let span = (SIZE + 2 * HALO as u32) as usize;
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(|_, _| 0.0);
-    json!({"version": 1, "size": SIZE, "heights": zero.clone(), "waterHeights": grid(|_, _| -1.0),
-        "waterFlow": base64(&flow), "waterProfiles": [], "grass": zero.clone(), "rock": zero, "paint": []})
+    json!({"size": SIZE, "heights": zero.clone(), "waterHeights": grid(|_, _| -1.0),
+        "waterFlow": base64(&flow), "grass": zero.clone(), "rock": zero, "paint": []})
 }
 
 /// A placement (player 1-based; 0 for neutral).
@@ -388,10 +388,10 @@ pub fn placed(id: &str, definition: &str, x: f64, y: f64, player: u8) -> Value {
 /// A sandbox map document with the given entities and camps.
 pub fn document(entities: Vec<Value>, camps: Vec<Value>) -> Value {
     json!({
-        "v": 3, "size": SIZE, "name": "Ability fixture", "stamps": [], "sandbox": true,
+        "size": SIZE, "name": "Ability fixture", "sandbox": true,
         "playerStarts": [{"player": 1, "x": 13.5, "z": 13.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"}],
         "entities": entities, "camps": camps,
-        "authoring": {"version": 1, "terrain": terrain(), "objects": []},
+        "authoring": {"terrain": terrain(), "objects": []},
     })
 }
 

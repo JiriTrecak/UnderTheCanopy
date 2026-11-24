@@ -447,7 +447,6 @@ pub fn convert(
     }
     let terrain = blocks.refined(SCALE as u32).terrain(size);
     let mut map: UtcMap = serde_json::from_value(json!({
-        "v": canopy_content::map::UTCMAP_VERSION,
         "name": source.name,
         "size": size,
         "biome": biome,
@@ -455,10 +454,10 @@ pub fn convert(
         "entities": [],
         "camps": [],
         "playable": {"x": px as u32, "z": pz as u32, "width": playable_w, "height": playable_h},
-        "authoring": {"version": 1, "objects": [], "terrain": {
-            "version": 1, "size": size,
+        "authoring": {"objects": [], "terrain": {
+            "size": size,
             "heights": "", "waterHeights": "", "waterFlow": "",
-            "waterProfiles": [], "grass": "", "rock": "", "paint": []
+            "grass": "", "rock": "", "paint": []
         }}
     }))
     .map_err(|e| format!("the converted map: {e}"))?;

@@ -5005,15 +5005,14 @@ mod tests {
     /// A session on flat ground at level 1, 128 cells a side.
     fn flat_session() -> Session {
         let mut map: canopy_content::map::UtcMap = serde_json::from_value(serde_json::json!({
-            "v": canopy_content::map::UTCMAP_VERSION,
             "name": "Test",
             "size": 128,
             "playerStarts": [],
             "entities": [],
             "camps": [],
-            "authoring": {"version": 1, "objects": [], "terrain": {
-                "version": 1, "size": 128, "heights": "", "waterHeights": "", "waterFlow": "",
-                "waterProfiles": [], "grass": "", "rock": "", "paint": []
+            "authoring": {"objects": [], "terrain": {
+                "size": 128, "heights": "", "waterHeights": "", "waterFlow": "",
+                "grass": "", "rock": "", "paint": []
             }}
         }))
         .expect("a test map");

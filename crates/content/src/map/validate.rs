@@ -1,5 +1,5 @@
-//! Map rules that need the content: the old `validatePlacements` (src/content/map.ts) and
-//! the non-spatial rules of `playableMapError` (src/shared/map/playable.ts).
+//! Map rules that need the content: what the placements, camps, starts, bases and mission
+//! players name exists and fits, and the terrain's ramps, outlines and curves can stand.
 //!
 //! Rules that need navigation or footprint geometry, the terrain projection or the Lua
 //! compiler are the simulation's: placement geometry, building footprints inside the map,
@@ -48,8 +48,7 @@ impl<'a> Validator<'a> {
     }
 }
 
-/// The starting setup of a race (the default race when `None`), as the old
-/// `raceDefinition` resolves it.
+/// The starting setup of a race (the default race when `None`): its own, else the rules'.
 fn race_setup<'r>(rules: &'r Rules, race: Option<&str>) -> Result<&'r StartingSetup, String> {
     let key = race.unwrap_or(&rules.default_race);
     match rules.races.get(key) {

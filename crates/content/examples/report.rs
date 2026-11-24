@@ -96,7 +96,7 @@ fn main() -> ExitCode {
                 *features.entry("maps".into()).or_default() += 1;
                 if let Ok(utcmap) = file.load() {
                     let value = serde_json::to_value(&utcmap).expect("serializable");
-                    for key in ["mission", "stamps", "camps", "entities"] {
+                    for key in ["mission", "camps", "entities"] {
                         let used = match &value[key] {
                             Value::Array(items) => !items.is_empty(),
                             Value::Null => false,

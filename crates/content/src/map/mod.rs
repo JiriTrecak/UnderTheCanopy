@@ -1,10 +1,10 @@
 //! Authored maps: map packages (`<id>.utcm`, [`package`]) in the base package's `maps/`.
 //!
-//! In memory a map is one [`UtcMap`]: the old single-document format (version 3), which
-//! tests and tools also build as JSON ([`UtcMap::parse`], grids as base64). Reading checks
-//! exactly what the old game's `readUtcMap` checked and returns the same normalised value;
-//! [`validate`] applies the map rules that need the content. Rules that need navigation
-//! geometry or the terrain projection belong to the simulation.
+//! In memory a map is one [`UtcMap`]: `map.json` with the package's name and description,
+//! its scenery and its terrain gathered in ([`package::load`]). Tests and tools also build
+//! one as JSON ([`UtcMap::parse`], grids as base64). Reading applies the format's own
+//! rules; [`validate`] applies the map rules that need the content. Rules that need
+//! navigation geometry or the terrain projection belong to the simulation.
 //!
 //! Terrain grids hold raw samples ([`grid::Grid`]); [`TerrainData::decode`] and the
 //! per-grid helpers turn them into typed buffers.
@@ -32,8 +32,8 @@ mod validate;
 
 pub use authoring::{
     AuthoredObject, DRY_WATER_HEIGHT, DecodedPaint, DecodedTerrain, Detail, GridError, HEIGHT_MAX,
-    HEIGHT_MIN, HeightMode, MAX_DETAILS, PaintLayer, SavedScene, TerrainData, TextureGrid,
-    TextureLayout, WaterFlow, decode_base64, decode_floats,
+    HEIGHT_MIN, HeightMode, MAX_DETAILS, PaintLayer, SavedScene, TerrainData, WaterFlow,
+    decode_floats,
 };
 pub use camera::{
     CAMERA_DISTANCE, CAMERA_FOV, CAMERA_HEIGHT, CAMERA_PITCH, CAMERA_ROLL, MapCamera,
@@ -59,8 +59,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_with::skip_serializing_none;
 
-/// The `.utcmap` format version this reader accepts.
-pub const UTCMAP_VERSION: u32 = 3;
 /// Name of a map whose document has no (or a blank) name.
 pub const DEFAULT_MAP_NAME: &str = "Untitled";
 /// The smallest and largest cells per side a map may have.
@@ -83,39 +81,6 @@ pub const DEFAULT_BIOME: &str = "enchanted-forest";
 /// `landscape/biomes/` ([`crate::Content::biomes`], checked by the map validation): Wood
 /// Grave stays for the maps made in it and as the Enchanted Forest's base.
 pub const BIOMES: [&str; 1] = [DEFAULT_BIOME];
-
-/// A number that must equal `N` (format and section versions).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Version<const N: u32>;
-
-impl<const N: u32> Serialize for Version<N> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_u32(N)
-    }
-}
-
-impl<'de, const N: u32> Deserialize<'de> for Version<N> {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        if value.as_f64() == Some(f64::from(N)) {
-            Ok(Self)
-        } else {
-            Err(serde::de::Error::custom(format!(
-                "expected {N}, got {value}"
-            )))
-        }
-    }
-}
-
-/// A value the format still accepts in any form but no longer reads; dropped on load.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Retired;
-
-impl<'de> Deserialize<'de> for Retired {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        serde::de::IgnoredAny::deserialize(deserializer).map(|_| Self)
-    }
-}
 
 /// Terrain knowledge at match start; never grants current sight of enemies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -166,18 +131,16 @@ pub enum WeatherKind {
     EnchantedForest,
 }
 
-/// Unknown keys are dropped, as the old parser's non-strict schema does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WeatherConditions {
     pub kind: WeatherKind,
 }
 
-/// The only environment values a map owns; its look comes from the biome. Unknown keys are
-/// dropped, as the old parser's non-strict schema does.
+/// The only environment values a map owns; its look comes from the biome.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EnvironmentConditions {
     /// 0 to 24.
     pub hour: f64,
@@ -208,32 +171,6 @@ impl EnvironmentConditions {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum DecalKind {
-    LeafLitter,
-    TinyFlowers,
-    Pebbles,
-    RootRot,
-    MyceliumBed,
-}
-
-/// A painted ground detail; world units, rotation in degrees. Unknown keys are accepted and
-/// dropped (the old parser passes them through, but nothing reads them).
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Decal {
-    pub locked: Option<bool>,
-    pub id: String,
-    pub kind: DecalKind,
-    pub x: f64,
-    pub z: f64,
-    pub size: f64,
-    pub rotation: f64,
-    pub opacity: f64,
-}
-
 /// Saved landscape appearance. Generator inputs (`strokes`, `cover`, rivers, imported
 /// terrain) never belong in a saved map.
 #[skip_serializing_none]
@@ -245,10 +182,6 @@ pub struct Landscape {
     /// a landscape asset's id. Without it the blocks' terrain is drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ground: Option<String>,
-    pub decals: Option<Vec<Decal>>,
-    /// Retired per-map water appearance: accepted in any form, always `None` after load.
-    #[serde(default, skip_serializing)]
-    pub water: Option<Retired>,
 }
 
 fn default_name() -> String {
@@ -259,12 +192,11 @@ fn is_false(value: &bool) -> bool {
     !value
 }
 
-/// A map, normalised as the old parser returns it.
+/// A map: `map.json`, its package's name and description, and its scenery and terrain.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UtcMap {
-    pub v: Version<UTCMAP_VERSION>,
     /// Cells per side ([`valid_size`]).
     pub size: u32,
     /// Trimmed; [`DEFAULT_MAP_NAME`] when absent or blank.
@@ -282,9 +214,6 @@ pub struct UtcMap {
     #[serde(default, skip_serializing_if = "is_false")]
     pub sandbox: bool,
     pub initial_exploration: Option<Exploration>,
-    /// Placed catalogue assets.
-    #[serde(default)]
-    pub stamps: Vec<Stamp>,
     /// The map's bases (D167), each a hall spot and its fruit. Loading adds each main
     /// base's start to `player_starts` and every base's fruit site to `entities`
     /// ([`UtcMap::expand_bases`]); [`UtcMap::authored`] takes them out again.
@@ -333,16 +262,10 @@ impl UtcMap {
     }
 
     /// Checks an already parsed JSON document.
-    pub fn from_value(mut value: Value, file: &str) -> Result<Self, Errors> {
+    pub fn from_value(value: Value, file: &str) -> Result<Self, Errors> {
         let mut errors = Vec::new();
-        check::raw(&mut value, file, &mut errors);
-        let mut map = match crate::error::parse::<Self>(value, file, "") {
-            Ok(map) => map,
-            Err(error) => {
-                errors.push(error);
-                return Err(Errors(errors));
-            }
-        };
+        let mut map =
+            crate::error::parse::<Self>(value, file, "").map_err(|error| Errors(vec![error]))?;
         check::bases(&map, file, &mut errors);
         map.expand_bases();
         check::document(&map, file, &mut errors);
@@ -353,9 +276,9 @@ impl UtcMap {
         }
     }
 
-    /// The old parser's output: trimmed texts, no default stamp scale, no retired fields.
+    /// Trimmed texts: a blank name is [`DEFAULT_MAP_NAME`], a blank description none.
     pub(crate) fn normalised(mut self) -> Self {
-        let name = check::js_trim(&self.name);
+        let name = self.name.trim();
         self.name = if name.is_empty() {
             DEFAULT_MAP_NAME.into()
         } else {
@@ -364,17 +287,9 @@ impl UtcMap {
         self.description = self
             .description
             .as_deref()
-            .map(check::js_trim)
+            .map(str::trim)
             .filter(|d| !d.is_empty())
             .map(Into::into);
-        for stamp in &mut self.stamps {
-            if stamp.scale == Some(1.0) {
-                stamp.scale = None;
-            }
-        }
-        if let Some(landscape) = &mut self.landscape {
-            landscape.water = None;
-        }
         self
     }
 
@@ -444,27 +359,5 @@ impl UtcMap {
 
     pub fn player_start(&self, player: u8) -> Option<&PlayerStart> {
         self.player_starts.iter().find(|s| s.player == player)
-    }
-}
-
-impl schemars::JsonSchema for Retired {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "Retired".into()
-    }
-
-    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        let _ = &generator;
-        schemars::json_schema!({"description": "no longer read"})
-    }
-}
-
-impl<const N: u32> schemars::JsonSchema for Version<N> {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        format!("Version{N}").into()
-    }
-
-    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        let _ = &generator;
-        schemars::json_schema!({"const": N})
     }
 }

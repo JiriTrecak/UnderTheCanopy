@@ -1484,7 +1484,6 @@ fn painted_layers(terrain: &TerrainData, biome: &BiomeConfig) -> Vec<PaintLayer>
         out.push(PaintLayer {
             material: layer.albedo.clone(),
             weights: floats(weights.iter().map(|&w| f32::from(w) / 255.0)),
-            variants: None,
         });
     }
     out

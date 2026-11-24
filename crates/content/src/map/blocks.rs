@@ -727,13 +727,10 @@ impl Blocks {
         let vertices = (span + 1) as usize;
         let floats = |v: f32| Grid(v.to_le_bytes().repeat(vertices * vertices));
         let mut terrain = TerrainData {
-            version: crate::map::Version,
             size,
-            texture_grid: None,
             heights: floats(0.0),
             water_heights: floats(DRY_WATER_HEIGHT as f32),
             water_flow: Grid([128, 128, 0, 0].repeat((span * span) as usize)),
-            water_profiles: Vec::new(),
             grass: floats(0.0),
             rock: floats(0.0),
             paint: Vec::new(),
@@ -1167,13 +1164,10 @@ mod tests {
         let vertices = (span + 1) as usize;
         let floats = |v: f32| Grid(v.to_le_bytes().repeat(vertices * vertices));
         TerrainData {
-            version: crate::map::Version,
             size,
-            texture_grid: None,
             heights: floats(0.0),
             water_heights: floats(DRY_WATER_HEIGHT as f32),
             water_flow: Grid([128, 128, 0, 0].repeat((span * span) as usize)),
-            water_profiles: Vec::new(),
             grass: floats(0.0),
             rock: floats(0.0),
             paint: Vec::new(),

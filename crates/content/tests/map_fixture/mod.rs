@@ -1,4 +1,4 @@
-//! Test-owned `.utcmap` documents: a flat 256-cell map with two player starts.
+//! Test-owned map documents (the JSON form of [`UtcMap`]): a flat 256-cell map with two player starts.
 #![allow(dead_code)]
 
 use canopy_content::{Errors, map::UtcMap};
@@ -42,12 +42,10 @@ pub fn terrain(size: u32) -> Value {
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = floats(std::iter::repeat_n(0.0, n));
     json!({
-        "version": 1,
         "size": size,
         "heights": zero,
         "waterHeights": floats(std::iter::repeat_n(-1.0, n)),
         "waterFlow": base64(&flow),
-        "waterProfiles": [],
         "grass": zero,
         "rock": zero,
         "paint": [],
@@ -59,10 +57,8 @@ pub fn map() -> Value {
     static MAP: OnceLock<Value> = OnceLock::new();
     MAP.get_or_init(|| {
         json!({
-            "v": 3,
             "size": SIZE,
             "name": "Fixture",
-            "stamps": [],
             "playerStarts": [
                 {"player": 1, "x": 40.5, "z": 40.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
                 {"player": 2, "x": 200.5, "z": 200.5, "setup": "setup.test", "mainFort": "start.player.2/main-fort"},
@@ -70,7 +66,6 @@ pub fn map() -> Value {
             "entities": [],
             "camps": [],
             "authoring": {
-                "version": 1,
                 "terrain": terrain(SIZE),
                 "objects": [{"id": "rock.1", "asset": "asset.models.rock", "x": 10, "z": 12}],
             },
@@ -80,7 +75,7 @@ pub fn map() -> Value {
 }
 
 pub fn parse(value: Value) -> Result<UtcMap, Errors> {
-    UtcMap::from_value(value, "fixture.utcmap")
+    UtcMap::from_value(value, "fixture.utcm")
 }
 
 /// Sets `value` at a `/`-separated JSON pointer, creating objects on the way.

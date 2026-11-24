@@ -536,9 +536,9 @@ fn flat() -> Value {
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(|_, _| 0.0);
     json!({
-        "version": 1, "size": SIZE,
+        "size": SIZE,
         "heights": grid(|_, _| 0.0), "waterHeights": grid(|_, _| -1.0),
-        "waterFlow": base64(&flow), "waterProfiles": [],
+        "waterFlow": base64(&flow),
         "grass": zero, "rock": zero, "paint": [],
     })
 }
@@ -569,14 +569,14 @@ fn skirmish_document(extra: Vec<Value>, camps: Vec<Value>) -> Value {
     ];
     entities.extend(extra);
     json!({
-        "v": 3, "size": SIZE, "name": "AI skirmish", "stamps": [],
+        "size": SIZE, "name": "AI skirmish",
         "initialExploration": "explored",
         "playerStarts": [
             {"player": 1, "x": HOME.0, "z": HOME.1, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
             {"player": 2, "x": AWAY.0, "z": AWAY.1, "setup": "setup.test", "mainFort": "start.player.2/main-fort"},
         ],
         "entities": entities, "camps": camps,
-        "authoring": {"version": 1, "terrain": flat(), "objects": []},
+        "authoring": {"terrain": flat(), "objects": []},
     })
 }
 
@@ -739,13 +739,13 @@ pub fn mission_map(
     script: &str,
 ) -> UtcMap {
     let document = json!({
-        "v": 3, "size": SIZE, "name": "AI mission", "stamps": [],
+        "size": SIZE, "name": "AI mission",
         "initialExploration": "explored",
         "playerStarts": starts,
         "entities": entities, "camps": [],
         "mission": {"script": script,
             "regions": regions, "players": players},
-        "authoring": {"version": 1, "terrain": flat(), "objects": []},
+        "authoring": {"terrain": flat(), "objects": []},
     });
     UtcMap::from_value(document, "mission.utcmap").unwrap_or_else(|errors| panic!("{errors}"))
 }

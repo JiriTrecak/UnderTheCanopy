@@ -172,9 +172,9 @@ pub fn terrain(ground: impl Fn(i32, i32) -> f32, water: impl Fn(i32, i32) -> f32
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(|_, _| 0.0);
     json!({
-        "version": 1, "size": SIZE,
+        "size": SIZE,
         "heights": grid(ground), "waterHeights": grid(water),
-        "waterFlow": base64(&flow), "waterProfiles": [],
+        "waterFlow": base64(&flow),
         "grass": zero, "rock": zero, "paint": [],
     })
 }
@@ -194,20 +194,18 @@ pub fn unit(id: &str, definition: &str, x: i32, y: i32) -> Value {
     json!({"id": id, "definition": definition, "position": {"x": x, "y": y}, "rotation": 0, "owner": "player.1"})
 }
 
-/// A sandbox map: player 1 alone, the given entities, terrain and stamps.
-pub fn map(entities: Vec<Value>, terrain: Value, stamps: Vec<Value>) -> UtcMap {
+/// A sandbox map: player 1 alone, the given entities and terrain.
+pub fn map(entities: Vec<Value>, terrain: Value) -> UtcMap {
     let document = json!({
-        "v": 3,
         "size": SIZE,
         "name": "Movement fixture",
         "sandbox": true,
-        "stamps": stamps,
         "playerStarts": [
             {"player": 1, "x": 8.5, "z": 8.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
         ],
         "entities": entities,
         "camps": [],
-        "authoring": {"version": 1, "terrain": terrain, "objects": []},
+        "authoring": {"terrain": terrain, "objects": []},
     });
     UtcMap::from_value(document, "fixture.utcmap").unwrap_or_else(|errors| panic!("{errors}"))
 }

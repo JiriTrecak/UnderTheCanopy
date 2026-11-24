@@ -195,9 +195,9 @@ pub fn terrain(ground: impl Fn(i32, i32) -> f32, water: impl Fn(i32, i32) -> f32
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(|_, _| 0.0);
     json!({
-        "version": 1, "size": SIZE,
+        "size": SIZE,
         "heights": grid(ground), "waterHeights": grid(water),
-        "waterFlow": base64(&flow), "waterProfiles": [],
+        "waterFlow": base64(&flow),
         "grass": zero, "rock": zero, "paint": [],
     })
 }
@@ -205,17 +205,15 @@ pub fn terrain(ground: impl Fn(i32, i32) -> f32, water: impl Fn(i32, i32) -> f32
 /// A flat, dry skirmish map with two starts on the building lattice.
 pub fn map() -> Value {
     json!({
-        "v": 3,
         "size": SIZE,
         "name": "Terrain fixture",
-        "stamps": [],
         "playerStarts": [
             {"player": 1, "x": 41.5, "z": 41.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
             {"player": 2, "x": 201.5, "z": 201.5, "setup": "setup.test", "mainFort": "start.player.2/main-fort"},
         ],
         "entities": [],
         "camps": [],
-        "authoring": {"version": 1, "terrain": terrain(|_, _| 0.0, |_, _| -1.0), "objects": []},
+        "authoring": {"terrain": terrain(|_, _| 0.0, |_, _| -1.0), "objects": []},
     })
 }
 

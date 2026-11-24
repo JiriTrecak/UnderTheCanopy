@@ -391,7 +391,6 @@ mod tests {
     #[test]
     fn a_preview_marks_the_starts_in_their_colours() {
         let mut map: UtcMap = serde_json::from_value(json!({
-            "v": canopy_content::map::UTCMAP_VERSION,
             "name": "Test",
             "size": 256,
             "playerStarts": [
@@ -400,9 +399,9 @@ mod tests {
             ],
             "entities": [],
             "camps": [],
-            "authoring": {"version": 1, "objects": [], "terrain": {
-                "version": 1, "size": 256, "heights": "", "waterHeights": "", "waterFlow": "",
-                "waterProfiles": [], "grass": "", "rock": "", "paint": []
+            "authoring": {"objects": [], "terrain": {
+                "size": 256, "heights": "", "waterHeights": "", "waterFlow": "",
+                "grass": "", "rock": "", "paint": []
             }}
         }))
         .expect("a test map");

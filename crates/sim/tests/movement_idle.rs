@@ -13,7 +13,6 @@ fn idle_workers_stroll_around_home_at_walking_speed() {
             unit("s", "unit.walker", 60, 50),
         ],
         flat(),
-        vec![],
     );
     let mut world = world(&map);
     let mut positions = std::collections::BTreeSet::new();
@@ -45,7 +44,6 @@ fn stacked_bodies_are_pushed_apart() {
             unit("b", "unit.walker", 52, 50),
         ],
         flat(),
-        vec![],
     );
     let mut world = world(&map);
     let b = canopy_sim::entity::EntityId(id(&world, "b"));
@@ -70,7 +68,6 @@ fn released_units_appear_on_the_nearest_free_cell() {
             unit("b", "unit.walker", 20, 20),
         ],
         flat(),
-        vec![],
     );
     let mut world = world(&map);
     let b = canopy_sim::entity::EntityId(id(&world, "b"));

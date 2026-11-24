@@ -280,8 +280,7 @@ fn seats_nobody_plays_get_no_base_and_lose_their_placements() {
 fn units_may_stand_on_bridge_decks() {
     let mut document = with_entities(json!([{"id": "scout", "definition": "unit.worker",
         "position": {"x": 120, "y": 120, "surface": "bridge.1"}, "owner": "none"}]));
-    document["stamps"] =
-        json!([{"id": "bridge.1", "asset": "scenery.asset.bridge-prop", "x": 120, "y": 120}]);
+    document["authoring"]["objects"] = json!([object("bridge.1", "asset.bridge", 120.0, 120.0)]);
     let world = start(document, 2).unwrap();
     let scout = world
         .state()

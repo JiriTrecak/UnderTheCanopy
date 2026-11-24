@@ -262,7 +262,7 @@ pub fn build(
     let entries: BTreeMap<&str, &SceneryEntry> = assets::scenery(&content.manifest)
         .map(|e| (e.id.as_str(), e))
         .collect();
-    // Stamps after the map's own are its scenery objects, by id.
+    // Every stamp is one of the map's scenery objects, by id.
     let objects: BTreeMap<&str, &AuthoredObject> = map
         .authoring
         .objects
@@ -270,9 +270,7 @@ pub fn build(
         .map(|o| (o.id.as_str(), o))
         .collect();
     for (i, stamp) in terrain.scene().stamps.iter().enumerate() {
-        let object = (i >= map.stamps.len())
-            .then(|| objects.get(stamp.id.as_str()).copied())
-            .flatten();
+        let object = objects.get(stamp.id.as_str()).copied();
         let entry = entries.get(stamp.asset.as_str()).copied();
         match scenery.get(&stamp.asset) {
             Some(prototype) => {

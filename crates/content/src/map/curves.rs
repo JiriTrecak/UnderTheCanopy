@@ -884,17 +884,6 @@ impl Blocks {
         }
         Some(out)
     }
-
-    /// What the rivers write into `water-flow.grid` (4 bytes a cell: x, z with 128 still,
-    /// foam, profile), over `before` (its profiles kept); `None` when the map has no
-    /// rivers.
-    pub fn river_flow(&self, before: &[u8]) -> Option<Vec<u8>> {
-        if self.curves.rivers.is_empty() {
-            return None;
-        }
-        let carved = carve(&self.curves.rivers, self.side);
-        Some(flow_grid(&carved, self.side, before))
-    }
 }
 
 /// `water-flow.grid` with `carved`'s rivers flowing in it and every other cell still.

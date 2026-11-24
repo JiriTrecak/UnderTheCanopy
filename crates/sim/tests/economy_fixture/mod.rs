@@ -371,9 +371,9 @@ pub fn terrain(ground: impl Fn(i32, i32) -> f32, water: impl Fn(i32, i32) -> f32
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(|_, _| 0.0);
     json!({
-        "version": 1, "size": SIZE,
+        "size": SIZE,
         "heights": grid(ground), "waterHeights": grid(water),
-        "waterFlow": base64(&flow), "waterProfiles": [],
+        "waterFlow": base64(&flow),
         "grass": zero, "rock": zero, "paint": [],
     })
 }
@@ -411,12 +411,12 @@ pub fn sandbox(entities: Vec<Value>) -> UtcMap {
 /// A revealed sandbox map with the given entities and terrain.
 pub fn sandbox_on(entities: Vec<Value>, terrain: Value) -> UtcMap {
     let document = json!({
-        "v": 3, "size": SIZE, "name": "Economy fixture", "sandbox": true, "stamps": [],
+        "size": SIZE, "name": "Economy fixture", "sandbox": true,
         "playerStarts": [
             {"player": 1, "x": 11.5, "z": 11.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
         ],
         "entities": entities, "camps": [],
-        "authoring": {"version": 1, "terrain": terrain, "objects": []},
+        "authoring": {"terrain": terrain, "objects": []},
     });
     UtcMap::from_value(document, "economy.utcmap").unwrap_or_else(|errors| panic!("{errors}"))
 }
@@ -430,14 +430,14 @@ pub fn skirmish(extra: Vec<Value>) -> UtcMap {
     ];
     entities.extend(extra);
     let document = json!({
-        "v": 3, "size": SIZE, "name": "Economy skirmish", "stamps": [],
+        "size": SIZE, "name": "Economy skirmish",
         "initialExploration": "explored",
         "playerStarts": [
             {"player": 1, "x": 43.5, "z": 43.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
             {"player": 2, "x": 203.5, "z": 203.5, "setup": "setup.test", "mainFort": "start.player.2/main-fort"},
         ],
         "entities": entities, "camps": [],
-        "authoring": {"version": 1, "terrain": flat(), "objects": []},
+        "authoring": {"terrain": flat(), "objects": []},
     });
     UtcMap::from_value(document, "skirmish.utcmap").unwrap_or_else(|errors| panic!("{errors}"))
 }

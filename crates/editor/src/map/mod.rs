@@ -134,15 +134,12 @@ impl WorldKey {
         self.view == view
             && self.outside == outside
             && self.biome == world_biome(biome)
-            && a.v == b.v
             && a.size == b.size
             && a.biome == b.biome
             && a.sandbox == b.sandbox
             && a.initial_exploration == b.initial_exploration
-            && a.stamps == b.stamps
             && a.landscape == b.landscape
             && a.playable == b.playable
-            && a.authoring.version == b.authoring.version
             && a.authoring.objects == b.authoring.objects
             && a.authoring.terrain == b.authoring.terrain
             && (view != crate::world::View::Pathing

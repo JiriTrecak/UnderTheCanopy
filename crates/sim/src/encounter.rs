@@ -22,7 +22,7 @@ use canopy_content::{
     },
     conditions::Relation as Side,
     game::{Definition, Kind},
-    map::{DRY_WATER_HEIGHT, MAP_HALO, SavedScene, TerrainData, UtcMap, Version, grid::Grid},
+    map::{DRY_WATER_HEIGHT, MAP_HALO, SavedScene, TerrainData, UtcMap, grid::Grid},
     placement::{Aggression, Camp, Owner, Placement, Point},
 };
 use std::sync::Arc;
@@ -350,7 +350,6 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
     let span = (SIZE + 2 * MAP_HALO) as usize;
     let vertices = (span + 1) * (span + 1);
     UtcMap {
-        v: Version,
         size: SIZE,
         name: "Ability encounter".into(),
         biome: None,
@@ -359,7 +358,6 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
         mission: None,
         sandbox: true,
         initial_exploration: None,
-        stamps: Vec::new(),
         bases: Vec::new(),
         player_starts: Vec::new(),
         entities,
@@ -368,9 +366,7 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
         playable: None,
         authoring: SavedScene {
             terrain: TerrainData {
-                version: Version,
                 size: SIZE,
-                texture_grid: None,
                 heights: floats(2.0, vertices),
                 water_heights: floats(DRY_WATER_HEIGHT as f32, vertices),
                 water_flow: Grid(
@@ -378,7 +374,6 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
                         .flatten()
                         .collect(),
                 ),
-                water_profiles: Vec::new(),
                 grass: floats(1.0, vertices),
                 rock: floats(0.0, vertices),
                 paint: Vec::new(),
@@ -395,7 +390,6 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
                 curves: Default::default(),
                 blocks_base: None,
             },
-            version: Version,
             objects: Vec::new(),
             details: Vec::new(),
             patches: Vec::new(),

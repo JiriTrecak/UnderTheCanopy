@@ -164,15 +164,13 @@ pub fn place_on(id: &str, definition: &str, owner: &str, x: f64, y: f64, deck: &
 /// A testbed with `entities` on ground of the given height (metres) per vertex.
 pub fn testbed(entities: Vec<Value>, ground: impl Fn(i32, i32) -> f32, hidden: bool) -> Value {
     let mut map = json!({
-        "v": 3,
         "size": SIZE,
         "name": "Vision fixture",
         "sandbox": true,
-        "stamps": [],
         "playerStarts": [{"player": 1, "x": 9.5, "z": 9.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"}],
         "entities": entities,
         "camps": [],
-        "authoring": {"version": 1, "terrain": terrain(ground, |_, _| -1.0), "objects": []},
+        "authoring": {"terrain": terrain(ground, |_, _| -1.0), "objects": []},
     });
     if hidden {
         map["initialExploration"] = json!("hidden");

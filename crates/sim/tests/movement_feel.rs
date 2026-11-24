@@ -167,7 +167,7 @@ fn radius(world: &World, id: u32) -> f64 {
 }
 
 fn measure(s: &Scenario, limit: u32) -> Metrics {
-    let map = map(s.units.clone(), s.terrain.clone(), vec![]);
+    let map = map(s.units.clone(), s.terrain.clone());
     let mut world = world(&map);
     run(&mut world, 2);
     let mut ordered: Vec<u32> = Vec::new();
