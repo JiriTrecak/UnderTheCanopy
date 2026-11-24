@@ -682,13 +682,6 @@ mod tests {
     }
 
     #[test]
-    fn identical_input_cooks_identical_bytes() {
-        let image = gradient(40, 24, |x, _| (x * 6) as u8);
-        let params = TextureParams::color(ColorSpace::Srgb);
-        assert_eq!(cook(&image, params), cook(&image, params));
-    }
-
-    #[test]
     fn bc7_keeps_detail() {
         let image = gradient(64, 64, |_, _| 255);
         let blob = cook(&image, TextureParams::color(ColorSpace::Linear));

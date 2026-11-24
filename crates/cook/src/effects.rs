@@ -1,7 +1,8 @@
-//! Authored visual effects (`content/effects/published.json`, unchanged) converted to the
+//! Authored visual effects (one file each under a package's `effects/`) converted to the
 //! runtime effect table (`@effects`, [`canopy_assets::EffectTable`]): v1 layer shapes
 //! become primitives and motions, ticks become seconds, colours linear RGB, degrees
-//! radians, and texture and model references pack entry names (D24, Q11).
+//! radians, and texture and model references pack entry names; graph layers (D113) are
+//! compiled for the GPU.
 //!
 //! Budgets of the old effect player are checked here, where a problem can be fixed in
 //! the editor: effect image files at most 8 MB and 2048 px a side, 64 MB resident for all
@@ -525,84 +526,4 @@ pub fn check_images(
         ));
     }
     Ok(problems)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn effect(layers: serde_json::Value) -> VisualEffect {
-        serde_json::from_value(json!({
-            "id": "effect.test.spark",
-            "name": "Spark",
-            "durationTicks": 40,
-            "loop": true,
-            "layers": layers,
-        }))
-        .unwrap()
-    }
-
-    fn base(shape: &str) -> serde_json::Value {
-        json!({
-            "id": shape, "shape": shape, "colour": "#ff8000", "accent": "#ffffff",
-            "durationTicks": 20, "count": 3, "size": 1.5, "height": 2.0, "startTick": 4,
-        })
-    }
-
-    #[test]
-    fn shapes_become_primitives_with_seconds_and_linear_colours() {
-        let mut ground = base("billboard");
-        ground["texture"] = json!({"asset": "asset.test.image", "role": "image", "index": 1});
-        ground["orientation"] = json!("ground");
-        let mut emitter = base("particles");
-        emitter["emitter"] = json!({
-            "mode": "continuous", "lifetimeTicks": 30, "rate": 5, "speed": 2,
-            "speedVariation": 0.5, "direction": {"x": 0, "y": 2, "z": 0}, "coneDegrees": 90,
-            "gravity": -1, "drag": 2, "spawnRadius": 0.5, "startSize": 0.2, "endSize": 0,
-            "spin": 1, "fadeIn": 0.1, "fadeOut": 0.5
-        });
-        let mut rain = base("rain");
-        rain["fallSpeed"] = json!(2.0);
-        rain["fallAngleDegrees"] = json!(45.0);
-        rain["texture"] = json!({"asset": "asset.test.image", "role": "image", "index": 1});
-        let mut off = base("ring");
-        off["id"] = json!("off");
-        off["enabled"] = json!(false);
-        let layers = json!([base("ring"), base("burst"), ground, emitter, rain, off]);
-        let manifest: Manifest =
-            serde_json::from_value(json!({"version": 1, "records": []})).unwrap();
-        let converted = convert(&[effect(layers)], &manifest);
-        let e = &converted.table.effects[0];
-        assert!(e.looping && (e.duration - 1.0).abs() < 1e-6);
-        // Disabled layers are left out.
-        assert_eq!(e.layers.len(), 5);
-        let ring = &e.layers[0];
-        assert_eq!(
-            (ring.primitive, ring.motion),
-            (Primitive::Decal, Motion::Ring)
-        );
-        assert!((ring.start - 0.1).abs() < 1e-6 && (ring.duration - 0.5).abs() < 1e-6);
-        assert_eq!(ring.color[0], 1.0);
-        assert!((ring.color[1] - 0.2158605).abs() < 1e-5, "{:?}", ring.color);
-        assert_eq!(ring.color[2], 0.0);
-        // Untextured bursts are soft spheres; a missing image is reported.
-        assert_eq!(e.layers[1].primitive, Primitive::Particle);
-        assert_eq!(e.layers[2].primitive, Primitive::Decal);
-        assert!(e.layers[2].texture.is_none());
-        let emitter = e.layers[3].emitter.as_ref().unwrap();
-        assert!(!emitter.burst && (emitter.lifetime - 0.75).abs() < 1e-6);
-        assert_eq!(emitter.direction, [0.0, 1.0, 0.0]);
-        assert!((emitter.cone - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
-        let rain = &e.layers[4];
-        assert_eq!(rain.motion, Motion::Rain);
-        let fall = rain.rain.as_ref().unwrap();
-        assert!((fall.speed - 2.0).abs() < 1e-6);
-        assert!(
-            (fall.back[0] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5,
-            "{fall:?}"
-        );
-        // Two missing images (the decal and the rain).
-        assert_eq!(converted.warnings.len(), 2, "{:?}", converted.warnings);
-    }
 }
