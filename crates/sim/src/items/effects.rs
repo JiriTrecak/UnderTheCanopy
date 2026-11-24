@@ -61,9 +61,6 @@ fn targets(
 fn runtime<'a>(ctx: &Ctx, e: &'a mut Entity, slot: usize) -> &'a mut ItemRuntime {
     let catalog = ctx.catalog();
     let q = equipment(e);
-    if q.runtime.len() != q.slots.len() {
-        q.runtime.resize(q.slots.len(), None);
-    }
     let effect = q.slots[slot]
         .and_then(|d| catalog.items.get(d))
         .map(|d| &d.effect);
@@ -73,7 +70,7 @@ fn runtime<'a>(ctx: &Ctx, e: &'a mut Entity, slot: usize) -> &'a mut ItemRuntime
             .or_else(|| rescue_of(e).map(|r| r.charges))
             .or_else(|| e.charge_rules().map(|r| r.initial))
     });
-    q.runtime[slot].get_or_insert(ItemRuntime {
+    q.runtimes()[slot].get_or_insert(ItemRuntime {
         ready_tick: 0,
         hits: 0,
         charges,
@@ -120,11 +117,7 @@ pub fn add_charges(catalog: &Catalog, e: &mut Entity, slot: usize, amount: u32) 
     let to = have
         .saturating_add(amount)
         .min(rules.max.unwrap_or(u32::MAX));
-    let q = equipment(e);
-    if q.runtime.len() != q.slots.len() {
-        q.runtime.resize(q.slots.len(), None);
-    }
-    let r = q.runtime[slot].get_or_insert(ItemRuntime {
+    let r = equipment(e).runtimes()[slot].get_or_insert(ItemRuntime {
         ready_tick: 0,
         hits: 0,
         charges: None,
@@ -178,11 +171,7 @@ fn regain(catalog: &Catalog, state: &mut State) {
             let every = rules.regain_ticks.expect("regains");
             let most = rules.max.unwrap_or(rules.initial);
             let have = charges(catalog, e, slot).unwrap_or(0);
-            let q = equipment(e);
-            if q.runtime.len() != q.slots.len() {
-                q.runtime.resize(q.slots.len(), None);
-            }
-            let r = q.runtime[slot].get_or_insert(ItemRuntime {
+            let r = equipment(e).runtimes()[slot].get_or_insert(ItemRuntime {
                 ready_tick: 0,
                 hits: 0,
                 charges: Some(have),

@@ -7,6 +7,7 @@ pub mod courier;
 pub mod effects;
 pub mod inventory;
 pub mod regeneration;
+pub mod shop;
 pub mod stash;
 
 use crate::{
@@ -192,6 +193,29 @@ impl Equipment {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
+
+    /// The runtime of every slot, as many as there are slots.
+    pub fn runtimes(&mut self) -> &mut [Option<ItemRuntime>] {
+        if self.runtime.len() != self.slots.len() {
+            self.runtime.resize(self.slots.len(), None);
+        }
+        &mut self.runtime
+    }
+
+    /// Puts `item` with its runtime into the first free slot; `None` when none is free.
+    pub fn place(&mut self, item: Def, runtime: Option<ItemRuntime>) -> Option<usize> {
+        let slot = self.slots.iter().position(Option::is_none)?;
+        self.slots[slot] = Some(item);
+        self.runtimes()[slot] = runtime;
+        Some(slot)
+    }
+}
+
+/// Gives `e` an `item` with its runtime: onto one it holds when charges stack (D213), else
+/// into a free slot. Whether it fitted.
+pub fn receive(catalog: &Catalog, e: &mut Entity, item: Def, runtime: Option<ItemRuntime>) -> bool {
+    let charges = runtime.as_ref().and_then(|r| r.charges);
+    effects::stack_into(catalog, e, item, charges) || equipment(e).place(item, runtime).is_some()
 }
 
 /// Drops an empty equipment block.

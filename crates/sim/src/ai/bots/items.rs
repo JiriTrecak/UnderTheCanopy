@@ -88,7 +88,7 @@ fn price_for(
             .map(|s| s.ware.price.clone())
     };
     let room = slots.contains(&None);
-    if let Some(whole) = crate::neutrals::whole(catalog, slots, ware, &price_of) {
+    if let Some(whole) = crate::items::shop::whole(catalog, slots, ware, &price_of) {
         let price = whole
             .price
             .into_iter()

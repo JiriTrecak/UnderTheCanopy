@@ -67,7 +67,7 @@ pub fn pickup_error(
         };
     }
     if !slots.contains(&None)
-        && !t.is_some_and(|t| crate::neutrals::stacks_on(catalog, h, t.definition))
+        && !t.is_some_and(|t| crate::items::shop::stacks_on(catalog, h, t.definition))
     {
         return Some("message.inventory-is-full");
     }
@@ -228,20 +228,7 @@ pub fn advance(ctx: &mut Ctx, state: &mut State) {
             continue;
         }
         let e = state.entities.get_mut(hero).expect("hero");
-        let charges = runtime.as_ref().and_then(|r| r.charges);
-        if effects::stack_into(ctx.catalog(), e, item, charges) {
-            crate::mission::record_pickup(state, ctx.catalog(), hero, item);
-            remove(ctx, state, target);
-            stop(state, hero, None);
-            continue;
-        }
-        let q = equipment(e);
-        let slot = q.slots.iter().position(Option::is_none).expect("free slot");
-        q.slots[slot] = Some(item);
-        if q.runtime.len() != q.slots.len() {
-            q.runtime.resize(q.slots.len(), None);
-        }
-        q.runtime[slot] = runtime;
+        assert!(super::receive(ctx.catalog(), e, item, runtime), "free slot");
         crate::mission::record_pickup(state, ctx.catalog(), hero, item);
         remove(ctx, state, target);
         stop(state, hero, None);
@@ -552,11 +539,8 @@ fn swap(state: &mut State, hero: EntityId, from: usize, to: usize) -> Result<(),
     if to >= q.slots.len() || from >= q.slots.len() {
         return Err("message.inventory-slot-is-empty");
     }
-    if q.runtime.len() != q.slots.len() {
-        q.runtime.resize(q.slots.len(), None);
-    }
     q.slots.swap(from, to);
-    q.runtime.swap(from, to);
+    q.runtimes().swap(from, to);
     Ok(())
 }
 
@@ -594,7 +578,7 @@ fn handover_error(
             .as_ref()
             .and_then(|q| q.runtime.get(usize::from(slot)).cloned().flatten())
             .and_then(|r| r.charges);
-        let value = crate::neutrals::sale_value(catalog, t.shop.as_deref(), item, charges);
+        let value = crate::items::shop::sale_value(catalog, t.shop.as_deref(), item, charges);
         return value.is_empty().then_some("message.cannot-sell-this-item");
     }
     let holds = catalog.get(t.definition).behaviors.inventory.is_some()
@@ -628,7 +612,7 @@ fn at_handover(ctx: &Ctx, state: &State, hero: &Entity, to: &Handover) -> bool {
                 return false;
             };
             if t.shop.is_some() {
-                return crate::neutrals::in_reach(catalog, t, hero);
+                return crate::items::shop::in_reach(catalog, t, hero);
             }
             let radius = catalog
                 .get(t.definition)
@@ -744,7 +728,7 @@ fn advance_deliveries(ctx: &mut Ctx, state: &mut State) {
         let done = match &to {
             Handover::Ground(p) => drop_at(ctx, state, hero, slot, Some(p)),
             Handover::Unit(t) if state.entities.get(*t).is_some_and(|t| t.shop.is_some()) => {
-                crate::neutrals::sell(ctx, state, hero, *t, slot)
+                crate::items::shop::sell(ctx, state, hero, *t, slot)
             }
             Handover::Unit(t) => give(ctx, state, hero, *t, slot),
         };
@@ -780,19 +764,8 @@ fn give(
         .entities
         .get_mut(target)
         .ok_or("message.target-is-not-visible")?;
-    let charges = runtime.as_ref().and_then(|r| r.charges);
-    if !effects::stack_into(catalog, t, item, charges) {
-        let q = equipment(t);
-        let free = q
-            .slots
-            .iter()
-            .position(Option::is_none)
-            .ok_or("message.inventory-is-full")?;
-        q.slots[free] = Some(item);
-        if q.runtime.len() != q.slots.len() {
-            q.runtime.resize(q.slots.len(), None);
-        }
-        q.runtime[free] = runtime;
+    if !super::receive(catalog, t, item, runtime) {
+        return Err("message.inventory-is-full");
     }
     set_slot(catalog, state, hero, slot, None);
     Ok(())

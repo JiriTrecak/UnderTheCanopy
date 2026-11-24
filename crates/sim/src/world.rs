@@ -1141,7 +1141,7 @@ impl World {
                 self.state.tick = tick;
                 result
             }
-            _ if crate::neutrals::buys(&self.state, action) => {
+            _ if crate::items::shop::buys(&self.state, action) => {
                 self.motion.spatial.sync_static(&self.state);
                 self.motion.spatial.sync_bodies(&self.state);
                 let mut ctx = abilities::Ctx {
@@ -1164,7 +1164,7 @@ impl World {
                 let Action::Produce { actor, definition } = action else {
                     unreachable!("a purchase is a produce");
                 };
-                crate::neutrals::buy(
+                crate::items::shop::buy(
                     &mut ctx,
                     &mut self.state,
                     owner,

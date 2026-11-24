@@ -3,7 +3,7 @@
 //! it there, `stash::collect`), carries what it holds to its owner's hero and hands over
 //! whatever the hero has room for, then walks home.
 
-use super::{effects, equipment};
+use super::effects;
 use crate::{
     abilities::{Ctx, actor},
     entity::{Entity, EntityId, Milli},
@@ -228,24 +228,7 @@ pub fn advance(ctx: &mut Ctx, state: &mut State) {
             .unwrap_or_default();
         for (slot, item, runtime) in held {
             let hero = state.entities.get_mut(h).expect("hero");
-            let charges = runtime.as_ref().and_then(|r| r.charges);
-            let given = if effects::stack_into(catalog, hero, item, charges) {
-                true
-            } else {
-                let q = equipment(hero);
-                match q.slots.iter().position(Option::is_none) {
-                    Some(free) => {
-                        q.slots[free] = Some(item);
-                        if q.runtime.len() != q.slots.len() {
-                            q.runtime.resize(q.slots.len(), None);
-                        }
-                        q.runtime[free] = runtime;
-                        true
-                    }
-                    None => false,
-                }
-            };
-            if given {
+            if super::receive(catalog, hero, item, runtime) {
                 effects::consume(state, id, slot);
             }
         }

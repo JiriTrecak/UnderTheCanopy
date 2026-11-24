@@ -224,8 +224,8 @@ pub struct Entity {
     /// Ticks towards a building's next income (`economy::income`).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub income: u32,
-    /// A shop's wares and their stock (`neutrals`).
-    pub shop: Option<Box<crate::neutrals::Shop>>,
+    /// A shop's wares and their stock (`items::shop`).
+    pub shop: Option<Box<crate::items::shop::Shop>>,
     /// Stat bonuses and shown stats a map script gave it (`mission::unit`, D206).
     pub scripted: Option<Box<crate::mission::unit::ScriptUnit>>,
 }
