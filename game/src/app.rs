@@ -662,6 +662,7 @@ pub fn editor_setup(paths: &Paths) -> canopy_editor::Setup {
         base: paths.base(),
         fonts: interface_fonts(&paths.ui_fonts()),
         user: Some(paths.user.clone()),
+        starcraft: paths.starcraft_maps(),
     }
 }
 

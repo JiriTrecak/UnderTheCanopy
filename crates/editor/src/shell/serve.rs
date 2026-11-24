@@ -468,27 +468,32 @@ impl Shell {
         self.cook_waiting.push(reply);
     }
 
-    /// What `import_starcraft` answers: the machine's melee maps, or one imported.
-    pub(crate) fn import_starcraft_tool(
+    /// Answers `import_starcraft`: imports a map at once, or lists the machine's melee
+    /// maps from a thread (it reads every candidate archive).
+    pub(crate) fn start_import_starcraft(
         &mut self,
         args: crate::starcraft::ImportStarcraftArgs,
-    ) -> Result<Value, String> {
-        match (&args.source, &args.id) {
-            (Some(source), Some(id)) => {
-                let folder = args
-                    .folder
-                    .as_deref()
-                    .unwrap_or(crate::map::DEFAULT_MAP_FOLDER);
-                let report = self.import_starcraft(source, id, folder)?;
-                Ok(serde_json::to_value(report).unwrap_or_default())
-            }
-            _ => Ok(json!({
-                "maps": crate::starcraft::find()
-                    .into_iter()
-                    .map(|m| json!({"name": m.name, "players": m.players, "file": m.file}))
-                    .collect::<Vec<_>>()
-            })),
+        reply: Reply,
+    ) {
+        if let (Some(source), Some(id)) = (&args.source, &args.id) {
+            let folder = args
+                .folder
+                .as_deref()
+                .unwrap_or(crate::map::DEFAULT_MAP_FOLDER);
+            let answer = self
+                .import_starcraft(source, id, folder)
+                .map(|report| serde_json::to_value(report).unwrap_or_default());
+            let _ = reply.send(answer);
+            return;
         }
+        let folders = self.starcraft.clone();
+        std::thread::spawn(move || {
+            let maps: Vec<Value> = crate::starcraft::find(&folders)
+                .into_iter()
+                .map(|m| json!({"name": m.name, "players": m.players, "file": m.file}))
+                .collect();
+            let _ = reply.send(Ok(json!({ "maps": maps })));
+        });
     }
 
     /// What `import_asset` answers.

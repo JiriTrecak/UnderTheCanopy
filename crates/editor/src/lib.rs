@@ -13,10 +13,10 @@ mod atmosphere;
 mod campaign;
 mod checker;
 mod document;
-pub mod effect_preview;
+mod effect_preview;
 mod encounter;
 mod forms;
-pub mod graph_canvas;
+mod graph_canvas;
 mod ground;
 mod icons;
 mod images;
@@ -25,7 +25,7 @@ mod lab;
 mod library;
 mod map;
 mod mcp;
-pub mod node_previews;
+mod node_previews;
 mod ops;
 mod overview;
 pub mod previews;
@@ -36,10 +36,10 @@ mod save_rules;
 mod shell;
 mod sound;
 mod stage;
-pub mod starcraft;
+mod starcraft;
 mod tabs;
 mod text;
-pub mod theme;
+mod theme;
 mod tools;
 mod viewports;
 mod watch;
@@ -61,6 +61,8 @@ pub struct Setup {
     pub fonts: Vec<Vec<u8>>,
     /// The user folder: the MCP token and the editor's settings.
     pub user: Option<PathBuf>,
+    /// Folders StarCraft II's melee maps may lie in, for the importer.
+    pub starcraft: Vec<PathBuf>,
 }
 
 /// What the editor asks of the game after a frame.
@@ -198,7 +200,8 @@ impl Editor {
                 size_in_pixels: [1, 1],
                 pixels_per_point: 1.0,
             },
-            shell: shell::Shell::new(package, setup.user, Some(setup.data.clone())),
+            shell: shell::Shell::new(package, setup.user, Some(setup.data.clone()))
+                .with_starcraft(setup.starcraft),
             stages: viewports::Stages::default(),
             thumbs: None,
             data: setup.data,
@@ -816,7 +819,8 @@ impl Editor {
 /// file watch and MCP server; never returns unless the server cannot start.
 pub fn serve_headless(setup: Setup) -> Result<(), String> {
     let package = canopy_content::package::Package::open(&setup.base).map_err(|e| e.to_string())?;
-    let mut shell = shell::Shell::new(Ok(package), setup.user, Some(setup.data));
+    let mut shell = shell::Shell::new(Ok(package), setup.user, Some(setup.data))
+        .with_starcraft(setup.starcraft);
     shell.start_mcp();
     let port = shell
         .mcp_port()

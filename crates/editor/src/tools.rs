@@ -655,13 +655,14 @@ pub static TOOLS: &[Spec] = &[
         "Cooks the changed assets into the pack (as `just cook`), then the editor's viewports show them. Waits for the cook.",
         |shell, reply| shell.start_cook_for(reply)
     ),
-    now!(
+    later!(
         "import_starcraft",
         Assets,
-        Now,
+        Later,
         with_source,
         "Imports a StarCraft II melee map as a new block map (cliff levels, ramps, chasms as deep water, its playable area with a forest border, bases from its starts and mineral fields, substance deposits for geysers); one of its cells is two here. Without a source, lists the melee maps found on this machine (the game's Maps folder and the Battle.net cache). Written at once with its preview; returns what it did and the problems the check finds.",
-        |shell, a: crate::starcraft::ImportStarcraftArgs| shell.import_starcraft_tool(a)
+        |shell, a: crate::starcraft::ImportStarcraftArgs, reply| shell
+            .start_import_starcraft(a, reply)
     ),
     now!(
         "encounter",

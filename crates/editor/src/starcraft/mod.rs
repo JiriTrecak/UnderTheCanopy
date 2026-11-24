@@ -10,9 +10,8 @@
 //! ramp blocks falling the way their cliffs fall (as wide for our units as theirs are
 //! for theirs), their chasms (cliff level 0) deep water. The map is blocked out a block
 //! per cell of theirs, its corners and ramps' teeth cut there, then refined to ours
-//! (`Blocks::refined`). Mineral fields become amber
-//! nodes on the building lattice, geysers substance deposits, start locations starts;
-//! rocks, towers and decoration are left out.
+//! (`Blocks::refined`). Starts and mineral fields become bases with their fruit (D167),
+//! geysers substance deposits; rocks, towers and decoration are left out.
 
 mod explode;
 pub mod mpq;
@@ -170,6 +169,40 @@ pub fn read(bytes: &[u8], fallback: &str) -> Result<Source, String> {
     })
 }
 
+/// The maps of [`find`], looked for on a thread.
+pub enum Finding {
+    Looking(std::sync::mpsc::Receiver<Vec<Found>>),
+    Done(Vec<Found>),
+}
+
+impl Finding {
+    /// Starts looking in `folders`.
+    pub fn start(folders: Vec<PathBuf>) -> Self {
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = send.send(find(&folders));
+        });
+        Finding::Looking(receive)
+    }
+
+    /// The maps once found.
+    pub fn maps(&mut self) -> Option<&[Found]> {
+        if let Finding::Looking(receive) = self {
+            match receive.try_recv() {
+                Ok(maps) => *self = Finding::Done(maps),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    *self = Finding::Done(Vec::new())
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => return None,
+            }
+        }
+        match self {
+            Finding::Done(maps) => Some(maps),
+            Finding::Looking(_) => None,
+        }
+    }
+}
+
 /// A StarCraft II map the importer can read: its file, name and players.
 #[derive(Debug, Clone)]
 pub struct Found {
@@ -178,18 +211,10 @@ pub struct Found {
     pub players: usize,
 }
 
-/// StarCraft II melee maps on this machine: the game's own `Maps` folder and the
-/// Battle.net cache (downloaded ladder maps), newest names first.
-pub fn find() -> Vec<Found> {
-    let mut roots: Vec<PathBuf> = vec![
-        PathBuf::from("/Users/Shared/Blizzard/Battle.net/Cache"),
-        PathBuf::from("/Applications/StarCraft II/Maps"),
-        PathBuf::from("C:\\ProgramData\\Blizzard Entertainment\\Battle.net\\Cache"),
-        PathBuf::from("C:\\Program Files (x86)\\StarCraft II\\Maps"),
-    ];
-    if let Some(home) = std::env::var_os("HOME") {
-        roots.push(Path::new(&home).join("Documents/StarCraft II/Maps"));
-    }
+/// The StarCraft II melee maps in `folders` (the game's `Maps` folders and the
+/// Battle.net cache, from the game's paths), by name. It reads every candidate archive,
+/// so it runs off the editor's thread ([`Finding`]).
+pub fn find(folders: &[PathBuf]) -> Vec<Found> {
     let mut files = Vec::new();
     fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -208,7 +233,7 @@ pub fn find() -> Vec<Found> {
             }
         }
     }
-    for root in &roots {
+    for root in folders {
         walk(root, 4, &mut files);
     }
     let mut found: Vec<Found> = files

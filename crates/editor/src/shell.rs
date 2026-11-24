@@ -298,6 +298,8 @@ pub struct Shell {
     /// No looks (while the pack cannot open).
     no_looks: HashMap<String, canopy_scene::Look>,
     data: Option<std::path::PathBuf>,
+    /// Folders StarCraft II's melee maps may lie in (the game's paths).
+    starcraft: Vec<std::path::PathBuf>,
     /// Abilities' stages by document, the looks their grounds asked for, and the
     /// encounter to draw this frame.
     encounters: HashMap<String, crate::encounter::Session>,
@@ -378,6 +380,7 @@ impl Shell {
             resources: None,
             no_looks: HashMap::new(),
             data,
+            starcraft: Vec::new(),
             encounters: HashMap::new(),
             graphs: HashMap::new(),
             thumbs: None,
@@ -862,7 +865,7 @@ impl Shell {
         if import && kind == Kind::Maps {
             self.dialog = Some(Dialog::ImportStarcraft(dialogs::ImportStarcraft {
                 source: String::new(),
-                found: None,
+                found: crate::starcraft::Finding::start(self.starcraft.clone()),
                 id: String::new(),
                 folder: crate::map::DEFAULT_MAP_FOLDER.into(),
             }));
@@ -2645,6 +2648,12 @@ impl Shell {
         if let Some(store) = &mut self.store {
             store.set_clock(seconds);
         }
+    }
+
+    /// The shell, looking for StarCraft II's maps in `folders`.
+    pub fn with_starcraft(mut self, folders: Vec<std::path::PathBuf>) -> Self {
+        self.starcraft = folders;
+        self
     }
 
     /// Shows or hides the library (captures).

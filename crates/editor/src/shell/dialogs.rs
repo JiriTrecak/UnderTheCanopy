@@ -51,7 +51,7 @@ pub(super) struct Import {
 /// this machine (read once), the new id and folder.
 pub(super) struct ImportStarcraft {
     pub(super) source: String,
-    pub(super) found: Option<Vec<crate::starcraft::Found>>,
+    pub(super) found: crate::starcraft::Finding,
     pub(super) id: String,
     pub(super) folder: String,
 }
@@ -486,7 +486,19 @@ impl ImportStarcraft {
                     .size(11.0),
             );
         ui.add_space(6.0);
-        let maps = found.get_or_insert_with(crate::starcraft::find);
+        let maps = match found.maps() {
+            Some(maps) => maps,
+            None => {
+                ui.label(
+                    RichText::new("Looking for maps on this machine…")
+                        .color(FAINT)
+                        .size(11.0),
+                );
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(200));
+                &[]
+            }
+        };
         if !maps.is_empty() {
             ui.label(
                 RichText::new(format!("On this machine ({})", maps.len()))

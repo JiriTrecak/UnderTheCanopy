@@ -154,6 +154,21 @@ impl Paths {
         self.data.join(PLAYER_COLORS)
     }
 
+    /// Folders StarCraft II's melee maps may lie in, for the editor's importer: the
+    /// game's own `Maps` folders and the Battle.net cache (downloaded ladder maps).
+    pub fn starcraft_maps(&self) -> Vec<PathBuf> {
+        let mut folders = vec![
+            PathBuf::from("/Users/Shared/Blizzard/Battle.net/Cache"),
+            PathBuf::from("/Applications/StarCraft II/Maps"),
+            PathBuf::from("C:\\ProgramData\\Blizzard Entertainment\\Battle.net\\Cache"),
+            PathBuf::from("C:\\Program Files (x86)\\StarCraft II\\Maps"),
+        ];
+        if let Some(home) = std::env::var_os("HOME") {
+            folders.push(Path::new(&home).join("Documents/StarCraft II/Maps"));
+        }
+        folders
+    }
+
     /// The repository checkout the data folder is, if it is one. The editor edits its
     /// base package and nothing else, and exists only then (docs/editor.md).
     pub fn repository(&self) -> Option<&Path> {
