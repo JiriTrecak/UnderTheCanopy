@@ -315,9 +315,9 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Team.Get",
         R,
-        "number: integer(1..4)",
+        "number: integer(1..32)",
         "Team",
-        "A lobby team.",
+        "A team of the match, 1 to 32.",
         players::team_get,
     ),
     f(

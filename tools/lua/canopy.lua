@@ -385,7 +385,7 @@ function Player.SetSharedVision(self, other, on) end
 ---@class Team
 Team = {}
 
---- A lobby team.
+--- A team of the match, 1 to 32.
 ---@param number integer
 ---@return Team
 function Team.Get(number) end

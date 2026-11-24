@@ -54,7 +54,7 @@ The sides players play on.
 
 | Function | Returns | |
 |---|---|---|
-| `Team.Get(number: integer(1..4))` | Team | A lobby team. *(reads)* |
+| `Team.Get(number: integer(1..32))` | Team | A team of the match, 1 to 32. *(reads)* |
 | `Team.GetNumber(team: Team)` | integer | The team's number. *(reads)* |
 | `Team.GetPlayers(team: Team)` | {Player} | The seated players of the team. *(reads)* |
 

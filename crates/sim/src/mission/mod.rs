@@ -12,6 +12,7 @@
 
 mod api;
 pub mod audience;
+#[cfg(feature = "check")]
 pub mod check;
 pub mod cinema;
 mod effect;
