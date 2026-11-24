@@ -259,6 +259,12 @@ impl Editor {
         self.run_headless_with(size, scale, gpu, Vec::new())
     }
 
+    /// Lets `seconds` pass on a headless editor's clock without input, as a person
+    /// pausing would: edits after it never fold into the step before (captures).
+    pub fn pass_time(&mut self, seconds: f64) {
+        self.input_clock += seconds;
+    }
+
     /// A headless frame with input `events` (captures and tests drive the editor).
     pub fn run_headless_with(
         &mut self,

@@ -902,6 +902,27 @@ mod tests {
     }
 
     #[test]
+    fn a_rename_reaches_the_content_of_map_packages() {
+        let root = base_copy("rename-into-maps");
+        let package = canopy_content::package::Package::open(&root).unwrap();
+        let mut shell = Shell::new(Ok(package), None, None);
+        shell.tick();
+        let child = "maps/test/test-match.utcm/units/child.json";
+        let made = json!({"label": "Units", "commands": [
+            {"op": "create", "document": "units/test/probe.json", "value": {"id": "unit.test.probe"}},
+            {"op": "create", "document": child, "value": {"id": "unit.test.child", "base": "unit.test.probe"}},
+        ]});
+        shell.run_tool("edit", made).unwrap();
+        let renamed = json!({"document": "units/test/probe.json", "new": "unit.test.renamed"});
+        shell.run_tool("rename_id", renamed).unwrap();
+        let read = shell
+            .run_tool("read_document", json!({"document": child}))
+            .unwrap();
+        assert_eq!(read["value"]["base"], "unit.test.renamed");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn tokens_are_long_and_differ() {
         let (a, b) = (new_token(), new_token());
         assert_eq!(a.len(), 32);

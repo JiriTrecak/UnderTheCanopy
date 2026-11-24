@@ -193,9 +193,19 @@ impl<'a> Ui<'a> {
         self.frames(1);
     }
 
-    /// Clicks the widget named `label`; whether there was one (a failed check if not).
+    /// Clicks the widget named `label`; whether there was one (a failed check if not). A
+    /// widget laid out below the view (a long panel) is scrolled up first, as a person
+    /// would.
     pub fn click(&mut self, label: &str) -> bool {
-        match self.find(label) {
+        let height = self.rig.size[1] as f32 / self.rig.scale;
+        let found = match self.find(label) {
+            Some(w) if w.rect.center().y > height => {
+                let (role, name) = (w.role.clone(), w.label.clone());
+                self.field(|v| v.role == role && v.label == name)
+            }
+            found => found,
+        };
+        match found {
             Some(w) if w.enabled => {
                 self.click_at(w.rect.center(), egui::PointerButton::Primary);
                 true

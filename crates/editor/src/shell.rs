@@ -120,6 +120,26 @@ impl Workspace {
     }
 }
 
+/// Every JSON file under `dir` (a package path) on disk below `root`, as package paths.
+fn json_files(root: &std::path::Path, dir: String, out: &mut Vec<String>) {
+    let mut stack = vec![dir];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(root.join(&dir))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let path = format!("{dir}/{name}");
+            if entry.path().is_dir() {
+                stack.push(path);
+            } else if name.ends_with(".json") {
+                out.push(path);
+            }
+        }
+    }
+}
+
 /// The map of a session that has one (checked before scenes are made).
 fn map_of(session: &crate::map::Session) -> &canopy_content::map::UtcMap {
     session
@@ -1736,10 +1756,40 @@ impl Shell {
                 }
             }
         }
-        // The text library names elements by id (D96), so a rename carries its keys.
+        // The text library names elements by id (D96), so a rename carries its keys; a map
+        // or campaign with content of its own (D198) names the base's elements too.
         out.extend(self.text_documents());
+        out.extend(self.nested_documents());
         out.sort();
         out.dedup();
+        out
+    }
+
+    /// The content documents of the map and campaign packages in the package (their
+    /// own units, abilities, rules …, D198), on disk or made in this session.
+    fn nested_documents(&self) -> Vec<String> {
+        let Some(store) = &self.store else {
+            return Vec::new();
+        };
+        let roots: Vec<String> = [Kind::Maps, Kind::Campaigns]
+            .into_iter()
+            .filter_map(|kind| self.workspaces.get(&kind))
+            .flat_map(|w| w.library.elements())
+            .map(|e| e.path.clone())
+            .collect();
+        let folders: Vec<String> = roots
+            .iter()
+            .flat_map(|root| {
+                canopy_content::kinds::KINDS
+                    .iter()
+                    .map(move |kind| format!("{root}/{}", kind.collection.dir))
+            })
+            .collect();
+        let mut out = store.held_where(|p| folders.iter().any(|f| p.starts_with(&format!("{f}/"))));
+        let disk = store.file("");
+        for folder in folders {
+            json_files(&disk, folder, &mut out);
+        }
         out
     }
 
@@ -1765,22 +1815,7 @@ impl Shell {
             .map(|e| format!("{}/", e.path));
         let root = store.file("");
         for package in std::iter::once(String::new()).chain(packages) {
-            let mut stack = vec![format!("{package}{folder}")];
-            while let Some(dir) = stack.pop() {
-                for entry in std::fs::read_dir(root.join(&dir))
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                {
-                    let name = entry.file_name().to_string_lossy().to_string();
-                    let path = format!("{dir}/{name}");
-                    if entry.path().is_dir() {
-                        stack.push(path);
-                    } else if name.ends_with(".json") {
-                        out.push(path);
-                    }
-                }
-            }
+            json_files(&root, format!("{package}{folder}"), &mut out);
         }
         out
     }

@@ -778,7 +778,7 @@ pub(super) fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.frames(10);
     let _ = ui.shoot("editor-ui-ground-soil-4m");
     // Typing again moments later would fold into the same undo step.
-    std::thread::sleep(Duration::from_millis(1600));
+    ui.editor.pass_time(1.6);
     typed(ui, "40");
     ui.frames(3);
     let ok = (tiling(ui) - 12.5 / 40.0).abs() < 1e-3;
@@ -859,7 +859,7 @@ pub(super) fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.flow("ground textures: replace from the library");
     ui.click("Replace Soil");
     ui.frames(2);
-    ui.click("Forest soil 36, leaf litter");
+    ui.click("Forest soil 36 leaf litter");
     ui.frames(3);
     let ok = soil(ui, "albedo") == json!("asset.terrain.forest-soil-36-leaf-litter")
         && soil(ui, "normal") == json!("asset.terrain.forest-soil-36-leaf-litter-normal");

@@ -324,15 +324,14 @@ pub(super) fn atmosphere_flows(ui: &mut Ui) {
         ui.settle();
         ui.check(unsaved(ui) > before, "raising the sun is an edit");
     }
-    // The sun's edit already marks the atmosphere unsaved: the switch shows in its file.
+    // The sun's edit already marks the atmosphere unsaved: the switch shows in its file
+    // (a derived atmosphere switches off what it inherits with a null).
     let bloom_in_file = |ui: &mut Ui| {
+        let document = ui.editor.active_document()?;
         ui.editor
-            .run_tool(
-                "read_document",
-                serde_json::json!({"document": "landscape/atmospheres/wood-grave.json"}),
-            )
+            .run_tool("read_document", serde_json::json!({ "document": document }))
             .ok()
-            .map(|d| !d["value"]["bloom"].is_null())
+            .map(|d| d["value"].get("bloom").cloned())
     };
     let bloom = ui.field(|w| w.role == "CheckBox" && w.label == "Bloom on");
     if ui.check(bloom.is_some(), "bloom switches on and off") {
@@ -343,10 +342,9 @@ pub(super) fn atmosphere_flows(ui: &mut Ui) {
         let shown = ui
             .field(|w| w.role == "CheckBox" && w.label == "Bloom on")
             .map(|w| w.on);
-        let flipped = was.map(|on| !on);
         let now = bloom_in_file(ui);
         ui.check(
-            flipped.is_some() && now == flipped && shown == flipped,
+            was.is_some() && now != was && shown == Some(!bloom.on),
             "switching bloom is an edit",
         );
     }
@@ -923,6 +921,10 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     );
 
     ui.flow("rename, saved");
+    // Cmd+S saves once the check of the latest edits passes: the earlier flows' edits go
+    // first, so only the rename is judged and saved.
+    ui.editor.undo_all();
+    ui.settle();
     ui.click("Units");
     ui.settle();
     ui.type_into("Search units", "Raider");
