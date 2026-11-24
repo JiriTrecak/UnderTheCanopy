@@ -17,14 +17,6 @@ use crate::{
 };
 use canopy_content::{abilities::Control, placement::Owner};
 
-/// Whether `action` is an ability command.
-pub fn handles(action: &Action) -> bool {
-    matches!(
-        action,
-        Action::CastAbility { .. } | Action::AbilityAutocast { .. } | Action::LearnAbility { .. }
-    )
-}
-
 pub fn aim(target: &CastTarget) -> Aim {
     match target {
         CastTarget::Unit { entity } => Aim::Unit(EntityId(*entity)),

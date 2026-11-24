@@ -12,26 +12,6 @@ use crate::{
 };
 use canopy_content::{game::Kind, placement::Owner};
 
-/// Whether `action` is an economy command.
-pub fn handles(action: &Action) -> bool {
-    matches!(
-        action,
-        Action::Build { .. }
-            | Action::Construct { .. }
-            | Action::Gather { .. }
-            | Action::Produce { .. }
-            | Action::Cancel { .. }
-            | Action::Rally { .. }
-            | Action::Pause { .. }
-            | Action::Research { .. }
-            | Action::CancelResearch { .. }
-            | Action::Upgrade { .. }
-            | Action::CancelUpgrade { .. }
-            | Action::Revive { .. }
-            | Action::CancelRevival { .. }
-    )
-}
-
 fn valid_cell(ctx: &Ctx, p: &CellPoint) -> bool {
     let deck = match &p.surface {
         None => None,

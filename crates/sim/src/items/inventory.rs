@@ -20,14 +20,6 @@ use canopy_content::{
     placement::{InitialState, Owner, Placement, Point},
 };
 
-/// Whether `action` is an item command.
-pub fn handles(action: &Action) -> bool {
-    matches!(
-        action,
-        Action::Pickup { .. } | Action::DropItem { .. } | Action::UseItem { .. }
-    )
-}
-
 /// Why `hero` cannot pick `target` up (old `pickupError`).
 pub fn pickup_error(
     ctx: &Ctx,

@@ -7,12 +7,13 @@
 
 use super::{Order, discard_navigation, release_combat};
 use crate::{
-    action::{Action, CellPoint},
     combat::Senses,
+    dispatch::Origin,
     entity::{EntityId, Place},
     spatial::Spot,
     state::{FactKind, State},
 };
+use canopy_content::abilities::Control;
 
 fn at(e: &crate::entity::Entity, spot: Spot, deck: Option<crate::terrain::DeckId>) -> bool {
     deck == spot.deck && e.position.x == spot.x * 1000 && e.position.y == spot.y * 1000
@@ -72,127 +73,35 @@ pub fn advance(
             // Activation replaces orders; keep the already authorised tail.
             let remaining = std::mem::take(&mut u.order_queue);
             let owner = e.owner;
-            let actors = vec![id.0];
-            let point = |p: &Place| CellPoint {
-                x: p.x.max(0) as u32,
-                y: p.y.max(0) as u32,
-                surface: p.surface.clone(),
-            };
-            let action = match &order {
-                Order::Move {
-                    destination,
-                    attack_move,
-                } => Action::Move {
-                    actors,
-                    destination: point(destination),
-                    attack_move: Some(*attack_move),
-                    append: None,
-                },
-                Order::Hold => Action::Hold {
-                    actors,
-                    append: None,
-                },
-                Order::Patrol { destination, .. } => Action::Patrol {
-                    actors,
-                    destination: point(destination),
-                    append: None,
-                },
-                Order::Follow { target, .. } => Action::Follow {
-                    actors,
-                    target: target.0,
-                    append: None,
-                },
-                Order::Attack { target, force } => Action::Attack {
-                    actors,
-                    target: target.0,
-                    force: Some(*force),
-                    append: None,
-                },
-                Order::Garrison { target } => Action::Garrison {
-                    actors,
-                    target: target.0,
-                    append: None,
-                },
-                Order::Gather { target } => Action::Gather {
-                    actors,
-                    target: target.0,
-                    append: None,
-                },
-                Order::CastAbility {
-                    binding, target, ..
-                } => Action::CastAbility {
-                    actor: id.0,
-                    binding: binding.clone(),
-                    target: target.clone(),
-                },
-                Order::Pickup { target } => Action::Pickup {
-                    actor: id.0,
-                    target: target.0,
-                    append: None,
-                },
-                Order::Deliver { slot, to, .. } => Action::DropItem {
-                    actor: id.0,
-                    slot: u32::from(*slot),
-                    position: match to {
-                        crate::orders::Handover::Ground(p) => Some(point(p)),
-                        crate::orders::Handover::Unit(_) => None,
-                    },
-                    target: match to {
-                        crate::orders::Handover::Unit(t) => Some(t.0),
-                        crate::orders::Handover::Ground(_) => None,
-                    },
-                    to_slot: None,
-                },
-                Order::Courier { .. } => {
-                    let accepted = super::issue(state, id, order.clone(), false);
-                    if let Some(u) = state.entities.get_mut(id).and_then(|e| e.unit.as_mut()) {
-                        u.order_queue = remaining;
-                    }
-                    if accepted {
-                        break;
-                    }
-                    continue;
-                }
-                Order::Construct { target } => {
-                    // Activated directly while the site still takes this builder.
-                    let valid = construct_target(state, ctx.catalog(), id, *target);
-                    let accepted = valid && super::issue(state, id, order.clone(), false);
-                    if let Some(u) = state.entities.get_mut(id).and_then(|e| e.unit.as_mut()) {
-                        u.order_queue = remaining;
-                    }
-                    if accepted {
-                        break;
-                    }
-                    continue;
-                }
-            };
-            let accepted = if crate::abilities::orders::handles(&action)
-                || crate::items::inventory::handles(&action)
-            {
-                if crate::items::inventory::handles(&action) {
-                    crate::items::inventory::apply(ctx, state, owner, &action).map(|_| Vec::new())
-                } else {
+            let accepted = match order.command(id) {
+                Some(action) => {
                     let control = if ai.contains(&owner) {
-                        canopy_content::abilities::Control::Ai
+                        Control::Ai
                     } else {
-                        canopy_content::abilities::Control::Player
+                        Control::Player
                     };
-                    crate::abilities::orders::apply(ctx, state, owner, &action, control)
-                        .map(|_| Vec::new())
+                    let result =
+                        crate::dispatch::apply(ctx, state, owner, control, &action, Origin::Queue);
+                    if let Err(reason) = result.as_ref() {
+                        state.fact(owner, FactKind::Error, reason.clone());
+                    }
+                    result.is_ok()
                 }
-            } else if crate::economy::command::handles(&action) {
-                let mut economy = ctx.economy.ctx(state, ctx.senses.catalog, ctx.spatial);
-                crate::economy::command::apply(&mut economy, &ctx.senses, owner, &action)
-            } else {
-                super::command::apply(state, ctx.spatial, &ctx.senses, owner, &action)
+                // Activated directly while the site still takes this builder.
+                None => {
+                    let valid = match &order {
+                        Order::Construct { target } => {
+                            construct_target(state, ctx.catalog(), id, *target)
+                        }
+                        _ => true,
+                    };
+                    valid && super::issue(state, id, order.clone(), false)
+                }
             };
-            if let Err(reason) = &accepted {
-                state.fact(owner, FactKind::Error, reason.clone());
-            }
             if let Some(u) = state.entities.get_mut(id).and_then(|e| e.unit.as_mut()) {
                 u.order_queue = remaining;
             }
-            if accepted.is_ok() {
+            if accepted {
                 break;
             }
         }

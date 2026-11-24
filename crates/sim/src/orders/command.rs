@@ -4,7 +4,7 @@
 
 use super::{Order, can_issue, issue};
 use crate::{
-    action::{Action, Actor, CellPoint},
+    action::{Action, CellPoint, Route},
     combat::Senses,
     entity::{EntityId, Place},
     movement::formation::{Member, formation_destinations},
@@ -13,21 +13,6 @@ use crate::{
 };
 use canopy_content::placement::Owner;
 use std::collections::BTreeMap;
-
-/// Whether `action` is one of the commands this module applies.
-pub fn handles(action: &Action) -> bool {
-    matches!(
-        action,
-        Action::Move { .. }
-            | Action::Attack { .. }
-            | Action::Stop { .. }
-            | Action::Hold { .. }
-            | Action::Patrol { .. }
-            | Action::Follow { .. }
-            | Action::Garrison { .. }
-            | Action::Unload { .. }
-    )
-}
 
 fn alive(e: &crate::entity::Entity) -> bool {
     e.hp.is_none_or(|hp| hp > 0)
@@ -101,17 +86,11 @@ pub fn apply(
         }
         _ => None,
     };
-    let (actors, append): (&[Actor], bool) = match action {
-        Action::Move { actors, append, .. }
-        | Action::Hold { actors, append }
-        | Action::Patrol { actors, append, .. }
-        | Action::Follow { actors, append, .. }
-        | Action::Attack { actors, append, .. }
-        | Action::Garrison { actors, append, .. } => (actors, append.unwrap_or(false)),
-        Action::Stop { actors } => (actors, false),
-        Action::Unload { actor } => (std::slice::from_ref(actor), false),
-        _ => return Err("message.invalid-request".into()),
-    };
+    if action.route() != Route::Unit {
+        return Err("message.invalid-request".into());
+    }
+    let actors = action.actors();
+    let append = action.append();
     let mut ids: Vec<EntityId> = actors.iter().map(|&a| EntityId(a)).collect();
     ids.sort_unstable();
     if ids

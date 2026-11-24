@@ -27,6 +27,7 @@ pub mod camps;
 pub mod catalog;
 pub mod combat;
 pub mod crowd;
+pub mod dispatch;
 pub mod economy;
 pub mod encounter;
 pub mod entity;

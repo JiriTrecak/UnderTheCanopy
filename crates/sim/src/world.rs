@@ -2,10 +2,11 @@
 
 use crate::{
     abilities,
-    action::Action,
+    action::{Action, Route},
     ai,
     catalog::Catalog,
     combat,
+    dispatch::{self, Origin},
     economy::{self, Economy},
     entity::EntityId,
     fingerprint, mission,
@@ -20,7 +21,7 @@ use crate::{
     view::View,
     vision::{Sight, Vision},
 };
-use canopy_content::{Content, map::UtcMap, placement::Owner};
+use canopy_content::{Content, abilities::Control, map::UtcMap, placement::Owner};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -615,7 +616,7 @@ impl World {
             let _s = step!("commands");
             self.apply_due();
         }
-        // Step 2: cinematic dialogue pauses the game; only the clock advances.
+        // Cinematic dialogue pauses the game; only the clock advances.
         if mission::pause(&mut self.state) {
             self.observe();
             return;
@@ -967,25 +968,11 @@ impl World {
     }
 
     fn apply(&mut self, owner: Owner, action: &Action) -> Result<(), String> {
-        // Escape during a scene: allowed while every other command is refused.
-        match action {
-            Action::SkipScene => {
-                mission::skip(&mut self.state, owner);
-                return Ok(());
-            }
-            Action::Clicked { actor } => {
-                mission::clicked(&mut self.state, owner, *actor);
-                return Ok(());
-            }
-            Action::Interface {
-                node,
-                action,
-                index,
-            } => {
-                return mission::interface_action(&mut self.state, owner, node, action, *index);
-            }
-            Action::Say { text } => return mission::said(&mut self.state, owner, text),
-            _ => {}
+        let route = action.route();
+        // Answers to the script, a scene's skip among them, are taken while every other
+        // command is refused.
+        if route == Route::Script {
+            return self.answer_script(owner, action);
         }
         if let Some(reason) = mission::blocks_commands(&self.state) {
             return Err(reason.into());
@@ -996,113 +983,64 @@ impl World {
         if self.defeated(owner) {
             return Err("message.your-colony-has-been-defeated".into());
         }
-        match action {
-            Action::Noop => Ok(()),
-            Action::Ping { position } => {
-                if let Some(p) = position {
-                    let tick = self.state.tick;
-                    let pings = &mut self.state.pings;
-                    pings.retain(|q| tick.saturating_sub(q.tick) < crate::state::PING_TICKS);
-                    if pings.len() >= 32 {
-                        pings.remove(0);
-                    }
-                    pings.push(crate::state::Ping {
-                        owner,
-                        x: p.x,
-                        y: p.y,
-                        tick,
-                    });
+        match route {
+            Route::Signal => {
+                if let Action::Ping { position: Some(p) } = action {
+                    self.ping(owner, p.x, p.y);
                 }
                 Ok(())
             }
-            _ if orders::command::handles(action) => {
-                self.motion.spatial.sync_static(&self.state);
-                let senses = senses!(self);
-                let applied = orders::command::apply(
-                    &mut self.state,
-                    &mut self.motion.spatial,
-                    &senses,
-                    owner,
-                    action,
-                )?;
-                // A new order (or stop) cancels the casts of the units it reached.
-                let append = match action {
-                    Action::Move { append, .. }
-                    | Action::Hold { append, .. }
-                    | Action::Patrol { append, .. }
-                    | Action::Follow { append, .. }
-                    | Action::Attack { append, .. }
-                    | Action::Garrison { append, .. } => append.unwrap_or(false),
-                    _ => false,
-                };
-                if !append && !matches!(action, Action::Unload { .. }) {
-                    let mut ctx = abilities::Ctx::new(
-                        senses,
-                        &mut self.motion.spatial,
-                        &mut self.events,
-                        &mut self.economy,
-                        self.combat.limits,
-                    );
-                    for id in applied {
-                        abilities::cast::cancel(&mut ctx, &mut self.state, id, "Interrupted");
-                    }
-                }
-                Ok(())
-            }
-            _ if abilities::orders::handles(action) || crate::items::inventory::handles(action) => {
-                self.motion.spatial.sync_static(&self.state);
-                self.motion.spatial.sync_bodies(&self.state);
+            // Presence is applied as the command comes due; script answers above.
+            Route::Presence | Route::Script => Err("message.invalid-request".into()),
+            Route::Unit | Route::Ability | Route::Item | Route::Economy => {
                 let control = if self.ai_owners().contains(&owner) {
-                    canopy_content::abilities::Control::Ai
+                    Control::Ai
                 } else {
-                    canopy_content::abilities::Control::Player
+                    Control::Player
                 };
-                let senses = senses!(self);
-                let mut ctx = abilities::Ctx::new(
-                    senses,
-                    &mut self.motion.spatial,
-                    &mut self.events,
-                    &mut self.economy,
-                    self.combat.limits,
-                );
-                // Commands act between ticks: like the old game, they see the last completed
-                // tick (casts accepted now release on the same tick as there).
-                let tick = self.state.tick;
-                self.state.tick = tick.saturating_sub(1);
-                let result = if crate::items::inventory::handles(action) {
-                    crate::items::inventory::apply(&mut ctx, &mut self.state, owner, action)
-                } else {
-                    abilities::orders::apply(&mut ctx, &mut self.state, owner, action, control)
-                };
-                self.state.tick = tick;
-                result
-            }
-            _ if crate::neutrals::buys(&self.state, action) => {
-                self.motion.spatial.sync_static(&self.state);
-                self.motion.spatial.sync_bodies(&self.state);
-                let mut ctx = ctx!(self);
-                let Action::Produce { actor, definition } = action else {
-                    unreachable!("a purchase is a produce");
-                };
-                crate::neutrals::buy(
-                    &mut ctx,
+                dispatch::apply(
+                    &mut ctx!(self),
                     &mut self.state,
                     owner,
-                    EntityId(*actor),
-                    definition,
+                    control,
+                    action,
+                    Origin::Player,
                 )
             }
-            _ if economy::command::handles(action) => {
-                self.motion.spatial.sync_static(&self.state);
-                self.motion.spatial.sync_bodies(&self.state);
-                let senses = senses!(self);
-                let mut ctx =
-                    self.economy
-                        .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-                economy::command::apply(&mut ctx, &senses, owner, action).map(|_| ())
-            }
-            _ => Err("not available yet".into()),
         }
+    }
+
+    /// A player's answer to the map script: a scene skipped, a click, an interface action
+    /// or a chat line.
+    fn answer_script(&mut self, owner: Owner, action: &Action) -> Result<(), String> {
+        match action {
+            Action::SkipScene => {
+                mission::skip(&mut self.state, owner);
+                Ok(())
+            }
+            Action::Clicked { actor } => {
+                mission::clicked(&mut self.state, owner, *actor);
+                Ok(())
+            }
+            Action::Interface {
+                node,
+                action,
+                index,
+            } => mission::interface_action(&mut self.state, owner, node, action, *index),
+            Action::Say { text } => mission::said(&mut self.state, owner, text),
+            _ => Err("message.invalid-request".into()),
+        }
+    }
+
+    /// A ping on the map for `owner`'s team; the oldest of 32 give way.
+    fn ping(&mut self, owner: Owner, x: u32, y: u32) {
+        let tick = self.state.tick;
+        let pings = &mut self.state.pings;
+        pings.retain(|q| tick.saturating_sub(q.tick) < crate::state::PING_TICKS);
+        if pings.len() >= 32 {
+            pings.remove(0);
+        }
+        pings.push(crate::state::Ping { owner, x, y, tick });
     }
 
     /// Whether `owner` is out of the match (old `isDefeated`).
