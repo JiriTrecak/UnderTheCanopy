@@ -143,7 +143,7 @@ pub enum Action {
     /// carried to `position` and dropped there; carried to `target` and given to it (a unit
     /// of an ally's with an inventory) or sold to it (a shop, for half its price); or moved
     /// to the hero's own slot `toSlot`, swapping with what is there. At most one of the
-    /// three (protocol 4).
+    /// three (fields added under protocol 3, docs/server.md "Item drops").
     #[serde(rename_all = "camelCase")]
     DropItem {
         actor: Actor,

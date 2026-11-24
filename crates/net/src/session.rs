@@ -137,8 +137,7 @@ pub enum Event {
         reason: String,
     },
     /// The match cannot continue here: a restart or save load by the host (not supported
-    /// by this client, nor handled by the old one), a content mismatch, or commits missed
-    /// by joining a running match.
+    /// by this client), a content mismatch, or a gap in the commits received.
     Stopped {
         reason: String,
     },

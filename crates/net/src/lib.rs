@@ -1,5 +1,5 @@
-//! `canopy-net`: the client for the existing match server and its frozen protocol
-//! (docs/decisions.md D10, D32).
+//! `canopy-net`: the client for the match server (`server/`, docs/server.md) and its
+//! protocol, which changes only in passes Jiri agrees to (docs/decisions.md D10, D32).
 //!
 //! - [`Net`] talks to one server: the lobby over HTTP (`/api`) and room sockets over
 //!   WebSocket (`/match/:id`), all on its own network thread.

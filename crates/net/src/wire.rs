@@ -1,11 +1,12 @@
-//! The wire format of the match server: the old game's protocol (docs/decisions.md D10),
-//! reopened once as protocol 2 (D107, docs/server.md "Protocol 2").
+//! The wire format of the match server (`server/src/protocol.ts`, docs/server.md): the old
+//! game's protocol (docs/decisions.md D10), reopened as protocol 2 (D107) and protocol 3
+//! (D204).
 //!
-//! Every type mirrors the old game's `src/shared/net/wire.ts` and `src/shared/match/match.ts`.
-//! Client messages serialize to exactly the JSON the TypeScript client sends, key order
-//! included (`JSON.stringify` writes keys in insertion order, which serde reproduces with
-//! the field order below). Server messages are read leniently: unknown fields are ignored,
-//! because the server spreads content records into some of them (`heroes.offset`).
+//! Every type mirrors one in `protocol.ts`. Client messages serialize to the exact JSON the
+//! old TypeScript client sent, key order included (serde writes fields in the order below).
+//! Server messages are read leniently: unknown fields are ignored, so a server may add
+//! fields this game does not know. `tests/wire/` holds the messages, action cases and numbers
+//! both sides' tests check (docs/server.md, "Changing the protocol").
 //!
 //! Quirks of the frozen protocol, kept as they are:
 //! - The effective input delay is `delay + 1` beats: confirmations run `delay` beats ahead

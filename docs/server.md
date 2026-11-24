@@ -2,7 +2,7 @@
 
 `server/` is the multiplayer match server: the lobby (`/api/…`) and the lockstep relay (`/match/:id`, WebSocket). It also takes players' feedback reports and files them as issues in Linear ([Feedback](#feedback), D59). It never runs the game; it collects each player's commands and sends every tick's commands to all players. Players need the same game version (`ContentIdentity`), which the server checks before a match starts.
 
-It is the old game's TypeScript server moved here in the smallest form (D48): its own code (`index.ts`, `host.ts`, `room.ts`, `latency.ts`) unchanged apart from imports, plus `protocol.ts` and `rules.ts` with the few pieces of the old game it used. The protocol was frozen (D10), reopened by D107 ([Protocol 2](#protocol-2)) and by D204 for custom maps online ([Protocol 3](#protocol-3)); `crates/net` is its client.
+It began as the old game's TypeScript server, moved here in the smallest form (D48), and has grown with each protocol pass since. The protocol was frozen (D10), reopened by D107 ([Protocol 2](#protocol-2)) and by D204 for custom maps online ([Protocol 3](#protocol-3)), and later extended without a new number ([Item drops and 32 seats](#item-drops-and-32-seats-still-protocol-3)); `crates/net` is its client.
 
 | File | What |
 |---|---|
@@ -10,6 +10,7 @@ It is the old game's TypeScript server moved here in the smallest form (D48): it
 | `src/host.ts` | rooms: lobby, race and hero picks (passed on unchecked), start, saves, restart, latency probes, content agreement, desync hashes, chat |
 | `src/room.ts` | the lockstep mailbox: commits a tick once every player has confirmed it |
 | `src/latency.ts` | measured round trips and the command delay chosen from them |
+| `src/queue.ts` | the ranked and unranked 1v1 queues and matchmaking ([Queues](#queues-and-matchmaking)) |
 | `src/protocol.ts` | wire messages, match config, action shapes, chat clean-up, the parts of a save the host reads |
 | `src/feedback.ts` | feedback reports: checks, rate limits, the spool, screenshots, replays and saves uploaded to Linear, Linear issues |
 | `src/ladder/` | the ladder website: pages, JSON API, replay downloads, SQLite, Glicko-2 and leagues ([Ladder](#ladder)) |
@@ -66,7 +67,7 @@ The room view gives each seat `kind` (`open`, `closed`, `ai` or `human`), `team`
 - **Pings carry a position.** The `ping` action may hold `position` (a cell); the game shows it to the pinging player's team on the minimap for four seconds. Older games send it without one, which marks nothing. Deploy the server before a game version that pings: an older server rejects the whole turn that holds one.
 
 - **Abandoned rooms go.** Once a second the server discards rooms nobody can come back to: a finished or desynced match as soon as no player is connected, and a lobby or match whose players have all been disconnected for 2 minutes (`ABANDONED_AFTER_MS`; room for a crashed player to reconnect). Before, rooms stayed until the server restarted: closing the game or finishing a match never removed them. Clients need no change.
-- **Only open lobbies are listed.** `GET /api/rooms` no longer shows matches under way; nobody could join them. `GET /api/rooms/:id` still finds them.
+- **Finished rooms are not listed.** `GET /api/rooms` shows lobbies and matches under way (spectators may join those, [Protocol 2](#protocol-2)), never ended or desynced ones. `GET /api/rooms/:id` still finds them.
 - **Maintenance is local.** `POST /api/rooms/clear` (ends every session) answers 403 unless it comes from the host itself: loopback, and not forwarded by Nginx. Before, anyone on the internet could call it. Use it on the host with `curl -X POST http://127.0.0.1:8787/api/rooms/clear`.
 
 `npm test` in `server/` covers these (`test/`).
@@ -144,9 +145,11 @@ D204 reopened the protocol so custom maps with scripts play fully online; this i
 - Options are listed in key order. A spectator may send a store too; it counts once they take a seat, until they spectate again.
 - The config stays `v: 2`; the save parser keeps a saved config's `options` and `stores` only when they are well formed (`stores` one per slot).
 
-## Protocol 4
+## Item drops and 32 seats (still protocol 3)
 
-Items let go where the player points (2026-11-23, Jiri: right-click an item to drop it there, give it, or sell it to a shop, as in Warcraft III and Dota). Only `dropItem` grows; everything else stays as in protocol 3.
+Both were added under protocol number 3 without a new number: `PROTOCOL` stays 3 in `protocol.ts` and `wire.rs`, so the number alone does not say whether a server knows them. Whether the next pass bumps it is Jiri's call.
+
+**Item drops**: items let go where the player points (2026-11-23, Jiri: right-click an item to drop it there, give it, or sell it to a shop, as in Warcraft III and Dota). Only `dropItem` grows.
 
 - `{type: "dropItem", actor, slot, position?, target?, toSlot?}`: `position` a cell (as `move`'s destination): the hero carries the item there and drops it; `target` an entity: given to it (an allied unit with an inventory) or sold to it (a shop, for half the item's price); `toSlot` 0–11: moved to that slot of the same hero, swapping. None of them: dropped at the hero's feet as before. The game refuses more than one; the server checks only the shapes.
 - Like pings, deploy the server before a game version that sends them: an older server rejects the whole turn that holds one.
