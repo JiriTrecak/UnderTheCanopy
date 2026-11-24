@@ -162,7 +162,7 @@ impl World {
         let setup = ai::campaign::mission_setup(map, setup);
         let campaign = ai::campaign::Campaign::new(map);
         let terrain = Arc::new(compile(map, &catalog)?);
-        let mut combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
+        let combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
         let mut state = State::new(setup.seed);
         let mission = mission_runtime(map, &setup, &terrain)?;
         if mission.is_some() {
@@ -215,7 +215,6 @@ impl World {
                 );
             }
         }
-        combat.limits.level_cap = level_cap(&state);
         let rules = match_rules(map);
         for (owner, goods) in &placements.stock {
             let wallet = state.wallets.entry(*owner).or_default();
@@ -254,18 +253,13 @@ impl World {
             teams.with_private_sight(&campaign.private_sight()),
             map.exploration(),
         );
-        let mut motion = Motion::new(
+        let motion = Motion::new(
             terrain.clone(),
             &catalog,
             &state,
             appearance_scales(map, &terrain),
         );
-        let mut economy = Economy::new(&state, &catalog, &setup);
-        // Starting workers go to work wherever starts give bases (skirmish and missions).
-        if rules != victory::Rules::Sandbox && !starting.is_empty() {
-            let mut ctx = economy.ctx(&mut state, &catalog, &mut motion.spatial);
-            economy::harvest::start_gathering(&mut ctx, &setup, &starting);
-        }
+        let economy = Economy::new(&state, &catalog, &setup);
         let mut brains = ai::Brains::new(
             &catalog,
             map,
@@ -274,7 +268,7 @@ impl World {
             appearance_scales(map, &terrain),
         );
         state.ai = brains.memories(setup.seed);
-        hold_back(&campaign, &catalog, &mut brains, &mut economy);
+        hold_back(&campaign, &catalog, &mut brains);
         let mut world = Self {
             catalog,
             terrain,
@@ -294,9 +288,35 @@ impl World {
             campaign,
             applied: Vec::new(),
         };
-        world.sync_ai_tech();
-        world.prepare_ai();
+        // Starting workers go to work wherever starts give bases (skirmish and missions).
+        if rules != victory::Rules::Sandbox && !starting.is_empty() {
+            let mut ctx =
+                world
+                    .economy
+                    .ctx(&mut world.state, &world.catalog, &mut world.motion.spatial);
+            economy::harvest::start_gathering(&mut ctx, &world.setup, &starting);
+        }
+        world.resync();
         Ok(world)
+    }
+
+    /// Derives what lives beside the state from it, the same way when a match starts, is
+    /// restored or jumps to another moment (a replay's rewind): the economy's indexes and
+    /// income handicaps, the campaign's level cap, fresh planning scratch, ability events
+    /// and receipts, the script's alliances and hidden doodads (D204), and what the AI
+    /// players may build and know of the map. Vision and the spatial model are rebuilt or
+    /// rewound by the caller, as only it knows which.
+    fn resync(&mut self) {
+        self.economy = Economy::new(&self.state, &self.catalog, &self.setup);
+        income(&self.campaign, &mut self.economy);
+        self.combat.limits.level_cap = level_cap(&self.state);
+        self.combat.scratch = Default::default();
+        self.events = abilities::Events::default();
+        self.applied.clear();
+        self.apply_alliances();
+        self.motion.spatial.hide_doodads(&self.state.hidden_doodads);
+        self.sync_ai_tech();
+        self.prepare_ai();
     }
 
     /// Builds the AI players' known blockers and navigation from their knowledge.
@@ -1292,8 +1312,7 @@ impl World {
         }
         let catalog = Arc::new(Catalog::new(content));
         let terrain = Arc::new(compile(map, &catalog)?);
-        let mut combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
-        combat.limits.level_cap = level_cap(&save.state);
+        let combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
         let mission = mission_runtime(map, &save.setup, &terrain)?;
         if mission.is_some() != save.state.mission.is_some() {
             return Err(SetupError(
@@ -1318,7 +1337,7 @@ impl World {
             &state,
             appearance_scales(map, &terrain),
         );
-        let mut economy = Economy::new(&state, &catalog, &save.setup);
+        let economy = Economy::new(&state, &catalog, &save.setup);
         let mut brains = ai::Brains::new(
             &catalog,
             map,
@@ -1327,7 +1346,7 @@ impl World {
             appearance_scales(map, &terrain),
         );
         brains.check(&state.ai, &save.pending).map_err(SetupError)?;
-        hold_back(&campaign, &catalog, &mut brains, &mut economy);
+        hold_back(&campaign, &catalog, &mut brains);
         let mut world = Self {
             catalog,
             terrain,
@@ -1347,16 +1366,7 @@ impl World {
             campaign,
             applied: Vec::new(),
         };
-        // A script's alliances and hidden doodads hold (D204).
-        if !world.state.alliances.is_empty() {
-            world.apply_alliances();
-        }
-        world
-            .motion
-            .spatial
-            .hide_doodads(&world.state.hidden_doodads);
-        world.sync_ai_tech();
-        world.prepare_ai();
+        world.resync();
         Ok(world)
     }
 }
@@ -1400,34 +1410,23 @@ impl World {
         )
         .map_err(SetupError)?;
         self.motion.rewind(&state);
-        self.economy = Economy::new(&state, &self.catalog, &self.setup);
-        income(&self.campaign, &mut self.economy);
-        self.combat.scratch = Default::default();
-        self.combat.limits.level_cap = level_cap(&state);
         self.state = state;
         self.pending = save.pending;
         self.vision = vision;
-        self.events = abilities::Events::default();
         if let Some(m) = &self.mission {
             self.mission = Some(mission::Runtime::new(m.script.clone()));
         }
-        self.sync_ai_tech();
-        self.prepare_ai();
+        self.resync();
         Ok(())
     }
 }
 
-/// Holds the mission's Skirmish players back (style, army cap, pace, income).
-fn hold_back(
-    campaign: &ai::campaign::Campaign,
-    catalog: &Catalog,
-    brains: &mut ai::Brains,
-    economy: &mut Economy,
-) {
+/// Holds the mission's Skirmish players back (style, army cap, pace); their income
+/// follows in [`World::resync`].
+fn hold_back(campaign: &ai::campaign::Campaign, catalog: &Catalog, brains: &mut ai::Brains) {
     for (player, limits) in campaign.skirmish_limits() {
         brains.hold_back(catalog, player, &limits);
     }
-    income(campaign, economy);
 }
 
 /// The mission's income handicaps (derived economy tables).
