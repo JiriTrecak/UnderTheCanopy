@@ -914,7 +914,7 @@ mod tests {
     #[test]
     fn steps_read_by_kind_and_refuse_unknown_fields() {
         let campaign: Campaign = serde_json::from_value(json!({
-            "race": "ants",
+            "race": "red",
             "steps": [
                 {"kind": "chapter", "id": "prologue", "title": "Prologue"},
                 {"kind": "story", "id": "hollow", "title": "The Hollow",
@@ -934,7 +934,7 @@ mod tests {
         assert_eq!(unlocked.len(), 2);
         assert!(
             serde_json::from_value::<Campaign>(json!({
-                "race": "ants",
+                "race": "red",
                 "steps": [{"kind": "chapter", "id": "a", "title": "A", "nextMission": "b"}]
             }))
             .is_err()

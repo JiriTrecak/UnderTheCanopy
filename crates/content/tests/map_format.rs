@@ -578,7 +578,7 @@ fn mission_rules() {
         // Campaign fields moved to campaign.json (D85).
         ("/mission/campaign", json!("c")),
         ("/mission/order", json!(1)),
-        ("/mission/race", json!("ants")),
+        ("/mission/race", json!("red")),
         ("/mission/nextMission", json!("next")),
         ("/mission/company", json!(["a"])),
         ("/mission/heroLevelCap", json!(3)),
