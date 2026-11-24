@@ -1651,7 +1651,7 @@ fn state_effect(check: &mut Checker, d: &Definition, e: &crate::game::StateEffec
         (Some(state), None) => check.fail(
             at,
             format!(
-                "effect state {state} is not one of {}",
+                "unknown effect state {state}: {}",
                 PresentationState::names(states)
             ),
         ),
