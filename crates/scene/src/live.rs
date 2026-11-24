@@ -1025,14 +1025,8 @@ impl Presenter {
                 .iter()
                 .filter(|d| d.kind == Kind::Item)
                 .filter_map(|d| {
-                    let hex = d
-                        .presentation
-                        .as_ref()?
-                        .color
-                        .as_deref()?
-                        .strip_prefix('#')?;
-                    let rgb = u32::from_str_radix(hex, 16).ok()?;
-                    Some((d.id.to_string(), crate::world_ui::linear(rgb)))
+                    let hex = d.presentation.as_ref()?.color.as_deref()?;
+                    Some((d.id.to_string(), canopy_colour::hex_to_linear(hex)?))
                 })
                 .collect(),
             jumped: false,
@@ -2543,20 +2537,12 @@ impl Presenter {
 
     /// The lights a mission holds at points (`mission.light_at`).
     fn point_lights(&self, view: &View) -> Vec<ScriptedLight> {
-        let srgb = |c: u8| {
-            let c = f32::from(c) / 255.0;
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
         view.mission
             .iter()
             .flat_map(|m| m.cinema.lights.iter())
             .map(|l| ScriptedLight {
                 position: self.ground(l.position) + Vec3::Y * (l.height as f32 / 1000.0),
-                color: l.color.map(srgb),
+                color: l.color.map(canopy_colour::srgb8_to_linear),
                 range: l.radius as f32 / 1000.0,
                 from: l.from as f32 / 1000.0,
                 to: l.to as f32 / 1000.0,
@@ -2646,18 +2632,10 @@ impl Presenter {
             let CueKind::Text { at, text, color } = &cue.kind else {
                 continue;
             };
-            let srgb = |c: u8| {
-                let c = f32::from(c) / 255.0;
-                if c <= 0.04045 {
-                    c / 12.92
-                } else {
-                    ((c + 0.055) / 1.055).powf(2.4)
-                }
-            };
             self.pops.push(Pop {
                 position: self.ground(*at) + Vec3::Y * 1.5,
                 text: self.content.text.say(text),
-                color: color.map(srgb),
+                color: color.map(canopy_colour::srgb8_to_linear),
                 tick,
                 size: 1.0,
             });

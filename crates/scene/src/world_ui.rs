@@ -123,17 +123,9 @@ impl Default for WorldUiInput {
     }
 }
 
-/// `#rrggbb` (sRGB) as linear RGB.
+/// `0xrrggbb` (sRGB) as linear RGB.
 pub fn linear(hex: u32) -> [f32; 3] {
-    let channel = |shift: u32| {
-        let c = ((hex >> shift) & 255) as f32 / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    [channel(16), channel(8), channel(0)]
+    [16, 8, 0].map(|shift| canopy_colour::srgb8_to_linear((hex >> shift) as u8))
 }
 
 /// The old continuous red → amber → green health colour (sRGB `#rrggbb`).
@@ -1828,19 +1820,10 @@ pub fn minimap_frame(
     out.markers.clear();
     let scale = pixels as f32 / area[2].max(1.0);
     let (ox, oz) = (area[0], area[1]);
-    let srgb = |c: f32| {
-        if c <= 0.0031308 {
-            c * 12.92
-        } else {
-            1.055 * c.powf(1.0 / 2.4) - 0.055
-        }
-    };
-    let lin = |c: f32| {
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
+    // Player colours lifted ×1.4 in display values.
+    let lift = |c: f32| {
+        let display = canopy_colour::linear_to_srgb(f64::from(c)) * 1.4;
+        canopy_colour::srgb_to_linear(display.min(1.0)) as f32
     };
     for b in bodies {
         let unowned = b.owner.is_none();
@@ -1865,7 +1848,7 @@ pub fn minimap_frame(
                     .get(usize::from(slot) % colors.len().max(1))
                     .copied()
                     .unwrap_or([1.0; 3]);
-                c.map(|v| lin((srgb(v) * 1.4).min(1.0)))
+                c.map(lift)
             }
             (None, None) if b.deposit => linear(0xffd43b),
             (None, None) => linear(0xa99c78),
