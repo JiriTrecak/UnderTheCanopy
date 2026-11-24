@@ -6,7 +6,7 @@ use crate::{
     anim::{self, Animation, Node},
     diag::Diagnostics,
     math::{Mat4, Vec3, normalize},
-    texture::{AlphaPolicy, ColorSpace, Encoding, TextureParams},
+    texture::{AlphaPolicy, ColorSpace, Encoding, Select, TextureParams},
 };
 use canopy_assets::{
     Aabb, ActiveGlow, AlphaMode, AnimationEvent, AnimationState, BlobBuilder, Blocker,
@@ -58,14 +58,6 @@ impl ModelSource<'_> {
             .or_else(|| bindings.iter().find(|b| b.material.is_none()))
             .map(|b| &b.slots)
     }
-}
-
-/// Which pixels of an embedded image a texture takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-pub enum Select {
-    Image,
-    /// The alpha channel, as the red channel.
-    Alpha,
 }
 
 /// An embedded image a material samples; the caller cooks it through the texture cache.

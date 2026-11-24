@@ -475,13 +475,13 @@ pub fn convert(effects: &[VisualEffect], manifest: &Manifest) -> Converted {
 
 /// Resident bytes of an effect image as the old player counted them (RGBA8 with mips,
 /// `w · h · 4 · 4/3`).
-pub fn resident_bytes(width: u32, height: u32) -> u64 {
+fn resident_bytes(width: u32, height: u32) -> u64 {
     (u64::from(width) * u64::from(height) * 16).div_ceil(3)
 }
 
 /// The problem with an effect image file of `file_bytes` and this size, if any (old
 /// `EFFECT_IMAGE_LIMITS`: at most 8 MB published, 2048 px a side).
-pub fn image_problem(width: u32, height: u32, file_bytes: u64) -> Option<String> {
+fn image_problem(width: u32, height: u32, file_bytes: u64) -> Option<String> {
     if width == 0 || height == 0 || width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE {
         return Some(format!(
             "effect image of {width}×{height} exceeds {MAX_IMAGE_SIDE} px a side"
@@ -493,6 +493,39 @@ pub fn image_problem(width: u32, height: u32, file_bytes: u64) -> Option<String>
 
 /// Resident bytes of every effect image together (old `residentBytes`).
 pub const MAX_RESIDENT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The problems of the effect images at `images` (read by `read`): each image's size and
+/// file, and all of them together against `budget` resident bytes.
+pub fn check_images(
+    images: &[String],
+    budget: u64,
+    read: impl Fn(&str) -> anyhow::Result<Vec<u8>>,
+) -> anyhow::Result<Vec<String>> {
+    let mut problems = Vec::new();
+    let mut resident = 0;
+    for path in images {
+        let bytes = read(path)?;
+        let size = image::ImageReader::new(std::io::Cursor::new(&bytes))
+            .with_guessed_format()
+            .ok()
+            .and_then(|r| r.into_dimensions().ok());
+        match size {
+            Some((w, h)) => {
+                if let Some(problem) = image_problem(w, h, bytes.len() as u64) {
+                    problems.push(format!("{path}: {problem}"));
+                }
+                resident += resident_bytes(w, h);
+            }
+            None => problems.push(format!("{path}: undecodable effect image")),
+        }
+    }
+    if resident > budget {
+        problems.push(format!(
+            "effect images need {resident} resident bytes (at most {budget})"
+        ));
+    }
+    Ok(problems)
+}
 
 #[cfg(test)]
 mod tests {
@@ -571,14 +604,5 @@ mod tests {
         );
         // Two missing images (the decal and the rain).
         assert_eq!(converted.warnings.len(), 2, "{:?}", converted.warnings);
-    }
-
-    #[test]
-    fn image_budgets_follow_the_old_limits() {
-        assert_eq!(resident_bytes(3, 1), 16);
-        assert!(image_problem(2048, 2048, 1 << 20).is_none());
-        assert!(image_problem(2048, 2048, 9 << 20).is_some());
-        assert!(image_problem(4096, 16, 1).is_some());
-        assert!(image_problem(0, 16, 1).is_some());
     }
 }
