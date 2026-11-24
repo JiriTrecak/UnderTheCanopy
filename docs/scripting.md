@@ -8,11 +8,11 @@ Every map's rules, campaign missions and maps of their own alike, are a Lua scri
 
 ## Principles
 
-- **Deterministic.** Scripts see the same world on every machine, run in a fixed order, draw randomness only from `Rng` (the match's seeded generator, drawn per run and call) and get the same budget everywhere: 1,000,000 instructions, 4,096 calls and 64 MiB of memory a run (a backstop against runaway scripts, not a budget maps plan around), never time. `math.sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `exp`, `log` and `fmod` compute the same bits on every platform; `x ^ y` does not for every exponent (`x ^ 2` does), so write powers as products where a result decides anything. No memory address shows: `tostring` of a table or function prints `table` or `function`, and `string.format` refuses `%p`.
+- **Deterministic.** Scripts see the same world on every machine, run in a fixed order, draw randomness only from `Rng` (the match's seeded generator, drawn per run and call) and get the same budget everywhere: 1,000,000 instructions, 4,096 calls and 64 MiB of memory a run (a backstop against runaway scripts, not a budget maps plan around), never time. `math.sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `exp`, `log`, `fmod` and `pow` compute the same bits on every platform. Lua's own `x ^ y` does not (it is the platform's), so a script that uses `^` is refused when it loads: write `math.pow(x, y)`. No memory address shows: `tostring` of a table or function prints `table` or `function`, and `string.format` refuses `%p`.
 - **A fresh sandbox every run.** Lua's state does not last between runs (every 4 game ticks, 10 a second). What a script remembers goes in `Store` or in timers; handlers are registered again each run by the script's top level.
 - **Transactions.** A run changes a draft of the script's state and queues checked effects; only a run that finishes is committed. A run that fails stops the script for good and tells the players why: `[string "mission.lua"]:12: Unit.IssueMove: statue cannot move`.
 - **Namespaces, no globals.** Everything is under a namespace (`Unit`, `Player`, `Timer`, …); `Enum` holds the choices. The script's own top-level names are its own.
-- **One naming grammar** (PascalCase): `GetX` reads, `SetX` changes, `IsX`/`HasX` answer booleans, `Create`/`Remove` make and end things, `IssueX` orders a unit, `Find` searches, `AddX` adds to an amount. No synonyms.
+- **One naming grammar** (PascalCase): `GetX` reads, `SetX` changes, `IsX`/`HasX` answer booleans, `Create`/`Remove` make and end things (a unit, a timer, an effect), `AddX`/`RemoveX` add to and take from what something has (an item, a status, research, health), `IssueX` orders a unit, `PlayX` presents, `Find` searches. No synonyms: `Unit.Activate` brings in a unit the map holds for the script, `Unit.Create` makes a new one.
 - **Typed handles.** Units, players, teams, regions and timers are handles: values with their namespace's functions as methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`), equal when they name the same thing (`==`, table keys), printing as `Unit(west.heart)`, and storable in `Store` and timer data. A unit is named by its placement id, `created.<n>` when the script made it, or `#<n>`. A handle to something gone answers `IsValid()` false, reads nil, and fails when ordered. Content ids (`"unit.lanes.reaver"`, `"item.nectar"`) are plain strings, never handles.
 - **Lists are lists**, never varargs: `#Unit.Find{…}`, `player:GetHeroes()[1]`, `Player.GetAll()`. `{}` serves as an empty list.
 - **Structs and enums.** More than two values come back as a table with named fields (`unit:GetInfo()`); points are `x, y` in cells. Choices are `Enum.*` values (`Enum.Behaviour.Waves`), each its own name.
@@ -38,12 +38,12 @@ Event.On(Enum.Event.UnitDied, function(e)
   Timer.After(5 + 2 * (e.unit:GetLevel() or 1), "revive." .. e.unit:GetName(), {hero = e.unit})
 end, {heroes = true, owners = {P1}})
 
-Event.On(Enum.Event.UnitDied, function() Match.Lose() end, {units = {NEST}})
+Event.On(Enum.Event.UnitDied, function() Match.Lose(P1) end, {units = {NEST}})
 
 function Scenes.opening()
   Scene.SetCinematic(true)
-  Camera.To("cam.opening")
-  Talk.Speak(QUEEN, "line.founding.here-we-start-again-and")
+  Camera.Show("cam.opening")
+  Unit.Say(QUEEN, "line.founding.here-we-start-again-and")
   Scene.SetCinematic(false)
 end
 ```
@@ -82,6 +82,7 @@ The payloads are in the reference. Filters: a plural field matches the payload's
 - `ChatMessage` is a line a player typed in chat (`-repick`): every line a player types in a match whose map has a script travels as that player's command too (D204), so every machine hears it at the same tick and replays keep it.
 - `UnitDamaged` (the amount dealt, who dealt it), `AbilityCast` (when an ability takes effect: the ability, its target unit or point), `ResearchCompleted`, `UnitTrained` (with the building) and `ConstructionFinished`. The world notes them only while a handler listens; filter `UnitDamaged` by `units` or `owners` where you can, since a battle deals many blows.
 - `MatchEnded` comes once the match is decided, in one last run (a decided match stands still): `winners` holds the winner and its allies. Count a win in a persistent store there.
+- `UnitClicked` is a player's click selecting a unit (`unit`, `player`): Warcraft III's easter eggs count them (`Store`). A player's game reports its clicks only while a handler listens, and never online: the match server's frozen protocol (D10) does not carry them.
 - `Custom` is the script's own (`Event.Raise(name, data)`), filtered by `name`.
 
 ## Persistent store
@@ -96,18 +97,24 @@ Defense of the Forest counts each player's games (at the start), hero kills and 
 
 ## Scenes
 
-A scene is a function of the `Scenes` table, started with `Scene.Play(name)`. Since the sandbox is fresh every run, a scene runs from its top each run: every call that is not a reading one (the reference marks those) is a numbered statement, statements done in earlier runs are passed over, and a wait whose time has not come ends the run there. A scene must therefore reach the same statements in the same order each run: branch on `Store`, not on things that change while it plays. Escape skips a skippable scene: walks end where they lead, turns are made, lines dropped, cameras cut and fades jump, and no sound, ping or text of it is sent. The mission check (`check.rs`) plays every scene skipped from the match's start and reports what breaks; skill `canopy-scenes` covers staging.
+A scene is a function of the `Scenes` table, started with `Scene.Play(name)`. Since the sandbox is fresh every run, a scene runs from its top each run: every call that is not a reading one (the reference marks those) is a numbered statement, statements done in earlier runs are passed over, and a wait whose time has not come ends the run there. A scene must therefore reach the same statements in the same order each run: branch on `Store`, not on things that change while it plays. Escape skips a skippable scene: walks end where they lead, turns are made, lines dropped, cameras cut and fades jump, and no sound, ping or text of it is sent. Who may skip is the scene's audience (`Scene.Play(name, {players = P1})`; everyone by default); online no scene can be skipped, since the match server's frozen protocol (D10) does not carry the skip. The mission check (`mission::check`, a test tool) plays every scene skipped from the match's start and reports what breaks; skill `canopy-scenes` covers staging.
 
-## Presentation for an audience
+## Audiences
 
-`Sound.Play`, `Sound.SetMusic`, `Minimap.Ping` and `FloatingText.Show` take `players` in their options: a Player, a Team or a list of players; everyone when absent. Each plays once where its audience sees it (the game keeps them ten seconds for a view that comes late); a loaded save passes over those more than two seconds old.
+There is no "local player" in a script, so no map can show players different worlds by accident (Warcraft III's desync trap): whatever a script presents names its audience, an `Audience`: `Enum.Audience.All` (everyone, observers too; also what a missing optional audience means), a Player, a Team or a list of players. An observer sees what everyone is shown.
+
+- **Cues**: `Sound.Play`, `Sound.SetMusic`, `Minimap.Ping` and `FloatingText.Show` take `players` in their options; `Camera.Focus` and `Selection.Set` take it first. Each plays once where its audience sees it (the game keeps them ten seconds for a view that comes late); a loaded save passes over those more than two seconds old.
+- **Objectives and lines**: `Objective.Begin(id, players)` shows an objective to its audience for its life, `Objective.SetText(line, players)` sets the objective line theirs show; `Talk.Show` and `Unit.Say` take `players` in their options (each player sees the newest line that reaches them), and `Talk.IsBusy(players)` asks whether a line still shows to them. A cinematic line (`Talk.Show(…, {cinematic = true})`) holds the whole game, so it is refused while more than one person plays.
+- **Scenes**: the scene's `players` may skip it.
+- **The map's interface**: every `UI` call names its audience first (below).
+- `Vision.Reveal(audience, …)`: `Enum.Audience.All` is every seated player.
 
 ## Map interface (UI)
 
 A map may bring its own interface: layout documents in its package, `ui/<name>.json`, in the game's own layout format ([ui](ui.md): nodes with ids, kinds `label`, `image`, `button`, `bar`, classes from the theme, templates, `repeat` lists, `@key` text). The game builds them beside its own screens when the match opens and takes them away when it ends. A map's layout may not take the name of one of the game's.
 
 - **Layouts declare, script directs.** `UI.Show(audience, layout)` and `UI.Hide`; then nodes by path, which joins node ids from the layout's name (`"boss-bar/panel/health"`): `UI.SetText(audience, path, key, args)`, `UI.SetValue` (a bar's fill, 0–1), `UI.SetImage` (an asset), `UI.SetVisible`, `UI.SetEnabled`, `UI.SetList(audience, path, entries)` (a `repeat` list: each entry a table of its children's text, or `{text, image, value, visible, enabled}`; `enabled` and `visible` set to a boolean are the entry's own, a list of buttons greying one out).
-- **Every call names its audience**: `Enum.Audience.All`, a Player, a Team or a list of players. There is no "local player" in a script, so no map can show players different worlds by accident (Warcraft III's desync trap). For a node, field and player the latest setting that reaches them holds; an observer sees what everyone is shown.
+- **Every call names its audience** (above). For a node, field and player the latest setting that reaches them holds.
 - **Bindings keep live values live.** `UI.Bind(audience, path, binding)` with `{unit = u, stat = "health"|"mana"}`, `{player = p, stock = "item.nectar"}`, `{timer = "wave"}` (time left; a repeating timer's fill), `{store = "key"}` or `{clock = true}`: each player's view computes the text (`"1240 / 5000"`, `"0:27"`) and a bar's fill every tick from the state, so a bar follows every hit without the script touching it (StarCraft II maps resize bars by hand on every hit).
 - **What only changes a player's own screen stays on it.** A button whose layout action is `toggle:<path>`, `show:<path>` or `hide:<path>` opens or closes that node for its player at once: no command, nothing sent to others, nothing in the replay, and it holds over the script's settings of that node. Use it for panels players open to look (a scores board).
 - **Input that changes the match comes back as an event.** Any other press of a button in a script's layout travels as the player's command (`Action::Interface`), synchronised and replayed like an order, online too (protocol 3, D204), and arrives as `UIAction`; presses made before the script hears the first are heard once.
@@ -122,7 +129,7 @@ A map may offer choices before the match (D204), declared in `map.json` under `m
 
 ## Abilities, statuses and stats
 
-- `unit:IssueCast(binding, target)` orders one of the unit's abilities by its binding id, at a unit, a point or itself; the unit walks into range as a player's order would. `GetCooldown`/`ResetCooldown`, `GetAbilityRank`/`SetAbilityRank`.
+- `unit:IssueCast(binding, target)` orders one of the unit's abilities by its binding id, at a unit, a point or itself; the unit walks into range as a player's order would. `GetCooldown`/`ResetCooldown` and `GetAbilityRank`/`SetAbilityRank` take the binding too; statuses are named by ability, since a script may place any ability's.
 - `unit:AddStatus(ability, status, {seconds, rank, source})` puts one of an ability's status templates on any unit, friend or foe, past spell immunity (the script's authority); `RemoveStatus`, `HasStatus`. A buff, a stun, a curse: the ability defines it, the script places it.
 - **Stats change through research**, StarCraft II's upgrades: a map defines research with the stat effects it wants (armour, health, damage, speeds, ability ranks) and the script grants or takes it, `player:AddResearch(id)`, `RemoveResearch`, `HasResearch`. A single unit's stats change through statuses.
 
@@ -130,17 +137,25 @@ A map may offer choices before the match (D204), declared in `map.json` under `m
 
 - `Vision.Reveal(audience, x, y, radius, seconds, {detect, terrain})` shows an area to players for a while.
 - `player:SetAlliance(other, Enum.Alliance.Ally|Enemy|Team)` makes two players allies or enemies whatever their teams, or returns them to the lobby's; combat, spells, auras and movement follow at once, and saves keep it. Victory still counts the lobby's teams: a map that rearranges sides decides its end with `Match.Win`/`Match.Lose`. `player:GetAlliance(other)`.
-- `player:ShareVision(other, true)` lets the other player see what the player sees.
+- `player:SetSharedVision(other, true)` lets the other player see what the player sees.
 
 ## Unit bonuses and the map's own stats
 
-`Unit.SetBonus(unit, {maxHealth, maxMana, damage, armor, healthRegen, manaRegen, attackSpeed, moveSpeed, damagePercent})` gives a unit stat bonuses of the script's own (D206), replacing the ones it set before; they join its items' and statuses' in every stat (speeds and damage in percent), and health and mana keep their share of a changed maximum. A map declares stats of its own in `map.json` (`mission.stats`: `{id, name, icon?, description?}`, names as text keys) and sets each unit's with `Unit.SetStat(unit, id, value, bonus)`: the selection panel shows them after damage and armour, the bonus part as "+n". `Match.SetRewardRates(gold, experience)` scales every kill bounty and every experience reward in percent (a Turbo mode sets 200 each).
+`Unit.SetBonus(unit, {maxHealth, maxMana, damage, armour, healthRegen, manaRegen, attackSpeed, moveSpeed, damagePercent})` gives a unit stat bonuses of the script's own (D206), replacing the ones it set before; they join its items' and statuses' in every stat (speeds and damage in percent), and health and mana keep their share of a changed maximum. A map declares stats of its own in `map.json` (`mission.stats`: `{id, name, icon?, description?}`, names as text keys) and sets each unit's with `Unit.SetStat(unit, id, value, bonus)`: the selection panel shows them after damage and armour, the bonus part as "+n". `Match.SetRewardRates(gold, experience)` scales every kill bounty and every experience reward in percent (a Turbo mode sets 200 each).
 
 Defense of the Forest builds Dota's strength, agility and intelligence on these in Lua: each hero's base and gain a level, items' attributes, recomputed each second; strength gives health and regeneration, agility armour and attack speed, intelligence mana and its regeneration, the primary attribute damage. Its heroes' level rows hold only their base (120 health, 75 mana).
 
 ## Camera and selection
 
-`Camera.Focus(players, x, y)` moves those players' cameras once, during play (scenes keep `Camera.To` and the shots). `Selection.Set(players, {units})` selects units for them. Both are cues for their audience: each plays once on that player's screen.
+`Camera.Focus(players, x, y)` moves those players' cameras once, during play (scenes keep `Camera.Show` and the shots). `Selection.Set(players, {units})` selects units for them. Both are cues for their audience: each plays once on that player's screen.
+
+## Sleeping units
+
+`unit:SetAsleep(true)` puts a unit to sleep as Warcraft III's sleeping creeps: with no order and its health whole it picks no fight of its own, so enemies walk past it, until an order (the script's or its player's) wakes it; hurt, it fights back. The pose is presentation and separate: `unit:PlayAnimation("sleep", true)` on a model that has the clip.
+
+## The match's end
+
+`Match.Win(who)` and `Match.Lose(who)` name the player or team whose side wins or loses. A campaign mission decides only so (`mission.victory`: `script`); a map that keeps skirmish victory may decide too.
 
 ## Doodads
 
@@ -148,6 +163,6 @@ The map's scenery objects are `Doodad` handles, by their id in `scenery.json`: `
 
 ## Checking
 
-- `cargo test -p canopy-sim --test script_api` (the API as a script uses it), `script_doodads`, `cargo test -p canopy-net --test match_server` (options, stores, presses and chat through the real match server), `mission_api` (function by function, every function of the spec called with arguments of its signature), `mission_lifecycle`, `mission_scenes`, `mission_staging`, `map_script`; `mission_shipped` checks every shipped mission's scenes; `just campaign-test` plays the campaigns' autoplay plans.
+- `cargo test -p canopy-sim --test script_api` (the API as a script uses it, function by function, every function of the spec called with arguments of its signature), `script_doodads`, `cargo test -p canopy-net --test match_server` (options, stores, presses and chat through the real match server), `mission_lifecycle`, `mission_scenes`, `mission_staging`, `map_script`; `mission_shipped` checks every shipped mission's scenes (the mission check, `canopy-sim`'s `check` feature, which only tests and tools build); `just campaign-test` plays the campaigns' autoplay plans.
 - **Adding a function**: an entry in `spec::FUNCTIONS` (name, how a scene plays it, signature, returns, what it does) naming its implementation in `mission/api/`, which reads its arguments typed (`a.get(0).unit()?`). A change outside the mission state is a `MissionEffect`, applied after the run (`effect::apply`), or settled with the world's abilities, economy and spatial model (`effect::settle`). A new event is an `Event` (its name and payload, `spec.rs`), a `MapEvent` it is heard as, its payload in `api/events.rs` and a `record_*` hook. Then `just script-docs`.
 - `cargo run --release -p canopy-sim --example map_watch -- --data . --map <map> --minutes 20` plays any map headless with computers in every seat and prints the script's lines and errors.

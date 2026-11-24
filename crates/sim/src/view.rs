@@ -12,7 +12,7 @@ use crate::{
         view::{Colony, PrivateWork, PublicWork, WorkViews},
     },
     entity::{Entity, EntityId, Stock},
-    mission::state::{Dialogue, ObjectiveState, Scene},
+    mission::state::{Dialogue, ObjectiveState},
     state::{Fact, Outcome, State},
     teams::Relation,
     terrain::Terrain,
@@ -159,15 +159,18 @@ impl FogView {
     }
 }
 
-/// Campaign presentation from the mission state.
+/// The mission's presentation for one viewer: what reaches them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MissionView {
+    /// The objective line.
     pub objective: String,
     pub objectives: BTreeMap<String, ObjectiveState>,
+    /// The newest line showing to the viewer.
     pub dialogue: Option<Dialogue>,
-    pub scene: Option<Scene>,
     /// A cinematic line holds the game still.
     pub paused: bool,
+    /// The script listens for `UnitClicked`: the viewer's game reports its clicks.
+    pub clicks: bool,
     /// The script stopped with this error.
     pub error: Option<String>,
     /// The script's first run (`MatchStart`) is done (the picture stays black until then).

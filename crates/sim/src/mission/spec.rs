@@ -12,7 +12,8 @@
 //! (with a range: `integer(1..32)`); `cell` (a coordinate on the map, in cells);
 //! `string`, `id` (a content id) and `key` (a text key), with a length (`string(64)`);
 //! `name` (letters, digits and underscores); `boolean`; `table`; `any`; `Enum.<Name>`;
-//! `Audience` (`Enum.Audience.All`, a Player, a Team or a list of players); `{Type}` (a
+//! `Audience` (`Enum.Audience.All`, everyone, observers too; a Player, a Team or a list of
+//! players; an optional one absent is everyone); `{Type}` (a
 //! list); `{field: Type, …}` (a table of named fields); a named table of [`TABLES`]; and
 //! `A|B`. Text is at most 120 characters unless it says otherwise, a key 2,000.
 
@@ -104,17 +105,17 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Match.Win",
         C,
-        "who?: Player|Team",
+        "who: Player|Team",
         "",
-        "The player's (or team's) side wins; player 1's when absent.",
+        "The player's (or team's) side wins.",
         game::win,
     ),
     f(
         "Match.Lose",
         C,
-        "who?: Player|Team",
+        "who: Player|Team",
         "",
-        "The player's (or team's) side loses; player 1's when absent.",
+        "The player's (or team's) side loses.",
         game::lose,
     ),
     f(
@@ -247,12 +248,12 @@ pub static FUNCTIONS: &[Function] = &[
         players::get_heroes,
     ),
     f(
-        "Player.CountUnits",
+        "Player.GetUnitCount",
         R,
         "player: Player, definition: id",
         "integer",
         "Living, finished units or buildings of a definition.",
-        players::count_units,
+        players::get_unit_count,
     ),
     f(
         "Player.FindUnits",
@@ -303,20 +304,20 @@ pub static FUNCTIONS: &[Function] = &[
         players::get_alliance,
     ),
     f(
-        "Player.ShareVision",
+        "Player.SetSharedVision",
         C,
         "player: Player, other: Player, on: boolean",
         "",
         "The other player sees what the player sees, or stops.",
-        players::share_vision,
+        players::set_shared_vision,
     ),
     // Team.
     f(
         "Team.Get",
         R,
-        "number: integer(1..4)",
+        "number: integer(1..32)",
         "Team",
-        "A lobby team.",
+        "A team of the match, 1 to 32.",
         players::team_get,
     ),
     f(
@@ -353,12 +354,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::create,
     ),
     f(
-        "Unit.Spawn",
+        "Unit.Activate",
         C,
         "unit: Unit",
         "",
         "Brings in a placement the map holds for the script.",
-        units::spawn,
+        units::activate,
     ),
     f(
         "Unit.Remove",
@@ -445,7 +446,7 @@ pub static FUNCTIONS: &[Function] = &[
         R,
         "unit: Unit",
         "id",
-        "Its definition (as placed).",
+        "Its definition.",
         units::get_definition,
     ),
     f(
@@ -489,12 +490,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::set_health,
     ),
     f(
-        "Unit.Heal",
+        "Unit.AddHealth",
         C,
         "unit: Unit, amount: integer(0..1e6)",
         "",
         "Restores that much health.",
-        units::heal,
+        units::add_health,
     ),
     f(
         "Unit.GetMana",
@@ -529,12 +530,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::kill,
     ),
     f(
-        "Unit.Recover",
+        "Unit.Restore",
         C,
         "unit: Unit",
         "",
         "Restores its health and mana.",
-        units::recover,
+        units::restore,
     ),
     f(
         "Unit.GetPosition",
@@ -593,12 +594,12 @@ pub static FUNCTIONS: &[Function] = &[
         units::revive,
     ),
     f(
-        "Unit.Transform",
+        "Unit.SetDefinition",
         C,
         "unit: Unit, definition: id, owner: Player, camp?: string",
         "boolean",
         "Turns an ordinary unit into another.",
-        units::transform,
+        units::set_definition,
     ),
     f(
         "Unit.GetItems",
@@ -665,20 +666,20 @@ pub static FUNCTIONS: &[Function] = &[
         gear::has_item,
     ),
     f(
-        "Unit.GiveItem",
+        "Unit.AddItem",
         C,
         "unit: Unit, item: id",
         "boolean",
         "Puts the item in a free slot.",
-        gear::give_item,
+        gear::add_item,
     ),
     f(
-        "Unit.TakeItem",
+        "Unit.RemoveItem",
         C,
         "unit: Unit, item: id",
         "boolean",
         "Takes the item away.",
-        gear::take_item,
+        gear::remove_item,
     ),
     f(
         "Unit.IsInRegion",
@@ -779,7 +780,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Unit.GetCooldown",
         R,
-        "unit: Unit, ability: id",
+        "unit: Unit, binding: string(64)",
         "number",
         "Seconds until the ability is ready again (0: ready).",
         gear::get_cooldown,
@@ -787,7 +788,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Unit.ResetCooldown",
         C,
-        "unit: Unit, ability?: id",
+        "unit: Unit, binding?: string(64)",
         "",
         "Makes the ability ready again, or all of the unit's.",
         gear::reset_cooldown,
@@ -833,20 +834,28 @@ pub static FUNCTIONS: &[Function] = &[
         units::issue_face,
     ),
     f(
-        "Unit.Animate",
+        "Unit.PlayAnimation",
         P,
         "unit: Unit, animation: name(32), loop?: boolean",
         "",
-        "Plays a clip of its model (held with loop).",
-        units::animate,
+        "Plays a clip of its model (held with loop); idle ends it. Presentation only.",
+        units::play_animation,
     ),
     f(
-        "Unit.GetClicks",
-        R,
-        "unit: Unit",
-        "integer",
-        "How often player 1 clicked it.",
-        units::get_clicks,
+        "Unit.SetAsleep",
+        C,
+        "unit: Unit, asleep: boolean",
+        "",
+        "Asleep with no order and its health whole, it picks no fight of its own (Warcraft III's sleeping creeps) until an order wakes it.",
+        units::set_asleep,
+    ),
+    f(
+        "Unit.Say",
+        L,
+        "unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80), players?: Audience}",
+        "",
+        "The unit says a line to an audience (everyone when absent).",
+        story::unit_say,
     ),
     // Item.
     f(
@@ -891,12 +900,12 @@ pub static FUNCTIONS: &[Function] = &[
         places::region_get_radius,
     ),
     f(
-        "Region.Contains",
+        "Region.HasPoint",
         R,
         "region: Region, x: number, y: number",
         "boolean",
         "Whether a point lies in it.",
-        places::region_contains,
+        places::region_has_point,
     ),
     f(
         "Region.FindUnits",
@@ -948,12 +957,12 @@ pub static FUNCTIONS: &[Function] = &[
         memory::timer_get_remaining,
     ),
     f(
-        "Timer.Cancel",
+        "Timer.Remove",
         C,
         "timer: Timer",
         "",
         "Stops it.",
-        memory::timer_cancel,
+        memory::timer_remove,
     ),
     // Event.
     f(
@@ -981,11 +990,11 @@ pub static FUNCTIONS: &[Function] = &[
         "Keeps a value (nil removes it): numbers, text, booleans, handles, lists and tables of them.",
         memory::store_set,
     ),
-    // Camera.Focus and Selection.Set are cues for an audience.
+    // Camera.Focus and Selection.Set are cues for their audience.
     f(
         "Camera.Focus",
         C,
-        "players: Player|Team|{Player}, x: cell, y: cell",
+        "players: Audience, x: cell, y: cell",
         "",
         "Moves those players' cameras to a point, once (during play, not a scene's shot).",
         present::camera_focus,
@@ -993,7 +1002,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Selection.Set",
         C,
-        "players: Player|Team|{Player}, units: {Unit}",
+        "players: Audience, units: {Unit}",
         "",
         "Selects the units for those players, once ({} clears their selection).",
         present::selection_set,
@@ -1118,9 +1127,9 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Objective.Begin",
         C,
-        "id: string",
+        "id: string, players?: Audience",
         "",
-        "Starts an objective of the map.",
+        "Starts an objective of the map, shown to an audience (everyone when absent).",
         story::objective_begin,
     ),
     f(
@@ -1150,43 +1159,35 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Objective.SetText",
         C,
-        "line: key(500)",
+        "line: key(500), players?: Audience",
         "",
-        "The objective line the screen shows.",
+        "The objective line an audience's screens show (everyone's when absent).",
         story::objective_set_text,
     ),
     // Talk.
     f(
-        "Talk.Say",
+        "Talk.Show",
         P,
-        "speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit}",
+        "speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit, players?: Audience}",
         "",
-        "A line with a portrait; a cinematic one holds the game until it ends.",
-        story::talk_say,
-    ),
-    f(
-        "Talk.Speak",
-        L,
-        "unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80)}",
-        "",
-        "The unit says a line.",
-        story::talk_speak,
+        "A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing.",
+        story::talk_show,
     ),
     f(
         "Talk.IsBusy",
         R,
-        "",
+        "players?: Audience",
         "boolean",
-        "Whether a line is still showing.",
+        "Whether a line still shows (to anyone of those players).",
         story::talk_is_busy,
     ),
     // Scene.
     f(
         "Scene.Play",
         C,
-        "name: name(64), options?: {skippable?: boolean}",
+        "name: name(64), options?: {skippable?: boolean, players?: Audience}",
         "",
-        "Starts Scenes[name].",
+        "Starts Scenes[name]; Escape skips it for its players (everyone when absent) unless it is not skippable.",
         scene::play,
     ),
     f(
@@ -1237,38 +1238,14 @@ pub static FUNCTIONS: &[Function] = &[
         "A scene waits for the line to end.",
         scene::wait_line,
     ),
-    f(
-        "Scene.Begin",
-        C,
-        "x: cell, y: cell",
-        "",
-        "A scripted camera scene at a point (commands refused).",
-        scene::begin,
-    ),
-    f(
-        "Scene.Follow",
-        C,
-        "unit: Unit",
-        "",
-        "A scripted camera scene on a unit.",
-        scene::follow,
-    ),
-    f(
-        "Scene.End",
-        C,
-        "",
-        "",
-        "Ends a scripted camera scene.",
-        scene::end,
-    ),
     // Camera.
     f(
-        "Camera.To",
+        "Camera.Show",
         C,
         "camera: string(64), seconds?: number(0..600)",
         "",
         "Cuts or blends to a saved camera.",
-        scene::camera_to,
+        scene::camera_show,
     ),
     f(
         "Camera.Shot",
@@ -1320,26 +1297,26 @@ pub static FUNCTIONS: &[Function] = &[
         scene::effect_play,
     ),
     f(
-        "Effect.Light",
+        "Effect.PlayLight",
         C,
         "key: name(64), x: cell, y: cell, colour: string, intensity: number(0..100), radius: number(0.5..60), options?: {seconds?: number(0..600), height?: number(0..30)}",
         "",
         "A point light (white or #rrggbb), ramping on over seconds.",
-        scene::effect_light,
+        scene::effect_play_light,
     ),
     f(
-        "Effect.Stop",
+        "Effect.Remove",
         C,
         "key: name(64)",
         "",
         "Ends an effect and light at once.",
-        scene::effect_stop,
+        scene::effect_remove,
     ),
     // Sound.
     f(
         "Sound.Play",
         C,
-        "sound: id, options?: {players?: Player|Team|{Player}, x?: number, y?: number}",
+        "sound: id, options?: {players?: Audience, x?: number, y?: number}",
         "",
         "Plays a sound event: on the ground at x, y, else to the listener.",
         present::sound_play,
@@ -1347,7 +1324,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Sound.SetMusic",
         C,
-        "sound: id, options?: {players?: Player|Team|{Player}}",
+        "sound: id, options?: {players?: Audience}",
         "",
         "Plays a music event in place of the playlist.",
         present::sound_set_music,
@@ -1356,7 +1333,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Minimap.Ping",
         C,
-        "x: number, y: number, options?: {players?: Player|Team|{Player}, colour?: string}",
+        "x: number, y: number, options?: {players?: Audience, colour?: string}",
         "",
         "Pings the minimap.",
         present::minimap_ping,
@@ -1365,7 +1342,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "FloatingText.Show",
         C,
-        "x: number, y: number, text: key(120)|number, options?: {players?: Player|Team|{Player}, colour?: string}",
+        "x: number, y: number, text: key(120)|number, options?: {players?: Audience, colour?: string}",
         "",
         "Text rising over a point.",
         present::floating_text_show,
@@ -1453,12 +1430,12 @@ pub static FUNCTIONS: &[Function] = &[
         ai::set_waves,
     ),
     f(
-        "Ai.AttackNow",
+        "Ai.SendWave",
         C,
         "player: Player",
         "",
         "Sends the next wave at once.",
-        ai::attack_now,
+        ai::send_wave,
     ),
     f(
         "Ai.SetTarget",
@@ -1477,12 +1454,12 @@ pub static FUNCTIONS: &[Function] = &[
         ai::set_behaviour,
     ),
     f(
-        "Ai.Wake",
+        "Ai.Start",
         C,
         "player: Player",
         "",
         "A dormant computer player starts.",
-        ai::wake,
+        ai::start,
     ),
     // Campaign.
     f(
@@ -1524,12 +1501,12 @@ pub const TABLES: &[(&str, &str, &str)] = &[
     (
         "UnitFilter",
         "Which living units and buildings a search finds; every field narrows it.",
-        "owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {string}, limit?: integer(1..100)",
+        "owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {Enum.Kind}, limit?: integer(1..100)",
     ),
     (
         "Bonus",
         "A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent.",
-        "maxHealth?: number(-1e5..1e5), maxMana?: number(-1e5..1e5), damage?: number(-1e4..1e4), armor?: number(-1000..1000), healthRegen?: number(-1000..1000), manaRegen?: number(-1000..1000), attackSpeed?: number(-100..1000), moveSpeed?: number(-100..1000), damagePercent?: number(-100..1000)",
+        "maxHealth?: number(-1e5..1e5), maxMana?: number(-1e5..1e5), damage?: number(-1e4..1e4), armour?: number(-1000..1000), healthRegen?: number(-1000..1000), manaRegen?: number(-1000..1000), attackSpeed?: number(-100..1000), moveSpeed?: number(-100..1000), damagePercent?: number(-100..1000)",
     ),
     (
         "ShotOptions",
@@ -1548,6 +1525,7 @@ pub const ENUMS: &[(&str, &[&str])] = &[
     ("Side", &["Left", "Right"]),
     ("Audience", &["All"]),
     ("Alliance", &["Ally", "Enemy", "Team", "Neutral"]),
+    ("Kind", &["Unit", "Building", "Item"]),
 ];
 
 /// An event scripts hear (`Enum.Event`), and the fields of its payload.
@@ -1573,11 +1551,12 @@ pub enum Event {
     ResearchCompleted,
     UnitTrained,
     ConstructionFinished,
+    UnitClicked,
     Custom,
 }
 
 impl Event {
-    pub const ALL: [Event; 21] = [
+    pub const ALL: [Event; 22] = [
         Event::MatchStart,
         Event::Tick,
         Event::Timer,
@@ -1598,6 +1577,7 @@ impl Event {
         Event::ResearchCompleted,
         Event::UnitTrained,
         Event::ConstructionFinished,
+        Event::UnitClicked,
         Event::Custom,
     ];
 
@@ -1624,6 +1604,7 @@ impl Event {
             Event::ResearchCompleted => "ResearchCompleted",
             Event::UnitTrained => "UnitTrained",
             Event::ConstructionFinished => "ConstructionFinished",
+            Event::UnitClicked => "UnitClicked",
             Event::Custom => "Custom",
         }
     }
@@ -1658,6 +1639,7 @@ impl Event {
             Event::ResearchCompleted => "player: Player, research: id, building: Unit",
             Event::UnitTrained => "unit: Unit, owner: Player, definition: id, building: Unit",
             Event::ConstructionFinished => "unit: Unit, owner: Player, definition: id",
+            Event::UnitClicked => "unit: Unit, player: Player",
             Event::Custom => "name: string, data: any",
         }
     }
@@ -1752,7 +1734,7 @@ pub const NAMESPACES: &[(&str, &str)] = &[
     ),
     ("Rng", "The match's seeded randomness."),
     ("Objective", "The map's objectives."),
-    ("Talk", "Lines with portraits and lines units speak."),
+    ("Talk", "Lines with portraits."),
     (
         "Scene",
         "Scenes (`Scenes.<name>`), cinematic mode and the waits.",
@@ -2043,7 +2025,7 @@ fn lua_return(text: &'static str) -> String {
 /// named tables, the enums and the events.
 pub fn reference() -> String {
     let mut out = String::from(
-        "# Map script reference\n\nGenerated from `crates/sim/src/mission/spec.rs` by `just script-docs`; do not edit. The design and the rules are in [scripting.md](scripting.md).\n\nA function marked *reads* only reads: it may run at the script's top level, and inside a scene it is no statement. Every other function changes the match: from handlers and scenes only. A handle's namespace functions are its methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`).\n\nEvery call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All`, a Player, a Team or a list of players.\n",
+        "# Map script reference\n\nGenerated from `crates/sim/src/mission/spec.rs` by `just script-docs`; do not edit. The design and the rules are in [scripting.md](scripting.md).\n\nA function marked *reads* only reads: it may run at the script's top level, and inside a scene it is no statement. Every other function changes the match: from handlers and scenes only. A handle's namespace functions are its methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`).\n\nEvery call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All` (everyone, observers too, as an optional audience left out is), a Player, a Team or a list of players.\n",
     );
     for (ns, line) in NAMESPACES {
         out.push_str(&format!(

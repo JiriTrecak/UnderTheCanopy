@@ -9,7 +9,8 @@
 //! sorted, so the order they were built in never shows; Lua's string-hash seed only
 //! affects iteration order, which is therefore unobservable. `math`'s transcendental
 //! functions are the simulation's own (`libm`, D4), and no memory address shows through
-//! `tostring`, `string.format` or an error. Every run is bounded by an instruction count
+//! `tostring`, `string.format` or an error. Lua's `^` (the platform's `pow`) is refused when a
+//! chunk compiles: scripts write `math.pow`. Every run is bounded by an instruction count
 //! (deterministic: it counts VM instructions, never time), a string size and its memory.
 //!
 //! `require("name")` loads a script library (D205): `scripts/<name>.lua` of a package,
@@ -190,11 +191,13 @@ pub trait Host {
     }
 }
 
-/// The API's shape: its namespaces' functions (qualified `Namespace.Function`) and the
-/// `Enum` table's values.
+/// The API's shape: its namespaces' functions (qualified `Namespace.Function`), the
+/// `Enum` table's values, and the events handlers may listen for with their payloads'
+/// fields (a signature, `unit: Unit, owner: Player`).
 pub struct Shape<'a> {
     pub functions: &'a [&'static str],
     pub enums: &'a [(&'static str, &'static [&'static str])],
+    pub events: &'a [(&'static str, &'static str)],
 }
 
 /// A handle in Lua: userdata, one object per handle within a run (so `==` and table keys
@@ -350,12 +353,7 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
         {
             let handlers = &handlers;
             let active = &active;
-            let declared: Vec<&str> = shape
-                .enums
-                .iter()
-                .find(|(n, _)| *n == "Event")
-                .map(|(_, v)| v.to_vec())
-                .unwrap_or_default();
+            let events = shape.events;
             let on = scope.create_function(
                 move |lua, (name, function, filter): (Value, Value, Value)| {
                     let Value::Function(function) = function else {
@@ -370,9 +368,11 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
                             location(lua)
                         )));
                     }
-                    let known = match &name {
-                        Value::String(n) => n.to_str().is_ok_and(|n| declared.contains(&&*n)),
-                        _ => false,
+                    let payload = match &name {
+                        Value::String(n) => n.to_str().ok().and_then(|n| {
+                            events.iter().find(|(e, _)| *e == &*n).map(|(_, p)| *p)
+                        }),
+                        _ => None,
                     };
                     let Value::String(name) = name.clone() else {
                         return Err(mlua::Error::runtime(format!(
@@ -380,18 +380,27 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
                             location(lua)
                         )));
                     };
-                    if !known {
+                    let Some(payload) = payload else {
                         return Err(mlua::Error::runtime(format!(
                             "{}Event.On: no event {} (Enum.Event lists them)",
                             location(lua),
                             name.to_string_lossy()
                         )));
-                    }
+                    };
                     let filter = scalar(filter, 0).map_err(mlua::Error::runtime)?;
                     if !matches!(filter, Scalar::Nil | Scalar::Table(_)) {
                         return Err(mlua::Error::runtime(format!(
                             "{}Event.On's filter is a table of named fields",
                             location(lua)
+                        )));
+                    }
+                    // A filter's fields are checked now, not when the event first happens.
+                    if let Some(key) = unfilterable(&filter, payload) {
+                        return Err(mlua::Error::runtime(format!(
+                            "{}Event.On: {} has no {} to filter by ({key})",
+                            location(lua),
+                            name.to_string_lossy(),
+                            singular(&key)
                         )));
                     }
                     let mut list = handlers.borrow_mut();
@@ -513,6 +522,23 @@ pub fn matches(filter: &Scalar, payload: &Scalar) -> Result<bool, String> {
         }
     }
     Ok(true)
+}
+
+/// The first key of a filter whose field the event's payload (a signature) lacks.
+fn unfilterable(filter: &Scalar, payload: &str) -> Option<String> {
+    let Scalar::Table(entries) = filter else {
+        return None;
+    };
+    let fields: Vec<&str> = payload
+        .split(", ")
+        .filter_map(|f| f.split(':').next())
+        .map(|f| f.trim_end_matches('?'))
+        .collect();
+    entries
+        .iter()
+        .map(|(key, _)| key)
+        .find(|key| !fields.contains(&singular(key).as_str()))
+        .cloned()
 }
 
 fn singular(key: &str) -> String {
@@ -707,7 +733,7 @@ fn shows_address(pattern: &[u8]) -> bool {
 
 /// `math`'s transcendental functions computed by `libm` ([`crate::math`]'s source), as Lua
 /// computes them otherwise: `atan(y, x)` with `x` 1 by default, `log(x, base)` in base e by
-/// default, `fmod` of two integers an integer.
+/// default, `fmod` of two integers an integer; and `pow`, in place of the `^` operator.
 fn deterministic_math(lua: &Lua, math: &Table) -> mlua::Result<()> {
     type Unary = fn(f64) -> f64;
     let unary: [(&str, Unary); 6] = [
@@ -721,6 +747,10 @@ fn deterministic_math(lua: &Lua, math: &Table) -> mlua::Result<()> {
     for (name, f) in unary {
         math.raw_set(name, lua.create_function(move |_, x: f64| Ok(f(x)))?)?;
     }
+    math.raw_set(
+        "pow",
+        lua.create_function(|_, (x, y): (f64, f64)| Ok(libm::pow(x, y)))?,
+    )?;
     math.raw_set(
         "atan",
         lua.create_function(|_, (y, x): (f64, Option<f64>)| Ok(libm::atan2(y, x.unwrap_or(1.0))))?,
@@ -844,11 +874,90 @@ fn load_named(
     chunk: &str,
     globals: Table,
 ) -> mlua::Result<mlua::Function> {
+    if let Some(line) = power_operator(source) {
+        return Err(mlua::Error::runtime(format!(
+            "[string \"{chunk}\"]:{line}: x ^ y differs between machines: write math.pow(x, y)"
+        )));
+    }
     lua.load(source)
         .set_name(chunk)
         .set_mode(ChunkMode::Text)
         .set_environment(globals)
         .into_function()
+}
+
+/// The line of the first `^` operator of a chunk, outside its strings and comments: Lua
+/// computes `x ^ y` (constant folding too) with the platform's `pow`, whose last bits
+/// differ between machines (D4), so scripts write `math.pow(x, y)` instead.
+fn power_operator(source: &str) -> Option<usize> {
+    let bytes = source.as_bytes();
+    // The level of a long bracket opening at `at` (`[[` 0, `[==[` 2).
+    let long = |at: usize| -> Option<usize> {
+        let level = bytes
+            .get(at + 1..)?
+            .iter()
+            .take_while(|&&b| b == b'=')
+            .count();
+        (bytes.get(at) == Some(&b'[') && bytes.get(at + 1 + level) == Some(&b'[')).then_some(level)
+    };
+    let mut line = 1;
+    let mut at = 0;
+    // Past a long bracket's closing `]==]` from `at`.
+    let close = |mut at: usize, level: usize, line: &mut usize| -> usize {
+        while at < bytes.len() {
+            if bytes[at] == b'\n' {
+                *line += 1;
+            }
+            let end = bytes
+                .get(at + 1..at + 1 + level)
+                .is_some_and(|e| e.iter().all(|&b| b == b'='));
+            if bytes[at] == b']' && end && bytes.get(at + 1 + level) == Some(&b']') {
+                return at + 2 + level;
+            }
+            at += 1;
+        }
+        at
+    };
+    while at < bytes.len() {
+        match bytes[at] {
+            b'\n' => {
+                line += 1;
+                at += 1;
+            }
+            b'^' => return Some(line),
+            b'-' if bytes.get(at + 1) == Some(&b'-') => {
+                at += 2;
+                match long(at) {
+                    Some(level) => at = close(at + 2 + level, level, &mut line),
+                    None => {
+                        while at < bytes.len() && bytes[at] != b'\n' {
+                            at += 1;
+                        }
+                    }
+                }
+            }
+            b'[' if long(at).is_some() => {
+                let level = long(at).unwrap_or(0);
+                at = close(at + 2 + level, level, &mut line);
+            }
+            quote @ (b'"' | b'\'') => {
+                at += 1;
+                while at < bytes.len() && bytes[at] != quote {
+                    // An escape takes the next character, a line break included.
+                    if bytes[at] == b'\\' {
+                        at += 1;
+                    }
+                    if bytes.get(at) == Some(&b'\n') {
+                        line += 1;
+                    }
+                    at += 1;
+                }
+                at += 1;
+            }
+            _ => at += 1,
+        }
+    }
+    None
 }
 
 /// A chunk [`Program::compile`] compiled: bytecode, which only the host hands Lua.
@@ -1060,6 +1169,10 @@ mod tests {
     const SHAPE: Shape = Shape {
         functions: &["Test.Echo", "Unit.Get", "Unit.GetHealth"],
         enums: &[("Event", &["MatchStart", "UnitDied"])],
+        events: &[
+            ("MatchStart", ""),
+            ("UnitDied", "unit: Unit, owner: Player"),
+        ],
     };
 
     type Calls = Vec<(String, Vec<Scalar>)>;
@@ -1163,7 +1276,7 @@ mod tests {
         let (result, calls) = run(
             "Event.On(Enum.Event.MatchStart, function() Test.Echo(tostring({}), tostring(Test.Echo), \
              string.format('%s', {}), ('%s %d'):format(function() end, 2), math.sin(1), math.atan(1, 2), \
-             math.log(8, 2), math.fmod(7, 3), math.fmod(7.5, 2)) end)",
+             math.log(8, 2), math.fmod(7, 3), math.fmod(7.5, 2), math.pow(2, 0.5)) end)",
             start(),
         );
         result.unwrap();
@@ -1179,6 +1292,7 @@ mod tests {
                 Scalar::Number(3.0),
                 Scalar::Integer(1),
                 Scalar::Number(1.5),
+                Scalar::Number(libm::pow(2.0, 0.5)),
             ]
         );
         let error = |body: &str| {
@@ -1193,6 +1307,22 @@ mod tests {
         assert!(error("('%p'):format({})").contains("%p"));
         let thrown = error("error({})");
         assert!(!thrown.contains("0x"), "{thrown}");
+    }
+
+    /// `x ^ y` is the platform's `pow`: refused when a chunk compiles, wherever it is
+    /// written outside strings and comments, with the line that has it.
+    #[test]
+    fn the_power_operator_is_refused_for_math_pow() {
+        assert_eq!(power_operator("local a = 2 ^ 3"), Some(1));
+        let quiet =
+            "local s = '^' .. \"\\\"^\" -- x ^ y\n--[==[ ^\n]==] local t = [[\n^]]\nlocal b = a^2";
+        assert_eq!(power_operator(quiet), Some(5));
+        assert_eq!(power_operator("string.match(s, '^a') -- ^"), None);
+        let error = validate("local x = 1\nlocal y = x ^ 2").unwrap_err();
+        assert!(
+            error.ends_with(":2: x ^ y differs between machines: write math.pow(x, y)"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1292,6 +1422,17 @@ mod tests {
                 vec![Scalar::String("a".into()), Scalar::Integer(2)],
                 vec![Scalar::String("b".into()), Scalar::Integer(2)],
             ]
+        );
+        // A field the event does not carry is refused when the handler registers, before
+        // the event ever happens.
+        let (result, _) = run(
+            "Event.On(Enum.Event.UnitDied, function() end, {regions = {}})",
+            Vec::new(),
+        );
+        assert!(
+            result
+                .unwrap_err()
+                .ends_with(":1: Event.On: UnitDied has no region to filter by (regions)")
         );
     }
 

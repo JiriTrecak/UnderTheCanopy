@@ -1,5 +1,5 @@
 //! A mission's saved cameras (`mission.cameras`): named views a scene script cuts or
-//! blends to (`Camera.To`), placed and framed in the map editor. Warcraft III's
+//! blends to (`Camera.Show`), placed and framed in the map editor. Warcraft III's
 //! camera objects: a target on the ground, the eye's distance, angle of attack and
 //! rotation around it, the lens, and a roll.
 

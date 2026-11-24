@@ -13,7 +13,7 @@ pub fn set_waves(api: &mut Api, a: &Args) -> Reply {
     api.order(a, Order::Waves(on))
 }
 
-pub fn attack_now(api: &mut Api, a: &Args) -> Reply {
+pub fn send_wave(api: &mut Api, a: &Args) -> Reply {
     api.order(a, Order::AttackNow)
 }
 
@@ -41,7 +41,7 @@ pub fn set_behaviour(api: &mut Api, a: &Args) -> Reply {
 
 /// A dormant computer player arrives: its script-activated placements appear and it starts
 /// playing. Nothing happens to one that is not dormant.
-pub fn wake(api: &mut Api, a: &Args) -> Reply {
+pub fn start(api: &mut Api, a: &Args) -> Reply {
     let player = api.computer(a)?;
     let dormant = api
         .state

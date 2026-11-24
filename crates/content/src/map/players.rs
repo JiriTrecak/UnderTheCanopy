@@ -238,7 +238,7 @@ impl Behaviour {
 pub struct PlayerAi {
     #[serde(default)]
     pub behaviour: Behaviour,
-    /// Present but inactive until the script wakes it (`Ai.Wake`): its placements
+    /// Present but inactive until the script wakes it (`Ai.Start`): its placements
     /// marked `activation: "script"` appear then, and its behaviour starts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dormant: bool,

@@ -2,7 +2,7 @@
 -- Under the Canopy's map script API, generated from crates/sim/src/mission/spec.rs
 -- by `just script-docs`; do not edit.
 
----@alias Enum.Event "MatchStart"|"Tick"|"Timer"|"UnitDied"|"UnitCreated"|"UnitEnteredRegion"|"UnitLeftRegion"|"ItemSold"|"ItemPickedUp"|"HeroLeveled"|"PlayerDefeated"|"UIAction"|"ObjectiveChanged"|"MatchEnded"|"ChatMessage"|"UnitDamaged"|"AbilityCast"|"ResearchCompleted"|"UnitTrained"|"ConstructionFinished"|"Custom"
+---@alias Enum.Event "MatchStart"|"Tick"|"Timer"|"UnitDied"|"UnitCreated"|"UnitEnteredRegion"|"UnitLeftRegion"|"ItemSold"|"ItemPickedUp"|"HeroLeveled"|"PlayerDefeated"|"UIAction"|"ObjectiveChanged"|"MatchEnded"|"ChatMessage"|"UnitDamaged"|"AbilityCast"|"ResearchCompleted"|"UnitTrained"|"ConstructionFinished"|"UnitClicked"|"Custom"
 
 ---@alias Enum.Objective "Active"|"Completed"|"Failed"
 
@@ -17,6 +17,8 @@
 ---@alias Enum.Audience "All"
 
 ---@alias Enum.Alliance "Ally"|"Enemy"|"Team"|"Neutral"
+
+---@alias Enum.Kind "Unit"|"Building"|"Item"
 
 Enum = {
   Event = {
@@ -40,6 +42,7 @@ Enum = {
     ResearchCompleted = "ResearchCompleted", ---@type Enum.Event
     UnitTrained = "UnitTrained", ---@type Enum.Event
     ConstructionFinished = "ConstructionFinished", ---@type Enum.Event
+    UnitClicked = "UnitClicked", ---@type Enum.Event
     Custom = "Custom", ---@type Enum.Event
   },
   Objective = {
@@ -76,6 +79,11 @@ Enum = {
     Team = "Team", ---@type Enum.Alliance
     Neutral = "Neutral", ---@type Enum.Alliance
   },
+  Kind = {
+    Unit = "Unit", ---@type Enum.Kind
+    Building = "Building", ---@type Enum.Kind
+    Item = "Item", ---@type Enum.Kind
+  },
 }
 
 --- Which living units and buildings a search finds; every field narrows it.
@@ -85,7 +93,7 @@ Enum = {
 ---@field region? Region
 ---@field near? {x: number, y: number, radius: number}
 ---@field heroes? boolean
----@field kinds? string[]
+---@field kinds? Enum.Kind[]
 ---@field limit? integer
 
 --- A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent.
@@ -93,7 +101,7 @@ Enum = {
 ---@field maxHealth? number
 ---@field maxMana? number
 ---@field damage? number
----@field armor? number
+---@field armour? number
 ---@field healthRegen? number
 ---@field manaRegen? number
 ---@field attackSpeed? number
@@ -215,6 +223,10 @@ Enum = {
 ---@field owner Player
 ---@field definition string
 
+---@class UnitClickedEvent
+---@field unit Unit
+---@field player Player
+
 ---@class CustomEvent
 ---@field name string
 ---@field data any
@@ -230,12 +242,12 @@ function Match.GetTime() end
 ---@return integer
 function Match.GetTick() end
 
---- The player's (or team's) side wins; player 1's when absent.
----@param who? Player|Team
+--- The player's (or team's) side wins.
+---@param who Player|Team
 function Match.Win(who) end
 
---- The player's (or team's) side loses; player 1's when absent.
----@param who? Player|Team
+--- The player's (or team's) side loses.
+---@param who Player|Team
 function Match.Lose(who) end
 
 --- Percent of the authored kill bounties and experience paid from now on (100 each by default).
@@ -327,7 +339,7 @@ function Player.GetHeroes(self) end
 ---@param self Player
 ---@param definition string
 ---@return integer
-function Player.CountUnits(self, definition) end
+function Player.GetUnitCount(self, definition) end
 
 --- The player's units matching a filter (as Unit.Find).
 ---@param self Player
@@ -367,13 +379,13 @@ function Player.GetAlliance(self, other) end
 ---@param self Player
 ---@param other Player
 ---@param on boolean
-function Player.ShareVision(self, other, on) end
+function Player.SetSharedVision(self, other, on) end
 
 -- The sides players play on.
 ---@class Team
 Team = {}
 
---- A lobby team.
+--- A team of the match, 1 to 32.
 ---@param number integer
 ---@return Team
 function Team.Get(number) end
@@ -408,7 +420,7 @@ function Unit.Create(definition, owner, x, y, options) end
 
 --- Brings in a placement the map holds for the script.
 ---@param self Unit
-function Unit.Spawn(self) end
+function Unit.Activate(self) end
 
 --- Takes the unit out of the match without a death.
 ---@param self Unit
@@ -461,7 +473,7 @@ function Unit.GetInfo(self) end
 ---@return string
 function Unit.GetName(self) end
 
---- Its definition (as placed).
+--- Its definition.
 ---@param self Unit
 ---@return string
 function Unit.GetDefinition(self) end
@@ -494,7 +506,7 @@ function Unit.SetHealth(self, health) end
 --- Restores that much health.
 ---@param self Unit
 ---@param amount integer
-function Unit.Heal(self, amount) end
+function Unit.AddHealth(self, amount) end
 
 --- Its mana (nil when it has none).
 ---@param self Unit
@@ -520,7 +532,7 @@ function Unit.Kill(self) end
 
 --- Restores its health and mana.
 ---@param self Unit
-function Unit.Recover(self) end
+function Unit.Restore(self) end
 
 --- Where it stands, in cells.
 ---@param self Unit
@@ -566,7 +578,7 @@ function Unit.Revive(self, x, y) end
 ---@param owner Player
 ---@param camp? string
 ---@return boolean
-function Unit.Transform(self, definition, owner, camp) end
+function Unit.SetDefinition(self, definition, owner, camp) end
 
 --- The items a hero carries, in slot order.
 ---@param self Unit
@@ -619,13 +631,13 @@ function Unit.HasItem(self, item) end
 ---@param self Unit
 ---@param item string
 ---@return boolean
-function Unit.GiveItem(self, item) end
+function Unit.AddItem(self, item) end
 
 --- Takes the item away.
 ---@param self Unit
 ---@param item string
 ---@return boolean
-function Unit.TakeItem(self, item) end
+function Unit.RemoveItem(self, item) end
 
 --- Whether it stands in the region.
 ---@param self Unit
@@ -697,14 +709,14 @@ function Unit.SetAbilityRank(self, binding, rank) end
 
 --- Seconds until the ability is ready again (0: ready).
 ---@param self Unit
----@param ability string
+---@param binding string
 ---@return number
-function Unit.GetCooldown(self, ability) end
+function Unit.GetCooldown(self, binding) end
 
 --- Makes the ability ready again, or all of the unit's.
 ---@param self Unit
----@param ability? string
-function Unit.ResetCooldown(self, ability) end
+---@param binding? string
+function Unit.ResetCooldown(self, binding) end
 
 --- Puts one of an ability's statuses on the unit, friend or foe.
 ---@param self Unit
@@ -737,16 +749,22 @@ function Unit.IsTurning(self) end
 ---@param y number
 function Unit.IssueFace(self, x, y) end
 
---- Plays a clip of its model (held with loop).
+--- Plays a clip of its model (held with loop); idle ends it. Presentation only.
 ---@param self Unit
 ---@param animation string
 ---@param loop? boolean
-function Unit.Animate(self, animation, loop) end
+function Unit.PlayAnimation(self, animation, loop) end
 
---- How often player 1 clicked it.
+--- Asleep with no order and its health whole, it picks no fight of its own (Warcraft III's sleeping creeps) until an order wakes it.
 ---@param self Unit
----@return integer
-function Unit.GetClicks(self) end
+---@param asleep boolean
+function Unit.SetAsleep(self, asleep) end
+
+--- The unit says a line to an audience (everyone when absent).
+---@param self Unit
+---@param line string
+---@param options? {seconds?: number, speaker?: string, players?: Enum.Audience|Player|Team|Player[]}
+function Unit.Say(self, line, options) end
 
 -- Items on the ground.
 Item = {}
@@ -788,7 +806,7 @@ function Region.GetRadius(self) end
 ---@param x number
 ---@param y number
 ---@return boolean
-function Region.Contains(self, x, y) end
+function Region.HasPoint(self, x, y) end
 
 --- Living units in it (filter as Unit.Find).
 ---@param self Region
@@ -831,7 +849,7 @@ function Timer.GetRemaining(self) end
 
 --- Stops it.
 ---@param self Timer
-function Timer.Cancel(self) end
+function Timer.Remove(self) end
 
 -- Handlers (`Event.On`, the script's top level only) and the script's own events.
 Event = {}
@@ -905,7 +923,7 @@ function Doodad.SetVisible(self, visible) end
 Selection = {}
 
 --- Selects the units for those players, once ({} clears their selection).
----@param players Player|Team|Player[]
+---@param players Enum.Audience|Player|Team|Player[]
 ---@param units Unit[]
 function Selection.Set(players, units) end
 
@@ -955,9 +973,10 @@ function Rng.Pick(list) end
 -- The map's objectives.
 Objective = {}
 
---- Starts an objective of the map.
+--- Starts an objective of the map, shown to an audience (everyone when absent).
 ---@param id string
-function Objective.Begin(id) end
+---@param players? Enum.Audience|Player|Team|Player[]
+function Objective.Begin(id, players) end
 
 --- Completes an active objective.
 ---@param id string
@@ -972,36 +991,32 @@ function Objective.Fail(id) end
 ---@return Enum.Objective
 function Objective.GetState(id) end
 
---- The objective line the screen shows.
+--- The objective line an audience's screens show (everyone's when absent).
 ---@param line string
-function Objective.SetText(line) end
+---@param players? Enum.Audience|Player|Team|Player[]
+function Objective.SetText(line, players) end
 
--- Lines with portraits and lines units speak.
+-- Lines with portraits.
 Talk = {}
 
---- A line with a portrait; a cinematic one holds the game until it ends.
+--- A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing.
 ---@param speaker string
 ---@param portrait string
 ---@param line string
----@param options? {seconds?: number, cinematic?: boolean, actor?: Unit}
-function Talk.Say(speaker, portrait, line, options) end
+---@param options? {seconds?: number, cinematic?: boolean, actor?: Unit, players?: Enum.Audience|Player|Team|Player[]}
+function Talk.Show(speaker, portrait, line, options) end
 
---- The unit says a line.
----@param unit Unit
----@param line string
----@param options? {seconds?: number, speaker?: string}
-function Talk.Speak(unit, line, options) end
-
---- Whether a line is still showing.
+--- Whether a line still shows (to anyone of those players).
+---@param players? Enum.Audience|Player|Team|Player[]
 ---@return boolean
-function Talk.IsBusy() end
+function Talk.IsBusy(players) end
 
 -- Scenes (`Scenes.<name>`), cinematic mode and the waits.
 Scene = {}
 
---- Starts Scenes[name].
+--- Starts Scenes[name]; Escape skips it for its players (everyone when absent) unless it is not skippable.
 ---@param name string
----@param options? {skippable?: boolean}
+---@param options? {skippable?: boolean, players?: Enum.Audience|Player|Team|Player[]}
 function Scene.Play(name, options) end
 
 --- The scene in play, or nil.
@@ -1027,23 +1042,11 @@ function Scene.WaitFacing(unit) end
 --- A scene waits for the line to end.
 function Scene.WaitLine() end
 
---- A scripted camera scene at a point (commands refused).
----@param x number
----@param y number
-function Scene.Begin(x, y) end
-
---- A scripted camera scene on a unit.
----@param unit Unit
-function Scene.Follow(unit) end
-
---- Ends a scripted camera scene.
-function Scene.End() end
-
 -- Saved cameras, shot presets, pans and fades.
 Camera = {}
 
 --- Moves those players' cameras to a point, once (during play, not a scene's shot).
----@param players Player|Team|Player[]
+---@param players Enum.Audience|Player|Team|Player[]
 ---@param x number
 ---@param y number
 function Camera.Focus(players, x, y) end
@@ -1051,7 +1054,7 @@ function Camera.Focus(players, x, y) end
 --- Cuts or blends to a saved camera.
 ---@param camera string
 ---@param seconds? number
-function Camera.To(camera, seconds) end
+function Camera.Show(camera, seconds) end
 
 --- A shot preset on its subjects: one unit, two, or a unit or region for a wide shot.
 ---@param kind Enum.Shot
@@ -1100,23 +1103,23 @@ function Effect.Play(key, effect, x, y, seconds) end
 ---@param intensity number
 ---@param radius number
 ---@param options? {seconds?: number, height?: number}
-function Effect.Light(key, x, y, colour, intensity, radius, options) end
+function Effect.PlayLight(key, x, y, colour, intensity, radius, options) end
 
 --- Ends an effect and light at once.
 ---@param key string
-function Effect.Stop(key) end
+function Effect.Remove(key) end
 
 -- Sounds and music for an audience.
 Sound = {}
 
 --- Plays a sound event: on the ground at x, y, else to the listener.
 ---@param sound string
----@param options? {players?: Player|Team|Player[], x?: number, y?: number}
+---@param options? {players?: Enum.Audience|Player|Team|Player[], x?: number, y?: number}
 function Sound.Play(sound, options) end
 
 --- Plays a music event in place of the playlist.
 ---@param sound string
----@param options? {players?: Player|Team|Player[]}
+---@param options? {players?: Enum.Audience|Player|Team|Player[]}
 function Sound.SetMusic(sound, options) end
 
 -- Minimap pings for an audience.
@@ -1125,7 +1128,7 @@ Minimap = {}
 --- Pings the minimap.
 ---@param x number
 ---@param y number
----@param options? {players?: Player|Team|Player[], colour?: string}
+---@param options? {players?: Enum.Audience|Player|Team|Player[], colour?: string}
 function Minimap.Ping(x, y, options) end
 
 -- Text rising over a point for an audience.
@@ -1135,7 +1138,7 @@ FloatingText = {}
 ---@param x number
 ---@param y number
 ---@param text string|number
----@param options? {players?: Player|Team|Player[], colour?: string}
+---@param options? {players?: Enum.Audience|Player|Team|Player[], colour?: string}
 function FloatingText.Show(x, y, text, options) end
 
 -- The map's own interface: layouts, node settings for an audience, live bindings.
@@ -1204,7 +1207,7 @@ function Ai.SetWaves(player, on) end
 
 --- Sends the next wave at once.
 ---@param player Player
-function Ai.AttackNow(player) end
+function Ai.SendWave(player) end
 
 --- Where its waves go.
 ---@param player Player
@@ -1218,7 +1221,7 @@ function Ai.SetBehaviour(player, behaviour) end
 
 --- A dormant computer player starts.
 ---@param player Player
-function Ai.Wake(player) end
+function Ai.Start(player) end
 
 -- Campaign variables and the campaign player's tech.
 Campaign = {}
@@ -1262,6 +1265,7 @@ function Campaign.Forbid(id) end
 ---@overload fun(event: "ResearchCompleted", handler: fun(e: ResearchCompletedEvent), filter?: table)
 ---@overload fun(event: "UnitTrained", handler: fun(e: UnitTrainedEvent), filter?: table)
 ---@overload fun(event: "ConstructionFinished", handler: fun(e: ConstructionFinishedEvent), filter?: table)
+---@overload fun(event: "UnitClicked", handler: fun(e: UnitClickedEvent), filter?: table)
 ---@overload fun(event: "Custom", handler: fun(e: CustomEvent), filter?: table)
 ---@param event Enum.Event
 ---@param handler fun(e: table)

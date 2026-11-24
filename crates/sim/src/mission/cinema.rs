@@ -5,6 +5,7 @@
 //! The picture follows this state, so a save or a replay shows the same scene: the game
 //! computes a camera blend or a fade from its start tick and length at the tick it draws.
 
+use super::Audience;
 use crate::entity::Milli;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -43,7 +44,7 @@ pub struct Cinema {
     /// Effect definitions played at points (`Effect.Play`), oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<PointEffect>,
-    /// Lights held at points (`Effect.Light`), oldest first.
+    /// Lights held at points (`Effect.PlayLight`), oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lights: Vec<PointLight>,
     /// The scene the script plays.
@@ -77,23 +78,9 @@ pub struct Cue {
     /// Its number: a view plays each number once.
     pub id: u32,
     pub start: u32,
-    /// Zero-based players it is for; empty: everyone.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub audience: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Audience::is_everyone")]
+    pub audience: Audience,
     pub kind: CueKind,
-}
-
-impl Cue {
-    /// Whether a viewer (`None`: an observer) hears or sees it.
-    pub fn reaches(&self, viewer: Option<canopy_content::placement::Owner>) -> bool {
-        match viewer {
-            None => true,
-            Some(canopy_content::placement::Owner::Player(p)) => {
-                self.audience.is_empty() || self.audience.contains(&p)
-            }
-            Some(canopy_content::placement::Owner::Nobody) => self.audience.is_empty(),
-        }
-    }
 }
 
 #[skip_serializing_none]
@@ -365,6 +352,9 @@ pub struct ScenePlay {
     pub since: u32,
     /// Escape skips it.
     pub skippable: bool,
+    /// Who may skip it.
+    #[serde(default, skip_serializing_if = "Audience::is_everyone")]
+    pub audience: Audience,
     /// The player asked to skip: the next run plays the rest at once.
     pub skipping: bool,
     /// Units the scene sent walking, with where to: a skip puts those still on their

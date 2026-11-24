@@ -3,7 +3,7 @@
 //! to its own player what reaches them each frame, and computes bindings from what that
 //! player already sees, so live values cost the simulation nothing.
 
-use super::sandbox::Scalar;
+use super::{Audience, sandbox::Scalar};
 use serde::{Deserialize, Serialize};
 
 /// Settings kept at once; the oldest go first.
@@ -40,19 +40,9 @@ pub enum Field {
 pub struct Setting {
     pub path: String,
     pub field: Field,
-    /// Zero-based players; empty: everyone.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub audience: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Audience::is_everyone")]
+    pub audience: Audience,
     pub value: Scalar,
-}
-
-impl Setting {
-    pub fn reaches(&self, player: Option<u8>) -> bool {
-        match player {
-            None => self.audience.is_empty(),
-            Some(p) => self.audience.is_empty() || self.audience.contains(&p),
-        }
-    }
 }
 
 /// The settings in the order made: for a node, field and player the latest that reaches
@@ -74,9 +64,7 @@ impl MapUi {
         self.settings.retain(|s| {
             !(s.path == setting.path
                 && s.field == setting.field
-                && (setting.audience.is_empty()
-                    || (!s.audience.is_empty()
-                        && s.audience.iter().all(|p| setting.audience.contains(p)))))
+                && s.audience.within(&setting.audience))
         });
         self.settings.push(setting);
         let extra = self.settings.len().saturating_sub(MAX_SETTINGS);
@@ -87,7 +75,7 @@ impl MapUi {
     /// one per node and field, the latest.
     pub fn for_player(&self, player: Option<u8>) -> Vec<&Setting> {
         let mut out: Vec<&Setting> = Vec::new();
-        for s in self.settings.iter().filter(|s| s.reaches(player)) {
+        for s in self.settings.iter().filter(|s| s.audience.reaches(player)) {
             out.retain(|o| !(o.path == s.path && o.field == s.field));
             out.push(s);
         }

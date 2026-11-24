@@ -1,6 +1,6 @@
 //! The saved part of a mission: script progress, presentation state and the pause clock.
 
-use super::spec::Event;
+use super::{Audience, spec::Event};
 use crate::entity::{EntityId, Milli};
 use canopy_content::Id;
 use serde::{Deserialize, Serialize};
@@ -60,11 +60,16 @@ pub struct MissionState {
     /// Script-activated placements already spawned, in spawn order.
     pub spawned: Vec<String>,
     pub objective_states: BTreeMap<String, ObjectiveState>,
-    /// The objective line the HUD shows.
-    pub objective: String,
-    pub dialogue: Option<Dialogue>,
-    /// A scripted camera scene; player commands are refused while one is set.
-    pub scene: Option<Scene>,
+    /// The audiences of the objectives shown to some players only (`Objective.Begin`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub objective_audiences: BTreeMap<String, Audience>,
+    /// The objective lines the screens show, newest last: for a player, the newest that
+    /// reaches them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub objective_lines: Vec<ObjectiveLine>,
+    /// The lines showing, newest last: each player sees the newest that reaches them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dialogue: Vec<Dialogue>,
     /// Units turning toward scripted points, advanced every tick.
     pub facing: Vec<Facing>,
     pub next_dialogue: u32,
@@ -73,9 +78,9 @@ pub struct MissionState {
     /// Cinematic mode, shots, fades, animations and the scene in play (`cinema.rs`).
     #[serde(default, skip_serializing_if = "super::cinema::Cinema::is_empty")]
     pub cinema: super::cinema::Cinema,
-    /// How often the campaign player clicked each placed entity (`Unit.GetClicks`).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub clicks: BTreeMap<String, u32>,
+    /// Units asleep (`Unit.SetAsleep`), by script name, until an order wakes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub asleep: Vec<String>,
     /// `win` and `lose` calls the world has yet to settle (`victory::settle`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub verdicts: Vec<crate::victory::Verdict>,
@@ -211,6 +216,11 @@ pub enum MapEvent {
         name: String,
         data: super::sandbox::Scalar,
     },
+    /// A player clicked a unit to select it (`UnitClicked`).
+    Clicked {
+        unit: String,
+        player: canopy_content::placement::Owner,
+    },
 }
 
 /// A running timer: fires `Timer` with its name and data when due, again every `every`
@@ -235,6 +245,7 @@ impl MapEvent {
             MapEvent::Said { .. } => Event::ChatMessage,
             MapEvent::Ended { .. } => Event::MatchEnded,
             MapEvent::Raised { .. } => Event::Custom,
+            MapEvent::Clicked { .. } => Event::UnitClicked,
         }
     }
 }
@@ -311,14 +322,14 @@ impl Default for MissionState {
             ended: false,
             spawned: Vec::new(),
             objective_states: BTreeMap::new(),
-            objective: String::new(),
-            dialogue: None,
-            scene: None,
+            objective_audiences: BTreeMap::new(),
+            objective_lines: Vec::new(),
+            dialogue: Vec::new(),
             facing: Vec::new(),
             next_dialogue: 1,
             error: None,
             cinema: super::cinema::Cinema::default(),
-            clicks: BTreeMap::new(),
+            asleep: Vec::new(),
             verdicts: Vec::new(),
             out: Vec::new(),
             created: 0,
@@ -347,12 +358,25 @@ pub enum ObjectiveState {
     Failed,
 }
 
-/// The line being spoken.
+/// The objective line an audience's screens show (`Objective.SetText`, a primary
+/// objective's start).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectiveLine {
+    #[serde(default, skip_serializing_if = "Audience::is_everyone")]
+    pub audience: Audience,
+    pub text: String,
+}
+
+/// A line being spoken.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Dialogue {
     pub id: u32,
+    /// Who sees it.
+    #[serde(default, skip_serializing_if = "Audience::is_everyone")]
+    pub audience: Audience,
     /// The speaking unit, shown with the line.
     pub actor: Option<EntityId>,
     pub speaker: String,
@@ -366,23 +390,6 @@ pub struct Dialogue {
     pub remaining: u32,
     /// Game tick at which a line stops showing.
     pub until: u32,
-}
-
-/// A scripted camera scene.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Scene {
-    pub position: Milli,
-    pub camera: Option<Camera>,
-}
-
-/// A scene's shot on a unit: the view looks at it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Camera {
-    /// Placement id of the subject unit.
-    pub entity: String,
 }
 
 /// A unit turning toward a scripted point.
