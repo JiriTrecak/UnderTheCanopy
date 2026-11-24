@@ -608,10 +608,10 @@ mod tests {
 
     #[test]
     fn the_flat_sandbox_is_a_valid_map() {
-        let map = flat_map("sandbox", 48, Vec::new(), Vec::new(), None);
+        let map = flat_map("sandbox", 128, Vec::new(), Vec::new(), None);
         let value = serde_json::to_value(&map).unwrap();
         let parsed = UtcMap::from_value(value, "sandbox").unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(parsed.size, 48);
+        assert_eq!(parsed.size, 128);
         assert!(parsed.sandbox);
     }
 }
