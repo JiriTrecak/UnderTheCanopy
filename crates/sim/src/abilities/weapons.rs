@@ -784,7 +784,9 @@ pub fn release(
         let cdr = crate::stats::Stats::of(catalog, e, crate::stats::research(state, e.owner))
             .cooldown_reduction_permille;
         let cooldown = library::value(spell, rank, &spell.cast.cooldown.ticks).max(0);
-        let ticks = cast::js_round(cooldown as f64 * f64::from(1000 - cdr as i32) / 1000.0) as u32;
+        let ticks =
+            crate::math::add_half_floor(cooldown as f64 * f64::from(1000 - cdr as i32) / 1000.0)
+                as u32;
         let tick = state.tick;
         let c = state
             .entities

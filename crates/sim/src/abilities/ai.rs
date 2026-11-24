@@ -771,8 +771,8 @@ fn strategic(
                 128.0
             }) * f64::from(ring)
                 / 2.0;
-            let x = cast::js_round(here.0 + crate::math::cos(theta) * radius) as i32;
-            let y = cast::js_round(here.1 + crate::math::sin(theta) * radius) as i32;
+            let x = crate::math::add_half_floor(here.0 + crate::math::cos(theta) * radius) as i32;
+            let y = crate::math::add_half_floor(here.1 + crate::math::sin(theta) * radius) as i32;
             let p = (f64::from(x), f64::from(y));
             if d2(p, here) > range * range
                 || !valid(x, y)

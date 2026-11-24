@@ -46,7 +46,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
         if stats.health_regen < 0.0 {
             // A health drain takes health down to 1, never lower.
             u.regeneration +=
-                crate::abilities::cast::js_round(-stats.health_regen * 1000.0).max(0.0) as u32;
+                crate::math::add_half_floor(-stats.health_regen * 1000.0).max(0.0) as u32;
             hp = hp.saturating_sub(u.regeneration / POINT).max(1).min(hp);
             u.regeneration %= POINT;
             e.hp = Some(hp);
@@ -54,7 +54,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
         }
         if hp < stats.max_hp {
             u.regeneration +=
-                crate::abilities::cast::js_round(stats.health_regen * 1000.0).max(0.0) as u32;
+                crate::math::add_half_floor(stats.health_regen * 1000.0).max(0.0) as u32;
             hp = stats.max_hp.min(hp + u.regeneration / POINT);
             u.regeneration %= POINT;
         }

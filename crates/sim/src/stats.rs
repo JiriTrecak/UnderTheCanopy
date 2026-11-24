@@ -317,7 +317,7 @@ fn slowed(e: &Entity, immunities: u8, speed: i64) -> u32 {
         e.unit.as_ref().map_or(0, |u| u.combat.slow()).min(1000)
     };
     // Old `Math.round(speed · (1000 − slow) / 1000)`.
-    let scaled = (speed as f64 * f64::from(1000 - slow) / 1000.0 + 0.5).floor();
+    let scaled = crate::math::add_half_floor(speed as f64 * f64::from(1000 - slow) / 1000.0);
     (scaled as i64).clamp(i64::from(MOVE_SPEED_RANGE.0), i64::from(MOVE_SPEED_RANGE.1)) as u32
 }
 

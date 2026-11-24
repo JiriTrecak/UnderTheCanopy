@@ -318,8 +318,8 @@ pub fn tick(ctx: &mut Ctx, state: &mut State, plan: bool) {
             for i in 0..32 {
                 let angle = base + f64::from(i) * std::f64::consts::PI / 16.0;
                 let reach = (range - 0.5).max(0.0) * fraction;
-                let x = cast::js_round(tx + crate::math::cos(angle) * reach) as i32;
-                let y = cast::js_round(ty + crate::math::sin(angle) * reach) as i32;
+                let x = crate::math::add_half_floor(tx + crate::math::cos(angle) * reach) as i32;
+                let y = crate::math::add_half_floor(ty + crate::math::sin(angle) * reach) as i32;
                 if seen.contains(&(x, y)) {
                     continue;
                 }

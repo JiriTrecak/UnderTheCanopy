@@ -58,6 +58,13 @@ pub fn round_half_up(value: f64) -> f64 {
     }
 }
 
+/// `floor(x + 0.5)`, the old game's rounding of ability and regeneration amounts. It
+/// differs from [`round_half_up`] only just below a half (0.49999999999999994 rounds up), so
+/// the two stay apart: each matches the arithmetic its callers always had.
+pub fn add_half_floor(x: f64) -> f64 {
+    (x + 0.5).floor()
+}
+
 /// Integer `round(a · b / c)` with halves up, as [`round_half_up`]; 0 when `c` is not
 /// positive (a step or a look-ahead of no length moves nothing).
 pub fn round_ratio(a: i64, b: i64, c: i64) -> i64 {

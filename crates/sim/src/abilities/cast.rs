@@ -466,7 +466,7 @@ pub fn cast(
     });
     let channel_ticks = channel.map_or(0, |(w, i)| w * i);
     let cooldown = library::value(spell, rank, &spell.cast.cooldown.ticks).max(0);
-    let cooldown_ticks = js_round(
+    let cooldown_ticks = crate::math::add_half_floor(
         cooldown as f64 * f64::from(1000 - access.stats.cooldown_reduction_permille as i32)
             / 1000.0,
     ) as u32;
@@ -522,11 +522,6 @@ pub fn cast(
         None,
     );
     Ok(())
-}
-
-/// `Math.round` (halves towards +∞).
-pub fn js_round(x: f64) -> f64 {
-    (x + 0.5).floor()
 }
 
 pub fn next_cast(state: &mut State) -> u32 {
@@ -728,7 +723,7 @@ fn regenerate(state: &mut State, id: EntityId, active: bool, max_mana: u32, mana
     if !active {
         return;
     }
-    let regen = js_round(mana_regen * 1000.0) as u32;
+    let regen = crate::math::add_half_floor(mana_regen * 1000.0) as u32;
     let c = state
         .entities
         .get_mut(id)
