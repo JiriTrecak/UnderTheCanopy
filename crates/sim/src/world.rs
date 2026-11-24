@@ -267,7 +267,6 @@ impl World {
             campaign,
             applied: Vec::new(),
         };
-        world.sync_ai_tech();
         world.prepare_ai();
         Ok(world)
     }
@@ -361,12 +360,6 @@ impl World {
         self.ai.restyle(&self.catalog, player, style);
     }
 
-    /// The mission's tech limits for AI `player` (definitions and research it may not
-    /// make): the campaign's tech gating sets it; derived, so set again after a restore.
-    pub fn set_ai_tech(&mut self, player: u8, forbidden: Vec<canopy_content::Id>) {
-        self.ai.forbid(player, forbidden);
-    }
-
     /// The style each AI player plays, by player.
     pub fn ai_styles(&self) -> Vec<(u8, ai::AiStyle)> {
         self.ai.styles()
@@ -395,7 +388,7 @@ impl World {
                 slot.race = Some(self.catalog.content.rules.default_race.clone());
             }
         }
-        let mut brains = ai::Brains::new(
+        let brains = ai::Brains::new(
             &self.catalog,
             map,
             self.terrain.clone(),
@@ -403,10 +396,6 @@ impl World {
             appearance_scales(map, &self.terrain),
         );
         let memories = brains.memories(setup.seed);
-        brains.forbid(
-            player,
-            crate::campaign::locked(&self.state, Owner::Player(player)),
-        );
         self.economy.index(&self.state, &self.catalog);
         let tick = mission::clock(&self.state);
         let spells = abilities::Ctx {
@@ -564,19 +553,6 @@ impl World {
     /// `locked` (a campaign's computer player held back to the mission's tech).
     pub fn limit_tech(&mut self, player: u8, locked: impl IntoIterator<Item = canopy_content::Id>) {
         crate::campaign::lock(&mut self.state, Owner::Player(player), locked);
-        self.sync_ai_tech();
-    }
-
-    /// Tells the computer players what their tech limits keep from them (derived from the
-    /// saved limits, so a restore tells them again).
-    fn sync_ai_tech(&mut self) {
-        for owner in self.ai_owners() {
-            if let Owner::Player(player) = owner
-                && let Some(locked) = self.state.tech.get(&owner)
-            {
-                self.ai.forbid(player, locked.iter().cloned().collect());
-            }
-        }
     }
 
     /// Player `player`'s persistent store as the match leaves it, when one was loaded.
@@ -1502,7 +1478,6 @@ impl World {
             .motion
             .spatial
             .hide_doodads(&world.state.hidden_doodads);
-        world.sync_ai_tech();
         world.prepare_ai();
         Ok(world)
     }
@@ -1559,7 +1534,6 @@ impl World {
         if let Some(m) = &self.mission {
             self.mission = Some(mission::Runtime::new(m.script.clone()));
         }
-        self.sync_ai_tech();
         self.prepare_ai();
         Ok(())
     }

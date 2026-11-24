@@ -352,12 +352,6 @@ impl Autoplay {
         let Some(brain) = &mut self.brain else {
             return;
         };
-        // The mission may unlock tech as it goes (`Campaign.Allow`).
-        if world.tick().is_multiple_of(10 * SECOND) {
-            brain
-                .brains
-                .forbid(PLAYER, crate::campaign::locked(world.state(), know::ME));
-        }
         for command in world.assist(&brain.brains, &mut brain.memories) {
             // The plan's walks and pushes keep their units: the AI's orders for them are
             // not sent (and count as refused).

@@ -313,3 +313,14 @@ fn a_colony_held_to_a_mission_tech_never_plans_what_it_forbids() {
     let m = memory(&held, 0);
     assert_eq!(m.metrics.rejected, 0, "{:?}", m.trace);
 }
+
+#[test]
+fn a_colony_recruits_a_unit_its_mission_allows_mid_match() {
+    let mut world = keep_world(&skirmish(vec![], vec![]), false);
+    world.limit_tech(0, [canopy_content::Id::new(ARCHER).unwrap()]);
+    run_until(&mut world, 30_000, |w| all_of(w, P1, SOLDIER).len() >= 4);
+    assert!(all_of(&world, P1, ARCHER).is_empty());
+    // A script's `Campaign.Allow` changes only the saved tech; the AI reads it there.
+    canopy_sim::campaign::unlock(world.state_mut(), P1, ARCHER);
+    run_until(&mut world, 30_000, |w| !all_of(w, P1, ARCHER).is_empty());
+}

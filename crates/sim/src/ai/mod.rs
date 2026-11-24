@@ -177,7 +177,7 @@ impl<'f, 'a> Beat<'f, 'a> {
         if self.out.len() >= self.rules().limits.commands_per_beat as usize
             || ids.iter().any(|&id| self.claimed(id))
             || (spends(&action) && self.spent)
-            || self.rules().forbids(&action)
+            || !self.f.may_make(&action)
             || self.s.pending.len() >= MAX_PENDING
             || self
                 .s
@@ -356,11 +356,7 @@ impl Brains {
     /// experiments; the next decision uses it).
     pub fn restyle(&mut self, catalog: &crate::catalog::Catalog, player: u8, style: AiStyle) {
         for b in self.brains.iter_mut().filter(|b| b.player == player) {
-            let mut rules = AiRules::for_race(catalog, b.race.as_deref(), style).at(b.difficulty);
-            rules.forbidden = b.rules.forbidden.clone();
-            rules
-                .composition
-                .retain(|c| !rules.forbidden.contains(&c.definition));
+            let rules = AiRules::for_race(catalog, b.race.as_deref(), style).at(b.difficulty);
             b.phase = b.phase.min(rules.decision_ticks.saturating_sub(1));
             b.rules = rules;
         }
@@ -396,25 +392,8 @@ impl Brains {
                 rules.reaction_ticks = slow(rules.reaction_ticks);
                 rules.order_interval_ticks = slow(rules.order_interval_ticks);
             }
-            rules.forbidden = b.rules.forbidden.clone();
-            rules
-                .composition
-                .retain(|c| !rules.forbidden.contains(&c.definition));
             b.phase = b.phase.min(rules.decision_ticks.saturating_sub(1));
             b.rules = rules;
-        }
-    }
-
-    /// The mission's tech limits for `player`: definitions and research it may not build,
-    /// train or research (the campaign's tech gating fills this; without it
-    /// every tech is open). Its recruits drop them, and commands that would make them are
-    /// never issued.
-    pub fn forbid(&mut self, player: u8, forbidden: Vec<canopy_content::Id>) {
-        for b in self.brains.iter_mut().filter(|b| b.player == player) {
-            b.rules
-                .composition
-                .retain(|c| !forbidden.contains(&c.definition));
-            b.rules.forbidden = forbidden.clone();
         }
     }
 

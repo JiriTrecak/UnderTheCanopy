@@ -552,6 +552,32 @@ impl<'a> Frame<'a> {
         })
     }
 
+    /// Whether the mission's tech lets this player build, train or research `id` (read
+    /// from the saved tech, so a script's `Campaign.Allow` reaches the AI at once).
+    pub fn allowed(&self, id: &str) -> bool {
+        crate::campaign::allowed(self.input.state, self.me, id)
+    }
+
+    /// The race's recruits the mission's tech allows, in the rules' order.
+    pub fn recruits(&self) -> impl Iterator<Item = &'a super::rules::AiComposition> + '_ {
+        self.rules
+            .composition
+            .iter()
+            .filter(|c| self.allowed(c.definition.as_str()))
+    }
+
+    /// Whether the mission's tech lets a spending command make what it makes.
+    pub fn may_make(&self, action: &crate::action::Action) -> bool {
+        use crate::action::Action;
+        match action {
+            Action::Build { definition, .. } | Action::Produce { definition, .. } => {
+                self.allowed(definition.as_str())
+            }
+            Action::Research { research, .. } => self.allowed(research.as_str()),
+            _ => true,
+        }
+    }
+
     /// Whether the player's own power network reaches `p` (D66).
     pub fn powered(&self, p: Pt) -> bool {
         let milli = |v: f64| crate::terrain::round_half_up(v * 1000.0) as i64;

@@ -336,7 +336,7 @@ impl<'b, 'f, 'a> Planner<'b, 'f, 'a> {
                     .iter()
                     .flat_map(|work| &work.builds)
             })
-            .filter(|id| !f.rules.forbidden.contains(id))
+            .filter(|id| f.allowed(id.as_str()))
             .collect();
         buildable.sort();
         buildable.dedup();
@@ -651,7 +651,7 @@ pub(super) fn expansion(
                 .iter()
                 .flat_map(|work| &work.builds)
         })
-        .filter(|id| !f.rules.forbidden.contains(id))
+        .filter(|id| f.allowed(id.as_str()))
         .collect();
     let trains_worker = |d: &Definition| {
         d.behaviors.production.as_ref().is_some_and(|prod| {
@@ -948,7 +948,7 @@ fn run(p: &mut Planner) {
     buildable.dedup();
     // What the mission's tech forbids is never planned for: a step waiting on it would
     // wait forever.
-    let open = |id: &Id| !rules.forbidden.contains(id);
+    let open = |id: &Id| f.allowed(id.as_str());
     let defs: Vec<Def> = (0..definitions.len())
         .map(|i| Def(i as u16))
         .filter(|&d| buildable.binary_search(&catalog.id(d)).is_ok() && open(catalog.id(d)))
@@ -979,10 +979,7 @@ fn run(p: &mut Planner) {
                 .as_ref()
                 .is_some_and(|prod| {
                     prod.mode == ProductionMode::Queued
-                        && rules
-                            .composition
-                            .iter()
-                            .any(|c| prod.outputs.contains(&c.definition))
+                        && f.recruits().any(|c| prod.outputs.contains(&c.definition))
                 })
         })
         .collect();
@@ -1217,15 +1214,15 @@ fn run(p: &mut Planner) {
                 )
             })
             .sum();
-    let typical = if rules.composition.is_empty() {
+    let recruits: Vec<_> = f.recruits().collect();
+    let typical = if recruits.is_empty() {
         0.0
     } else {
-        rules
-            .composition
+        recruits
             .iter()
             .map(|c| get(&c.definition).map_or(0.0, |d| f.nominal_power(d, None, None, None, None)))
             .sum::<f64>()
-            / rules.composition.len() as f64
+            / recruits.len() as f64
     };
     let a = &rules.army;
     let wanted = (workers.len() as u32).saturating_sub(w.minimum) * rules.army_per_worker;
@@ -1576,7 +1573,7 @@ fn run(p: &mut Planner) {
                 let wanted = if o.behaviors.work.is_some() {
                     ((workers.len() + worker_queues.len()) as u32) < income_need
                 } else {
-                    rules.composition.iter().any(|c| &c.definition == id)
+                    f.recruits().any(|c| &c.definition == id)
                         && army.len() + queues.len() < army_plan
                 };
                 wanted
@@ -1776,9 +1773,8 @@ fn run(p: &mut Planner) {
         let count = |d: Def| {
             army.iter().filter(|e| e.def == d).count() + queues.iter().filter(|&&q| q == d).count()
         };
-        let mut choices: Vec<(Def, f64)> = rules
-            .composition
-            .iter()
+        let mut choices: Vec<(Def, f64)> = f
+            .recruits()
             .filter_map(|c| {
                 let d = def_of(&c.definition)?;
                 let value =
