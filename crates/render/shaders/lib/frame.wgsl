@@ -100,8 +100,10 @@ struct Lights {
 }
 
 @group(0) @binding(5) var<storage, read> lights: Lights;
-@group(0) @binding(6) var fog_map: texture_2d<f32>;
-@group(0) @binding(7) var fog_sampler: sampler;
+// The viewer's fog of war (fog.rs): the light of the ground's sight, per map cell.
+@group(0) @binding(6) var fog_of_war_map: texture_2d<f32>;
+// Linear, clamped to the edge (the fog of war, the abyss).
+@group(0) @binding(7) var frame_sampler: sampler;
 // Scenery cutaway mask (cutaway.rs): r the covering unit's view depth, g its weight.
 @group(0) @binding(8) var cutaway_mask: texture_2d<f32>;
 // The world's voids (world_data.rs): r the rim of the ledge over a void, g 1 on and in a
@@ -292,7 +294,7 @@ fn fogged_premultiplied(world: vec3f, color: vec3f, coverage: f32) -> vec3f {
 // on and inside a void, 0 off the voids).
 fn abyss_at(world: vec3f) -> vec2f {
     let uv = (world.xz - frame.abyss_grid.x + 0.5) * frame.abyss_grid.y;
-    return textureSampleLevel(abyss_map, fog_sampler, uv, 0.0).rg;
+    return textureSampleLevel(abyss_map, frame_sampler, uv, 0.0).rg;
 }
 
 // How far a world position has sunk into a void's abyss: 0 above its ledge's rim (and off

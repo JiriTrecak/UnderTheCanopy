@@ -5,10 +5,10 @@
 //!   level is the coarsest whose largest height error stays under a pixel budget on
 //!   screen. Edges next to a coarser neighbour follow the neighbour's edge (vertex
 //!   shader), so there are no cracks. Heights are pulled from a texture.
-//! - **Layers** (old `authoredTerrain`): the base layer, the biome's tiled layers, atlas
-//!   layers (corner tiles per texture cell) and cliffs, composited in order. Each one-unit
-//!   cell lists the at most [`MAX_CELL_LAYERS`] layers that reach it, starting from the
-//!   lowest one that covers it completely, so a pixel blends at most four (D24, Q7).
+//! - **Layers**: the base layer and the biome's tiled layers ([`LayerKind`]), composited in
+//!   order by their painted weights. Each one-unit cell lists the at most
+//!   [`MAX_CELL_LAYERS`] layers that reach it, starting from the lowest one that covers it
+//!   completely, so a pixel blends at most four (D24, Q7).
 
 pub mod foundations;
 pub mod gpu;

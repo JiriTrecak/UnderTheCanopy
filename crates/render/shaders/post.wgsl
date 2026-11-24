@@ -43,7 +43,7 @@ fn seen_at(uv: vec2f) -> f32 {
 // How much of the ground at fog texture position `uv` is in sight: 1 in sight, 0 explored or
 // never seen (the fog texture holds 90/255 for explored ground).
 fn sight_at(uv: vec2f) -> f32 {
-    let light = textureSampleLevel(fog_map, fog_sampler, clamp(uv, vec2f(0.0), vec2f(1.0)), 0.0).r;
+    let light = textureSampleLevel(fog_of_war_map, frame_sampler, clamp(uv, vec2f(0.0), vec2f(1.0)), 0.0).r;
     return clamp((light - 0.35294) / 0.64706, 0.0, 1.0);
 }
 
