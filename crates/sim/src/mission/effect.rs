@@ -1,5 +1,6 @@
 //! What a successful run changes outside the mission state. Effects are queued during the
-//! run and applied in call order only after the whole run succeeded.
+//! run and applied in call order only after the whole run succeeded ([`apply`]); those
+//! that need the abilities', economy's or spatial model's context then follow ([`settle`]).
 
 use super::{Script, entity_by_placement, entity_by_placement_mut, systems::Systems};
 use crate::{
@@ -43,6 +44,10 @@ pub enum MissionEffect {
     },
     /// Restore a living unit's health and mana.
     Recover { placement: String },
+    /// Health restored to a living unit, from what it has then (within 1 and its most).
+    Heal { target: EntityId, amount: u32 },
+    /// A death by the script's authority, past shields and immunity; settled after the run.
+    Kill { target: EntityId },
     /// Set a living unit's health (within 1 and its most) or mana (within its pool).
     Pools {
         target: EntityId,
@@ -87,17 +92,21 @@ pub enum MissionEffect {
     },
     /// Turn a unit to face a point at once (a skipped scene's turn).
     Turn { placement: String, target: Milli },
-    /// A currency added to a player's stock, or taken (negative, never below nothing).
-    Stock { owner: Owner, item: Id, amount: i32 },
-    /// A unit, building or item a script created (`create`), a unit perhaps joining a camp.
+    /// A player's stock of a currency changes, from what it holds then.
+    Stock {
+        owner: Owner,
+        item: Id,
+        change: StockChange,
+    },
+    /// A unit, building or item a script created (`Unit.Create`), a unit perhaps joining a
+    /// camp.
     Create {
         placement: Box<Placement>,
         camp: Option<String>,
     },
-    /// An entity leaves the match without dying (`remove`); the world removes it after the
-    /// run.
+    /// An entity leaves the match without dying (`Unit.Remove`); settled after the run.
     Remove { placement: String },
-    /// A fallen hero stands again at a cell (`revive`).
+    /// A fallen hero stands again at a cell (`Unit.Revive`).
     Revive {
         placement: String,
         destination: Milli,
@@ -122,7 +131,7 @@ pub enum MissionEffect {
         rank: u8,
     },
     /// A status from an ability's templates on a unit, by the script's authority
-    /// (`Unit.AddStatus`); the world applies it after the run.
+    /// (`Unit.AddStatus`); settled after the run.
     Status {
         target: EntityId,
         source: Option<EntityId>,
@@ -131,8 +140,8 @@ pub enum MissionEffect {
         rank: u8,
         ticks: Option<u32>,
     },
-    /// A unit loses an ability's status, or all of its statuses (`Unit.RemoveStatus`); the
-    /// world removes them after the run.
+    /// A unit loses an ability's status, or all of its statuses (`Unit.RemoveStatus`);
+    /// settled after the run.
     Unstatus {
         target: EntityId,
         ability: crate::abilities::AbilityId,
@@ -171,12 +180,12 @@ pub enum MissionEffect {
         count: u32,
     },
     /// Two players become allies or enemies whatever their teams, or (`allied` none) go
-    /// back to the lobby's (`Player.SetAlliance`); the world realigns after the run.
+    /// back to the lobby's (`Player.SetAlliance`); the world realigns its teams after the run.
     Alliance { a: u8, b: u8, allied: Option<bool> },
     /// A player shares its vision with another, or stops (`Player.ShareVision`).
     ShareVision { giver: u8, receiver: u8, on: bool },
-    /// A scenery object shows or hides (`Doodad.SetVisible`); the world opens or closes
-    /// its ground after the run.
+    /// A scenery object shows or hides (`Doodad.SetVisible`); its ground opens or closes
+    /// when the run is settled.
     Doodad { id: String, visible: bool },
     /// An area shows to players for a while (`Vision.Reveal`): one revealer each.
     Reveal {
@@ -188,10 +197,19 @@ pub enum MissionEffect {
         detect: bool,
         ignore_terrain: bool,
     },
-    /// The player's team wins (player 1 in a mission).
+    /// The player's team wins.
     Win(Owner),
-    /// The player's team loses (player 1 in a mission).
+    /// The player's team loses.
     Lose(Owner),
+}
+
+/// How a script changes a player's stock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StockChange {
+    /// Adds (takes, when negative, never below nothing).
+    Add(i32),
+    /// Sets the amount.
+    Set(u32),
 }
 
 /// The campaign player.
@@ -301,6 +319,15 @@ pub(super) fn apply(
                 if let Some(c) = &mut entity.caster {
                     c.mana = stats.max_mana;
                 }
+            }
+        }
+        MissionEffect::Heal { target, amount } => {
+            let Some(e) = state.entities.get(*target).filter(|e| super::alive(e)) else {
+                return;
+            };
+            let stats = crate::stats::Stats::of(catalog, e, crate::stats::research(state, e.owner));
+            if let Some(hp) = &mut state.entities.get_mut(*target).expect("living").hp {
+                *hp = hp.saturating_add(*amount).clamp(1, stats.max_hp.max(1));
             }
         }
         MissionEffect::Pools { target, hp, mana } => {
@@ -521,8 +548,10 @@ pub(super) fn apply(
                 crate::vision::add_spell_vision(state, vision);
             }
         }
-        // Statuses need the abilities' context: the world applies them after the run.
-        MissionEffect::Status { .. } | MissionEffect::Unstatus { .. } => {}
+        MissionEffect::Status { .. }
+        | MissionEffect::Unstatus { .. }
+        | MissionEffect::Kill { .. }
+        | MissionEffect::Remove { .. } => {}
         MissionEffect::Stop { placement } => {
             if let Some(id) = living_unit(state, placement) {
                 crate::economy::interrupt(state, id, None);
@@ -616,12 +645,18 @@ pub(super) fn apply(
         MissionEffect::Stock {
             owner,
             item,
-            amount,
+            change,
         } => {
             use crate::{economy::stock, state::FactKind};
             let wallet = state.wallets.entry(*owner).or_default();
-            let change = amount.unsigned_abs();
-            if *amount >= 0 {
+            let amount = match *change {
+                StockChange::Add(amount) => i64::from(amount),
+                StockChange::Set(want) => {
+                    i64::from(want) - i64::from(stock::quantity(wallet, item.as_str()))
+                }
+            };
+            let change = u32::try_from(amount.unsigned_abs()).unwrap_or(u32::MAX);
+            if amount >= 0 {
                 stock::add(wallet, item, change);
                 stock::record(
                     state,
@@ -671,7 +706,6 @@ pub(super) fn apply(
             e.ready_tick = tick + 1;
             crate::abilities::world_ops::restore_pools(catalog, state, id, 1000, 1000);
         }
-        MissionEffect::Remove { .. } => {}
         MissionEffect::Win(owner) | MissionEffect::Lose(owner) => {
             if let Some(m) = state.mission.as_mut() {
                 m.verdicts.push(crate::victory::Verdict {
@@ -684,6 +718,80 @@ pub(super) fn apply(
         MissionEffect::Equip { entity, slot, item } => {
             let item = item.as_ref().and_then(|id| catalog.find(id.as_str()));
             crate::items::inventory::set_slot(catalog, state, *entity, *slot, item);
+        }
+    }
+}
+
+/// Settles what a run's effects left for the world's context: hidden or shown doodads open
+/// or close their ground (D204), statuses and kills go through the abilities and the
+/// deaths path, and removed entities leave as a defeated player's do (D198).
+pub(super) fn settle(
+    effects: &[MissionEffect],
+    ctx: &mut crate::abilities::Ctx,
+    state: &mut State,
+) {
+    if effects
+        .iter()
+        .any(|e| matches!(e, MissionEffect::Doodad { .. }))
+    {
+        ctx.spatial.hide_doodads(&state.hidden_doodads);
+    }
+    for effect in effects {
+        match effect {
+            MissionEffect::Status {
+                target,
+                source,
+                ability,
+                status,
+                rank,
+                ticks,
+            } => {
+                crate::abilities::program::script_status(
+                    ctx, state, *source, *target, *ability, *rank, status, *ticks,
+                );
+            }
+            MissionEffect::Unstatus {
+                target,
+                ability,
+                status,
+            } => crate::abilities::program::script_unstatus(
+                ctx,
+                state,
+                *target,
+                *ability,
+                status.as_deref(),
+            ),
+            MissionEffect::Kill { target } => {
+                let Some(e) = state
+                    .entities
+                    .get_mut(*target)
+                    .filter(|e| super::alive(e) && e.hp.is_some())
+                else {
+                    continue;
+                };
+                e.hp = Some(0);
+                let dead = crate::combat::deaths::Dead {
+                    id: *target,
+                    lethal: None,
+                };
+                crate::combat::deaths::process(ctx, state, &[dead]);
+            }
+            _ => {}
+        }
+    }
+    let removed: Vec<&str> = effects
+        .iter()
+        .filter_map(|e| match e {
+            MissionEffect::Remove { placement } => Some(placement.as_str()),
+            _ => None,
+        })
+        .collect();
+    if !removed.is_empty() {
+        let mut economy = ctx.economy.ctx(state, ctx.senses.catalog, ctx.spatial);
+        for name in removed {
+            if let Some(id) = entity_by_placement(economy.state, name).map(|e| e.id) {
+                crate::economy::work::remove(&mut economy, id, false);
+            }
         }
     }
 }

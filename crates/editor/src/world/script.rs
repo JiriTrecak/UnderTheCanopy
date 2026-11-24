@@ -237,7 +237,7 @@ fn browser(ui: &mut Ui, search: &mut String, height: f32) {
                 } else {
                     format!(" → {}", f.returns)
                 };
-                let reads = if f.query { " Reads." } else { "" };
+                let reads = if f.query() { " Reads." } else { "" };
                 ui.label(
                     RichText::new(format!("{}{returns}{reads}", f.doc))
                         .size(11.0)

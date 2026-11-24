@@ -415,7 +415,7 @@ fn a_wait_ends_the_run_without_failing_it() {
             }
         }
         fn query(&self, name: &str) -> bool {
-            spec::function(name).is_some_and(|f| f.query)
+            spec::function(name).is_some_and(|f| f.query())
         }
         fn scene(&mut self) -> Option<String> {
             Some("s".into())
@@ -713,12 +713,15 @@ fn shot_presets_refuse_what_they_cannot_frame() {
     for (body, refusal) in [
         (
             "Camera.Shot(Enum.Shot.Close, {HERO})",
-            "Camera.Shot: Takes a kind",
+            "Camera.Shot: kind is missing",
         ),
-        ("Camera.Shot('close', {HERO})", "single, over, two or wide"),
+        (
+            "Camera.Shot('close', {HERO})",
+            "kind must be Enum.Shot (Single, Over, Two, Wide)",
+        ),
         (
             "Camera.Shot(Enum.Shot.Single, HERO)",
-            "Camera.Shot: Takes a list of subjects",
+            "Camera.Shot: subjects must be a list",
         ),
         (
             "Camera.Shot(Enum.Shot.Single, {HALL})",
@@ -731,23 +734,23 @@ fn shot_presets_refuse_what_they_cannot_frame() {
         ),
         (
             "Camera.Shot(Enum.Shot.Single, {HERO}, {zoom = 2})",
-            "Unknown shot option: zoom",
+            "Unknown option zoom",
         ),
         (
             "Camera.Shot(Enum.Shot.Single, {HERO}, {side = 'up'})",
-            "left or right",
+            "options.side must be Enum.Side (Left, Right)",
         ),
         (
             "Camera.Shot(Enum.Shot.Single, {HERO}, {fov = 5})",
-            "Shot fov must be",
+            "options.fov must be a number in 10..100",
         ),
         (
             "Camera.Shot(Enum.Shot.Single, {HERO}, 3)",
-            "Shot options are a table",
+            "options must be a table of named fields",
         ),
         (
             "Camera.Shot(Enum.Shot.Single, {HERO}, {seconds = -1})",
-            "Expected a number",
+            "options.seconds must be a number in 0..600",
         ),
     ] {
         let error = run(body).unwrap_or_default();

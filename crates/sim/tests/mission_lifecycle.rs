@@ -69,7 +69,7 @@ Event.On(Enum.Event.Tick, function() Store.Set("ran", true) end)"#;
     let entities = world.state().entities.len();
     steps(&mut world, 12);
     let state = mission(&world);
-    let expected = "[string \"mission.lua\"]:12: Unit.IssueAttack: Expected a Unit";
+    let expected = "[string \"mission.lua\"]:12: Unit.IssueAttack: target is missing";
     assert_eq!(state.error.as_deref(), Some(expected));
     assert!(state.store.is_empty());
     assert!(state.timers.is_empty());
@@ -197,7 +197,7 @@ fn limits_stop_the_script() {
     for (script, expected) in [
         (
             start("local s = 'x' for i = 1, 17 do s = s .. s end"),
-            "Mission string exceeds 64 KiB".to_string(),
+            "A string of the script is longer than 64 KiB".to_string(),
         ),
         (
             "Match.Win()".to_string(),
@@ -205,7 +205,7 @@ fn limits_stop_the_script() {
         ),
         (
             start(&format!("for i = 1, {} do Match.GetTick() end", mission::CALL_LIMIT + 1)),
-            format!("{at}Match.GetTick: Mission API call budget exceeded"),
+            format!("{at}Match.GetTick: The script made more than 4096 calls in a run"),
         ),
         (
             "Event.On(Enum.Event.MatchStart, 1)".to_string(),
@@ -231,7 +231,7 @@ fn limits_stop_the_script() {
     world.step();
     let error = error(&world).unwrap();
     assert!(
-        error.ends_with("Mission exceeded 1,000,000 instructions"),
+        error.ends_with("The script ran more than 1000000 instructions"),
         "{error}"
     );
     started(&start(&format!(
@@ -265,7 +265,7 @@ impl sandbox::Host for Echo {
         Ok(Vec::new())
     }
     fn query(&self, name: &str) -> bool {
-        spec::function(name).is_some_and(|f| f.query)
+        spec::function(name).is_some_and(|f| f.query())
     }
     fn events(&mut self) -> Vec<(String, Scalar)> {
         vec![("Tick".into(), Scalar::Table(Vec::new()))]

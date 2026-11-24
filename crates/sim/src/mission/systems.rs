@@ -1,6 +1,6 @@
-//! What the mission API reads from systems that later build steps add (orders, items,
-//! heroes, containment). [`Current`] answers for the state that exists today; the step that
-//! adds a system fills in its method.
+//! What the script API reads of other systems' state (orders, hero items, containment,
+//! fallen heroes, health), behind one trait so the API's tests can stand in for a system;
+//! and the turning maths of scripted facing.
 
 use crate::{
     catalog::Catalog,
@@ -10,20 +10,20 @@ use crate::{
 use canopy_content::Id;
 
 pub trait Systems {
-    /// The unit is carrying out an order (M2.2, M2.5).
+    /// The unit is carrying out an order.
     fn has_order(&self, entity: &Entity) -> bool;
-    /// Hero item slots (M2.6); `None` for entities without an inventory.
+    /// Hero item slots; `None` for entities without an inventory.
     fn equipment(&self, entity: &Entity) -> Option<Vec<Option<Id>>>;
     /// Inside a garrison or containing ability, or being released from one.
     fn contained(&self, entity: &Entity) -> bool;
-    /// A fallen hero awaiting revival (M2.4).
+    /// A fallen hero awaiting revival.
     fn fallen(&self, entity: &Entity) -> bool;
     /// Maximum health with levels, bonuses and upgrades applied.
     fn max_hp(&self, catalog: &Catalog, entity: &Entity) -> u32;
 }
 
-/// The systems as built so far: orders, lookouts and held units, fallen heroes and
-/// levelled health; no equipment yet (M2.6).
+/// The systems read from the state alone: every one but hero items, which need the
+/// catalog ([`Live`]).
 pub struct Current;
 
 impl Systems for Current {

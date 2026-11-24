@@ -1,10 +1,14 @@
-//! Campaign missions: the map's Lua script and its API (docs/scripting.md).
+//! A map's Lua script and its API (docs/scripting.md, D202): campaign missions and maps of
+//! their own alike.
 //!
 //! The script runs every [`RUN_EVERY`] ticks (`MatchStart` heard in the first), each run
-//! in a fresh sandbox. A run is a transaction: API calls change a draft of the mission state and queue
-//! [`MissionEffect`]s; only when the whole run succeeds is the draft committed and the
-//! effects applied. The first failure stops the script for good. A cinematic line of
-//! dialogue pauses the game while the lockstep clock keeps running.
+//! in a fresh sandbox. A run is a transaction: API calls change a draft of the mission
+//! state and queue [`MissionEffect`]s; only when the whole run succeeds is the draft
+//! committed and the effects applied. The first failure stops the script for good. A
+//! cinematic line of dialogue pauses the game while the lockstep clock keeps running.
+//!
+//! Here also: what the rest of the simulation tells the script (the `record_*` hooks,
+//! player commands to it), and what the world asks of it (paused, held, asleep).
 
 mod api;
 pub mod check;
@@ -19,8 +23,8 @@ pub mod systems;
 pub mod ui;
 pub mod unit;
 
-pub use api::{CALL_LIMIT, MAX_DAMAGE, NAMES, SCENE_NAMES};
-pub use effect::{CAMPAIGN_PLAYER, MissionEffect};
+pub use api::{CALL_LIMIT, MAX_DAMAGE};
+pub use effect::{CAMPAIGN_PLAYER, MissionEffect, StockChange};
 pub use script::Script;
 pub use state::MissionState;
 pub use systems::{Current, Systems};
@@ -30,6 +34,7 @@ use crate::{
     entity::Entity,
     state::{FactKind, State},
 };
+use spec::Event;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
@@ -70,14 +75,42 @@ impl Runtime {
         &self.effects
     }
 
-    /// Step 10 of the tick: turn scripted units, then run the script when due. True when
-    /// the run put a unit somewhere at once (a skipped scene), so the spatial model's
-    /// bodies need syncing.
+    /// Turns scripted units, then runs the script when due. True when the run put a unit
+    /// somewhere at once (a skipped scene), so the spatial model's bodies need syncing.
     pub fn tick(&mut self, state: &mut State, catalog: &Catalog) -> bool {
-        let Some(effects) = tick(state, catalog, &self.script, &systems::Live { catalog }) else {
-            return false;
-        };
-        self.effects = effects;
+        self.run(state, catalog) && self.placed()
+    }
+
+    /// Step 10 of the tick: [`Runtime::tick`], then what the run left for the world's
+    /// context (statuses, kills, removals, doodads' ground). The world follows the
+    /// aftermath with its own models.
+    pub fn step(&mut self, ctx: &mut crate::abilities::Ctx, state: &mut State) -> Aftermath {
+        if !self.run(state, ctx.catalog()) {
+            return Aftermath::default();
+        }
+        effect::settle(&self.effects, ctx, state);
+        Aftermath {
+            placed: self.placed(),
+            realigned: self
+                .effects
+                .iter()
+                .any(|e| matches!(e, MissionEffect::Alliance { .. })),
+        }
+    }
+
+    /// Whether the script ran and succeeded this tick, keeping the run's effects.
+    fn run(&mut self, state: &mut State, catalog: &Catalog) -> bool {
+        match tick(state, catalog, &self.script, &systems::Live { catalog }) {
+            Some(effects) => {
+                self.effects = effects;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Whether the latest run put units somewhere at once.
+    fn placed(&self) -> bool {
         self.effects.iter().any(|e| {
             matches!(
                 e,
@@ -87,6 +120,15 @@ impl Runtime {
             )
         })
     }
+}
+
+/// What a run changed that the world's own models follow.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Aftermath {
+    /// Units were put somewhere at once: the spatial model's bodies follow.
+    pub placed: bool,
+    /// Alliances changed: every copy of the teams follows.
+    pub realigned: bool,
 }
 
 /// The lockstep clock: game ticks plus ticks paused for cinematic dialogue.
@@ -150,7 +192,7 @@ pub fn held(state: &State, e: &Entity) -> bool {
             .is_some_and(|m| m.cinema.holds(e.placement.as_deref()))
 }
 
-/// The scene pose a sleeping unit holds (`animate(unit, "sleep", true)`).
+/// The scene pose a sleeping unit holds (`Unit.Animate(unit, "sleep", true)`).
 pub const SLEEP: &str = "sleep";
 
 /// Whether `e` sleeps in a scene pose with nothing to do: it picks no fight of its own
@@ -242,50 +284,40 @@ pub fn tick(
     }
     // A skip between runs plays the scene alone: the events wait for the next run.
     let mut api = api::Api::new(state, catalog, script, systems, mission.clone(), due);
-    let result = sandbox::execute(
-        &script.mission.script,
-        &catalog.content.scripts,
-        &shape(),
-        &mut api,
-    )
-    .and_then(|ran| {
-        if ran.scene == Some(true) {
-            api.scene_ended();
-        }
-        api.tidy_cinema();
-        api.finish()
-    });
+    let result = script
+        .program(&catalog.content.scripts)
+        .and_then(|program| sandbox::run(program, &shape(), &mut api))
+        .and_then(|ran| {
+            if ran.scene == Some(true) {
+                api.scene_ended();
+            }
+            api.tidy_cinema();
+            api.finish()
+        });
     match result {
         Ok((mut draft, effects)) => {
             draft.cinema.cast(&effects);
             // What the effects make is heard as made by a started script.
-            let noted = match state.mission.as_mut() {
+            let (noted, verdicts) = match state.mission.as_mut() {
                 Some(m) => {
                     m.started = true;
                     m.listening.clone_from(&draft.listening);
-                    m.events.len()
+                    (m.events.len(), m.verdicts.len())
                 }
-                None => 0,
+                None => (0, 0),
             };
             for effect in &effects {
                 effect::apply(effect, state, catalog, script, systems);
             }
+            // What the effects noted and decided carries over to the draft that replaces
+            // the state's.
             if let Some(m) = state.mission.as_mut() {
                 for event in m.events.drain(noted.min(m.events.len())..) {
                     push_event(&mut draft, event);
                 }
-            }
-            // M2.2: rebuild spatial occupancy when effects moved, created or changed units.
-            // The run's verdicts are settled from the draft (effects wrote theirs into the
-            // state the draft replaces).
-            let mut draft = draft;
-            for effect in &effects {
-                if let MissionEffect::Win(owner) | MissionEffect::Lose(owner) = effect {
-                    draft.verdicts.push(crate::victory::Verdict {
-                        owner: *owner,
-                        won: matches!(effect, MissionEffect::Win(_)),
-                    });
-                }
+                draft
+                    .verdicts
+                    .extend(m.verdicts.drain(verdicts.min(m.verdicts.len())..));
             }
             draft.ended |= ending;
             state.mission = Some(draft);
@@ -332,7 +364,7 @@ pub fn apply_effects(
     }
 }
 
-/// Walks units along their routes (`walk`, D198): one inside its next region heads for the
+/// Walks units along their routes (`Unit.IssueRoute`, D198): one inside its next region heads for the
 /// one after; one that stopped short (its fight over, its way blocked) is sent on again; a
 /// route ends at its last region, or when its unit is gone.
 fn advance_routes(state: &mut State, systems: &dyn Systems) {
@@ -429,7 +461,6 @@ fn alive(entity: &Entity) -> bool {
     entity.hp.is_none_or(|hp| hp > 0)
 }
 
-/// The entity created from a placement (the first, in id order).
 /// `#<n>` names entity `n` itself (D198): what a script calls an entity without a placement.
 fn entity_number(name: &str) -> Option<crate::entity::EntityId> {
     name.strip_prefix('#')?
@@ -441,27 +472,9 @@ fn entity_number(name: &str) -> Option<crate::entity::EntityId> {
 /// Notes an event for the script's next run, when a handler listens for it and there is
 /// room.
 pub(crate) fn push_event(mission: &mut MissionState, event: state::MapEvent) {
-    let name = match &event {
-        state::MapEvent::Death { .. } => "UnitDied",
-        state::MapEvent::Sold { .. } => "ItemSold",
-        state::MapEvent::Created { .. } => "UnitCreated",
-        state::MapEvent::Objective { .. } => "ObjectiveChanged",
-        state::MapEvent::Raised { .. } => "Custom",
-        state::MapEvent::Leveled { .. } => "HeroLeveled",
-        state::MapEvent::PickedUp { .. } => "ItemPickedUp",
-        state::MapEvent::Defeated { .. } => "PlayerDefeated",
-        state::MapEvent::Interface { .. } => "UIAction",
-        state::MapEvent::Ended { .. } => "MatchEnded",
-        state::MapEvent::Said { .. } => "ChatMessage",
-        state::MapEvent::Damaged { .. } => "UnitDamaged",
-        state::MapEvent::Cast { .. } => "AbilityCast",
-        state::MapEvent::Researched { .. } => "ResearchCompleted",
-        state::MapEvent::Trained { .. } => "UnitTrained",
-        state::MapEvent::Constructed { .. } => "ConstructionFinished",
-    };
     // The match's end is heard even past a full queue.
-    let room =
-        mission.events.len() < state::MAX_EVENTS || matches!(event, state::MapEvent::Ended { .. });
+    let room = mission.events.len() < state::MAX_EVENTS || event.kind() == Event::MatchEnded;
+    let name = event.kind().name();
     if mission.listening.iter().any(|l| l == name) && room {
         mission.events.push(event);
     }
@@ -473,7 +486,7 @@ pub fn record_created(state: &mut State, catalog: &Catalog, id: crate::entity::E
     let Some(m) = state.mission.as_ref() else {
         return;
     };
-    if !m.started || !m.listening.iter().any(|l| l == "UnitCreated") {
+    if !m.started || !m.listening.iter().any(|l| l == Event::UnitCreated.name()) {
         return;
     }
     let Some(e) = state.entities.get(id) else {
@@ -540,7 +553,7 @@ pub fn record_damage(
     amount: u32,
     attack: bool,
 ) {
-    if amount == 0 || !listens(state, "UnitDamaged") {
+    if amount == 0 || !listens(state, Event::UnitDamaged) {
         return;
     }
     let Some(e) = state.entities.get(target) else {
@@ -570,7 +583,7 @@ pub fn record_cast(
     point: Option<crate::entity::Milli>,
     item: Option<canopy_content::Id>,
 ) {
-    if !listens(state, "AbilityCast") {
+    if !listens(state, Event::AbilityCast) {
         return;
     }
     let Some(e) = state.entities.get(caster) else {
@@ -600,7 +613,7 @@ pub fn record_research(
     research: &canopy_content::Id,
     building: crate::entity::EntityId,
 ) {
-    if !listens(state, "ResearchCompleted") {
+    if !listens(state, Event::ResearchCompleted) {
         return;
     }
     let Some(b) = state.entities.get(building) else {
@@ -623,7 +636,7 @@ pub fn record_trained(
     unit: crate::entity::EntityId,
     building: crate::entity::EntityId,
 ) {
-    if !listens(state, "UnitTrained") {
+    if !listens(state, Event::UnitTrained) {
         return;
     }
     let (Some(u), Some(b)) = (state.entities.get(unit), state.entities.get(building)) else {
@@ -642,7 +655,7 @@ pub fn record_trained(
 
 /// Notes a building whose construction finished (`ConstructionFinished`).
 pub fn record_constructed(state: &mut State, catalog: &Catalog, id: crate::entity::EntityId) {
-    if !listens(state, "ConstructionFinished") {
+    if !listens(state, Event::ConstructionFinished) {
         return;
     }
     let Some(e) = state.entities.get(id) else {
@@ -720,7 +733,7 @@ pub fn match_ended(state: &mut State, winners: Vec<canopy_content::placement::Ow
     if m.ended || m.error.is_some() {
         return;
     }
-    if m.listening.iter().any(|l| l == "MatchEnded") {
+    if m.listening.iter().any(|l| l == Event::MatchEnded.name()) {
         push_event(m, state::MapEvent::Ended { winners });
     } else {
         m.ended = true;
@@ -813,12 +826,12 @@ pub fn said(
     Ok(())
 }
 
-/// Whether the script listens for an event (`Enum.Event` name).
-pub fn listens(state: &State, event: &str) -> bool {
+/// Whether the script listens for an event.
+pub fn listens(state: &State, event: Event) -> bool {
     state
         .mission
         .as_ref()
-        .is_some_and(|m| m.listening.iter().any(|l| l == event))
+        .is_some_and(|m| m.listening.iter().any(|l| l == event.name()))
 }
 
 /// Notes a sale for the script's `ItemSold` (D198): `ware` is the hire's name, or the item's
