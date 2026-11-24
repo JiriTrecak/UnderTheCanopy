@@ -161,23 +161,19 @@ fn dev(
     let (loaded, game) = world::load(
         paths,
         &MatchSpec {
-            map: &spec.map,
             hour: spec.hour,
             players: spec.players,
             biome: spec.biome.as_deref(),
             atmosphere: spec.atmosphere.as_deref(),
-            weather: None,
             water: spec.water.as_deref(),
             crowd: spec.crowd,
-            gallery: false,
-            only: None,
             colors: spec.colors.clone(),
             races: spec.races.clone(),
             human: spec.human,
             content: Some(data.content.clone()),
             encounter: spec.encounter.as_deref(),
-            exploration: None,
             autoplay: spec.autoplay,
+            ..MatchSpec::new(&spec.map)
         },
     )?;
     progress(Stage::Gpu, 0.85);

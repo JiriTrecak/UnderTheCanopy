@@ -30,7 +30,7 @@
 mod lua;
 mod sheet;
 
-use super::capture::Rig;
+use super::rig::Rig;
 use crate::{options::Options, paths::Paths, world};
 use anyhow::{Context, Result, anyhow, bail};
 use canopy_content::placement::{Activation, Owner};
@@ -48,7 +48,6 @@ use canopy_sim::{
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 /// A line's picture is taken this long after it starts, ticks (0.75 s).
@@ -313,17 +312,17 @@ fn preview(
     let mut rig = Rig::new(options, paths, map, size, false, exploration)?;
     // `MatchStart`.
     rig.step()?;
-    mission(&rig.game.world)?;
-    if playing(&rig.game.world).as_deref() != Some(scene) {
-        if playing(&rig.game.world).is_some() {
-            canopy_sim::mission::skip(rig.game.world.state_mut(), Owner::Player(0));
+    mission(rig.world())?;
+    if playing(rig.world()).as_deref() != Some(scene) {
+        if playing(rig.world()).is_some() {
+            canopy_sim::mission::skip(rig.world_mut().state_mut(), Owner::Player(0));
             for _ in 0..40 {
                 rig.step()?;
-                if playing(&rig.game.world).is_none() {
+                if playing(rig.world()).is_none() {
                     break;
                 }
             }
-            mission(&rig.game.world)?;
+            mission(rig.world())?;
         }
         stage(&mut rig, source, scene, &options.variables)?;
         // The staged state reaches the picture.
@@ -331,7 +330,7 @@ fn preview(
     }
     clear(out)?;
 
-    let start = rig.game.world.tick();
+    let start = rig.world().tick();
     let mut frames: Vec<Frame> = Vec::new();
     let mut spoken = None;
     let mut due: Vec<(u32, (String, String))> = Vec::new();
@@ -340,7 +339,7 @@ fn preview(
     let mut opening_shot: Option<Picture> = None;
     let mut failed = None;
     loop {
-        let world = &rig.game.world;
+        let world = rig.world();
         let m = world.state().mission.as_ref().context("not a mission")?;
         failed.clone_from(&m.error);
         let game_tick = world.state().tick;
@@ -397,7 +396,6 @@ fn preview(
             break;
         }
         rig.step()?;
-        rig.advance_clock(Duration::from_millis(25));
     }
 
     let mut text = format!(
@@ -433,7 +431,7 @@ struct Picture {
 impl Picture {
     fn take(rig: &mut Rig) -> Result<Self> {
         let pixels = rig.render(false)?;
-        let world = &rig.game.world;
+        let world = rig.world();
         let game_tick = world.state().tick;
         Ok(Self {
             pixels,
@@ -573,7 +571,7 @@ fn unit<'a>(world: &'a World, key: &str) -> Option<&'a canopy_sim::entity::Entit
 
 /// Stages `scene` mid-mission (the module's list) and starts it.
 fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)]) -> Result<()> {
-    let world = &mut rig.game.world;
+    let world = rig.world_mut();
     let body = lua::scene(source, scene).with_context(|| format!("no Scenes.{scene}"))?;
     let script = world.mission().context("not a mission")?.script.clone();
     let lead = lua::lead(source, scene);
@@ -740,7 +738,7 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
     if !gone.is_empty() {
         rig.step()?;
     }
-    let world = &mut rig.game.world;
+    let world = rig.world_mut();
 
     // Where the scene walks its cast before its first line, and the cast there.
     let cast = dry_run(world, scene)?;

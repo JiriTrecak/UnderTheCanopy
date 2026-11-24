@@ -7,5 +7,8 @@
 
 pub mod allocs;
 pub mod bench;
+pub mod cheats;
 pub mod previews;
+pub mod rig;
+pub mod scene_preview;
 pub mod shot;

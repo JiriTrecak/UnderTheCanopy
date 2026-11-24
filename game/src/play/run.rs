@@ -22,7 +22,7 @@ use super::{
 use crate::{
     live::LiveScene,
     settings::{Chord, keys::key_code},
-    sim::{self, Seat, SimThread},
+    sim::{self, Feed, Seat, SimThread},
     view,
     world::{Loaded, Match},
 };
@@ -108,7 +108,7 @@ pub struct Host<'a> {
 
 pub struct InMatch {
     loaded: Loaded,
-    sim: SimThread,
+    sim: Feed,
     live: LiveScene,
     camera: RtsCamera,
     pub play: Play,
@@ -123,6 +123,9 @@ pub struct InMatch {
     catalog: Arc<Catalog>,
     me: Option<u8>,
     started: Instant,
+    /// A developer tool's clock, the time since the start it set (`None`: the wall
+    /// clock).
+    clock: Option<Duration>,
     last_frame: Instant,
     keys: BTreeSet<KeyCode>,
     modifiers: ModifiersState,
@@ -181,9 +184,40 @@ impl InMatch {
         renderer: &mut Renderer,
         ui: &mut Ui,
         audio: &mut canopy_audio::Audio,
+        loaded: Loaded,
+        game: Match,
+        start: Start,
+    ) -> Result<Self> {
+        Self::begin(gpu, renderer, ui, audio, loaded, game, start, false)
+    }
+
+    /// [`InMatch::start`] for a developer tool, which steps the match itself
+    /// ([`InMatch::stepped`]) and sets its clock ([`InMatch::advance_clock`]).
+    #[cfg(feature = "dev-tools")]
+    pub fn start_stepped(
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        ui: &mut Ui,
+        audio: &mut canopy_audio::Audio,
+        loaded: Loaded,
+        game: Match,
+        start: Start,
+    ) -> Result<Self> {
+        let mut this = Self::begin(gpu, renderer, ui, audio, loaded, game, start, true)?;
+        this.clock = Some(Duration::ZERO);
+        Ok(this)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn begin(
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        ui: &mut Ui,
+        audio: &mut canopy_audio::Audio,
         mut loaded: Loaded,
         game: Match,
         start: Start,
+        stepped: bool,
     ) -> Result<Self> {
         let _span = tracing::info_span!("match_start").entered();
         renderer.set_environment(gpu, loaded.environment.clone());
@@ -296,16 +330,26 @@ impl InMatch {
             .world
             .mission()
             .is_some_and(|m| !m.script.mission.script.is_empty());
-        let sim = SimThread::start_with(
-            game.world,
-            game.session,
-            game.driver,
-            game.presenter,
-            sim::TICK,
-            start.tick,
-            seat,
-            start.ready,
-        );
+        let sim = match stepped {
+            #[cfg(feature = "dev-tools")]
+            true => Feed::Stepped(Box::new(sim::Stepped::new(
+                game.world,
+                game.session,
+                game.driver,
+                game.presenter,
+                seat,
+            ))),
+            _ => Feed::Thread(SimThread::start(
+                game.world,
+                game.session,
+                game.driver,
+                game.presenter,
+                sim::TICK,
+                start.tick,
+                seat,
+                start.ready,
+            )),
+        };
         let know = Knowledge::new(content.clone(), catalog.clone(), view0, start.me);
         let mut play = Play::new(know, terrain, Box::new(commands));
         play.set_trees(Arc::new(Trees::of_scene(
@@ -354,6 +398,7 @@ impl InMatch {
             catalog,
             me: start.me,
             started: now,
+            clock: None,
             last_frame: now,
             keys: BTreeSet::new(),
             modifiers: ModifiersState::empty(),
@@ -529,17 +574,65 @@ impl InMatch {
         }
     }
 
-    /// What the world UI should draw this frame (selection, hover, health bar mode,
-    /// order markers, placement ghost and grid, rally point): the input the renderer's
-    /// world UI pass reads.
-    #[allow(dead_code, reason = "the world UI pass reads it")]
-    pub fn world_ui(&self) -> super::WorldUi {
-        self.play.world_ui()
+    /// Where the match's ticks come from (pause, save, chat, notices).
+    pub fn sim(&self) -> &Feed {
+        &self.sim
     }
 
-    /// The simulation thread (pause, save, chat, notices).
-    pub fn sim(&self) -> &SimThread {
-        &self.sim
+    /// The match a developer tool steps (`None` on the simulation thread).
+    #[cfg(feature = "dev-tools")]
+    pub fn stepped(&mut self) -> Option<&mut sim::Stepped> {
+        match &mut self.sim {
+            Feed::Stepped(s) => Some(s),
+            Feed::Thread(_) => None,
+        }
+    }
+
+    /// Moves a developer tool's clock on, as the window's frames would.
+    #[cfg(feature = "dev-tools")]
+    pub fn advance_clock(&mut self, by: Duration) {
+        self.clock = Some(self.clock.unwrap_or_default() + by);
+    }
+
+    /// What the match was loaded with (its scene, pack and content).
+    #[cfg(feature = "dev-tools")]
+    pub fn loaded(&self) -> (&Loaded, &canopy_content::Content) {
+        (&self.loaded, &self.content)
+    }
+
+    /// The camera and screen of the latest frame.
+    #[cfg(feature = "dev-tools")]
+    pub fn screen(&self) -> Option<Screen> {
+        self.screen
+    }
+
+    /// Points the game's camera at a ground point (cells).
+    #[cfg(feature = "dev-tools")]
+    pub fn look_at(&mut self, x: f32, z: f32) {
+        self.camera.look_at(x, z);
+    }
+
+    /// The camera's lens, as the settings set it.
+    #[cfg(feature = "dev-tools")]
+    pub fn set_lens(&mut self, lens: canopy_render::camera::Lens) {
+        self.camera.set_lens(lens);
+    }
+
+    /// World input, as the window's events give it after the UI.
+    #[cfg(feature = "dev-tools")]
+    pub fn input(&mut self, input: &Input) {
+        self.play.input(input, self.loaded.scene.terrain());
+    }
+
+    /// Seconds since the match started on its clock (the interface's time).
+    #[cfg(feature = "dev-tools")]
+    pub fn seconds(&self) -> f64 {
+        (self.now() - self.started).as_secs_f64()
+    }
+
+    /// The frame's time: the wall clock, or a developer tool's.
+    fn now(&self) -> Instant {
+        self.clock.map_or_else(Instant::now, |d| self.started + d)
     }
 
     /// The presented ticks at hand.
@@ -733,11 +826,6 @@ impl InMatch {
             .map(|a| a.0)
     }
 
-    /// Cinematic mode of the mission shown (a running script, an undecided match).
-    fn cinema_on(&self) -> bool {
-        self.play.cinema_on()
-    }
-
     /// The view of a mission's saved-camera shot (`Camera.Show`): while cinematic
     /// mode lasts, and while a blend back to the game's camera runs; once that blend
     /// ends, the game's camera looks where it returned to and is the player's again.
@@ -759,7 +847,7 @@ impl InMatch {
             }
             return None;
         }
-        if !self.cinema_on() && frames.progress(tick) >= 1.0 {
+        if !self.play.cinema_on() && frames.progress(tick) >= 1.0 {
             self.sides.clear();
             return None;
         }
@@ -805,7 +893,7 @@ impl InMatch {
         if let Some(a) = self.autoplay.as_ref().filter(|a| a.on)
             && !cinematic
         {
-            let now = Instant::now();
+            let now = self.now();
             if let Some(f) = self.followed
                 && ((f[0] - self.camera.focus[0]).abs() > 0.01
                     || (f[1] - self.camera.focus[1]).abs() > 0.01)
@@ -891,7 +979,7 @@ impl InMatch {
     /// the input), the newest view and the interpolated scene, the controller, the
     /// placement ghost, the HUD and effect sounds. The UI lays out after this.
     pub fn update(&mut self, host: &mut Host<'_>, free: bool) {
-        let now = Instant::now();
+        let now = self.now();
         let dt_ms = (now - self.last_frame).as_secs_f32() * 1000.0;
         self.last_frame = now;
         let since_start = now - self.started;
@@ -1029,6 +1117,7 @@ impl InMatch {
         );
         // A cinematic line's speaker talks in the portrait, else the selection shows.
         let speaker = self
+            .play
             .cinema_on()
             .then(|| self.speaker())
             .flatten()
@@ -1065,7 +1154,7 @@ impl InMatch {
         }
         // Cinematic mode hides the HUD; the selection stays for when it ends (Jiri,
         // 2026-10-25: unlike Warcraft III, which lets go of it).
-        let cinema = self.cinema_on();
+        let cinema = self.play.cinema_on();
         host.audio.set_duck(cinema);
         ui.show("hud", !self.play.interface_hidden && !cinema);
         for name in self.hud.take_image_requests() {
@@ -1271,7 +1360,7 @@ impl InMatch {
                 .lens
                 .apply(view::frame(&mut self.camera, aspect, &self.loaded.scene)),
         };
-        let seconds = self.started.elapsed().as_secs_f32();
+        let seconds = (self.now() - self.started).as_secs_f32();
         host.renderer.ui_mut(gpu).set_target(Some(ui_view.clone()));
         if let (Some(debug), Some(window)) = (&mut self.debug, host.window) {
             let changes = debug.run(

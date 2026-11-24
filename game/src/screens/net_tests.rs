@@ -48,7 +48,16 @@ fn deadline(seconds: u64) -> impl Fn(&str) {
 fn play(session: Session, config: &canopy_net::MatchConfig, seat: Seat) -> SimThread {
     let world = net_fixture::world(&config.setup());
     let presenter = presenter(&world);
-    SimThread::start(world, session, presenter, TICK, 0, seat, Some(ready()))
+    SimThread::start(
+        world,
+        session,
+        crate::sim::Driver::live(),
+        presenter,
+        TICK,
+        0,
+        seat,
+        Some(ready()),
+    )
 }
 
 /// The newest presented tick.

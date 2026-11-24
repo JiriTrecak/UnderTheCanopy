@@ -692,23 +692,11 @@ impl Stage {
         let (loaded, mut game) = world::load(
             paths,
             &MatchSpec {
-                map: &map,
                 hour: Some(12.0),
                 players: Some(0),
-                crowd: None,
-                gallery: false,
-                only: None,
-                colors: None,
-                races: None,
-                biome: None,
-                atmosphere: None,
-                weather: None,
                 water,
-                human: None,
                 content: Some(content),
-                encounter: None,
-                exploration: None,
-                autoplay: false,
+                ..MatchSpec::new(&map)
             },
         )?;
         let size = [RENDERED, RENDERED];
