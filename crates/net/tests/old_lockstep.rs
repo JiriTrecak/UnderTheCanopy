@@ -126,7 +126,7 @@ fn rust_outbox(ops: &[Value]) -> Vec<String> {
 }
 
 fn rust_mailbox(players: &[u8], delay: u32, ops: &[Value]) -> Vec<String> {
-    let mut mailbox = Mailbox::new(players.iter().copied(), delay, true);
+    let mut mailbox = Mailbox::new(players.iter().copied(), delay);
     let mut out = Vec::new();
     for op in ops {
         let player = op["player"].as_u64().unwrap() as u8;

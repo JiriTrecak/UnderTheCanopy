@@ -293,7 +293,7 @@ impl Session {
                 .unwrap_or_default(),
         });
         let local = Local {
-            mailbox: Mailbox::new(players.iter().copied(), 1, true),
+            mailbox: Mailbox::new(players.iter().copied(), 1),
             outboxes: players.iter().map(|p| (*p, Outbox::default())).collect(),
             commands,
             sender,
@@ -1174,7 +1174,6 @@ mod tests {
             tick_ms: TICK_MS,
             slots: setup(2).slots,
             colors: None,
-            company: None,
             observer_delay: 0,
             queue: None,
             options: Default::default(),
@@ -1244,7 +1243,6 @@ mod tests {
             tick_ms: TICK_MS,
             slots: setup(2).slots,
             colors: None,
-            company: None,
             observer_delay: 0,
             queue: None,
             options: Default::default(),

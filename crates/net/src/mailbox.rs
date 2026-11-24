@@ -19,13 +19,11 @@ pub struct Mailbox {
     slots: BTreeMap<u8, (u32, BTreeMap<u32, Vec<Action>>)>,
     dropped: BTreeSet<u8>,
     committed: u32,
-    accepting: bool,
 }
 
 impl Mailbox {
-    /// A mailbox for `players` with input delay `delay`. With `accepting` false nothing is
-    /// committed until [`Mailbox::release`] (the server waits for every player's `ready`).
-    pub fn new(players: impl IntoIterator<Item = u8>, delay: u32, accepting: bool) -> Self {
+    /// A mailbox for `players` with input delay `delay`.
+    pub fn new(players: impl IntoIterator<Item = u8>, delay: u32) -> Self {
         Self {
             delay,
             slots: players
@@ -34,7 +32,6 @@ impl Mailbox {
                 .collect(),
             dropped: BTreeSet::new(),
             committed: 0,
-            accepting,
         }
     }
 
@@ -93,17 +90,8 @@ impl Mailbox {
         self.flush()
     }
 
-    /// Starts committing (every player is ready).
-    pub fn release(&mut self) -> Vec<Commit> {
-        self.accepting = true;
-        self.flush()
-    }
-
     fn flush(&mut self) -> Vec<Commit> {
         let mut out = Vec::new();
-        if !self.accepting {
-            return out;
-        }
         while self.ready(self.committed + 1) {
             let tick = self.committed + 1;
             let slots = self
@@ -166,7 +154,7 @@ mod tests {
 
     #[test]
     fn commits_once_every_slot_confirmed() {
-        let mut mailbox = Mailbox::new([1, 0], 2, true);
+        let mut mailbox = Mailbox::new([1, 0], 2);
         assert!(
             mailbox
                 .confirm(0, 3, &[bundle(2, vec![stop(5)])])
@@ -189,7 +177,7 @@ mod tests {
 
     #[test]
     fn ignores_malformed_and_stale_turns() {
-        let mut mailbox = Mailbox::new([0], 2, true);
+        let mut mailbox = Mailbox::new([0], 2);
         assert!(
             mailbox
                 .confirm(0, 1, &[bundle(5, vec![stop(1)])])
@@ -218,12 +206,12 @@ mod tests {
 
     #[test]
     fn dropped_slots_are_not_awaited_but_still_listed() {
-        let mut mailbox = Mailbox::new([0, 1], 1, true);
+        let mut mailbox = Mailbox::new([0, 1], 1);
         mailbox.confirm(0, 2, &[]);
         let commits = mailbox.drop_player(1);
         assert_eq!(commits.len(), 2);
         assert_eq!(commits[0].slots.len(), 2);
-        let mut alone = Mailbox::new([0], 1, true);
+        let mut alone = Mailbox::new([0], 1);
         assert!(
             alone.drop_player(0).is_empty(),
             "no commits without any slot"
@@ -231,15 +219,8 @@ mod tests {
     }
 
     #[test]
-    fn holds_commits_until_released() {
-        let mut mailbox = Mailbox::new([0], 1, false);
-        assert!(mailbox.confirm(0, 3, &[]).is_empty());
-        assert_eq!(mailbox.release().len(), 3);
-    }
-
-    #[test]
     fn first_bundle_for_a_beat_wins() {
-        let mut mailbox = Mailbox::new([0, 1], 4, true);
+        let mut mailbox = Mailbox::new([0, 1], 4);
         mailbox.confirm(0, 1, &[bundle(3, vec![stop(1)])]);
         mailbox.confirm(0, 2, &[bundle(3, vec![stop(2)])]);
         assert_eq!(mailbox.confirm(1, 3, &[]).len(), 2);

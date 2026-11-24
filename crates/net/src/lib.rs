@@ -11,8 +11,7 @@
 //! - [`feedback`] sends players' reports (`POST /api/feedback`, D59), outside the match
 //!   protocol.
 //! - [`wire`] is the message format, [`lockstep`] the outbox, [`mailbox`] the server's
-//!   commit rule (used in-process for single-player), [`latency`] the server's input-delay
-//!   choice.
+//!   commit rule (used in-process for single-player).
 //!
 //! Beats and ticks: the server numbers beats from 1; beat `T` holds the commands applied
 //! by the simulation step that starts at `World::tick() == T - 1` (this simulation counts
@@ -20,7 +19,6 @@
 //! fingerprint after that step.
 
 pub mod feedback;
-pub mod latency;
 mod link;
 pub mod lockstep;
 pub mod mailbox;

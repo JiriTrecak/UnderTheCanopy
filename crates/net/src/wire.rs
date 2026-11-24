@@ -246,9 +246,6 @@ pub struct MatchConfig {
     /// servers with lobby seats. Outside `Slot`, which 0.3.1 and earlier read strictly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colors: Option<Vec<u8>>,
-    /// Campaign carry-over of the old game; never set by the match server.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub company: Option<Box<Value>>,
     /// Beats spectators stay behind the players.
     #[serde(default)]
     pub observer_delay: u32,
@@ -457,10 +454,6 @@ pub enum ClientMsg {
         store: Option<Value>,
     },
     StartMatch,
-    /// Declared by the protocol; the server ignores it and the old client never sends it.
-    Hello {
-        token: String,
-    },
     Ready {
         content: ContentIdentity,
         build: String,
@@ -478,10 +471,6 @@ pub enum ClientMsg {
         tick: u32,
         checksum: u32,
     },
-    LoadSave {
-        save: Value,
-    },
-    Restart,
 }
 
 /// Server → client (`ServerMsg`).
@@ -591,39 +580,6 @@ pub fn encode_uri_component(text: &str) -> String {
         }
     }
     out
-}
-
-/// The server's chat cleanup (`chatText`): control characters become spaces, then the text
-/// is trimmed and cut to 300 UTF-16 units; empty text is not sent. Applied by the server;
-/// exposed so the UI can preview what others will see.
-pub fn chat_text(text: &str) -> Option<String> {
-    let replaced: String = text
-        .chars()
-        .map(|c| {
-            if (c as u32) < 0x20 || c as u32 == 0x7f {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect();
-    let trimmed = js_trim(&replaced);
-    let mut units = 0;
-    let mut out = String::new();
-    for c in trimmed.chars() {
-        units += c.len_utf16();
-        if units > 300 {
-            break;
-        }
-        out.push(c);
-    }
-    (!out.is_empty()).then_some(out)
-}
-
-/// JavaScript's `trim` (whitespace and line terminators, which Rust's `trim` also covers
-/// apart from U+FEFF).
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
 #[cfg(test)]
@@ -736,10 +692,6 @@ mod tests {
             ),
             (ClientMsg::StartMatch, r#"{"type":"startMatch"}"#),
             (
-                ClientMsg::Hello { token: "t".into() },
-                r#"{"type":"hello","token":"t"}"#,
-            ),
-            (
                 ClientMsg::Ready {
                     content: ContentIdentity {
                         abi: "abi-1".into(),
@@ -798,13 +750,6 @@ mod tests {
                 },
                 r#"{"type":"ended","outcome":{"winner":null,"defeated":[]},"tick":1,"checksum":0}"#,
             ),
-            (
-                ClientMsg::LoadSave {
-                    save: json!({"v": 1}),
-                },
-                r#"{"type":"loadSave","save":{"v":1}}"#,
-            ),
-            (ClientMsg::Restart, r#"{"type":"restart"}"#),
         ];
         for (message, text) in cases {
             assert_eq!(message.to_json(), text);
@@ -970,13 +915,5 @@ mod tests {
     fn uri_components_encode_like_javascript() {
         assert_eq!(encode_uri_component("a b/c?d=é"), "a%20b%2Fc%3Fd%3D%C3%A9");
         assert_eq!(encode_uri_component("A-z_0.!~*'()"), "A-z_0.!~*'()");
-    }
-
-    #[test]
-    fn chat_text_matches_the_server_cleanup() {
-        assert_eq!(chat_text("  hi\tthere\n "), Some("hi there".into()));
-        assert_eq!(chat_text("\u{7}"), None);
-        assert_eq!(chat_text(&"x".repeat(400)).unwrap().len(), 300);
-        assert_eq!(chat_text(&"😀".repeat(200)).unwrap().chars().count(), 150);
     }
 }

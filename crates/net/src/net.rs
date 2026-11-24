@@ -151,41 +151,6 @@ impl Net {
         self.json(self.post(&path).json(body))
     }
 
-    /// `POST /api/rooms/clear`: ends every session on the server (maintenance).
-    pub fn clear_rooms(&self) -> Pending<u32> {
-        #[derive(serde::Deserialize)]
-        struct Deleted {
-            deleted: u32,
-        }
-        let request = self.post("/api/rooms/clear");
-        self.run(async move {
-            let response = request.send().await.map_err(transport)?;
-            if response.status() == reqwest::StatusCode::NOT_FOUND {
-                return Err(NetError::Server {
-                    status: 404,
-                    message: "Session cleanup requires an updated MatchHost server.".into(),
-                });
-            }
-            Ok(decode::<Deleted>(response).await?.deleted)
-        })
-    }
-
-    /// `POST /api/rooms/:id/start` (host only). The old client starts over the room's
-    /// socket instead ([`Session::start_match`]), so a last selection cannot be overtaken.
-    pub fn start_room(&self, id: &str, token: &str) -> Pending<()> {
-        self.text_ok(self.authorized("start", id, token))
-    }
-
-    /// `POST /api/rooms/:id/restart` (host only).
-    pub fn restart_room(&self, id: &str, token: &str) -> Pending<()> {
-        self.text_ok(self.authorized("restart", id, token))
-    }
-
-    /// `POST /api/rooms/:id/load` with a multiplayer save in the old game's envelope.
-    pub fn load_room(&self, id: &str, token: &str, save: &serde_json::Value) -> Pending<()> {
-        self.text_ok(self.authorized("load", id, token).json(save))
-    }
-
     /// `POST /api/rooms/:id/leave`. Errors are ignored, as the old client does. The
     /// request completes even if every other handle is dropped meanwhile.
     pub fn leave_room(&self, id: &str, token: &str) -> Pending<()> {
@@ -195,23 +160,6 @@ impl Net {
             let _ = request.send().await;
             drop(keep);
             Ok(())
-        })
-    }
-
-    /// `POST /api/rooms/:id/end`: discards the room (any member). A missing room is fine.
-    pub fn end_room(&self, id: &str, token: &str) -> Pending<()> {
-        let request = self.authorized("end", id, token);
-        self.run(async move {
-            let response = request.send().await.map_err(transport)?;
-            let status = response.status();
-            if status.is_success() || status == reqwest::StatusCode::NOT_FOUND {
-                Ok(())
-            } else {
-                Err(NetError::Server {
-                    status: status.as_u16(),
-                    message: response.text().await.unwrap_or_default(),
-                })
-            }
         })
     }
 
@@ -294,22 +242,6 @@ impl Net {
         request: reqwest::RequestBuilder,
     ) -> Pending<T> {
         self.run(async move { decode(request.send().await.map_err(transport)?).await })
-    }
-
-    /// Success, or the body text as the error (old `startRoom`, `loadRoom`, `restartRoom`).
-    fn text_ok(&self, request: reqwest::RequestBuilder) -> Pending<()> {
-        self.run(async move {
-            let response = request.send().await.map_err(transport)?;
-            let status = response.status();
-            if status.is_success() {
-                Ok(())
-            } else {
-                Err(NetError::Server {
-                    status: status.as_u16(),
-                    message: response.text().await.unwrap_or_default(),
-                })
-            }
-        })
     }
 }
 
