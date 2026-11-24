@@ -21,6 +21,7 @@ pub mod barriers;
 pub mod bound;
 pub mod cast;
 pub mod corpses;
+pub mod decide;
 pub mod deliveries;
 pub mod events;
 pub mod forms;
