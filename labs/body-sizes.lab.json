@@ -65,7 +65,7 @@
       "y": 16.0
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 16.0,
       "y": 32.0

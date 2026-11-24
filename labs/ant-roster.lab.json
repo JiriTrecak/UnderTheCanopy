@@ -82,7 +82,7 @@
       "group": "blue"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 36.0,
       "y": 82.0,
@@ -194,7 +194,7 @@
       "group": "red"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.2",
       "x": 124.0,
       "y": 82.0,

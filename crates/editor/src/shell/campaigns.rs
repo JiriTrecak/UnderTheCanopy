@@ -126,12 +126,12 @@ impl Shell {
                     .collect()
             })
             .unwrap_or_default();
-        self.dialog = Some(Dialog::NewCampaign {
+        self.dialog = Some(Dialog::NewCampaign(super::dialogs::NewCampaign {
             id: String::new(),
             name: String::new(),
             race: races.first().map(|r| r.0.clone()).unwrap_or_default(),
             races,
-        });
+        }));
     }
 
     /// Each campaign's mission maps (ids by the campaign's folder), from the Maps library.

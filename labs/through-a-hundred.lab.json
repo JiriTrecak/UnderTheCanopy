@@ -705,42 +705,42 @@
       "group": "block"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 16.0,
       "y": 64.0,
       "group": "walker"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 8.0,
       "y": 100.0,
       "group": "walkers"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 12.0,
       "y": 100.0,
       "group": "walkers"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 16.0,
       "y": 100.0,
       "group": "walkers"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 20.0,
       "y": 100.0,
       "group": "walkers"
     },
     {
-      "definition": "unit.ants.warrior",
+      "definition": "unit.ants.warrior-ui",
       "owner": "player.1",
       "x": 24.0,
       "y": 100.0,

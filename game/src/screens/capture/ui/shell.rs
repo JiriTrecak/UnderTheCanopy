@@ -65,7 +65,7 @@ pub(super) fn shell_flows(ui: &mut Ui, scratch: &Path) {
     let id_field = ui
         .widgets()
         .iter()
-        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("unit.ants.scout"))
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("kind.group.name"))
         .cloned();
     if let Some(field) = id_field {
         ui.click_at(field.rect.center(), egui::PointerButton::Primary);
@@ -960,7 +960,7 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     if let Some(field) = ui
         .widgets()
         .iter()
-        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("unit.ants.scout"))
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("kind.group.name"))
         .cloned()
     {
         ui.click_at(field.rect.center(), egui::PointerButton::Primary);
