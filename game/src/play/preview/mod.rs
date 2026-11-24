@@ -564,13 +564,14 @@ fn start(world: &mut World, scene: &str, skipping: bool) {
     }
 }
 
-/// The living unit a placement made.
-fn unit<'a>(world: &'a World, placement: &str) -> Option<&'a canopy_sim::entity::Entity> {
+/// The living unit a script's handle key names (a placement or `#<n>`).
+fn unit<'a>(world: &'a World, key: &str) -> Option<&'a canopy_sim::entity::Entity> {
+    let id = canopy_sim::mission::entity_named(world.state(), key)?;
     world
         .state()
         .entities
-        .iter()
-        .find(|e| e.placement.as_deref() == Some(placement) && e.hp.is_none_or(|hp| hp > 0))
+        .get(id)
+        .filter(|e| e.hp.is_none_or(|hp| hp > 0))
 }
 
 /// Stages `scene` mid-mission (the module's list) and starts it.

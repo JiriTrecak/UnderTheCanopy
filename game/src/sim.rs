@@ -392,18 +392,13 @@ pub struct SceneTargets {
 fn frames(world: &World, view: &View) -> Option<crate::play::shots::Frames> {
     let shot = view.mission.as_ref()?.cinema.shot.as_ref()?;
     let cameras = world.mission()?.script.mission.cameras.as_deref();
-    let find = |placement: &str| {
-        world
-            .state()
-            .entities
-            .iter()
-            .find(|e| e.placement.as_deref() == Some(placement))
-            .map(|e| {
-                (
-                    e.id.0,
-                    [e.position.x as f32 / 1000.0, e.position.y as f32 / 1000.0],
-                )
-            })
+    let find = |key: &str| {
+        named(world, key).map(|e| {
+            (
+                e.id.0,
+                [e.position.x as f32 / 1000.0, e.position.y as f32 / 1000.0],
+            )
+        })
     };
     crate::play::shots::Frames::resolve(shot, cameras.unwrap_or_default(), &find)
 }
@@ -423,22 +418,19 @@ pub fn scene_targets(world: &World, view: &View) -> Option<SceneTargets> {
             ..SceneTargets::default()
         });
     };
-    let find = |placement: &str| {
-        world
-            .state()
-            .entities
-            .iter()
-            .find(|e| e.placement.as_deref() == Some(placement))
-            .map(|e| SceneTarget {
-                id: e.id.0,
-                definition: e.definition,
-                position: [e.position.x as f32 / 1000.0, e.position.y as f32 / 1000.0],
-            })
-    };
-    Some(SceneTargets {
-        subject: find(&camera.entity),
-        frames,
-    })
+    let subject = named(world, &camera.entity).map(|e| SceneTarget {
+        id: e.id.0,
+        definition: e.definition,
+        position: [e.position.x as f32 / 1000.0, e.position.y as f32 / 1000.0],
+    });
+    Some(SceneTargets { subject, frames })
+}
+
+/// The entity a script's handle key names: its placement, or `#<n>` for a unit the engine
+/// made (trained, summoned, created by the script).
+fn named<'a>(world: &'a World, key: &str) -> Option<&'a canopy_sim::entity::Entity> {
+    let id = canopy_sim::mission::entity_named(world.state(), key)?;
+    world.state().entities.get(id)
 }
 
 /// How far around a mission scene the picture reveals (old `PresentationView`: past a
@@ -1476,6 +1468,24 @@ mod tests {
             decided: false,
             generation: 0,
         })
+    }
+
+    #[test]
+    fn shot_subjects_resolve_by_placement_and_by_number() {
+        let map = ai_fixture::skirmish(vec![], vec![]);
+        let world = ai_fixture::world(&map, false);
+        let placed = world
+            .state()
+            .entities
+            .iter()
+            .find(|e| e.placement.as_deref().is_some_and(|p| !p.is_empty()))
+            .expect("a placed entity");
+        let key = placed.placement.clone().unwrap();
+        assert_eq!(named(&world, &key).map(|e| e.id), Some(placed.id));
+        // A unit the engine made goes by its number in scripts (`#<n>`).
+        let last = world.state().entities.iter().last().expect("entities");
+        let number = format!("#{}", last.id.0);
+        assert_eq!(named(&world, &number).map(|e| e.id), Some(last.id));
     }
 
     #[test]
