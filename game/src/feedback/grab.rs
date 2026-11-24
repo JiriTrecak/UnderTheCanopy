@@ -104,6 +104,7 @@ impl Grab {
     }
 
     /// Whether a screenshot is being taken.
+    #[cfg(feature = "dev-tools")]
     pub fn busy(&self) -> bool {
         self.due || self.reading.is_some() || self.encoding.is_some()
     }

@@ -128,6 +128,7 @@ impl FeedbackForm {
     }
 
     /// Whether the match's files are made (or none are coming).
+    #[cfg(feature = "dev-tools")]
     pub fn files_ready(&self) -> bool {
         !matches!(self.files, Files::Preparing(_))
     }

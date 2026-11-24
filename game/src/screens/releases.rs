@@ -210,6 +210,7 @@ impl Releases {
     }
 
     /// Shows a different history (captures).
+    #[cfg(feature = "dev-tools")]
     pub fn set_history(&mut self, history: Vec<&'static ReleaseEntry>, installed: Version) {
         self.history = history;
         self.installed = installed;

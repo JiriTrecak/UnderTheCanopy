@@ -251,6 +251,7 @@ pub fn code_name(code: KeyCode) -> Option<&'static str> {
 }
 
 /// `code` as the table's own name, if a binding may use it.
+#[cfg(feature = "dev-tools")]
 pub fn bindable(code: &str) -> Option<&'static str> {
     KEYS.iter().find(|(n, _)| *n == code).map(|(n, _)| *n)
 }

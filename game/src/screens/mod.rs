@@ -9,6 +9,7 @@
 //! per screen), reproducing the old game's menus.
 
 pub mod campaign;
+#[cfg(feature = "dev-tools")]
 pub mod capture;
 pub mod feedback;
 pub mod flow;
@@ -380,6 +381,7 @@ impl Game {
     }
 
     /// Updates never reach the network (benchmarks, captures).
+    #[cfg(feature = "dev-tools")]
     pub fn offline_updates(&mut self) {
         self.updater = crate::update::Updater::new(Box::new(crate::update::remote::Offline));
         self.releases.gallery.offline = true;
@@ -481,6 +483,7 @@ impl Game {
     /// Starts a skirmish on battlefield `map` (its index in the list) with the human in
     /// the first seat and computers in the rest, as the skirmish screen would: for
     /// benchmarks of the match as the window plays it. False before boot.
+    #[cfg(feature = "dev-tools")]
     pub fn start_benchmark_skirmish(&mut self, map: usize) -> bool {
         let Some(data) = self.data.clone() else {
             return false;
@@ -496,6 +499,7 @@ impl Game {
     }
 
     /// Whether a match is on screen.
+    #[cfg(feature = "dev-tools")]
     pub fn in_match(&self) -> bool {
         self.flow.in_match()
     }

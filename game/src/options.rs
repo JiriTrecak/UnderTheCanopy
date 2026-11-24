@@ -1,4 +1,5 @@
-//! Command-line options.
+//! Command-line options. `capture-screens`, `previews`, `shot` and `bench-render` are
+//! developer tools, in builds with the `dev-tools` feature only (the `just` recipes).
 //!
 //! ```text
 //! canopy [--data <folder>] [--no-vsync] [--map <id> [--autoplay] | --spectate <id>] [--players <n>] [--races <race,…>]
@@ -7,7 +8,7 @@
 //! canopy mcp [--data <folder>]   (the editor's MCP server without a window)
 //! canopy replay <file.utcr> [--verify] [--data <folder>]  (watch a replay; --verify plays it headless and checks it)
 //! canopy replay <out.utcr> --record <map> [--ticks <n>]  (records a stand-in match: a computer player's commands sent as a human's)
-//! canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only releases|multiplayer|editor|blocks|shape|neutrals|settings|feedback|replays|campaign|editor-campaigns]
+//! canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only <group>] (the groups: `screens::capture`)
 //!                         [--data <folder>]
 //! canopy previews [scenery|patch|scatter|soil|grass|wall|kind|water|base]… [--missing]
 //!                 (the map panel's pictures, rendered into base/previews; D176)

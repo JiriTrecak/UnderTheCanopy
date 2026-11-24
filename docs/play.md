@@ -20,7 +20,7 @@ Everything lives in `game/src/play/`:
 | `hud.rs` | Binds `Play` to `config/ui/layouts/hud.json` and maps UI interactions back. |
 | `overlay.rs` | The drag box (everything else in the world is the renderer's world UI pass). |
 | `debug.rs` | The egui debug overlay. |
-| `capture.rs` | `canopy shot --play`: offscreen captures with the HUD after a scripted input. |
+| `capture.rs` | `just shot --play`: offscreen captures with the HUD after a scripted input. |
 | `tests.rs` | The headless input harness. |
 
 Commands are only `Action`s sent through the session (D10); the HUD never touches simulation state. The simulation thread presents the seat's view (`sim::Seat`), so the player sees through fog and the observer sees everything. Snapshots carry the view (`Arc<View>`), the seat's held units (from the view's private `contained` and `releasing` flags), AI summaries when the debug overlay asks, and every colony for the observer panel.
@@ -104,7 +104,7 @@ The old game had no interface or acknowledgement sounds; the match feeds every n
 
 - `play::tests`: a real match on the simulation's test fixture, the player's view, a synthetic camera and synthesized window input; asserts the actions produced and that the simulation accepts them (selection, box rules, smart orders, Shift queueing, groups and hero keys, attack-move and modes, placement, training and rally, learning and casting, ghost agreement). Tree picking and the tree ring run on the economy fixture's trees with a test-owned pick profile.
 - Unit tests: selection order, box rules, Tab, groups; card layout and shortcut resolution; picking.
-- `canopy shot --map <id> --play --tick N --input "select:settler;key:B;cmd:build:building.ants.house;move:1300,600" --out x.png`: the match from player 1's seat with the HUD after a script (`--observe` for the spectator HUD; steps in `play/capture.rs`). It also prints how the simulation judges the ghost's site. Captures: `docs/captures/m4-play/`.
+- `just shot --map <id> --play --tick N --input "select:settler;key:B;cmd:build:building.ants.house;move:1300,600" --out x.png`: the match from player 1's seat with the HUD after a script (`--observe` for the spectator HUD; steps in `play/capture.rs`). It also prints how the simulation judges the ghost's site. Captures: `docs/captures/m4-play/`.
 
 ## Not yet
 

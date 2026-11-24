@@ -273,8 +273,10 @@ impl Backend for Remote {
 
 /// A backend that never reaches the network (offscreen captures, benchmarks): checks
 /// stay pending.
+#[cfg(feature = "dev-tools")]
 pub struct Offline;
 
+#[cfg(feature = "dev-tools")]
 impl Backend for Offline {
     fn check(&mut self) {}
     fn changelog(&mut self, _: Version) {}

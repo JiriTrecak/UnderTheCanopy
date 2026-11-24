@@ -261,6 +261,7 @@ impl LiveScene {
 
     /// Shows the presenter's effects, every one of them loaded: the textures their draws
     /// refer to and their curves (shots and captures).
+    #[cfg(feature = "dev-tools")]
     pub fn attach_effects(
         &mut self,
         renderer: &mut Renderer,

@@ -11,6 +11,7 @@
 //! Behaviour follows the old game (`session.ts`, `settlementHud.ts`,
 //! `presentation/*`); see `docs/play.md`.
 
+#[cfg(feature = "dev-tools")]
 pub mod capture;
 pub mod card;
 pub mod cinematic;
@@ -25,6 +26,7 @@ pub mod overlay;
 pub mod picking;
 pub mod placement;
 pub mod presets;
+#[cfg(feature = "dev-tools")]
 pub mod preview;
 pub mod run;
 pub mod selection;

@@ -55,6 +55,7 @@ pub struct TickCost {
 }
 
 impl TickCost {
+    #[cfg(feature = "dev-tools")]
     pub fn total(&self) -> f32 {
         self.step + self.view + self.present
     }
@@ -810,6 +811,7 @@ pub fn colonies_with(
 /// the session waits for the next beat. `shown` presents another seat's view instead
 /// (the debug overlay's reveal and fog perspective, single player only); the HUD keeps
 /// the seat's own view.
+#[cfg(feature = "dev-tools")]
 pub fn advance(
     world: &mut World,
     session: &mut Session,

@@ -108,6 +108,7 @@ impl Paths {
 
     /// Scratch space of a repository checkout's tools (`target/tmp`, which `just tidy`
     /// empties).
+    #[cfg(feature = "dev-tools")]
     pub fn scratch(&self) -> Option<PathBuf> {
         self.repository().map(|r| r.join("target").join("tmp"))
     }

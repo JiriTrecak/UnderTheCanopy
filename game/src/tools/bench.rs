@@ -377,13 +377,13 @@ fn match_frames(paths: &Paths, size: [u32; 2], frames: u32) -> Result<Value> {
             size,
             scale: 1.0,
         };
-        crate::allocs::start();
+        super::allocs::start();
         let start = Instant::now();
         game.update(&mut ctx);
         let updated = start.elapsed();
         game.render(&mut ctx, &target.view, &target.ui_view);
         let recorded = start.elapsed();
-        let allocated = crate::allocs::stop();
+        let allocated = super::allocs::stop();
         let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
         (updated, recorded, allocated)
     };
@@ -430,7 +430,7 @@ fn match_frames(paths: &Paths, size: [u32; 2], frames: u32) -> Result<Value> {
         .ok()
         .and_then(|v| v.parse().ok())
     {
-        crate::allocs::trace(n);
+        super::allocs::trace(n);
     }
     for _ in 0..frames.max(3) {
         let (u, r, a) = frame(&mut game, &mut renderer);
@@ -449,7 +449,7 @@ fn match_frames(paths: &Paths, size: [u32; 2], frames: u32) -> Result<Value> {
     let (u, c) = (median(&mut update), median(&mut cpu));
     allocations.sort_unstable();
     bytes.sort_unstable();
-    let counted = crate::allocs::COUNTING;
+    let counted = super::allocs::COUNTING;
     Ok(serde_json::json!({
         "match": {
             "update_ms": u,

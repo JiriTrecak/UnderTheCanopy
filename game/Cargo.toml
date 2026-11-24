@@ -15,7 +15,11 @@ path = "src/main.rs"
 # Streams spans and frame marks to the Tracy profiler (`just profile`).
 profile = ["dep:tracing-tracy"]
 # Counts the main thread's heap allocations per frame (`canopy bench-render --scenes match`).
-count-allocs = []
+count-allocs = ["dev-tools"]
+# The developer tools: offscreen shots, screen captures and the editor's end-to-end
+# harness, scene previews, the map panel's previews and the render benchmark. The `just`
+# recipes that run them enable it; the shipped game is built without them.
+dev-tools = []
 
 [dependencies]
 anyhow.workspace = true
