@@ -7,10 +7,10 @@
 
 use super::{in_match::Playing, ui_host::UiHost, widgets};
 use crate::data::GameData;
-use crate::replay::clock;
+use crate::format::{long_clock, thousands};
 use crate::sim::{ColonyStats, Control, REPLAY_SPEEDS, ReplayLive};
 use canopy_render::Gpu;
-use canopy_ui::{Action, ActionKind, Color, Tooltip, Ui};
+use canopy_ui::{Action, ActionKind, Color, Tooltip, Ui, text::escape};
 
 /// Ticks the arrow keys skip (10 s).
 pub const SKIP_TICKS: u32 = 400;
@@ -44,23 +44,6 @@ impl Default for ReplayUi {
             speed: 1.0,
         }
     }
-}
-
-/// `1,234`.
-fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
-fn plain(text: &str) -> String {
-    text.replace('[', "[[")
 }
 
 impl ReplayUi {
@@ -233,7 +216,7 @@ impl ReplayUi {
             widgets::text(
                 ui,
                 &format!("{base}/name"),
-                &plain(&playing.name_of(row.player)),
+                &escape(&playing.name_of(row.player)),
             );
             if let Some(list) = ui.find(&format!("{base}/goods")) {
                 ui.set_count(list, goods.len());
@@ -316,8 +299,8 @@ impl ReplayUi {
             "replay/panel/clock",
             &tr!(
                 "replay.clock",
-                at = &clock(r.tick - r.start),
-                length = &clock(r.end - r.start)
+                at = &long_clock(r.tick - r.start),
+                length = &long_clock(r.end - r.start)
             ),
         );
         let goods: Vec<String> = colonies
@@ -374,7 +357,7 @@ impl ReplayUi {
             ui.set_count(cols, head.len());
             for (i, label) in head.iter().enumerate() {
                 if let Some(c) = ui.child(cols, i) {
-                    ui.set_text(c, &plain(label));
+                    ui.set_text(c, &escape(label));
                 }
             }
         }
@@ -394,7 +377,7 @@ impl ReplayUi {
             widgets::text(
                 ui,
                 &format!("{base}/name"),
-                &plain(&playing.name_of(row.player)),
+                &escape(&playing.name_of(row.player)),
             );
             let t = &row.tally;
             let cells: Vec<String> = match self.tab {
@@ -477,7 +460,7 @@ impl ReplayUi {
                             let progress = p.progress.map_or(String::new(), |v| {
                                 format!(" [color=#a3bf8a]{:.0}%[/color]", v * 100.0)
                             });
-                            format!("{}{count}{progress}", plain(&p.name))
+                            format!("{}{count}{progress}", escape(&p.name))
                         })
                         .collect::<Vec<_>>()
                         .join("  ·  ")
@@ -514,9 +497,9 @@ impl ReplayUi {
         widgets::text(
             ui,
             "replay/dock/transport/time",
-            &clock(target.saturating_sub(r.start)),
+            &long_clock(target.saturating_sub(r.start)),
         );
-        widgets::text(ui, "replay/dock/transport/end", &clock(span));
+        widgets::text(ui, "replay/dock/transport/end", &long_clock(span));
         if let Some(n) = ui.find("replay/dock/transport/timeline/played") {
             ui.set_value(n, fraction);
         }
@@ -556,7 +539,7 @@ impl ReplayUi {
             }
         }
         let mut vision = vec![tr!("replay.everyone")];
-        vision.extend(playing.names.iter().map(|(_, n)| plain(n)));
+        vision.extend(playing.names.iter().map(|(_, n)| escape(n)));
         let selected = playing
             .game
             .vision()
@@ -568,7 +551,7 @@ impl ReplayUi {
             widgets::text(
                 ui,
                 "replay/dock/desync",
-                &tr!("replay.desync", at = &clock(d.saturating_sub(r.start))),
+                &tr!("replay.desync", at = &long_clock(d.saturating_sub(r.start))),
             );
             if let Some(n) = ui.find("replay/dock/desync") {
                 ui.set_tooltip(

@@ -9,6 +9,7 @@ mod clipboard;
 mod data;
 mod feedback;
 mod files;
+mod format;
 mod gpu;
 mod light_bake;
 mod live;

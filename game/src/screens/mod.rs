@@ -39,7 +39,7 @@ use crate::{
 };
 use anyhow::Result;
 use canopy_render::{Gpu, Renderer};
-use canopy_ui::{Action, ActionKind};
+use canopy_ui::{Action, ActionKind, text::escape};
 use flow::{Effect, Flow, Intent, Origin, Overlay, Screen};
 use in_match::{MatchEvent, MatchKind, Playing, Start};
 use loading::{DevSpec, Job, LoadJob};
@@ -258,11 +258,6 @@ fn seed() -> u32 {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(1, |d| d.subsec_nanos() ^ d.as_secs() as u32);
     nanos.max(1)
-}
-
-/// Escapes markup in player text (chat).
-fn plain(text: &str) -> String {
-    text.replace('[', "[[")
 }
 
 impl Game {
@@ -1067,7 +1062,7 @@ impl Game {
             .and_then(|i| data.content.sounds.get(menu[i].as_str()))
             .and_then(|event| event.clips.first())
             .and_then(|clip| data.content.asset_definition(clip.as_str()))
-            .map_or_else(String::new, |r| r.name.replace('[', "[["));
+            .map_or_else(String::new, |r| escape(&r.name));
         widgets::text(&mut self.host.ui, "main-menu/music/name", &name);
     }
 
@@ -2194,7 +2189,7 @@ impl Game {
                     self.ask(Dialog {
                         ask: Ask::DeleteReplay(entry.name.clone()),
                         title: tr!("menu.delete-replay-q"),
-                        body: tr!("menu.removed-for-good", name = &plain(&entry.name)),
+                        body: tr!("menu.removed-for-good", name = &escape(&entry.name)),
                         confirm: tr!("menu.delete"),
                         danger: true,
                         second: None,
@@ -2379,7 +2374,7 @@ impl Game {
                     self.ask(Dialog {
                         ask: Ask::DeleteSave(meta.id.clone()),
                         title: tr!("menu.delete-save-q"),
-                        body: tr!("menu.removed-for-good", name = &plain(&meta.name)),
+                        body: tr!("menu.removed-for-good", name = &escape(&meta.name)),
                         confirm: tr!("menu.delete"),
                         danger: true,
                         second: None,
@@ -2622,7 +2617,7 @@ impl Game {
             .data
             .as_ref()
             .and_then(|d| d.campaign(campaign))
-            .map(|c| plain(c.name()))
+            .map(|c| escape(c.name()))
         else {
             return;
         };
@@ -2645,7 +2640,7 @@ impl Game {
         match ask {
             Ask::DeleteReplay(name) => {
                 self.replays.status = match self.replay_library.delete(&name) {
-                    Ok(()) => tr!("menu.deleted", name = &plain(&name)),
+                    Ok(()) => tr!("menu.deleted", name = &escape(&name)),
                     Err(error) => tr!("menu.cannot-delete", error = &format!("{error:#}")),
                 };
                 self.replays.refresh(&self.replay_library);
@@ -2747,7 +2742,7 @@ impl Game {
         let to = self.replays.rename_text.clone();
         match self.replay_library.rename(&from, &to) {
             Ok(name) => {
-                self.replays.status = tr!("menu.renamed", name = &plain(&name));
+                self.replays.status = tr!("menu.renamed", name = &escape(&name));
                 self.replays.refresh(&self.replay_library);
                 if let Some(i) = self.replays.entries.iter().position(|e| e.name == name) {
                     self.replays.selected = i;
@@ -2853,7 +2848,7 @@ impl Game {
             return;
         };
         self.saves_status = match self.library.export(&meta.id, &path) {
-            Ok(meta) => tr!("menu.exported", name = &plain(&meta.name)),
+            Ok(meta) => tr!("menu.exported", name = &escape(&meta.name)),
             Err(error) => tr!("menu.cannot-export", error = &format!("{error:#}")),
         };
     }
@@ -2882,7 +2877,7 @@ impl Game {
         match self.library.import(&path, mode, here) {
             Ok(meta) => {
                 self.list_saves();
-                self.saves_status = tr!("menu.imported", name = &plain(&meta.name));
+                self.saves_status = tr!("menu.imported", name = &escape(&meta.name));
             }
             Err(error) => {
                 self.saves_status = tr!("menu.cannot-import", error = &format!("{error:#}"))
@@ -2955,7 +2950,7 @@ impl Game {
             None,
         );
         self.menu_status = match result {
-            Ok(meta) => tr!("menu.saved", name = &plain(&meta.name)),
+            Ok(meta) => tr!("menu.saved", name = &escape(&meta.name)),
             Err(error) => tr!("menu.cannot-save", error = &format!("{error:#}")),
         };
     }
@@ -3191,11 +3186,11 @@ impl Game {
                     },
                 );
                 let status = match &self.replay_saved {
-                    Some(Ok(name)) => tr!("menu.replay-saved-as", name = &plain(name)),
+                    Some(Ok(name)) => tr!("menu.replay-saved-as", name = &escape(name)),
                     Some(Err(error)) => {
                         format!(
                             "[color=#fca5a5]{}[/color]",
-                            tr!("menu.replay-not-saved", error = &plain(error))
+                            tr!("menu.replay-not-saved", error = &escape(error))
                         )
                     }
                     None => String::new(),
@@ -3241,7 +3236,7 @@ impl Game {
                 widgets::text(
                     ui,
                     "loading/art-view/error",
-                    &tr!("menu.game-could-not-start", error = &plain(error)),
+                    &tr!("menu.game-could-not-start", error = &escape(error)),
                 );
                 widgets::text(ui, "loading/art-view/stage", "");
             }
@@ -3315,7 +3310,7 @@ impl Game {
             "loading/panel-view/detail",
             &error
                 .as_deref()
-                .map_or_else(|| tr!("loading.starts-when-ready"), plain),
+                .map_or_else(|| tr!("loading.starts-when-ready"), escape),
         );
         match error {
             Some(error) => {
@@ -3323,7 +3318,7 @@ impl Game {
                 widgets::text(
                     ui,
                     "loading/art-view/error",
-                    &tr!("loading.battlefield-failed-detail", error = &plain(&error)),
+                    &tr!("loading.battlefield-failed-detail", error = &escape(&error)),
                 );
                 widgets::text(ui, "loading/art-view/stage", "");
             }
@@ -3344,7 +3339,7 @@ impl Game {
         }
         for (i, meta) in self.saves_list.iter().enumerate() {
             let base = format!("saves/list/{i}");
-            widgets::text(ui, &format!("{base}/name"), &plain(&meta.name));
+            widgets::text(ui, &format!("{base}/name"), &escape(&meta.name));
             let mode = match meta.mode {
                 saves::Mode::Skirmish => tr!("match.kind-skirmish"),
                 saves::Mode::Campaign => tr!("match.kind-campaign"),
@@ -3354,9 +3349,9 @@ impl Game {
                 &format!("{base}/meta"),
                 &format!(
                     "{} · {mode} · {} · {}",
-                    plain(&meta.map_name),
+                    escape(&meta.map_name),
                     saves::format_time(meta.saved_at),
-                    match_ui_clock(meta.tick)
+                    crate::format::clock(meta.tick)
                 ),
             );
         }
@@ -3446,9 +3441,4 @@ fn play_options(settings: &Settings, catalog: &[keys::Entry]) -> PlayOptions {
         lens: settings.gameplay.lens(),
         scroll: settings.gameplay.scroll_speeds(),
     }
-}
-
-fn match_ui_clock(tick: u32) -> String {
-    let seconds = tick / 40;
-    format!("{}:{:02}", seconds / 60, seconds % 60)
 }

@@ -9,9 +9,11 @@ use super::{
     widgets::Palette,
 };
 use crate::data::GameData;
+use crate::format::{clock, thousands};
 use canopy_content::{game::Kind, map::Objective, placement::Owner};
 use canopy_render::Gpu;
 use canopy_sim::{mission::state::ObjectiveState, state::Outcome, view::MissionView};
+use canopy_ui::text::escape;
 
 /// Letterbox slide time (old .65 s).
 const LETTERBOX_SECONDS: f32 = 0.65;
@@ -540,24 +542,6 @@ fn kind_name(kind: MatchKind) -> String {
     }
 }
 
-fn clock(ticks: u32) -> String {
-    let seconds = ticks / 40;
-    format!("{}:{:02}", seconds / 60, seconds % 60)
-}
-
-/// `1,234`.
-fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
 impl ResultModel {
     /// The result of a decided match (`save` gives the final counts), or of a surrender.
     pub fn build(
@@ -787,7 +771,7 @@ pub fn show_game_menu(
     let replay_sub = playing.watching.as_ref().map(|w| {
         tr!(
             "match.replay-sub",
-            name = &w.name.replace('[', "[["),
+            name = &escape(&w.name),
             time = &crate::saves::format_time(w.header.recorded_at),
             version = &w.header.game_version
         )

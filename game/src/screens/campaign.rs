@@ -11,6 +11,7 @@ use crate::campaign::Progress;
 use crate::data::GameData;
 use canopy_content::campaign::{CampaignPackage, Step, paragraphs};
 use canopy_render::Gpu;
+use canopy_ui::text::escape;
 use std::collections::BTreeMap;
 
 /// Seconds a chapter card stays before the campaign moves on.
@@ -26,11 +27,6 @@ pub const TURN_SECONDS: f32 = 1.4;
 const TEXT_OUT: f32 = 0.6;
 /// Seconds a page waits after its voice ends before it turns by itself.
 pub const VOICE_PAUSE: f32 = 1.0;
-
-/// Escapes markup in authored text.
-fn plain(text: &str) -> String {
-    text.replace('[', "[[")
-}
 
 /// The image pack entry of asset `id`, bound for the UI.
 fn image(
@@ -73,7 +69,7 @@ fn kind_label(step: &Step) -> (String, String) {
 pub fn step_title(step: &Step) -> String {
     match step {
         Step::EarlyAccess(_) => tr!("campaign.early-access.title"),
-        _ => plain(step.title()),
+        _ => escape(step.title()),
     }
 }
 
@@ -122,7 +118,7 @@ pub fn show_cards(
             &format!("{base}/chapter"),
             &tr!("campaign.the-race", race = &race_name(data, &c.race)),
         );
-        widgets::text(ui, &format!("{base}/name"), &plain(campaign.name()));
+        widgets::text(ui, &format!("{base}/name"), &escape(campaign.name()));
         let saved = progress.get(campaign.id()).cloned().unwrap_or_default();
         let status = if saved.complete {
             tr!("campaign.complete")
@@ -243,7 +239,7 @@ pub fn show_steps(
         "campaign-steps/kicker",
         &tr!("campaign.race-campaign", race = &race_name(data, &c.race)),
     );
-    widgets::text(ui, "campaign-steps/title", &plain(campaign.name()));
+    widgets::text(ui, "campaign-steps/title", &escape(campaign.name()));
     let levels: Vec<String> = canopy_sim::Difficulty::ALL
         .iter()
         .map(|d| {
@@ -298,7 +294,7 @@ pub fn show_steps(
                     &tr!("campaign.next-kind", kind = &kind),
                 );
                 widgets::text(ui, &format!("{base}/next/title"), &title);
-                widgets::text(ui, &format!("{base}/next/line"), &plain(&next_line(step)));
+                widgets::text(ui, &format!("{base}/next/line"), &escape(&next_line(step)));
                 widgets::text(ui, &format!("{base}/next/act"), &act);
                 let art = arts.next().flatten();
                 if let Some(node) = widgets::find(ui, &format!("{base}/next/art")) {
@@ -467,13 +463,13 @@ pub fn show_card(host: &mut UiHost, gpu: &Gpu, data: &GameData, card: &Card) {
             let leaving = card.from.filter(|_| card.time < TEXT_OUT);
             let page = s.pages.get(leaving.unwrap_or(card.page));
             let texts = page.map(|p| paragraphs(&p.text)).unwrap_or_default();
-            widgets::text(ui, "card/story/panel/kicker", &plain(&s.title));
+            widgets::text(ui, "card/story/panel/kicker", &escape(&s.title));
             if let Some(list) = widgets::find(ui, "card/story/panel/text") {
                 ui.set_count(list, texts.len());
             }
             for (i, text) in texts.iter().enumerate() {
                 let path = format!("card/story/panel/text/{i}");
-                widgets::text(ui, &path, &plain(text));
+                widgets::text(ui, &path, &escape(text));
                 if let Some(node) = widgets::find(ui, &path) {
                     if leaving.is_some() {
                         ui.set_opacity(node, 1.0 - card.time / TEXT_OUT);
@@ -496,21 +492,21 @@ pub fn show_card(host: &mut UiHost, gpu: &Gpu, data: &GameData, card: &Card) {
             );
         }
         Step::Chapter(s) => {
-            widgets::text(ui, "card/title/kicker", &plain(campaign.name()));
-            widgets::text(ui, "card/title/name", &plain(&s.title));
+            widgets::text(ui, "card/title/kicker", &escape(campaign.name()));
+            widgets::text(ui, "card/title/name", &escape(&s.title));
             widgets::text(ui, "card/title/note", "");
         }
         Step::Cinematic(s) => {
             widgets::text(ui, "card/title/kicker", &tr!("campaign.cinematic"));
-            widgets::text(ui, "card/title/name", &plain(&s.title));
+            widgets::text(ui, "card/title/name", &escape(&s.title));
             let note = match &s.note {
-                Some(note) => tr!("campaign.coming-later-note", note = &plain(note)),
+                Some(note) => tr!("campaign.coming-later-note", note = &escape(note)),
                 None => tr!("campaign.coming-later"),
             };
             widgets::text(ui, "card/title/note", &note);
         }
         Step::EarlyAccess(_) => {
-            widgets::text(ui, "card/title/kicker", &plain(campaign.name()));
+            widgets::text(ui, "card/title/kicker", &escape(campaign.name()));
             widgets::text(ui, "card/title/name", &tr!("campaign.early-access.title"));
             widgets::text(ui, "card/title/note", &tr!("campaign.early-access.note"));
         }
@@ -564,15 +560,15 @@ pub fn show_loading(
     widgets::text(
         ui,
         &format!("{base}/chapter"),
-        &plain(m.chapter_line.as_deref().unwrap_or_default()),
+        &escape(m.chapter_line.as_deref().unwrap_or_default()),
     );
-    widgets::text(ui, &format!("{base}/title"), &plain(&m.title));
+    widgets::text(ui, &format!("{base}/title"), &escape(&m.title));
     let story = m.story.as_deref().map(paragraphs).unwrap_or_default();
     if let Some(list) = widgets::find(ui, &format!("{base}/story")) {
         ui.set_count(list, story.len());
     }
     for (i, text) in story.iter().enumerate() {
-        widgets::text(ui, &format!("{base}/story/{i}"), &plain(text));
+        widgets::text(ui, &format!("{base}/story/{i}"), &escape(text));
     }
     let failed = state.error.is_some();
     widgets::visible(ui, &format!("{base}/progress"), !state.ready && !failed);
@@ -590,7 +586,7 @@ pub fn show_loading(
         widgets::text(
             ui,
             &format!("{base}/error"),
-            &format!("The mission could not be loaded: {}", plain(error)),
+            &format!("The mission could not be loaded: {}", escape(error)),
         );
     }
 }

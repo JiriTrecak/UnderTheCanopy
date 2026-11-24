@@ -6,11 +6,11 @@
 use super::{ui_host::UiHost, widgets, widgets::Palette};
 use crate::data::GameData;
 use crate::replay::{
-    self,
     format::Header,
     library::{Entry, Library},
 };
 use canopy_render::Gpu;
+use canopy_ui::text::escape;
 
 #[derive(Debug, Default)]
 pub struct Replays {
@@ -106,7 +106,7 @@ impl Replays {
                         "{} · {} · {} · {}",
                         h.map_name,
                         crate::saves::format_time(h.recorded_at),
-                        replay::clock(h.duration()),
+                        crate::format::long_clock(h.duration()),
                         h.result
                     ),
                     players_line(h),
@@ -120,9 +120,9 @@ impl Replays {
                 host.ui.set_image(node, image);
             }
             let ui = &mut host.ui;
-            widgets::text(ui, &format!("{base}/name"), &plain(&entry.name));
-            widgets::text(ui, &format!("{base}/meta"), &plain(&meta));
-            widgets::text(ui, &format!("{base}/players"), &plain(&players));
+            widgets::text(ui, &format!("{base}/name"), &escape(&entry.name));
+            widgets::text(ui, &format!("{base}/meta"), &escape(&meta));
+            widgets::text(ui, &format!("{base}/players"), &escape(&players));
             widgets::checked(ui, &base, i == self.selected);
             if let Some(node) = ui.find(&base) {
                 ui.set_opacity(node, if playable { 1.0 } else { 0.55 });
@@ -146,22 +146,22 @@ impl Replays {
         widgets::text(
             ui,
             "replays/title",
-            &entry.map_or_else(String::new, |e| plain(&e.name)),
+            &entry.map_or_else(String::new, |e| escape(&e.name)),
         );
         let meta = match (entry, header) {
             (Some(e), Some(h)) => tr!(
                 "replays.meta",
                 mode = &h.mode.name(),
-                map = &plain(&h.map_name),
+                map = &escape(&h.map_name),
                 result = h.result.as_str(),
                 time = &crate::saves::format_time(h.recorded_at),
-                length = &replay::clock(h.duration()),
+                length = &crate::format::long_clock(h.duration()),
                 version = h.game_version.as_str(),
                 kb = e.bytes.div_ceil(1024)
             ),
             (Some(e), None) => tr!(
                 "replays.cannot-read-error",
-                error = &plain(e.header.as_ref().err().map_or("", String::as_str))
+                error = &escape(e.header.as_ref().err().map_or("", String::as_str))
             ),
             _ => String::new(),
         };
@@ -181,9 +181,9 @@ impl Replays {
                 ui,
                 &format!("{base}/name"),
                 &if me {
-                    tr!("replays.recorded-by", name = &plain(&p.name))
+                    tr!("replays.recorded-by", name = &escape(&p.name))
                 } else {
-                    plain(&p.name)
+                    escape(&p.name)
                 },
             );
             let race = p
@@ -208,7 +208,7 @@ impl Replays {
                 None => tr!("replays.no-team"),
             });
             sub.push(palette.name(p.color as u8));
-            widgets::text(ui, &format!("{base}/sub"), &plain(&sub.join(" · ")));
+            widgets::text(ui, &format!("{base}/sub"), &escape(&sub.join(" · ")));
             let result = header
                 .and_then(|h| h.ending.as_ref())
                 .map_or_else(String::new, |e| {
@@ -232,15 +232,10 @@ impl Replays {
         } else {
             self.status.clone()
         };
-        widgets::text(ui, "replays/status", &plain(&status));
+        widgets::text(ui, "replays/status", &escape(&status));
         widgets::visible(ui, "replays/status", !status.is_empty());
         widgets::enabled(ui, "replays/watch", header.is_some() && reason.is_none());
         widgets::enabled(ui, "replays/rename-open", entry.is_some() && !self.renaming);
         widgets::enabled(ui, "replays/delete", entry.is_some());
     }
-}
-
-/// Escapes markup in names (the label's markup brackets).
-fn plain(text: &str) -> String {
-    text.replace('[', "[[")
 }

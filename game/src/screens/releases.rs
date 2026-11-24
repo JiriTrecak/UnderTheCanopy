@@ -13,6 +13,7 @@ use super::widgets;
 use crate::update::{Phase, State, Updater, history, http::Http};
 use canopy_release::{BASE_URL, ChangeKind, ReleaseEntry, ReleaseImage, Version};
 use canopy_render::Gpu;
+use canopy_ui::text::escape;
 use canopy_ui::{Color, ImageKey, Tooltip, Ui};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -44,11 +45,6 @@ fn rgb([r, g, b]: [u8; 3], a: u8) -> Color {
 
 fn hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
-}
-
-/// Escapes markup in text from the release notes.
-fn plain(text: &str) -> String {
-    text.replace('[', "[[")
 }
 
 /// `2026-10-13T15:44:03.334Z` → `Oct 13, 2026` (the old `toLocaleDateString`).
@@ -388,7 +384,7 @@ impl Releases {
                 &format!("{base}/installed"),
                 r.version == self.installed,
             );
-            widgets::text(ui, &format!("{base}/title"), &plain(&r.title));
+            widgets::text(ui, &format!("{base}/title"), &escape(&r.title));
             widgets::text(ui, &format!("{base}/date"), &date(&r.published_at));
             widgets::visible(ui, &format!("{base}/up"), i > 0);
             widgets::visible(ui, &format!("{base}/down"), i + 1 < n);
@@ -438,7 +434,7 @@ impl Releases {
             }
             widgets::visible(ui, "releases/viewer/missing", missing);
             let caption = image.caption.as_deref().unwrap_or(&image.alt);
-            widgets::text(ui, "releases/viewer/caption", &plain(caption));
+            widgets::text(ui, "releases/viewer/caption", &escape(caption));
             widgets::text(
                 ui,
                 "releases/viewer/counter",
@@ -515,7 +511,7 @@ fn fill_release(ui: &mut Ui, r: &ReleaseEntry, installed: bool) {
     widgets::text(ui, "releases/main/release/date", &date(&r.published_at));
     widgets::visible(ui, "releases/main/release/date", !r.published_at.is_empty());
     widgets::visible(ui, "releases/main/release/installed", installed);
-    widgets::text(ui, "releases/main/release/headline", &plain(&r.title));
+    widgets::text(ui, "releases/main/release/headline", &escape(&r.title));
     widgets::visible(ui, "releases/main/release/plain", false);
     let kinds: Vec<ChangeKind> = ChangeKind::ALL
         .into_iter()
@@ -552,7 +548,11 @@ fn fill_release(ui: &mut Ui, r: &ReleaseEntry, installed: bool) {
         for (i, image) in images.iter().enumerate().take(n) {
             let caption = format!("{path}/{i}/caption");
             widgets::visible(ui, &caption, image.caption.is_some());
-            widgets::text(ui, &caption, &plain(image.caption.as_deref().unwrap_or("")));
+            widgets::text(
+                ui,
+                &caption,
+                &escape(image.caption.as_deref().unwrap_or("")),
+            );
         }
     }
     if let Some(list) = ui.find("releases/main/release/groups") {
@@ -581,7 +581,7 @@ fn fill_release(ui: &mut Ui, r: &ReleaseEntry, installed: bool) {
             if let Some(bullet) = ui.find(&format!("{entry}/bullet")) {
                 ui.set_color(bullet, Some(rgb(color, 0xcc)));
             }
-            widgets::text(ui, &format!("{entry}/text"), &plain(note));
+            widgets::text(ui, &format!("{entry}/text"), &escape(note));
         }
     }
 }
@@ -615,7 +615,7 @@ fn fill_plain(ui: &mut Ui, state: &State, notes_view: bool) {
         .filter(|n| !n.trim().is_empty())
         .map_or_else(|| tr!("releases.new-version-ready"), str::to_string);
     widgets::visible(ui, "releases/main/release/plain", true);
-    widgets::text(ui, "releases/main/release/plain", &plain(&text));
+    widgets::text(ui, "releases/main/release/plain", &escape(&text));
 }
 
 /// Widest thumbnail kept (the dialog shows them at up to about 700 logical pixels).
