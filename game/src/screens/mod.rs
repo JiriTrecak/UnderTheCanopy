@@ -133,7 +133,7 @@ struct Loading {
 /// Seconds a won campaign mission shows its outcome before the campaign moves on.
 const VICTORY_SECONDS: f32 = 2.5;
 
-/// A question with up to two answers besides Cancel.
+/// A question answered with its one answer or Cancel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Ask {
     DeleteSave(String),
@@ -148,8 +148,6 @@ struct Dialog {
     body: String,
     confirm: String,
     danger: bool,
-    /// A second answer (Save and exit).
-    second: Option<String>,
 }
 
 enum BootMessage {
@@ -2192,7 +2190,6 @@ impl Game {
                         body: tr!("menu.removed-for-good", name = &escape(&entry.name)),
                         confirm: tr!("menu.delete"),
                         danger: true,
-                        second: None,
                     });
                 }
             }
@@ -2377,7 +2374,6 @@ impl Game {
                         body: tr!("menu.removed-for-good", name = &escape(&meta.name)),
                         confirm: tr!("menu.delete"),
                         danger: true,
-                        second: None,
                     });
                 }
             }
@@ -2412,10 +2408,10 @@ impl Game {
                 self.dialog = None;
                 self.apply(Intent::Back);
             }
-            "dialog.confirm" | "dialog.second" if clicked => {
+            "dialog.confirm" if clicked => {
                 if let Some(dialog) = self.dialog.take() {
                     self.apply(Intent::Back);
-                    self.answer(dialog.ask, name == "dialog.second");
+                    self.answer(dialog.ask);
                 }
             }
             // Result and match overlay.
@@ -2627,7 +2623,6 @@ impl Game {
             body: tr!("campaign.reset-body", name = &name),
             confirm: tr!("campaign.reset"),
             danger: true,
-            second: None,
         });
     }
 
@@ -2636,7 +2631,7 @@ impl Game {
         self.apply(Intent::Show(Overlay::Confirm));
     }
 
-    fn answer(&mut self, ask: Ask, _second: bool) {
+    fn answer(&mut self, ask: Ask) {
         match ask {
             Ask::DeleteReplay(name) => {
                 self.replays.status = match self.replay_library.delete(&name) {
@@ -3378,10 +3373,6 @@ impl Game {
                     canopy_ui::Color::rgba(0xe8, 0xe0, 0xd0, 0xff)
                 }),
             );
-        }
-        widgets::visible(ui, "dialog/second", d.second.is_some());
-        if let Some(second) = &d.second {
-            widgets::text(ui, "dialog/second", second);
         }
     }
 
