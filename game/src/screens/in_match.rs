@@ -28,9 +28,6 @@ use winit::{event::WindowEvent, window::Window};
 /// How long the next beat may be missing before "waiting for players" shows.
 pub const STALL_NOTICE: Duration = Duration::from_millis(1500);
 
-/// How long others wait before they may resume a pause or drop a waited-for player.
-pub const NET_GRACE: Duration = Duration::from_secs(30);
-
 /// A networked match's pause, waits and connection as this seat heard them (D107).
 #[derive(Debug, Clone, Default)]
 pub struct NetState {
@@ -374,12 +371,13 @@ impl Playing {
     }
 
     /// Whether this seat may resume the pause now: its own pause at once, another's after
-    /// [`NET_GRACE`].
+    /// [`RESUME_BY_OTHERS_AFTER`](canopy_net::wire::RESUME_BY_OTHERS_AFTER).
     pub fn may_resume(&self) -> bool {
         self.net.paused.as_ref().is_some_and(|p| {
             self.me.is_some()
                 && self.net.resuming_at.is_none()
-                && (p.player == self.me || p.since.elapsed() >= NET_GRACE)
+                && (p.player == self.me
+                    || p.since.elapsed() >= canopy_net::wire::RESUME_BY_OTHERS_AFTER)
         })
     }
 

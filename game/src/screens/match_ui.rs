@@ -467,7 +467,7 @@ pub fn show_overlay(host: &mut UiHost, playing: &Playing, problem: Option<&(Stri
             tr!("match.waiting-for", names = &names(&net.waiting)),
             tr!("match.waited", seconds = net.waited),
             false,
-            playing.me.is_some() && u64::from(net.waited) >= super::in_match::NET_GRACE.as_secs(),
+            playing.me.is_some() && u64::from(net.waited) >= canopy_net::wire::DROP_AFTER.as_secs(),
         )),
         _ => None,
     };
@@ -479,7 +479,7 @@ pub fn show_overlay(host: &mut UiHost, playing: &Playing, problem: Option<&(Stri
         widgets::visible(ui, "match-overlay/net/resume", shown);
         if shown {
             let wait = net.paused.as_ref().map_or(0, |p| {
-                super::in_match::NET_GRACE
+                canopy_net::wire::RESUME_BY_OTHERS_AFTER
                     .saturating_sub(p.since.elapsed())
                     .as_secs()
             });

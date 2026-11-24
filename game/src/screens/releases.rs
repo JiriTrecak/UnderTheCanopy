@@ -648,13 +648,6 @@ pub struct Gallery {
     pub offline: bool,
 }
 
-/// A gallery file name: 64 lowercase hex digits and `.webp` (old `releaseImage`).
-fn valid_file(file: &str) -> bool {
-    file.strip_suffix(".webp").is_some_and(|stem| {
-        stem.len() == 64 && stem.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    })
-}
-
 fn decode(bytes: &[u8]) -> Option<[(u32, u32, Vec<u8>); 2]> {
     let full = image::load_from_memory(bytes).ok()?.to_rgba8();
     let (w, h) = full.dimensions();
@@ -695,7 +688,7 @@ impl Gallery {
         if self.slots.contains_key(&image.file) {
             return;
         }
-        if !valid_file(&image.file) {
+        if !canopy_release::ReleaseImage::valid_file(&image.file) {
             self.slots.insert(image.file.clone(), Slot::Missing);
             return;
         }
@@ -821,12 +814,5 @@ mod tests {
         assert_eq!(from_plain(v, &entry.plain_notes()), Some(entry));
         assert_eq!(from_plain(v, "Just a sentence\nand another"), None);
         assert_eq!(from_plain(v, ""), None);
-    }
-
-    #[test]
-    fn gallery_files_are_content_addressed_webp() {
-        assert!(valid_file(&format!("{}.webp", "a".repeat(64))));
-        assert!(!valid_file("../../etc/passwd"));
-        assert!(!valid_file(&format!("{}.png", "a".repeat(64))));
     }
 }
