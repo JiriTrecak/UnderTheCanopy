@@ -240,14 +240,17 @@ struct Handler {
 /// Script libraries by module name (D205): what `require` loads.
 pub type Libraries = BTreeMap<String, String>;
 
+/// Compiled libraries by name: each one's bytecode, or why it does not compile (said
+/// when it is required).
+type Chunks = BTreeMap<String, Result<Arc<[u8]>, String>>;
+
 /// A script compiled for a match: its chunk and every library's, as bytecode with its
 /// lines, so a run loads them into its fresh state without parsing them again. Only the
 /// host makes these: what a script loads itself is text.
 #[derive(Debug, Clone)]
 pub struct Program {
     main: Arc<[u8]>,
-    /// Each library's bytecode, or why it does not compile (said when it is required).
-    libraries: Arc<BTreeMap<String, Result<Arc<[u8]>, String>>>,
+    libraries: Arc<Chunks>,
 }
 
 impl Program {
@@ -706,7 +709,8 @@ fn shows_address(pattern: &[u8]) -> bool {
 /// computes them otherwise: `atan(y, x)` with `x` 1 by default, `log(x, base)` in base e by
 /// default, `fmod` of two integers an integer.
 fn deterministic_math(lua: &Lua, math: &Table) -> mlua::Result<()> {
-    let unary: [(&str, fn(f64) -> f64); 6] = [
+    type Unary = fn(f64) -> f64;
+    let unary: [(&str, Unary); 6] = [
         ("sin", libm::sin),
         ("cos", libm::cos),
         ("tan", libm::tan),
@@ -762,7 +766,7 @@ fn required(
     lua: &Lua,
     globals: &Table,
     loaded: &Table,
-    libraries: &BTreeMap<String, Result<Arc<[u8]>, String>>,
+    libraries: &Chunks,
     name: Value,
 ) -> mlua::Result<Value> {
     let Value::String(name) = name else {

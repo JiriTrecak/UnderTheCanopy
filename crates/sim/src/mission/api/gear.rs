@@ -335,19 +335,16 @@ pub fn reset_cooldown(api: &mut Api, a: &Args) -> Reply {
     })
 }
 
-/// A living unit, an ability and, when named, one of its statuses.
-fn status<'a>(
-    api: &Api<'a>,
-    a: &Args,
-) -> Result<
-    (
-        &'a crate::entity::Entity,
-        AbilityId,
-        Option<String>,
-        Option<crate::abilities::StatusKey>,
-    ),
-    String,
-> {
+/// What a status call names: a living unit, an ability and, when named, one of its
+/// statuses (by name and key).
+struct Named<'a> {
+    unit: &'a crate::entity::Entity,
+    ability: AbilityId,
+    status: Option<String>,
+    key: Option<crate::abilities::StatusKey>,
+}
+
+fn status<'a>(api: &Api<'a>, a: &Args) -> Result<Named<'a>, String> {
     let e = api.living(a.get(0).unit()?)?;
     let ability = api.ability_id(a.get(1).text()?)?;
     let status = a.get(2).opt().map(Arg::text).transpose()?;
@@ -360,18 +357,33 @@ fn status<'a>(
         ),
         None => None,
     };
-    Ok((e, ability, status.map(str::to_string), key))
+    Ok(Named {
+        unit: e,
+        ability,
+        status: status.map(str::to_string),
+        key,
+    })
 }
 
 pub fn has_status(api: &mut Api, a: &Args) -> Reply {
-    let (e, ability, _, key) = status(api, a)?;
+    let Named {
+        unit: e,
+        ability,
+        key,
+        ..
+    } = status(api, a)?;
     one(Scalar::Boolean(e.statuses.iter().any(|s| {
         s.key.ability == ability && key.is_none_or(|k| s.key == k)
     })))
 }
 
 pub fn remove_status(api: &mut Api, a: &Args) -> Reply {
-    let (e, ability, status, _) = status(api, a)?;
+    let Named {
+        unit: e,
+        ability,
+        status,
+        ..
+    } = status(api, a)?;
     api.effect(MissionEffect::Unstatus {
         target: e.id,
         ability,
@@ -381,7 +393,12 @@ pub fn remove_status(api: &mut Api, a: &Args) -> Reply {
 
 /// One of an ability's status templates on any unit, by the script's authority.
 pub fn add_status(api: &mut Api, a: &Args) -> Reply {
-    let (e, ability, status, _) = status(api, a)?;
+    let Named {
+        unit: e,
+        ability,
+        status,
+        ..
+    } = status(api, a)?;
     let status = status.ok_or("status is missing")?;
     let options = a.get(3);
     let ticks = options
