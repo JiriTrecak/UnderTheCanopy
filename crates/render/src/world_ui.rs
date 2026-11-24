@@ -23,15 +23,29 @@ pub struct GroundVertex {
     pub position: [f32; 3],
     pub color: [f32; 4],
     /// Line widths from the ring's core for a selection ring; metres inside the edge for
-    /// the network field.
+    /// the network field; 0 at a hero's glow's centre to 1 at its edge; 0 at a contact
+    /// shadow's footprint's edge to 1 where the shadow ends.
     pub across: f32,
-    /// 1 for a selection ring, 2 for the power network's field (D66), 3 for a hero's
-    /// glow (`across` 0 at its centre to 1 at its edge), 4 for a building's contact
-    /// shadow (`across` 0 at its footprint's edge to 1 where the shadow ends).
-    pub ring_profile: f32,
+    /// How its alpha is shaped across ([`ground`]).
+    pub style: u32,
 }
 
-/// Overlay shapes (`kind[0]`), mirroring `O_*` in world_ui.wgsl.
+/// How a ground triangle's alpha is shaped (`GroundVertex::style`); the shader reads them
+/// as `GROUND_*` (`crate::shader`).
+pub mod ground {
+    /// Its colour as it is.
+    pub const PLAIN: u32 = 0;
+    /// The old selection ring's radial profile.
+    pub const RING: u32 = 1;
+    /// The power network's field (D66).
+    pub const NETWORK: u32 = 2;
+    /// A hero's glow.
+    pub const GLOW: u32 = 3;
+    /// A building's contact shadow.
+    pub const SHADOW: u32 = 4;
+}
+
+/// Overlay shapes (`kind[0]`); the shader reads them as `O_*` (`crate::shader`).
 pub mod overlay {
     /// A flat colour.
     pub const SOLID: u32 = 0;
@@ -243,7 +257,7 @@ impl WorldUiGpu {
                     array_stride: std::mem::size_of::<GroundVertex>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32x4, 2 => Float32x2
+                        0 => Float32x3, 1 => Float32x4, 2 => Float32, 3 => Uint32
                     ],
                 })],
             },

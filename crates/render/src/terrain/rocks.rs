@@ -206,13 +206,13 @@ pub struct PieceTextures {
 /// The most layers a tile array holds (WebGPU's limit, and an instance's 8 bits each).
 pub const MAX_TILE_LAYERS: usize = 256;
 
-const TEXTURED: u32 = 1 << 24;
-const HAS_NORMAL: u32 = 1 << 25;
-const HAS_OCCLUSION: u32 = 1 << 26;
-const HAS_ROUGHNESS: u32 = 1 << 27;
+pub(crate) const TEXTURED: u32 = 1 << 24;
+pub(crate) const HAS_NORMAL: u32 = 1 << 25;
+pub(crate) const HAS_OCCLUSION: u32 = 1 << 26;
+pub(crate) const HAS_ROUGHNESS: u32 = 1 << 27;
 /// An instance whose transform turns its model inside out (mirrored): its triangles face
 /// the other way round, which the shader undoes.
-const FLIPPED: u32 = 1 << 28;
+pub(crate) const FLIPPED: u32 = 1 << 28;
 
 impl PieceTextures {
     /// What an instance carries: the layers and which maps there are.

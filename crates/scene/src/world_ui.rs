@@ -976,7 +976,7 @@ fn contact_shadow(
             position: [px, field.walk(px, pz, 0) + 0.05, pz],
             color: [0.0, 0.0, 0.0, CONTACT_ALPHA],
             across: outside(x, z).max(0.0) / reach,
-            ring_profile: 4.0,
+            style: canopy_render::world_ui::ground::SHADOW,
         }
     };
     grid.clear();
@@ -1179,7 +1179,7 @@ fn hero_glow(
         position: [x, field.walk(x, z, surface) + 0.06, z],
         color: [color[0], color[1], color[2], HERO_GLOW_ALPHA],
         across,
-        ring_profile: 3.0,
+        style: canopy_render::world_ui::ground::GLOW,
     };
     let centre = vertex(at.x, at.z, 0.0);
     let rim = |s: usize| {
@@ -1215,7 +1215,7 @@ fn circle(
             position: [at.x + cos * radius, height, at.z + sin * radius],
             color: [color[0], color[1], color[2], opacity],
             across,
-            ring_profile: 1.0,
+            style: canopy_render::world_ui::ground::RING,
         }
     };
     let height = |s: usize| {
@@ -1289,7 +1289,7 @@ fn network(out: &mut WorldUiFrame, discs: &[[f32; 3]], field: &dyn SurfaceField)
             position: [x, y, z],
             color: [color[0], color[1], color[2], 1.0],
             across: depth,
-            ring_profile: 2.0,
+            style: canopy_render::world_ui::ground::NETWORK,
         }
     };
     let mut previous: Vec<GroundVertex> = (0..columns).map(|i| vertex(i, 0)).collect();

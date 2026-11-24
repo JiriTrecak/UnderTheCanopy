@@ -1743,3 +1743,19 @@ impl TerrainGpu {
         self.grass.as_mut()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_terrain_uniform_mirrors_its_wgsl() {
+        let body = include_str!("../../shaders/terrain.wgsl");
+        crate::shader::assert_mirrors!(crate::shader::LIT, body, "TerrainInfo", TerrainUniform, {
+            grid: grid, paint: paint, counts: counts, under: under, layers: layers,
+        });
+        crate::shader::assert_mirrors!(crate::shader::LIT, body, "Layer", LayerUniform, {
+            kind: kind, params: params, tint: tint, frame: frame,
+        });
+    }
+}

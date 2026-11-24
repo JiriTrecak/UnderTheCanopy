@@ -479,21 +479,8 @@ struct FoundationRecord {
 
 @group(2) @binding(1) var<storage, read> foundations: array<FoundationRecord>;
 
-// Must match `terrain/foundations.rs`.
-const SIDE_SEGMENTS: u32 = 14u;
-const CORNER_STEPS: u32 = 6u;
-const SIDE_SPOKES: u32 = 20u;
-const SPOKES: u32 = 80u;
-const BANDS: u32 = 8u;
-const BANK_VERTICES: u32 = 3840u;
+// The mound's shape: `FOUNDATION_*` (terrain/foundations.rs, shader.rs).
 const HALF_PI: f32 = 1.5707964;
-const LIFT: f32 = 0.05;
-const TOE_SINK: f32 = 0.02;
-const MIN_BANK: f32 = 0.4;
-const BATTER: f32 = 2.4;
-const MAX_BANK: f32 = 5.0;
-const CORNER_SHARE: f32 = 0.4;
-const MAX_CORNER: f32 = 3.0;
 
 // How the bank's width varies along the rim (`foundations::ragged`).
 fn ragged(edge: vec2f, center: vec2f) -> f32 {
@@ -504,7 +491,7 @@ fn ragged(edge: vec2f, center: vec2f) -> f32 {
 
 // The radius of the rim's rounded corners.
 fn corner_radius(f: FoundationRecord) -> f32 {
-    return min(CORNER_SHARE * min(f.rect.z, f.rect.w), MAX_CORNER);
+    return min(FOUNDATION_CORNER_SHARE * min(f.rect.z, f.rect.w), FOUNDATION_MAX_CORNER);
 }
 
 struct Spoke {
@@ -515,8 +502,8 @@ struct Spoke {
 // Spoke `k` around the rim (the footprint with rounded corners): a point on it and the
 // outward direction. Each side has its straight samples, then the corner's arc.
 fn spoke(f: FoundationRecord, k: u32) -> Spoke {
-    let side = (k / SIDE_SPOKES) % 4u;
-    let j = k % SIDE_SPOKES;
+    let side = (k / FOUNDATION_SIDE_SPOKES) % 4u;
+    let j = k % FOUNDATION_SIDE_SPOKES;
     var corners = array<vec2f, 4>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
     let r = corner_radius(f);
     let inner = f.rect.zw - vec2f(r);
@@ -524,11 +511,11 @@ fn spoke(f: FoundationRecord, k: u32) -> Spoke {
     let cb = f.rect.xy + corners[(side + 1u) % 4u] * inner;
     var turn = (f32(side) - 1.0) * HALF_PI;
     var s: Spoke;
-    if (j <= SIDE_SEGMENTS) {
+    if (j <= FOUNDATION_SIDE_SEGMENTS) {
         s.out = vec2f(cos(turn), sin(turn));
-        s.edge = mix(ca, cb, f32(j) / f32(SIDE_SEGMENTS)) + s.out * r;
+        s.edge = mix(ca, cb, f32(j) / f32(FOUNDATION_SIDE_SEGMENTS)) + s.out * r;
     } else {
-        turn += HALF_PI * f32(j - SIDE_SEGMENTS) / f32(CORNER_STEPS);
+        turn += HALF_PI * f32(j - FOUNDATION_SIDE_SEGMENTS) / f32(FOUNDATION_CORNER_STEPS);
         s.out = vec2f(cos(turn), sin(turn));
         s.edge = cb + s.out * r;
     }
@@ -537,20 +524,20 @@ fn spoke(f: FoundationRecord, k: u32) -> Spoke {
 
 // The bank's width at a rim point.
 fn bank_width(f: FoundationRecord, edge: vec2f) -> f32 {
-    let drop = max(f.base.x - LIFT - ground_height(edge), 0.0);
-    return clamp(max(MIN_BANK, drop * BATTER) * ragged(edge, f.rect.xy), MIN_BANK, MAX_BANK);
+    let drop = max(f.base.x - FOUNDATION_LIFT - ground_height(edge), 0.0);
+    return clamp(max(FOUNDATION_MIN_BANK, drop * FOUNDATION_BATTER) * ragged(edge, f.rect.xy), FOUNDATION_MIN_BANK, FOUNDATION_MAX_BANK);
 }
 
 // A point of the pad or bank along spoke `s`: `u` < 0 lies on the pad, 0 is the rim, 1
 // the toe, where the bank meets the ground tangentially.
 fn bank_point(f: FoundationRecord, s: Spoke, width: f32, u: f32) -> vec3f {
-    let top = f.base.x - LIFT;
+    let top = f.base.x - FOUNDATION_LIFT;
     let p = s.edge + s.out * width * u;
     if (u <= 0.0) {
         return vec3f(p.x, top, p.y);
     }
     let t = smoothstep(0.0, 1.0, min(u, 1.0));
-    return vec3f(p.x, mix(top, ground_height(p) - TOE_SINK, t), p.y);
+    return vec3f(p.x, mix(top, ground_height(p) - FOUNDATION_TOE_SINK, t), p.y);
 }
 
 struct FoundationVertex {
@@ -563,15 +550,15 @@ struct FoundationVertex {
 fn foundation_vertex(vid: u32, inst: u32) -> FoundationVertex {
     let f = foundations[inst];
     var v: FoundationVertex;
-    if (vid >= BANK_VERTICES) {
+    if (vid >= FOUNDATION_BANK_VERTICES) {
         // The pad: a fan from the centre to the rim.
-        let i = vid - BANK_VERTICES;
-        let k = (i / 3u + select(0u, 1u, i % 3u == 2u)) % SPOKES;
+        let i = vid - FOUNDATION_BANK_VERTICES;
+        let k = (i / 3u + select(0u, 1u, i % 3u == 2u)) % FOUNDATION_SPOKES;
         var p = f.rect.xy;
         if (i % 3u != 0u) {
             p = spoke(f, k).edge;
         }
-        v.world = vec3f(p.x, f.base.x - LIFT, p.y);
+        v.world = vec3f(p.x, f.base.x - FOUNDATION_LIFT, p.y);
         v.normal = vec3f(0.0, 1.0, 0.0);
         v.toe = 0.0;
         return v;
@@ -582,18 +569,18 @@ fn foundation_vertex(vid: u32, inst: u32) -> FoundationVertex {
         vec2u(1u, 0u), vec2u(0u, 1u), vec2u(1u, 1u),
     );
     let o = corners[vid % 6u];
-    let k = (quad / BANDS + o.x) % SPOKES;
-    let u = f32(quad % BANDS + o.y) / f32(BANDS);
+    let k = (quad / FOUNDATION_BANDS + o.x) % FOUNDATION_SPOKES;
+    let u = f32(quad % FOUNDATION_BANDS + o.y) / f32(FOUNDATION_BANDS);
     let s = spoke(f, k);
     let w = bank_width(f, s.edge);
     v.world = bank_point(f, s, w, u);
     v.toe = u;
     // Smooth normals: central differences across the rings (onto the pad at the rim, so
     // the shoulder is lit as the pad) and the neighbouring spokes.
-    let du = 0.5 / f32(BANDS);
+    let du = 0.5 / f32(FOUNDATION_BANDS);
     let down = bank_point(f, s, w, u + du) - bank_point(f, s, w, u - du);
-    let sa = spoke(f, (k + 1u) % SPOKES);
-    let sb = spoke(f, (k + SPOKES - 1u) % SPOKES);
+    let sa = spoke(f, (k + 1u) % FOUNDATION_SPOKES);
+    let sb = spoke(f, (k + FOUNDATION_SPOKES - 1u) % FOUNDATION_SPOKES);
     var along = bank_point(f, sa, bank_width(f, sa.edge), u) - bank_point(f, sb, bank_width(f, sb.edge), u);
     if (dot(along.xz, along.xz) < 1e-6) {
         along = vec3f(-s.out.y, 0.0, s.out.x);
@@ -775,12 +762,8 @@ struct RockOut {
     @location(11) @interpolate(flat) fade: f32,
 }
 
-// What an instance's `layers` says beside its three tile layers (`terrain/rocks.rs`).
-const ROCK_TEXTURED: u32 = 0x1000000u;
-const ROCK_NORMAL: u32 = 0x2000000u;
-const ROCK_OCCLUSION: u32 = 0x4000000u;
-const ROCK_ROUGHNESS: u32 = 0x8000000u;
-const ROCK_FLIPPED: u32 = 0x10000000u;
+// What an instance's `layers` says beside its three tile layers: `ROCK_*` (terrain/rocks.rs,
+// shader.rs).
 
 // The kit's grade of its rock's own colour (`RockLook::face`): a gain and a saturation.
 fn rock_grade(c: vec3f) -> vec3f {

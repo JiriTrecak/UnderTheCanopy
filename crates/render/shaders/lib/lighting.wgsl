@@ -183,7 +183,7 @@ fn warcraft_light(s: Surface, i: u32) -> vec3f {
 fn point_light_sum(s: Surface, diffuse: vec3f) -> vec3f {
     var sum = vec3f(0.0);
     // (A capture measuring without point lights: audit.rs.)
-    if (frame.counts.x == 0u || (frame.counts.y & 8u) != 0u) {
+    if (frame.counts.x == 0u || (frame.counts.y & AUDIT_NO_POINT_LIGHTS) != 0u) {
         return sum;
     }
     var warcraft = vec3f(0.0);
@@ -263,7 +263,7 @@ fn volume_sample(p: vec3f) -> VolumeLight {
 // local lights.
 fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     // (Captures may look at the base colour alone: audit.rs.)
-    if ((frame.counts.y & 8192u) != 0u) {
+    if ((frame.counts.y & AUDIT_SHOW_ALBEDO) != 0u) {
         return s.albedo;
     }
     let n = s.normal;
@@ -281,10 +281,10 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     }
     let sun = frame.sun.rgb * shadowed;
     // (Captures may measure without the sky light: audit.rs.)
-    let irradiance = select(1.0, 0.0, (frame.counts.y & 2u) != 0u);
+    let irradiance = select(1.0, 0.0, (frame.counts.y & AUDIT_NO_ENVIRONMENT) != 0u);
     // (Captures may measure without any specular, as Unreal's reflection captures are
     // rendered: audit.rs.)
-    let shine = select(1.0, 0.0, (frame.counts.y & 32u) != 0u);
+    let shine = select(1.0, 0.0, (frame.counts.y & AUDIT_NO_SPECULAR) != 0u);
     var lit = sun * (diffuse * clamp(dot(n, to_sun), 0.0, 1.0) / PI + unreal_specular(s, view, to_sun) * shine);
     let leaf = any(s.subsurface > vec3f(0.0));
     if (leaf) {
@@ -335,11 +335,11 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         sky_seen = seen * mix(clamp(dot(bent, n), 0.0, 1.0), 1.0, seen);
     }
     // (Captures may measure without the baked light or the sky's occlusion: audit.rs.)
-    if ((frame.counts.y & 512u) != 0u) {
+    if ((frame.counts.y & AUDIT_NO_BAKED_LIGHT) != 0u) {
         baked_light = vec3f(0.0);
         baked_behind = vec3f(0.0);
     }
-    if ((frame.counts.y & 1024u) != 0u) {
+    if ((frame.counts.y & AUDIT_NO_SKY_OCCLUSION) != 0u) {
         sky_normal = n;
         sky_seen = 1.0;
         sky_open = 1.0;
@@ -350,7 +350,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     let baked = diffuse * baked_light;
     let sky_diffuse = diffuse * sky_light;
     // (Captures may measure without the reflections: audit.rs.)
-    let reflections = select(1.0, 0.0, (frame.counts.y & 1u) != 0u);
+    let reflections = select(1.0, 0.0, (frame.counts.y & AUDIT_NO_REFLECTIONS) != 0u);
     var sky_specular = environment_irradiance(reflect(-view, n)) * fe * s.specular * shine * reflections;
     let average = frame.environment[0].w;
     if (average > 0.0) {
@@ -370,8 +370,8 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     // pass lit, the baked and the sky light; reflections take its specular occlusion
     // (their reflection pass: saturate((N.V + occlusion)^(roughness squared) - 1 + occlusion)).
     // (Captures may measure without it, or look at it alone: audit.rs.)
-    let screen = select(screen_occlusion(frag), 1.0, (frame.counts.y & 64u) != 0u);
-    if ((frame.counts.y & 128u) != 0u) {
+    let screen = select(screen_occlusion(frag), 1.0, (frame.counts.y & AUDIT_NO_OCCLUSION) != 0u);
+    if ((frame.counts.y & AUDIT_SHOW_OCCLUSION) != 0u) {
         return vec3f(screen * screen) * 0.2;
     }
     let occlusion = screen * s.occlusion;

@@ -156,7 +156,7 @@ fn fs_main(in: FullscreenOut) -> @location(0) vec4f {
             + tent(bloom_far, in.uv) * 0.5) * post.effects.x;
     }
     // (The base colour alone, a measuring view, leaves untoned: audit.rs.)
-    if ((frame.counts.y & 8192u) != 0u) {
+    if ((frame.counts.y & AUDIT_SHOW_ALBEDO) != 0u) {
         let plain = clamp(srgb_encode(hdr), vec3f(0.0), vec3f(1.0));
         if (post.params.z > 0.5) {
             return vec4f(hdr, 1.0);

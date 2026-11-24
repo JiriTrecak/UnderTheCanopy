@@ -1,25 +1,7 @@
 // Cooked model materials (group 1), shared by every model pass: statics and actors
 // shade with the same function, so a material looks the same wherever it is drawn.
-// Mirrors `MaterialUniform` in material.rs. Needs Frame, Team, Dither and Lighting.
-
-const VERTEX_TINT: u32 = 1u;
-const VERTEX_OCCLUSION: u32 = 2u;
-const HAS_TEAM: u32 = 1u;
-const HAS_TEAM_MASK: u32 = 2u;
-const FOLIAGE: u32 = 4u;
-const DOUBLE_SIDED: u32 = 8u;
-const HAS_NORMAL_MAP: u32 = 16u;
-const HAS_OCCLUSION_MAP: u32 = 32u;
-const PAINTED: u32 = 64u;
-const ALPHA_MASK: u32 = 128u;
-const ALPHA_BLEND: u32 = 256u;
-// Emission alive only while the instance works: light.w pulse rate, glow_to.w flow.
-const ACTIVE: u32 = 512u;
-// Unlit blends (D118): added to the scene, or multiplying it (`material_out`).
-const ADDITIVE: u32 = 1024u;
-const MODULATE: u32 = 2048u;
-// Layered rock (`Material.rock`): drawn by the rock program (`rock_shaded`).
-const ROCK: u32 = 4096u;
+// Mirrors `MaterialUniform` in material.rs; its flags (`VERTEX_*`, `HAS_TEAM`…`ROCK`) are
+// material.rs's, prepended by shader.rs. Needs Frame, Team, Dither and Lighting.
 
 struct Material {
     base_color: vec4f,

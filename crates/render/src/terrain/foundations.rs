@@ -17,7 +17,7 @@
 
 use glam::Vec3;
 
-// Must match `terrain.wgsl`.
+// The shaders read these by name (`crate::shader`).
 /// The pad and the mound's rim lie this far under the base (units)…
 pub const LIFT: f32 = 0.05;
 /// …and the toe this far under the ground.
@@ -33,13 +33,16 @@ pub const MAX_CORNER: f32 = 3.0;
 pub const MAX_DROP: f32 = 24.0;
 /// Vertices of one foundation: the mound (spokes × bands × two triangles) and the pad (a
 /// fan of one triangle per spoke).
-pub const VERTICES: u32 = SPOKES * BANDS * 6 + SPOKES * 3;
+pub const VERTICES: u32 = BANK_VERTICES + SPOKES * 3;
+/// The mound's vertices (spokes × bands × two triangles), before the pad's.
+pub const BANK_VERTICES: u32 = SPOKES * BANDS * 6;
 /// Spokes around the rim: per side, the straight samples and the corner's arc.
-pub const SPOKES: u32 = 4 * (SIDE_SEGMENTS + CORNER_STEPS);
-const SIDE_SEGMENTS: u32 = 14;
-const CORNER_STEPS: u32 = 6;
+pub const SPOKES: u32 = 4 * SIDE_SPOKES;
+pub const SIDE_SPOKES: u32 = SIDE_SEGMENTS + CORNER_STEPS;
+pub const SIDE_SEGMENTS: u32 = 14;
+pub const CORNER_STEPS: u32 = 6;
 /// Rings between the rim and the toe.
-const BANDS: u32 = 8;
+pub const BANDS: u32 = 8;
 
 /// One building's footprint as drawn: axis-aligned (buildings turn in quarter turns).
 #[derive(Debug, Clone, Copy, PartialEq)]

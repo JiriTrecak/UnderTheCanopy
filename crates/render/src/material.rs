@@ -15,23 +15,27 @@ use std::{
 };
 use wgpu::util::DeviceExt;
 
-const FLAG_TEAM: u32 = 1;
-const FLAG_TEAM_MASK: u32 = 2;
-const FLAG_FOLIAGE: u32 = 4;
-const FLAG_DOUBLE_SIDED: u32 = 8;
-const FLAG_NORMAL_MAP: u32 = 16;
-const FLAG_OCCLUSION_MAP: u32 = 32;
-const FLAG_PAINTED: u32 = 64;
-const FLAG_ALPHA_MASK: u32 = 128;
-const FLAG_ALPHA_BLEND: u32 = 256;
+/// How a material uses its vertex colours (`flags[0]`).
+pub(crate) const VERTEX_TINT: u32 = 1;
+pub(crate) const VERTEX_OCCLUSION: u32 = 2;
+
+pub(crate) const FLAG_TEAM: u32 = 1;
+pub(crate) const FLAG_TEAM_MASK: u32 = 2;
+pub(crate) const FLAG_FOLIAGE: u32 = 4;
+pub(crate) const FLAG_DOUBLE_SIDED: u32 = 8;
+pub(crate) const FLAG_NORMAL_MAP: u32 = 16;
+pub(crate) const FLAG_OCCLUSION_MAP: u32 = 32;
+pub(crate) const FLAG_PAINTED: u32 = 64;
+pub(crate) const FLAG_ALPHA_MASK: u32 = 128;
+pub(crate) const FLAG_ALPHA_BLEND: u32 = 256;
 /// Emission alive only while the instance works (`ActiveGlow`, D65).
-const FLAG_ACTIVE: u32 = 512;
+pub(crate) const FLAG_ACTIVE: u32 = 512;
 /// Unlit, added to the scene (D118).
-const FLAG_ADDITIVE: u32 = 1024;
+pub(crate) const FLAG_ADDITIVE: u32 = 1024;
 /// Unlit, multiplies the scene (D118).
-const FLAG_MODULATE: u32 = 2048;
+pub(crate) const FLAG_MODULATE: u32 = 2048;
 /// Layered rock (`Material::rock`).
-const FLAG_ROCK: u32 = 4096;
+pub(crate) const FLAG_ROCK: u32 = 4096;
 
 /// Mirrors `Material` in `shaders/lib/material.wgsl`.
 #[repr(C)]
@@ -496,8 +500,8 @@ impl Textures {
             flags: [
                 match material.vertex_color {
                     VertexColor::None => 0,
-                    VertexColor::Tint => 1,
-                    VertexColor::Occlusion => 2,
+                    VertexColor::Tint => VERTEX_TINT,
+                    VertexColor::Occlusion => VERTEX_OCCLUSION,
                 },
                 flags,
                 0,
@@ -599,5 +603,20 @@ impl Textures {
             casts_shadow: material.casts_shadow,
             rock: material.rock.is_some(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_material_uniform_mirrors_its_wgsl() {
+        crate::shader::assert_mirrors!(crate::shader::MODEL, "", "Material", MaterialUniform, {
+            base_color: base_color, emissive: emissive, params: params, light: light,
+            team_default: team_default, flags: flags, glow: glow, glow_terms: glow_terms,
+            glow_to: glow_to, motion: motion, pulse: pulse, curve: curve,
+            subsurface: subsurface, shading: shading, rock: rock,
+        });
     }
 }

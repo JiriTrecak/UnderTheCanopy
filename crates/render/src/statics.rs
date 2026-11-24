@@ -2170,6 +2170,18 @@ impl StaticsGpu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_instance_and_model_records_mirror_their_wgsl() {
+        let body = include_str!("../shaders/statics.wgsl");
+        crate::shader::assert_mirrors!(crate::shader::MODEL, body, "Instance", InstanceGpu, {
+            r0: rows, r1: rows + 16, r2: rows + 32, color: color, tint: tint, paint: paint,
+        });
+        crate::shader::assert_mirrors!(crate::shader::MODEL, body, "ModelInfo", ModelUniform, {
+            position_min: position_min, position_extent: position_extent, uv: uv, wind: wind,
+            anim: anim, clip: clip,
+        });
+    }
     use crate::camera::{FlatGround, RtsCamera};
 
     #[test]

@@ -988,6 +988,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_bake_records_mirror_their_wgsl() {
+        let body = include_str!("../shaders/bake.wgsl");
+        crate::shader::assert_mirrors!(&[], body, "Batch", BatchParams, {
+            counts: counts, map: map, probe_origin: probe_origin, probe_size: probe_size,
+            offsets: offsets,
+        });
+        crate::shader::assert_mirrors!(&[], body, "Direction", DirectionRecord, {
+            view_proj: view_proj, towards: towards,
+        });
+        crate::shader::assert_mirrors!(&[], body, "Bounce", BounceParams, {
+            zenith: zenith, sun_view: sun_view, sun: sun, to_sun: to_sun, zenith_y: zenith_y,
+            picture: picture, march: march, sun_map: sun_map,
+        });
+    }
+
+    #[test]
     fn sky_directions_weigh_a_level_surface_evenly() {
         let dirs = sky_directions(SKY_DIRECTIONS);
         assert!(

@@ -355,3 +355,23 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
         ],
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::FrameUniform;
+
+    #[test]
+    fn the_frame_uniform_mirrors_its_wgsl() {
+        crate::shader::assert_mirrors!(crate::shader::LIT, "", "Frame", FrameUniform, {
+            view_proj: view_proj, shadow_matrix: shadow_matrix, eye: eye, viewport: viewport,
+            sun_direction: sun_direction, sun: sun, environment: environment, shadow: shadow,
+            background: background, counts: counts, fog: fog, cutaway: cutaway,
+            distance_fog: distance_fog, distance_fog_color: distance_fog_color,
+            height_fog: height_fog, height_fog_color: height_fog_color, abyss: abyss,
+            abyss_grid: abyss_grid, probes: probes, probe_size: probe_size,
+            ground_picture: ground_picture, shadow_matrix_far: shadow_matrix_far,
+            cascades: cascades, cascade_bias: cascade_bias, ground_light: ground_light,
+            ground_light_size: ground_light_size, data: data,
+        });
+    }
+}
