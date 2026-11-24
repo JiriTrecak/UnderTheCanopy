@@ -380,7 +380,7 @@ fn shops_sell_to_heroes_in_range_with_limited_stock_that_grows_back() {
     let played = script.play();
     let errors = played.errors();
     for expected in [
-        "A hero must stand near the shop",
+        "message.a-hero-must-stand-near-the-shop",
         "message.insufficient-resources",
         "message.sold-out",
         "message.not-sold-here",

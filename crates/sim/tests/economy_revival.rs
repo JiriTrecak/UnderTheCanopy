@@ -80,13 +80,11 @@ fn a_fallen_hero_is_revived_beside_the_doorway() {
         (consumed.kind, consumed.amount),
         (FactKind::Consumed, Some(30))
     );
-    assert!(
-        world
-            .state()
-            .facts
-            .iter()
-            .any(|f| f.message == "unit.test.hero has returned")
-    );
+    assert!(world.state().facts.iter().any(|f| f.message
+        == canopy_sim::msg!(
+            "message.hero-returned",
+            name = canopy_content::text::name("unit.test.hero")
+        )));
 }
 
 #[test]

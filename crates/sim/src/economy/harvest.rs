@@ -796,7 +796,7 @@ pub fn advance_harvest(ctx: &mut Ctx, id: u32) {
         ctx.state,
         owner,
         FactKind::Produced,
-        "Harvested",
+        "message.harvested",
         Some((&item, amount)),
     );
     if felled {

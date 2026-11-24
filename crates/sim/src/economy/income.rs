@@ -48,7 +48,7 @@ pub fn advance(ctx: &mut Ctx) {
             ctx.state,
             owner,
             FactKind::Produced,
-            "Income",
+            "message.income",
             Some((&income.item, income.amount)),
         );
         ctx.deliveries.push(Delivery {
@@ -100,7 +100,7 @@ pub fn bounty(
             state,
             killer,
             FactKind::Produced,
-            "Bounty",
+            "message.bounty",
             Some((&paid.item, paid.amount)),
         );
         deliveries.push(Delivery {

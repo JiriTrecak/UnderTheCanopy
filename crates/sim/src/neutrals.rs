@@ -494,7 +494,10 @@ pub fn sell(
             state,
             owner,
             FactKind::Produced,
-            format!("Sold {}", catalog.get(item).name),
+            crate::msg!(
+                "message.sold",
+                name = canopy_content::text::name(catalog.id(item))
+            ),
             Some((&c.item, c.amount)),
         );
     }
@@ -540,7 +543,7 @@ pub fn buy(
         {
             return buy_to_stash(ctx, state, owner, shop, slot, def, slots, carrier);
         }
-        return Err("A hero must stand near the shop".into());
+        return Err("message.a-hero-must-stand-near-the-shop".into());
     }
     if catalog.items.recipes.iter().any(|(r, _)| *r == def) {
         return buy_whole(ctx, state, owner, shop, slot, def, &candidates);
@@ -570,7 +573,10 @@ pub fn buy(
                 ectx.state,
                 owner,
                 FactKind::Consumed,
-                format!("Bought {}", catalog.get(def).name),
+                crate::msg!(
+                    "message.bought",
+                    name = canopy_content::text::name(catalog.id(def))
+                ),
                 Some((&cost.item, cost.amount)),
             );
         }
@@ -663,7 +669,10 @@ fn buy_to_stash(
                 ectx.state,
                 owner,
                 FactKind::Consumed,
-                format!("Bought {}", catalog.get(def).name),
+                crate::msg!(
+                    "message.bought",
+                    name = canopy_content::text::name(catalog.id(def))
+                ),
                 Some((&cost.item, cost.amount)),
             );
         }
@@ -739,7 +748,10 @@ fn buy_whole(
                 ectx.state,
                 owner,
                 FactKind::Consumed,
-                format!("Bought {}", catalog.get(def).name),
+                crate::msg!(
+                    "message.bought",
+                    name = canopy_content::text::name(catalog.id(def))
+                ),
                 Some((&cost.item, cost.amount)),
             );
         }
@@ -834,7 +846,10 @@ fn hire(
             ectx.state,
             owner,
             FactKind::Consumed,
-            format!("Hired {}", catalog.get(def).name),
+            crate::msg!(
+                "message.hired",
+                name = canopy_content::text::name(catalog.id(def))
+            ),
             Some((&cost.item, cost.amount)),
         );
     }

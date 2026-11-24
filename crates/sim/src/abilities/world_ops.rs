@@ -557,7 +557,7 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
                 return 0;
             };
             if t != a.source {
-                cast::cancel(ctx, state, t, "Displaced");
+                cast::cancel(ctx, state, t, "message.displaced");
             }
             crate::economy::interrupt(state, t, None);
             let surface = to.deck.map(|d| ctx.spatial.deck_name(d));
@@ -643,7 +643,7 @@ fn pull(
             return 0;
         }
         if t != a.source {
-            cast::cancel(ctx, state, t, "Displaced");
+            cast::cancel(ctx, state, t, "message.displaced");
         }
         crate::economy::interrupt(state, t, None);
         let tick = state.tick;
@@ -812,7 +812,7 @@ fn hold(
     if contain_reason(ctx, state, host, victim, op.capacity).is_some() {
         return 0;
     }
-    cast::cancel(ctx, state, victim, "Contained");
+    cast::cancel(ctx, state, victim, "message.contained");
     {
         let mut ectx = ctx.economy.ctx(state, ctx.senses.catalog, ctx.spatial);
         crate::economy::work::detach_unit(&mut ectx, victim);

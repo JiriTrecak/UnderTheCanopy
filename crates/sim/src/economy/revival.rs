@@ -260,12 +260,14 @@ pub fn advance(ctx: &mut Ctx) {
         {
             r.queue.remove(0);
         }
-        let name = ctx.catalog.get(hero_def).name.clone();
         stock::record(
             ctx.state,
             owner,
             FactKind::Command,
-            format!("{name} has returned"),
+            crate::msg!(
+                "message.hero-returned",
+                name = canopy_content::text::name(ctx.catalog.id(hero_def))
+            ),
             None,
         );
     }

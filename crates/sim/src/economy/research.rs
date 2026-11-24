@@ -238,7 +238,10 @@ pub fn advance(ctx: &mut Ctx) {
             ctx.state,
             owner,
             FactKind::Command,
-            format!("{} researched", recipe.name),
+            crate::msg!(
+                "message.researched",
+                name = canopy_content::text::name(&entry.id)
+            ),
             None,
         );
     }
