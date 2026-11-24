@@ -1,7 +1,82 @@
-//! The main menu's drifting pollen motes and slow light shafts over the forest art.
-//! Positions use a virtual 3840 × 2160 canvas mapped through the background's cover fit.
+//! The main menu (`layouts/main-menu.json`): its six entries and the music switcher, and
+//! the drifting pollen motes and slow light shafts over the forest art. Effect positions
+//! use a virtual 3840 × 2160 canvas mapped through the background's cover fit. The
+//! release plaque beside it is `releases.rs`'s.
 
-use super::ui_host::UiHost;
+use super::{Game, Input, flow::Intent, flow::Screen, ui_host::UiHost};
+use std::time::Instant;
+
+/// The main menu's actions (`menu.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Campaign,
+    Skirmish,
+    Multiplayer,
+    Load,
+    Settings,
+    Feedback,
+    MusicPrevious,
+    MusicNext,
+    Editor,
+    Exit,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "menu.campaign" => Self::Campaign,
+            "menu.skirmish" => Self::Skirmish,
+            "menu.multiplayer" => Self::Multiplayer,
+            "menu.load" => Self::Load,
+            "menu.settings" => Self::Settings,
+            "menu.feedback" => Self::Feedback,
+            "menu.music-prev" => Self::MusicPrevious,
+            "menu.music-next" => Self::MusicNext,
+            "menu.editor" => Self::Editor,
+            "menu.exit" => Self::Exit,
+            _ => return None,
+        })
+    }
+}
+
+impl Game {
+    pub(super) fn menu_act(&mut self, act: Act, input: &Input<'_>) {
+        if !input.clicked {
+            return;
+        }
+        match act {
+            Act::Campaign => self.navigate(Intent::Open(Screen::Campaigns)),
+            Act::Skirmish => self.navigate(Intent::Open(Screen::Skirmish)),
+            Act::Multiplayer => self.navigate(Intent::Open(Screen::Multiplayer)),
+            Act::Load => self.open_saves(),
+            Act::Settings => self.open_settings(),
+            Act::Feedback => self.open_feedback(),
+            Act::MusicPrevious => self.step_menu_music(-1),
+            Act::MusicNext => self.step_menu_music(1),
+            // The editor edits the repository: installed games have no editor.
+            Act::Editor if self.paths.repository().is_some() => self.requests.editor = true,
+            Act::Editor => {}
+            Act::Exit => self.apply(Intent::Quit),
+        }
+    }
+
+    /// The menu's effects, the release plaque and the music switcher.
+    pub(super) fn show_main_menu(&mut self) {
+        let t = held_clock().unwrap_or_else(|| (Instant::now() - self.started).as_secs_f32());
+        animate(&mut self.host, t, self.view);
+        self.releases.show_plaque(&mut self.host.ui, &self.updater);
+        if let Some(data) = self.data.clone() {
+            self.show_menu_music(&data);
+        }
+    }
+}
+
+/// `CANOPY_MENU_TIME=<seconds>` holds the menu's animation clock there, so captures of
+/// it can be compared pixel for pixel.
+fn held_clock() -> Option<f32> {
+    static HELD: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+    *HELD.get_or_init(|| std::env::var("CANOPY_MENU_TIME").ok()?.parse().ok())
+}
 
 /// The art's size, in which effect positions are given.
 const ART: [f32; 2] = [3840.0, 2160.0];
@@ -13,7 +88,7 @@ const RAYS: [(f32, f32); 5] = [
     (2424.0, 3.4),
     (2640.0, 4.2),
 ];
-/// Art pixels per pixel of the old 1672-wide art, for drifts given in its units.
+/// Art pixels per pixel of a 1672-wide art, the unit drifts are given in.
 const UNIT: f32 = ART[0] / 1672.0;
 const MOTES: usize = 24;
 
@@ -37,7 +112,7 @@ fn cover(view: [f32; 2]) -> impl Fn([f32; 2]) -> [f32; 2] {
 }
 
 /// Animates the effects for time `t` (seconds) in a view of `view` logical pixels.
-pub fn animate(host: &mut UiHost, t: f32, view: [f32; 2]) {
+fn animate(host: &mut UiHost, t: f32, view: [f32; 2]) {
     let map = cover(view);
     let scale = (view[0] / ART[0]).max(view[1] / ART[1]);
     let ui = &mut host.ui;

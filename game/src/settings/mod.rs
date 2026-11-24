@@ -9,7 +9,7 @@
 
 pub mod keys;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use canopy_audio::AudioSettings;
 use canopy_render::{Preset, Quality};
 use serde::{Deserialize, Serialize};
@@ -19,8 +19,6 @@ pub use keys::{Chord, KeyBindings};
 
 /// The settings file's format version.
 pub const VERSION: u32 = 1;
-/// File name in the user folder.
-pub const FILE: &str = "settings.json";
 /// Longest player name (old `maxlength`).
 pub const MAX_NAME: usize = 32;
 
@@ -400,10 +398,6 @@ pub struct LoadNote {
 }
 
 impl Settings {
-    pub fn path(user: &Path) -> PathBuf {
-        user.join(FILE)
-    }
-
     /// The name shown to others: trimmed, at most [`MAX_NAME`] characters, `player` when
     /// empty (old `settlers.guest`).
     pub fn display_name(&self) -> String {
@@ -415,12 +409,11 @@ impl Settings {
         }
     }
 
-    /// Reads the settings, or the defaults when there is no file. A broken file is moved
-    /// aside and reported, never fatal.
-    pub fn load(user: &Path) -> (Self, LoadNote) {
-        let path = Self::path(user);
+    /// Reads the settings file at `path` (`Paths::settings_file`), or the defaults when
+    /// there is none. A broken file is moved aside and reported, never fatal.
+    pub fn load(path: &Path) -> (Self, LoadNote) {
         let mut note = LoadNote::default();
-        let bytes = match std::fs::read(&path) {
+        let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Self::default(), note),
             Err(e) => {
@@ -436,7 +429,7 @@ impl Settings {
             }
             Err(e) => {
                 let aside = path.with_extension("json.bad");
-                let _ = std::fs::rename(&path, &aside);
+                let _ = std::fs::rename(path, &aside);
                 note.moved_aside = Some(aside);
                 note.error = Some(format!("{}: {e}", path.display()));
                 (Self::default(), note)
@@ -444,24 +437,11 @@ impl Settings {
         }
     }
 
-    /// Writes the settings atomically.
-    pub fn save(&self, user: &Path) -> Result<()> {
-        let path = Self::path(user);
+    /// Writes the settings atomically to `path`.
+    pub fn save(&self, path: &Path) -> Result<()> {
         let text = serde_json::to_string_pretty(self)?;
-        write_atomic(&path, text.as_bytes())
+        crate::files::write_atomic(path, text.as_bytes())
     }
-}
-
-/// Writes `bytes` to `path` through a temporary file in the same folder and a rename.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let dir = path.parent().context("a file in a folder")?;
-    std::fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
-    let temp = path.with_extension(format!(
-        "{}.tmp",
-        path.extension().and_then(|e| e.to_str()).unwrap_or("")
-    ));
-    std::fs::write(&temp, bytes).with_context(|| format!("cannot write {}", temp.display()))?;
-    std::fs::rename(&temp, path).with_context(|| format!("cannot replace {}", path.display()))
 }
 
 #[cfg(test)]
@@ -482,8 +462,8 @@ mod tests {
 
     #[test]
     fn settings_round_trip_through_the_user_folder() {
-        let user = temp_folder("settings");
-        let (fresh, note) = Settings::load(&user);
+        let file = temp_folder("settings").join("settings.json");
+        let (fresh, note) = Settings::load(&file);
         assert_eq!(fresh, Settings::default());
         assert!(note.error.is_none());
         let catalog = keys::catalog();
@@ -502,8 +482,8 @@ mod tests {
             .keys
             .bind(&catalog, "interface.gameMenu", Chord::key("F9"))
             .unwrap();
-        settings.save(&user).unwrap();
-        let (back, note) = Settings::load(&user);
+        settings.save(&file).unwrap();
+        let (back, note) = Settings::load(&file);
         assert!(note.error.is_none());
         assert_eq!(back, settings);
         assert_eq!(back.display_name(), "Jiří of the Canopy");
@@ -512,29 +492,36 @@ mod tests {
 
     #[test]
     fn missing_fields_take_defaults_and_broken_files_are_moved_aside() {
-        let user = temp_folder("settings-lenient");
-        std::fs::write(Settings::path(&user), r#"{"hud": {"scale": 40}}"#).unwrap();
-        let (settings, _) = Settings::load(&user);
+        let file = temp_folder("settings-lenient").join("settings.json");
+        std::fs::write(&file, r#"{"hud": {"scale": 40}}"#).unwrap();
+        let (settings, _) = Settings::load(&file);
         assert_eq!(settings.hud.scale, 40);
         assert!(settings.hud.tooltips);
         assert_eq!(settings.graphics, Graphics::default());
         assert_eq!(settings.gameplay.scroll_speeds(), [1.5, 1.5]);
-        std::fs::write(Settings::path(&user), "{ not json").unwrap();
-        let (settings, note) = Settings::load(&user);
+        std::fs::write(&file, "{ not json").unwrap();
+        let (settings, note) = Settings::load(&file);
         assert_eq!(settings, Settings::default());
         assert!(note.error.is_some());
         assert!(note.moved_aside.unwrap().is_file());
-        assert!(!Settings::path(&user).exists());
+        assert!(!file.exists());
     }
 
     #[test]
-    fn the_compact_hud_is_at_most_1240_pixels_wide() {
+    fn the_compact_dock_is_never_wider_than_its_limit() {
         let mut hud = Hud::default();
-        assert_eq!(hud.dock_scale(2560.0), 0.65);
-        hud.layout = HudLayout::Compact;
-        assert!((hud.dock_scale(2492.0) - 0.65 * 0.5).abs() < 1e-6);
-        // Narrow windows keep the spread width.
-        assert_eq!(hud.dock_scale(1000.0), 0.65);
+        for width in (600..=4000).step_by(100).map(|w| w as f32) {
+            hud.layout = HudLayout::Spread;
+            assert_eq!(hud.dock_scale(width), hud.scale());
+            // The dock spans the window less its margin at the HUD's own scale.
+            hud.layout = HudLayout::Compact;
+            let dock = (width - 12.0) * hud.dock_scale(width) / hud.scale();
+            assert!(dock <= COMPACT_HUD_WIDTH + 1e-3, "{width}: {dock}");
+            assert!(
+                dock >= (width - 12.0).min(COMPACT_HUD_WIDTH) - 1e-3,
+                "{width}: {dock}"
+            );
+        }
     }
 
     #[test]

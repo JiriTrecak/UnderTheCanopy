@@ -11,7 +11,6 @@
             "class": "dg-actions",
             "children": [
               { "id": "cancel", "kind": "button", "class": "dg-button", "text": "@ui.dialog.cancel", "action": "dialog.cancel" },
-              { "id": "second", "kind": "button", "class": "dg-button", "text": "@ui.dialog.save-and-exit", "action": "dialog.second", "visible": false },
               { "id": "confirm", "kind": "button", "class": "dg-button dg-primary", "text": "@ui.dialog.ok", "action": "dialog.confirm" }
             ]
           }

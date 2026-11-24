@@ -3,14 +3,13 @@
 // First, so `tr!` reaches every module below (D96).
 #[macro_use]
 mod text;
-mod allocs;
 mod app;
-mod bench;
 mod campaign;
 mod clipboard;
 mod data;
 mod feedback;
 mod files;
+mod format;
 mod gpu;
 mod light_bake;
 mod live;
@@ -18,14 +17,14 @@ mod options;
 mod paths;
 mod persistent;
 mod play;
-mod previews;
 mod replay;
 mod saves;
 mod screens;
 mod settings;
-mod shot;
 mod sim;
 mod telemetry;
+#[cfg(feature = "dev-tools")]
+mod tools;
 mod update;
 mod view;
 mod world;
@@ -46,7 +45,10 @@ fn main() -> Result<()> {
         tracing::debug!(%error, "worker threads left at their priority");
     }
     if std::env::args().nth(1).as_deref() == Some("bench-render") {
-        let result = bench::run(std::env::args().skip(2));
+        #[cfg(feature = "dev-tools")]
+        let result = tools::bench::run(std::env::args().skip(2));
+        #[cfg(not(feature = "dev-tools"))]
+        let result = no_dev_tools();
         telemetry::print_span_times();
         return result;
     }
@@ -60,13 +62,21 @@ fn main() -> Result<()> {
         );
     }
     let result = match &options.command {
-        Command::Shot { out, size } => shot::run(&options, &paths, out, *size),
+        #[cfg(feature = "dev-tools")]
+        Command::Shot { out, size } => tools::shot::run(&options, &paths, out, *size),
+        #[cfg(feature = "dev-tools")]
         Command::CaptureScreens {
             out,
             size,
             scale,
             only,
         } => screens::capture::run(&paths, out, *size, *scale, only.as_deref()),
+        #[cfg(feature = "dev-tools")]
+        Command::Previews { kinds, missing } => tools::previews::run(&paths, kinds, *missing),
+        #[cfg(not(feature = "dev-tools"))]
+        Command::Shot { .. } | Command::CaptureScreens { .. } | Command::Previews { .. } => {
+            no_dev_tools()
+        }
         Command::Replay {
             file,
             record: Some((map, ticks)),
@@ -75,7 +85,6 @@ fn main() -> Result<()> {
         Command::Replay {
             file, verify: true, ..
         } => replay::verify::run(&paths, file),
-        Command::Previews { kinds, missing } => previews::run(&paths, kinds, *missing),
         Command::Mcp => {
             canopy_editor::serve_headless(app::editor_setup(&paths)).map_err(anyhow::Error::msg)
         }
@@ -90,4 +99,12 @@ fn main() -> Result<()> {
     };
     telemetry::print_span_times();
     result
+}
+
+/// What the shipped game answers a developer tool's command.
+#[cfg(not(feature = "dev-tools"))]
+fn no_dev_tools() -> Result<()> {
+    anyhow::bail!(
+        "this build has no developer tools: build with `--features dev-tools` (the `just` recipes do)"
+    )
 }

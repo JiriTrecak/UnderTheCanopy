@@ -200,7 +200,7 @@ Up to 8 effect lights show at once, and looping state effects of buildings and u
 ```bash
 cargo run -q --release -p canopy-cook -- --data "$PWD" --out target/cooked
 cargo build -q --release -p canopy
-./target/release/canopy shot --data "$PWD" --map test-beetles --play \
+cargo run -q --release -p canopy --features dev-tools -- shot --data "$PWD" --map test-beetles --play \
   --input "select:<definition id fragment>;cmd:research:<research id>;ticks:60" \
   --camera <x>,<z>,0.9 --hour 12 --out <scratchpad>/<name>.png
 ```

@@ -11,7 +11,7 @@
 
 use super::{
     Event, Play, cinematic,
-    debug::{Debug, MatchTools, Stats as DebugStats},
+    debug::{Debug, FrameMeter, MatchTools, Stats as DebugStats},
     hud::Hud,
     input::{self, Input},
     keys::{Keymap, Shortcut},
@@ -21,8 +21,8 @@ use super::{
 };
 use crate::{
     live::LiveScene,
-    settings::{Chord, keys::key_code},
-    sim::{self, Seat, SimThread},
+    settings::Chord,
+    sim::{self, Feed, Seat, SimThread},
     view,
     world::{Loaded, Match},
 };
@@ -44,8 +44,6 @@ use winit::{
     window::Window,
 };
 
-/// Seconds per simulation tick (D3).
-const TICK_SECONDS: f32 = 0.025;
 /// PageUp/PageDown wheel pixels per millisecond (old `camera.zoomIn`).
 const KEY_ZOOM: f32 = 0.7;
 /// Radians per second a spectator turns with Q and E.
@@ -64,8 +62,9 @@ pub struct Start {
     pub groups: Option<Vec<Vec<u32>>>,
     /// The player's name in the chat.
     pub name: Option<String>,
-    /// A chat server echoes the player's lines (networked); otherwise they show at once.
-    pub chat_server: bool,
+    /// A networked match (a lobby's, or one spectated online): the server echoes chat,
+    /// paces the match and decides its pause; speed and vision tools stay off.
+    pub networked: bool,
 }
 
 /// Player settings the match follows.
@@ -110,23 +109,28 @@ pub struct Host<'a> {
 
 pub struct InMatch {
     loaded: Loaded,
-    sim: SimThread,
+    sim: Feed,
     live: LiveScene,
     camera: RtsCamera,
     pub play: Play,
     hud: Hud,
     /// The map's own interface (D202).
     interface: super::interface::MapInterface,
-    /// The last script cue that moved this player's camera or selection (D204).
-    script_cue: Option<u32>,
+    /// The map script's cues read so far (D204).
+    cues: super::cues::CueReader,
     debug: Option<Debug>,
     debug_open: bool,
     content: Arc<canopy_content::Content>,
     catalog: Arc<Catalog>,
     me: Option<u8>,
     started: Instant,
+    /// A developer tool's clock, the time since the start it set (`None`: the wall
+    /// clock).
+    clock: Option<Duration>,
     last_frame: Instant,
-    keys: BTreeSet<KeyCode>,
+    /// The keys held, by the bindings' codes (the camera's holds read them even while
+    /// the interface has the keyboard).
+    keys: BTreeSet<&'static str>,
     modifiers: ModifiersState,
     images: BTreeSet<String>,
     /// Render targets plugged in, registered with the UI on the next frame.
@@ -146,18 +150,16 @@ pub struct InMatch {
     pub live_speaker: bool,
     screen: Option<Screen>,
     stats: DebugStats,
-    frames: u32,
-    frame_sum: f32,
-    frame_max: f32,
-    stats_since: Instant,
+    /// Frame times for the debug overlay.
+    meter: FrameMeter,
     /// When the overlay last sampled the GPU time.
     gpu_sampled: Instant,
-    held_before: u32,
     /// The debug overlay's speed, reveal and fog perspective.
     tools: MatchTools,
-    /// The cinematic lens and the entities a scene's shot names.
+    /// The cinematic lens.
     lens: cinematic::Lens,
-    scene_targets: Option<sim::SceneTargets>,
+    /// The mission's camera shot, resolved on the simulation thread.
+    shot: Option<super::shots::Frames>,
     networked: bool,
     /// The snapshots' generation last seen (a replay seek starts a new one).
     generation: u32,
@@ -183,9 +185,40 @@ impl InMatch {
         renderer: &mut Renderer,
         ui: &mut Ui,
         audio: &mut canopy_audio::Audio,
+        loaded: Loaded,
+        game: Match,
+        start: Start,
+    ) -> Result<Self> {
+        Self::begin(gpu, renderer, ui, audio, loaded, game, start, false)
+    }
+
+    /// [`InMatch::start`] for a developer tool, which steps the match itself
+    /// ([`InMatch::stepped`]) and sets its clock ([`InMatch::advance_clock`]).
+    #[cfg(feature = "dev-tools")]
+    pub fn start_stepped(
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        ui: &mut Ui,
+        audio: &mut canopy_audio::Audio,
+        loaded: Loaded,
+        game: Match,
+        start: Start,
+    ) -> Result<Self> {
+        let mut this = Self::begin(gpu, renderer, ui, audio, loaded, game, start, true)?;
+        this.clock = Some(Duration::ZERO);
+        Ok(this)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn begin(
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        ui: &mut Ui,
+        audio: &mut canopy_audio::Audio,
         mut loaded: Loaded,
         game: Match,
         start: Start,
+        stepped: bool,
     ) -> Result<Self> {
         let _span = tracing::info_span!("match_start").entered();
         renderer.set_environment(gpu, loaded.environment.clone());
@@ -298,16 +331,26 @@ impl InMatch {
             .world
             .mission()
             .is_some_and(|m| !m.script.mission.script.is_empty());
-        let sim = SimThread::start_with(
-            game.world,
-            game.session,
-            game.driver,
-            game.presenter,
-            sim::TICK,
-            start.tick,
-            seat,
-            start.ready,
-        );
+        let sim = match stepped {
+            #[cfg(feature = "dev-tools")]
+            true => Feed::Stepped(Box::new(sim::Stepped::new(
+                game.world,
+                game.session,
+                game.driver,
+                game.presenter,
+                seat,
+            ))),
+            _ => Feed::Thread(SimThread::start(
+                game.world,
+                game.session,
+                game.driver,
+                game.presenter,
+                sim::TICK,
+                start.tick,
+                seat,
+                start.ready,
+            )),
+        };
         let know = Knowledge::new(content.clone(), catalog.clone(), view0, start.me);
         let mut play = Play::new(know, terrain, Box::new(commands));
         play.set_trees(Arc::new(Trees::of_scene(
@@ -315,7 +358,7 @@ impl InMatch {
             &loaded.scene.world.statics,
             &loaded.scene.tree_slots,
         )));
-        play.echo_chat = !start.chat_server;
+        play.echo_chat = !start.networked;
         play.scripted = scripted;
         play.name = start.name;
         for (slot, ids) in start.groups.iter().flatten().enumerate() {
@@ -323,12 +366,7 @@ impl InMatch {
         }
         hud.minimap_area = loaded.scene.minimap;
         hud.players = players;
-        hud.palette = loaded
-            .scene
-            .colors
-            .iter()
-            .map(|c| c.map(|v| (srgb(v) * 255.0).round() as u8))
-            .collect();
+        hud.palette = palette_bytes(&loaded.scene.colors);
         hud.attach(ui);
         let interface = if layouts.is_empty() {
             super::interface::MapInterface::default()
@@ -353,7 +391,7 @@ impl InMatch {
             play,
             hud,
             interface,
-            script_cue: None,
+            cues: Default::default(),
             debug: None,
             // Opens the overlay at start (smoke tests of the window path).
             debug_open: std::env::var_os("CANOPY_DEBUG_OVERLAY").is_some(),
@@ -361,6 +399,7 @@ impl InMatch {
             catalog,
             me: start.me,
             started: now,
+            clock: None,
             last_frame: now,
             keys: BTreeSet::new(),
             modifiers: ModifiersState::empty(),
@@ -377,28 +416,24 @@ impl InMatch {
             live_speaker: false,
             screen: None,
             stats: DebugStats::default(),
-            frames: 0,
-            frame_sum: 0.0,
-            frame_max: 0.0,
-            stats_since: now,
+            meter: FrameMeter::new(now),
             gpu_sampled: now,
-            held_before: 0,
             tools: MatchTools {
                 speed: 1.0,
                 reveal: start.me.is_none(),
                 perspective: start.me,
                 network: false,
             },
-            networked: start.chat_server,
+            networked: start.networked,
             lens: cinematic::Lens::default(),
-            scene_targets: None,
+            shot: None,
             generation: 0,
             autoplay: None,
             followed: None,
             camera_moved: None,
             sounds,
         };
-        this.stats.networked = start.chat_server;
+        this.stats.networked = start.networked;
         this.stats.players = this
             .hud
             .players
@@ -406,7 +441,7 @@ impl InMatch {
             .map(|(slot, name, _)| (*slot, name.clone()))
             .collect();
         // Sandbox maps start revealed for a local player, as in the old game.
-        if loaded_sandbox && start.me.is_some() && !start.chat_server {
+        if loaded_sandbox && start.me.is_some() && !start.networked {
             this.set_tools(MatchTools {
                 reveal: true,
                 ..this.tools
@@ -536,17 +571,65 @@ impl InMatch {
         }
     }
 
-    /// What the world UI should draw this frame (selection, hover, health bar mode,
-    /// order markers, placement ghost and grid, rally point): the input the renderer's
-    /// world UI pass reads.
-    #[allow(dead_code, reason = "the world UI pass reads it")]
-    pub fn world_ui(&self) -> super::WorldUi {
-        self.play.world_ui()
+    /// Where the match's ticks come from (pause, save, chat, notices).
+    pub fn sim(&self) -> &Feed {
+        &self.sim
     }
 
-    /// The simulation thread (pause, save, chat, notices).
-    pub fn sim(&self) -> &SimThread {
-        &self.sim
+    /// The match a developer tool steps (`None` on the simulation thread).
+    #[cfg(feature = "dev-tools")]
+    pub fn stepped(&mut self) -> Option<&mut sim::Stepped> {
+        match &mut self.sim {
+            Feed::Stepped(s) => Some(s),
+            Feed::Thread(_) => None,
+        }
+    }
+
+    /// Moves a developer tool's clock on, as the window's frames would.
+    #[cfg(feature = "dev-tools")]
+    pub fn advance_clock(&mut self, by: Duration) {
+        self.clock = Some(self.clock.unwrap_or_default() + by);
+    }
+
+    /// What the match was loaded with (its scene, pack and content).
+    #[cfg(feature = "dev-tools")]
+    pub fn loaded(&self) -> (&Loaded, &canopy_content::Content) {
+        (&self.loaded, &self.content)
+    }
+
+    /// The camera and screen of the latest frame.
+    #[cfg(feature = "dev-tools")]
+    pub fn screen(&self) -> Option<Screen> {
+        self.screen
+    }
+
+    /// Points the game's camera at a ground point (cells).
+    #[cfg(feature = "dev-tools")]
+    pub fn look_at(&mut self, x: f32, z: f32) {
+        self.camera.look_at(x, z);
+    }
+
+    /// The camera's lens, as the settings set it.
+    #[cfg(feature = "dev-tools")]
+    pub fn set_lens(&mut self, lens: canopy_render::camera::Lens) {
+        self.camera.set_lens(lens);
+    }
+
+    /// World input, as the window's events give it after the UI.
+    #[cfg(feature = "dev-tools")]
+    pub fn input(&mut self, input: &Input) {
+        self.play.input(input, self.loaded.scene.terrain());
+    }
+
+    /// Seconds since the match started on its clock (the interface's time).
+    #[cfg(feature = "dev-tools")]
+    pub fn seconds(&self) -> f64 {
+        (self.now() - self.started).as_secs_f64()
+    }
+
+    /// The frame's time: the wall clock, or a developer tool's.
+    fn now(&self) -> Instant {
+        self.clock.map_or_else(Instant::now, |d| self.started + d)
     }
 
     /// The presented ticks at hand.
@@ -641,13 +724,15 @@ impl InMatch {
         // The world keeps track of keys and modifiers even when the UI took the event.
         match event {
             WindowEvent::KeyboardInput { event: key, .. } => {
-                if let PhysicalKey::Code(code) = key.physical_key {
+                if let PhysicalKey::Code(code) = key.physical_key
+                    && let Some(code) = crate::settings::keys::code_name(code)
+                {
                     match key.state {
                         ElementState::Pressed => {
                             self.keys.insert(code);
                         }
                         ElementState::Released => {
-                            self.keys.remove(&code);
+                            self.keys.remove(code);
                         }
                     }
                 }
@@ -740,11 +825,6 @@ impl InMatch {
             .map(|a| a.0)
     }
 
-    /// Cinematic mode of the mission shown (a running script, an undecided match).
-    fn cinema_on(&self) -> bool {
-        self.play.cinema_on()
-    }
-
     /// The view of a mission's saved-camera shot (`Camera.Show`): while cinematic
     /// mode lasts, and while a blend back to the game's camera runs; once that blend
     /// ends, the game's camera looks where it returned to and is the player's again.
@@ -753,7 +833,7 @@ impl InMatch {
         aspect: f32,
         actors: Option<&canopy_render::actors::ActorsGpu>,
     ) -> Option<CameraView> {
-        let frames = self.scene_targets?.frames?;
+        let frames = self.shot?;
         let tick = self.live.shown as f32;
         if let Some(target) = frames.returned(tick) {
             let key = (frames.start, frames.ticks);
@@ -766,7 +846,7 @@ impl InMatch {
             }
             return None;
         }
-        if !self.cinema_on() && frames.progress(tick) >= 1.0 {
+        if !self.play.cinema_on() && frames.progress(tick) >= 1.0 {
             self.sides.clear();
             return None;
         }
@@ -790,8 +870,7 @@ impl InMatch {
         self.play
             .keymap
             .codes(shortcut)
-            .filter_map(key_code)
-            .any(|k| self.keys.contains(&k))
+            .any(|k| self.keys.contains(k))
     }
 
     fn update_camera(&mut self, size: [u32; 2], scale: f32, dt_ms: f32, free: bool, typing: bool) {
@@ -812,7 +891,7 @@ impl InMatch {
         if let Some(a) = self.autoplay.as_ref().filter(|a| a.on)
             && !cinematic
         {
-            let now = Instant::now();
+            let now = self.now();
             if let Some(f) = self.followed
                 && ((f[0] - self.camera.focus[0]).abs() > 0.01
                     || (f[1] - self.camera.focus[1]).abs() > 0.01)
@@ -878,10 +957,10 @@ impl InMatch {
         let step = dt_ms.min(MAX_STEP_MS);
         if self.me.is_none() && steer {
             // Spectators may turn the view.
-            if self.keys.contains(&KeyCode::KeyQ) {
+            if self.keys.contains("KeyQ") {
                 self.camera.yaw += TURN_SPEED * step / 1000.0;
             }
-            if self.keys.contains(&KeyCode::KeyE) {
+            if self.keys.contains("KeyE") {
                 self.camera.yaw -= TURN_SPEED * step / 1000.0;
             }
         }
@@ -896,65 +975,86 @@ impl InMatch {
 
     /// Advances the frame up to the HUD's contents: the camera (`free`: no overlay holds
     /// the input), the newest view and the interpolated scene, the controller, the
-    /// placement ghost, the HUD and effect sounds. The UI lays out after this.
+    /// placement ghost, the world UI, the HUD, the script's cues and the sounds. The UI
+    /// lays out after this.
     pub fn update(&mut self, host: &mut Host<'_>, free: bool) {
-        let now = Instant::now();
+        let now = self.now();
         let dt_ms = (now - self.last_frame).as_secs_f32() * 1000.0;
         self.last_frame = now;
         let since_start = now - self.started;
-        let size = host.size;
-        let scale = host.scale;
-        let gpu = host.gpu;
+        self.open_debug(host);
+        // Autoplay: its refusals are not the player's to read.
+        self.autoplay = self.sim.live().autoplay;
+        self.play.quiet_facts = self.autoplay.as_ref().is_some_and(|a| a.on);
+        let typing = host.ui.wants_keyboard();
+        self.update_camera(host.size, host.scale, dt_ms, free, typing);
+        let live_started = Instant::now();
+        let newest = self.poll_snapshots(host, now);
+        let live_ms = live_started.elapsed().as_secs_f32() * 1000.0;
+        let camera_view = self.frame_camera(host);
+        if let Some(s) = &newest {
+            self.update_controller(s, since_start);
+        }
+        let seconds = since_start.as_secs_f32();
+        self.draw_world_ui(host, newest.as_deref(), &camera_view, seconds);
+        let ui_started = Instant::now();
+        self.update_interface(host);
+        self.stats.ui_ms = ui_started.elapsed().as_secs_f32() * 1000.0;
+        self.apply_script_cues(host.audio);
+        self.update_sounds(host.audio, dt_ms, &camera_view);
+        self.sample_stats(newest.as_deref(), live_ms, dt_ms, now);
+    }
+
+    /// The debug overlay, made once a window is at hand, open as asked.
+    fn open_debug(&mut self, host: &mut Host<'_>) {
         if self.debug.is_none()
             && let Some(window) = host.window
         {
-            let format = host.renderer.ui_mut(gpu).format();
-            self.debug = Some(Debug::new(window, &gpu.device, format));
+            let format = host.renderer.ui_mut(host.gpu).format();
+            self.debug = Some(Debug::new(window, &host.gpu.device, format));
         }
         if let Some(debug) = &mut self.debug {
             debug.open = self.debug_open;
         }
-        let typing = host.ui.wants_keyboard();
-        // Autoplay: its refusals are not the player's to read.
-        self.autoplay = self.sim.live().autoplay;
-        self.play.quiet_facts = self.autoplay.as_ref().is_some_and(|a| a.on);
-        self.update_camera(size, scale, dt_ms, free, typing);
-        let aspect = size[0] as f32 / size[1].max(1) as f32;
+    }
 
-        // The newest view and the interpolated scene.
-        let live_started = Instant::now();
+    /// Takes the newest snapshots and interpolates the scene to the render clock; the
+    /// bodies' sounds play every new tick once, in order. The newest snapshot.
+    fn poll_snapshots(&mut self, host: &mut Host<'_>, now: Instant) -> Option<Arc<sim::Snapshot>> {
         self.live.poll(self.sim.mailbox());
-        self.live.frame(host.renderer, gpu, &self.loaded.pack, now);
-        let newest = self.live.newest().cloned();
-        if let Some(s) = &newest
-            && s.generation != self.generation
-        {
+        self.live
+            .frame(host.renderer, host.gpu, &self.loaded.pack, now);
+        let newest = self.live.newest().cloned()?;
+        if newest.generation != self.generation {
             // The world jumped (a replay seek): sounds and light follow from here.
-            self.generation = s.generation;
+            self.generation = newest.generation;
             self.last_tick = None;
         }
-        if let Some(s) = &newest {
-            // One-shots of every tick, once, in order.
-            for snap in self.live.snapshots() {
-                if self.last_tick.is_none_or(|t| snap.tick() > t) {
-                    super::sounds::bodies(host.audio, &snap.presentation.sounds, false);
-                }
+        // One-shots of every tick, once, in order.
+        for snap in self.live.snapshots() {
+            if self.last_tick.is_none_or(|t| snap.tick() > t) {
+                super::sounds::bodies(host.audio, &snap.presentation.sounds, false);
             }
-            if self.last_tick != Some(s.tick()) {
-                // Loops of the newest tick: what is in a sounding state now.
-                super::sounds::bodies(host.audio, &s.presentation.sounds, true);
-            }
-            self.last_tick = Some(s.tick());
-            self.hud.colonies = s.colonies.clone();
-            self.scene_targets = s.scene;
         }
-        let live_ms = live_started.elapsed().as_secs_f32() * 1000.0;
+        if self.last_tick != Some(newest.tick()) {
+            // Loops of the newest tick: what is in a sounding state now.
+            super::sounds::bodies(host.audio, &newest.presentation.sounds, true);
+        }
+        self.last_tick = Some(newest.tick());
+        self.hud.colonies = newest.colonies.clone();
+        self.shot = newest.scene;
+        Some(newest)
+    }
+
+    /// The frame's camera: a mission's saved-camera shot, else the game's camera through
+    /// the cinematic lens. Giant canopies open around units in the overhead view only (a
+    /// shot would cut holes at eye level).
+    fn frame_camera(&mut self, host: &mut Host<'_>) -> CameraView {
+        let aspect = host.size[0] as f32 / host.size[1].max(1) as f32;
         let rts_view = self
             .lens
             .apply(view::frame(&mut self.camera, aspect, &self.loaded.scene));
         let close = self.shot_view(aspect, host.renderer.actors());
-        // Giant canopies open around units in the overhead view only (a saved-camera
-        // shot would cut holes at eye level).
         host.renderer.set_cutaway(
             close
                 .is_none()
@@ -963,40 +1063,62 @@ impl InMatch {
                 .flatten(),
         );
         let camera_view = close.unwrap_or(rts_view);
-        let screen = Screen {
-            camera: camera_view,
-            size: [size[0] as f32, size[1] as f32],
-            scale,
-        };
         self.camera_view = Some(camera_view);
-        self.screen = Some(screen);
+        self.screen = Some(Screen {
+            camera: camera_view,
+            size: [host.size[0] as f32, host.size[1] as f32],
+            scale: host.scale,
+        });
+        camera_view
+    }
+
+    /// The controller on the newest view and the bodies the frame draws.
+    fn update_controller(&mut self, newest: &sim::Snapshot, since_start: Duration) {
+        let Some(screen) = self.screen else {
+            return;
+        };
+        let mut know = Knowledge::new(
+            self.content.clone(),
+            self.catalog.clone(),
+            newest.view.clone(),
+            self.me,
+        );
+        know.held = newest.held.clone();
+        let bodies: Vec<Body> = self
+            .live
+            .bodies()
+            .iter()
+            .map(|&(id, [radius, height], foot)| Body {
+                id,
+                foot,
+                height,
+                radius: (radius - 0.16).max(0.1),
+                capsule: know.entity(id).is_some_and(|e| know.picked_by_body(e)),
+            })
+            .collect();
+        self.play.update(
+            know,
+            screen,
+            bodies,
+            self.loaded.scene.terrain(),
+            since_start,
+        );
+    }
+
+    /// What play shows in the world: the placement ghost among the live models, the world
+    /// UI pass, the minimap and the portrait (a cinematic line's speaker, else the
+    /// selection).
+    fn draw_world_ui(
+        &mut self,
+        host: &mut Host<'_>,
+        newest: Option<&sim::Snapshot>,
+        camera_view: &CameraView,
+        seconds: f32,
+    ) {
         let terrain = self.loaded.scene.terrain();
-        if let Some(s) = &newest {
-            let mut know = Knowledge::new(
-                self.content.clone(),
-                self.catalog.clone(),
-                s.view.clone(),
-                self.me,
-            );
-            know.held = s.held.clone();
-            let bodies: Vec<Body> = self
-                .live
-                .bodies()
-                .iter()
-                .map(|&(id, [radius, height], foot)| Body {
-                    id,
-                    foot,
-                    height,
-                    radius: (radius - 0.16).max(0.1),
-                    capsule: know.entity(id).is_some_and(|e| know.picked_by_body(e)),
-                })
-                .collect();
-            self.play.update(know, screen, bodies, terrain, since_start);
-        }
-        // The placement ghost joins the live models.
         let world_ui = self.play.world_ui();
         if let (Some(ghost), Some(def), Some(s)) =
-            (&world_ui.ghost, &world_ui.ghost_definition, &newest)
+            (&world_ui.ghost, &world_ui.ghost_definition, newest)
         {
             let mut instances = self.live.instances().to_vec();
             if let Some(instance) = ghost_instance(
@@ -1012,29 +1134,27 @@ impl InMatch {
             }
             host.renderer.set_actors(&instances);
         }
-        // The world UI pass, the minimap and the portrait from what play shows.
-        self.live.world_ui_input = world_ui_input(&world_ui, scale, self.me);
-        let seconds = since_start.as_secs_f32();
+        self.live.world_ui_input = world_ui_input(&world_ui, host.scale, self.me);
         self.live.eye = Some(camera_view.eye);
         self.live.view = Some(camera_view.view_projection);
         self.live.draw_world_ui(
             host.renderer,
-            gpu,
-            &camera_view,
+            host.gpu,
+            camera_view,
             &self.loaded.scene,
             seconds,
         );
         let pings = self.play.minimap_pings(&self.loaded.scene.colors);
         self.live.draw_minimap(
             host.renderer,
-            &camera_view,
+            camera_view,
             &self.loaded.scene,
             MINIMAP_PIXELS,
             &pings,
             &self.play.minimap_alarmed(),
         );
-        // A cinematic line's speaker talks in the portrait, else the selection shows.
         let speaker = self
+            .play
             .cinema_on()
             .then(|| self.speaker())
             .flatten()
@@ -1047,121 +1167,130 @@ impl InMatch {
                 .first()
                 .and_then(|&id| self.live.portrait(id, seconds))
         });
-        host.renderer.set_portrait(gpu, subject, PORTRAIT_PIXELS);
-        let focus = [camera_view.target.x, camera_view.target.z];
+        host.renderer
+            .set_portrait(host.gpu, subject, PORTRAIT_PIXELS);
+    }
 
-        // The HUD.
-        let ui_started = Instant::now();
+    /// The HUD and the map's own interface, and the images they asked for (each loaded
+    /// once; missing ones are not retried). Cinematic mode hides the HUD; the selection
+    /// stays for when it ends (Jiri, 2026-10-25: unlike Warcraft III, which lets go of it).
+    fn update_interface(&mut self, host: &mut Host<'_>) {
         let ui = &mut *host.ui;
         for (name, desc) in self.targets.drain(..) {
             ui.register_image(&name, desc);
         }
         self.hud.update(ui, &self.play);
-        {
-            let mut images = Vec::new();
-            self.interface.update(
-                ui,
-                &self.content,
-                self.play.knowledge().view.mission.as_ref(),
-                &mut |path| images.push(path.to_string()),
-            );
-            for path in images {
-                self.hud.request(&path);
-            }
+        let mut images = Vec::new();
+        self.interface.update(
+            ui,
+            &self.content,
+            self.play.knowledge().view.mission.as_ref(),
+            &mut |path| images.push(path.to_string()),
+        );
+        for path in images {
+            self.hud.request(&path);
         }
-        // Cinematic mode hides the HUD; the selection stays for when it ends (Jiri,
-        // 2026-10-25: unlike Warcraft III, which lets go of it).
-        let cinema = self.cinema_on();
+        let cinema = self.play.cinema_on();
         host.audio.set_duck(cinema);
         ui.show("hud", !self.play.interface_hidden && !cinema);
         for name in self.hud.take_image_requests() {
-            // Each image is uploaded and registered once (missing ones are not retried).
             if !self.images.insert(name.clone()) {
                 continue;
             }
-            let layer = host.renderer.ui_mut(gpu);
-            match layer.load_pack_image(gpu, &self.loaded.pack, &name) {
+            match host
+                .renderer
+                .ui_mut(host.gpu)
+                .load_pack_image(host.gpu, &self.loaded.pack, &name)
+            {
                 Ok(desc) => {
                     ui.register_image(&name, desc);
                 }
                 Err(e) => tracing::debug!(image = %name, error = %e, "hud image not in the pack"),
             }
         }
-        self.stats.ui_ms = ui_started.elapsed().as_secs_f32() * 1000.0;
+    }
 
-        // The script's camera and selection for this player (D204), each once; a loaded
-        // save passes over those more than two seconds old.
-        let mut looks = Vec::new();
-        let mut selects = Vec::new();
-        if let Some(m) = self.play.knowledge().view.mission.as_ref() {
-            use canopy_sim::mission::cinema::CueKind;
-            let tick = self.play.knowledge().view.tick;
-            let seen = self.script_cue.unwrap_or_else(|| {
-                let old = m.cinema.cues.iter().filter(|c| c.start + 80 < tick);
-                old.map(|c| c.id).max().unwrap_or(0)
-            });
-            for cue in m.cinema.cues.iter().filter(|c| c.id > seen) {
-                match &cue.kind {
-                    CueKind::Look { at } => {
-                        looks.push([at.x as f32 / 1000.0, at.y as f32 / 1000.0])
-                    }
-                    CueKind::Select { units } => selects.push(units.clone()),
-                    _ => {}
+    /// The map script's new cues for this player (D204), each once: the camera looks,
+    /// the selection changes, sounds and music play.
+    fn apply_script_cues(&mut self, audio: &mut canopy_audio::Audio) {
+        use canopy_sim::mission::cinema::CueKind;
+        let know = self.play.knowledge().clone();
+        let Some(m) = know.view.mission.as_ref() else {
+            return;
+        };
+        for cue in self.cues.read(&m.cinema.cues, know.view.tick) {
+            match &cue.kind {
+                CueKind::Look { at } => {
+                    self.camera
+                        .look_at(at.x as f32 / 1000.0, at.y as f32 / 1000.0);
                 }
+                CueKind::Select { units } => {
+                    let ids: Vec<u32> = units
+                        .iter()
+                        .copied()
+                        .filter(|&id| know.entity(id).is_some())
+                        .collect();
+                    self.play.select(ids, None);
+                }
+                CueKind::Sound { .. } | CueKind::Music { .. } => {
+                    super::sounds::script_cue(audio, cue);
+                }
+                CueKind::Ping { .. } | CueKind::Text { .. } => {}
             }
-            self.script_cue = m.cinema.cues.iter().map(|c| c.id).max().or(Some(seen));
         }
-        for [x, z] in looks {
-            self.camera.look_at(x, z);
-        }
-        for units in selects {
-            let know = self.play.knowledge();
-            let ids: Vec<u32> = units
-                .into_iter()
-                .filter(|&id| know.entity(id).is_some())
-                .collect();
-            self.play.select(ids, None);
-        }
+    }
 
-        // Sounds.
+    /// Answers and alerts, the dialogue's voice, the end's sting, the ambience of the
+    /// hour, and the listener where the camera looks.
+    fn update_sounds(
+        &mut self,
+        audio: &mut canopy_audio::Audio,
+        dt_ms: f32,
+        camera_view: &CameraView,
+    ) {
         let cues = self.play.take_cues();
         let know = self.play.knowledge();
-        self.sounds.cues(host.audio, &self.content, know, cues);
+        self.sounds.cues(audio, &self.content, know, cues);
         let line = know
             .view
             .mission
             .as_ref()
             .and_then(|m| m.dialogue.as_ref())
             .map(|d| (d.id, d.text.as_str()));
-        self.sounds.dialogue(host.audio, line);
-        if let Some(m) = &know.view.mission {
-            self.sounds
-                .script(host.audio, &m.cinema.cues, know.view.tick);
-        }
+        self.sounds.dialogue(audio, line);
         if let (Some(outcome), Some(me)) = (&know.view.outcome, self.me) {
             let won = outcome.winner == Some(canopy_content::placement::Owner::Player(me));
-            self.sounds.end(host.audio, &self.content, won);
+            self.sounds.end(audio, &self.content, won);
         }
-        let seconds = self.live.shown as f32 * TICK_SECONDS;
+        let seconds = (self.live.shown * crate::format::SECONDS_PER_TICK) as f32;
         let hour = self
             .loaded
             .day
             .as_ref()
             .map_or(self.loaded.scene.hour, |d| d.hour(seconds));
-        self.sounds.ambience(host.audio, hour);
+        self.sounds.ambience(audio, hour);
+        let focus = [camera_view.target.x, camera_view.target.z];
         let right = (camera_view.view.inverse().x_axis.truncate()).normalize_or_zero();
-        host.audio.update(&canopy_audio::Frame {
+        audio.update(&canopy_audio::Frame {
             real_dt: dt_ms / 1000.0,
             render_tick: self.live.shown,
             speed: 1.0,
             listener: canopy_audio::Listener::new(focus[0], focus[1], right.x, right.z)
                 .with_zoom(canopy_audio::zoom_gain(self.zoom_share())),
         });
+    }
 
-        // Debug statistics.
+    /// The debug overlay's statistics of the frame and of the ticks at hand.
+    fn sample_stats(
+        &mut self,
+        newest: Option<&sim::Snapshot>,
+        live_ms: f32,
+        dt_ms: f32,
+        now: Instant,
+    ) {
         self.stats.live_ms = live_ms;
         self.stats.selected = self.play.selection.ids().len();
-        if let Some(s) = &newest {
+        if let Some(s) = newest {
             let n = self.live.snapshots().len().max(1) as f32;
             let mean = |f: fn(&sim::TickCost) -> f32| {
                 self.live
@@ -1188,26 +1317,8 @@ impl InMatch {
             .iter()
             .map(|(t, a)| format!("{:.1}s {a:?}", t.as_secs_f32()))
             .collect();
-        self.frames += 1;
-        self.frame_sum += dt_ms;
-        self.frame_max = self.frame_max.max(dt_ms);
-        if (now - self.stats_since) >= Duration::from_millis(500) {
-            let frames = self.frames.max(1) as f32;
-            self.stats.fps = 1000.0 * frames / self.frame_sum.max(1.0);
-            self.stats.frame_ms = self.frame_sum / frames;
-            self.stats.frame_max_ms = self.frame_max;
-            tracing::debug!(
-                fps = self.stats.fps.round(),
-                frame_max_ms = self.frame_max.round(),
-                late = self.live.held - self.held_before,
-                "frame"
-            );
-            self.held_before = self.live.held;
-            self.frames = 0;
-            self.frame_sum = 0.0;
-            self.frame_max = 0.0;
-            self.stats_since = now;
-        }
+        self.meter
+            .frame(&mut self.stats, dt_ms, now, self.live.held);
     }
 
     /// Whether a UI node path belongs to the map's own interface (its layouts or the
@@ -1277,7 +1388,7 @@ impl InMatch {
                 .lens
                 .apply(view::frame(&mut self.camera, aspect, &self.loaded.scene)),
         };
-        let seconds = self.started.elapsed().as_secs_f32();
+        let seconds = (self.now() - self.started).as_secs_f32();
         host.renderer.ui_mut(gpu).set_target(Some(ui_view.clone()));
         if let (Some(debug), Some(window)) = (&mut self.debug, host.window) {
             let changes = debug.run(
@@ -1390,13 +1501,12 @@ pub(crate) fn world_ui_input(
     }
 }
 
-/// Linear → sRGB for a channel.
-pub(crate) fn srgb(v: f32) -> f32 {
-    if v <= 0.003_130_8 {
-        v * 12.92
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
+/// The players' colours (linear, by slot) as the sRGB bytes the HUD shows.
+pub(crate) fn palette_bytes(colors: &[[f32; 3]]) -> Vec<[u8; 3]> {
+    colors
+        .iter()
+        .map(|c| c.map(|v| (canopy_colour::linear_to_srgb(f64::from(v)) * 255.0).round() as u8))
+        .collect()
 }
 
 /// The ghost of the building being placed: its model at the snapped site, translucent,

@@ -46,8 +46,8 @@ The lab's pack lives in `target/wc3-lab/cooked-pack`, which `just tidy` (and so 
 `--effect-budget <MiB>` lifts the resident effect-image budget for the lab only (the 452 textures need about 230 MB; the shipped budget is 64 MB).
 
 - **In the editor:** `./target/release/canopy --data "$PWD/target/wc3-lab"`, Editor → Effects → `wc3`; each effect plays by itself on its Stage and previews on its Graph (every node previewing).
-- **Headless captures:** `CANOPY_CAPTURE_EFFECT=effects/wc3/<file>.json CANOPY_CAPTURE_EFFECT_ID=effect.wc3.<file> CANOPY_CAPTURE_TICKS=4,10,18,30,48 ./target/release/canopy capture-screens --data "$PWD/target/wc3-lab" --only effect-graph --out <dir>` shoots the graph and the stage at those ticks.
-- **A lone clip:** `./target/release/canopy shot --data "$PWD/target/wc3-lab" --map <map> --camera x,z,zoom --hour 12 --effect <id>,0 --sequence <frames>,<step> --out f.png` (pick a dark map; frost washes additive effects out).
+- **Headless captures:** `CANOPY_CAPTURE_EFFECT=effects/wc3/<file>.json CANOPY_CAPTURE_EFFECT_ID=effect.wc3.<file> CANOPY_CAPTURE_TICKS=4,10,18,30,48 cargo run -q --release -p canopy --features dev-tools -- capture-screens --data "$PWD/target/wc3-lab" --only effect-graph --out <dir>` shoots the graph and the stage at those ticks.
+- **A lone clip:** `cargo run -q --release -p canopy --features dev-tools -- shot --data "$PWD/target/wc3-lab" --map <map> --camera x,z,zoom --hour 12 --effect <id>,0 --sequence <frames>,<step> --out f.png` (pick a dark map; frost washes additive effects out).
 
 ## Warcraft's spells as abilities
 
@@ -55,7 +55,7 @@ The lab's pack lives in `target/wc3-lab/cooked-pack`, which `just tidy` (and so 
 
 **Ragdoll Hill** (`maps/showcase/ragdoll-hill.utcm`, lab only): a two-tier hill made in the block editor (summit 9 m, terrace 6 m, ground 3 m; a two-step ramp north, a sheer 6 m cliff east), two Spell Testers on the summit and still creep camps at the east, north and south edges, for watching spell kills throw ragdolls over edges and down ramps: `./target/release/canopy --data "$PWD/target/wc3-lab" --map ragdoll-hill`. It is not rebuilt by `wc3_spells.py`: a re-cloned lab loses it.
 
-Headless: `CANOPY_CAPTURE_ABILITY=ability.wc3.<name> CANOPY_CAPTURE_TICKS=30,60,… ./target/release/canopy capture-screens --data "$PWD/target/wc3-lab" --only effect-graph --out <dir>` shoots its Stage at those simulation ticks.
+Headless: `CANOPY_CAPTURE_ABILITY=ability.wc3.<name> CANOPY_CAPTURE_TICKS=30,60,… cargo run -q --release -p canopy --features dev-tools -- capture-screens --data "$PWD/target/wc3-lab" --only effect-graph --out <dir>` shoots its Stage at those simulation ticks.
 
 ## Worth studying
 

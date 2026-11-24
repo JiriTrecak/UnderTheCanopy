@@ -289,7 +289,7 @@ Every icon in the game (portraits, abilities, research, items, resources, comman
 
 **Making one** follows the `canopy-icons` skill, which holds these rules, the pipeline and the lessons from Jiri's votes. A spec in `tools/icons/specs/` gives each icon its folder, type, faction, concept reference and one subject line; `icons.py requests` writes the requests for `tools/buildings/concept.sh` (two candidates each), `icons.py candidates` lays them out composed over their backgrounds, `icons.py pick` installs the chosen one (256 × 256 PNG; the cooker makes BC7 mips), `icons.py recompose` rebuilds after a background change.
 
-**Review.** `tools/icons/review.py` collects every icon the game uses with what uses it, and `tools/icons/review.html` shows them at 46 and 22 px and enlarged, with a yay or nay (repaint) vote and a comment per icon kept in the published page's database. A repainted icon asks for a new vote. Check each batch in the game too, with `canopy shot --play`.
+**Review.** `tools/icons/review.py` collects every icon the game uses with what uses it, and `tools/icons/review.html` shows them at 46 and 22 px and enlarged, with a yay or nay (repaint) vote and a comment per icon kept in the published page's database. A repainted icon asks for a new vote. Check each batch in the game too, with `just shot --play`.
 
 ## References
 

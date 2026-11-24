@@ -120,7 +120,7 @@ impl Tally {
             .tick
             .saturating_sub(self.first.unwrap_or(self.tick))
             .min(INCOME_TICKS);
-        if sampled < 40 {
+        if sampled < canopy_sim::mission::TICKS_PER_SECOND {
             return 0;
         }
         let sum: u32 = self
@@ -137,6 +137,6 @@ impl Tally {
         self.tick
             .saturating_sub(self.first.unwrap_or(self.tick))
             .min(INCOME_TICKS)
-            / 40
+            / canopy_sim::mission::TICKS_PER_SECOND
     }
 }

@@ -10,6 +10,32 @@ use canopy_render::Environment;
 use canopy_scene::{Look, MapScene, effects::frame::EffectEvaluator, live::Presenter};
 use std::sync::Arc;
 
+impl<'a> MatchSpec<'a> {
+    /// `map` as authored: its own hour, players, look, races and colours, watched by no
+    /// one.
+    pub fn new(map: &'a str) -> Self {
+        Self {
+            map,
+            hour: None,
+            players: None,
+            biome: None,
+            atmosphere: None,
+            water: None,
+            weather: None,
+            crowd: None,
+            gallery: false,
+            only: None,
+            colors: None,
+            races: None,
+            human: None,
+            content: None,
+            encounter: None,
+            exploration: None,
+            autoplay: false,
+        }
+    }
+}
+
 /// What a view of a match needs.
 pub struct MatchSpec<'a> {
     pub map: &'a str,

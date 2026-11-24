@@ -82,6 +82,39 @@ pub struct Ending {
     pub defeated: Vec<u8>,
 }
 
+/// How the match went for whoever recorded it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Verdict {
+    Victory,
+    Defeat,
+    Surrendered,
+    Draw,
+    /// Decided with a winner, watched by no player.
+    Finished,
+    /// Kept while still playing (a feedback report's replay).
+    #[serde(rename = "In progress")]
+    InProgress,
+    /// Left before it was decided.
+    Left,
+    Unfinished,
+}
+
+impl Verdict {
+    /// As players read it.
+    pub fn label(self) -> String {
+        match self {
+            Self::Victory => tr!("replays.verdict-victory"),
+            Self::Defeat => tr!("replays.verdict-defeat"),
+            Self::Surrendered => tr!("replays.verdict-surrendered"),
+            Self::Draw => tr!("replays.verdict-draw"),
+            Self::Finished => tr!("replays.verdict-finished"),
+            Self::InProgress => tr!("replays.verdict-in-progress"),
+            Self::Left => tr!("replays.verdict-left"),
+            Self::Unfinished => tr!("replays.verdict-unfinished"),
+        }
+    }
+}
+
 /// What the replay list shows without reading the body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -111,8 +144,8 @@ pub struct Header {
     pub recorder: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ending: Option<Ending>,
-    /// How it ended for the recorder: Victory, Defeat, Draw, Surrendered, Left, In progress.
-    pub result: String,
+    /// How it went for the recorder.
+    pub result: Verdict,
 }
 
 impl Header {
@@ -266,7 +299,7 @@ pub(crate) mod tests_support {
                     winner: Some(0),
                     defeated: vec![1],
                 }),
-                result: "Victory".into(),
+                result: Verdict::Victory,
             },
             body: Body {
                 setup: MatchSetup {

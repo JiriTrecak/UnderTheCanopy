@@ -15,13 +15,12 @@ path = "src/main.rs"
 anyhow.workspace = true
 base64.workspace = true
 canopy-release = { path = "../release" }
+canopy-tls = { path = "../tls" }
 directories.workspace = true
 flate2.workspace = true
 minisign.workspace = true
 # Public CDN checks after uploading (blocking: the tool is a plain command-line program).
 reqwest = { workspace = true, features = ["blocking"] }
-rustls.workspace = true
-rustls-platform-verifier.workspace = true
 scrypt.workspace = true
 serde.workspace = true
 serde_json.workspace = true

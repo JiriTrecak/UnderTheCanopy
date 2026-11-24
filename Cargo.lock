@@ -436,6 +436,7 @@ dependencies = [
  "base64",
  "canopy-assets",
  "canopy-audio",
+ "canopy-colour",
  "canopy-content",
  "canopy-editor",
  "canopy-net",
@@ -443,6 +444,7 @@ dependencies = [
  "canopy-render",
  "canopy-scene",
  "canopy-sim",
+ "canopy-tls",
  "canopy-ui",
  "cosmic-text",
  "directories",
@@ -561,10 +563,10 @@ dependencies = [
  "canopy-content",
  "canopy-cook",
  "canopy-fx",
- "canopy-net",
  "canopy-render",
  "canopy-scene",
  "canopy-sim",
+ "canopy-tls",
  "egui",
  "egui-wgpu",
  "egui-winit",
@@ -610,10 +612,10 @@ version = "0.5.2"
 dependencies = [
  "canopy-content",
  "canopy-sim",
+ "canopy-tls",
  "futures-util",
  "reqwest",
  "rustls",
- "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -647,13 +649,12 @@ dependencies = [
  "anyhow",
  "base64",
  "canopy-release",
+ "canopy-tls",
  "directories",
  "flate2",
  "image",
  "minisign",
  "reqwest",
- "rustls",
- "rustls-platform-verifier",
  "scrypt",
  "serde",
  "serde_json",
@@ -716,6 +717,14 @@ dependencies = [
  "serde_with",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "canopy-tls"
+version = "0.5.2"
+dependencies = [
+ "rustls",
+ "rustls-platform-verifier",
 ]
 
 [[package]]

@@ -94,5 +94,5 @@ Clips that step about in place (Tripo's `cast_a_spell`, some hits and attacks) m
 ### 6. Check
 
 - The unit definition (skill canopy-definitions) names the asset; `cargo test -q -p canopy-content --test shipped_data`.
-- Cook, then the roster lineup in the Combat Lab: `labs/ant-roster.lab.json` has every ant in blue and red; `canopy capture-screens --only lab` shoots it (`lab-ant-roster-*`). Compare against the agreed sheet at game zoom, in every player colour including white and dark (AGENTS.md, Visual previews).
+- Cook, then the roster lineup in the Combat Lab: `labs/ant-roster.lab.json` has every ant in blue and red; `just capture-screens --only lab` shoots it (`lab-ant-roster-*`). Compare against the agreed sheet at game zoom, in every player colour including white and dark (AGENTS.md, Visual previews).
 - Note the player-visible change with `just release-note`; `just check` before committing.

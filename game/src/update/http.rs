@@ -47,7 +47,7 @@ pub struct Http {
 impl Http {
     /// Starts the network thread.
     pub fn new() -> Result<Self, String> {
-        let tls = canopy_net::tls::client_config().map_err(|e| e.to_string())?;
+        let tls = canopy_tls::client_config().map_err(|e| e.to_string())?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

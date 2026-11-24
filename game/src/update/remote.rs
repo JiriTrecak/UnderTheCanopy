@@ -32,13 +32,10 @@ pub struct Remote {
 }
 
 impl Remote {
-    /// A backend for the copy at `installed`, downloading into `downloads`.
-    pub fn new(installed: Version, downloads: PathBuf) -> Self {
+    /// A backend for the copy at `installed`, downloading into `downloads` through
+    /// `http` (the network thread the game shares; its error when it did not start).
+    pub fn new(installed: Version, downloads: PathBuf, http: Result<Arc<Http>, String>) -> Self {
         let (tx, rx) = mpsc::channel();
-        let http = Http::new().map(Arc::new);
-        if let Err(error) = &http {
-            tracing::warn!(%error, "the updater's network thread did not start");
-        }
         let remote = Self {
             http,
             tx,
@@ -273,8 +270,10 @@ impl Backend for Remote {
 
 /// A backend that never reaches the network (offscreen captures, benchmarks): checks
 /// stay pending.
+#[cfg(feature = "dev-tools")]
 pub struct Offline;
 
+#[cfg(feature = "dev-tools")]
 impl Backend for Offline {
     fn check(&mut self) {}
     fn changelog(&mut self, _: Version) {}

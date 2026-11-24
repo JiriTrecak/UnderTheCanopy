@@ -12,7 +12,7 @@ use super::{
     know::Knowledge,
     orders::{Targeting, commanded},
 };
-use crate::settings::Chord;
+use crate::{format::SECONDS_PER_TICK, settings::Chord};
 use canopy_content::{
     Id,
     abilities::{Activation, TargetingKind},
@@ -20,6 +20,63 @@ use canopy_content::{
 };
 use canopy_sim::{Action, abilities::library};
 use std::collections::BTreeMap;
+
+/// A card command's id: a verb alone (`move`, `back`) or with its target
+/// (`build:<definition>`, `cast:<binding>`). It is the grammar of the content's command
+/// overrides (`commands.json`) and of the player's `command.<id>` bindings, so every id is
+/// built here: the card, the bindings catalogue and the controller always agree.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CommandId(String);
+
+/// The verbs the engine itself puts on the card; the content names the others.
+pub mod verb {
+    pub const BACK: &str = "back";
+    pub const BUILD: &str = "build";
+    pub const BUY: &str = "buy";
+    pub const CAST: &str = "cast";
+    pub const CATEGORY: &str = "category";
+    pub const LEARN: &str = "learn";
+    pub const PRODUCE: &str = "produce";
+    pub const RESEARCH: &str = "research";
+    pub const REVIVE: &str = "revive";
+}
+
+impl CommandId {
+    /// A verb's own command (`move`, `back`).
+    pub fn verb(verb: &str) -> Self {
+        Self(verb.to_owned())
+    }
+
+    /// A verb aimed at one thing (`build:<definition>`).
+    pub fn of(verb: &str, target: impl std::fmt::Display) -> Self {
+        Self(format!("{verb}:{target}"))
+    }
+
+    /// An id as written out (a capture script's `cmd`, a test).
+    pub fn parse(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+
+    /// The Back entry of a category menu.
+    pub fn back() -> Self {
+        Self::verb(verb::BACK)
+    }
+
+    /// Its verb (`build` of `build:<definition>`).
+    pub fn verb_name(&self) -> &str {
+        self.0.split_once(':').map_or(self.0.as_str(), |(v, _)| v)
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for CommandId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 /// What pressing a command does.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,10 +94,19 @@ pub enum Activate {
     Menu(Option<String>),
 }
 
-/// One cost row: the icon id and the amount.
+/// What a cost row is paid in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CostKind {
+    /// An item (a currency, supply), shown by this icon.
+    Item(Id),
+    /// The caster's mana (no icon: the amount says it).
+    Mana,
+}
+
+/// One cost row: what it is paid in and the amount.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CostView {
-    pub icon: Id,
+    pub kind: CostKind,
     pub amount: u32,
     /// Lower first (currency `displayOrder`; supply and mana last).
     pub order: i64,
@@ -48,7 +114,7 @@ pub struct CostView {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Command {
-    pub id: String,
+    pub id: CommandId,
     pub name: String,
     pub description: String,
     pub icon: Id,
@@ -88,7 +154,7 @@ impl Command {
     }
 
     fn new(
-        id: impl Into<String>,
+        id: CommandId,
         name: &str,
         description: &str,
         icon: &Id,
@@ -96,7 +162,7 @@ impl Command {
         activate: Activate,
     ) -> Self {
         Self {
-            id: id.into(),
+            id,
             name: name.to_owned(),
             description: description.to_owned(),
             icon: icon.clone(),
@@ -121,15 +187,6 @@ impl Command {
     }
 }
 
-const SECONDS_PER_TICK: f64 = 0.025;
-
-/// The cost row icon id that stands for mana (no content icon exists).
-pub const MANA: &str = "mana";
-
-fn mana_icon() -> Id {
-    Id::new(MANA).expect("a valid id")
-}
-
 fn seconds(ticks: u32) -> String {
     let s = f64::from(ticks) * SECONDS_PER_TICK;
     if s.fract() == 0.0 {
@@ -150,10 +207,10 @@ fn add(
     let actions = &k.content.actions;
     let meta = actions.actions.get(verb)?;
     let id = match target {
-        Some(t) => format!("{verb}:{}", t.id),
-        None => verb.to_owned(),
+        Some(t) => CommandId::of(verb, &t.id),
+        None => CommandId::verb(verb),
     };
-    let over = actions.overrides.get(&id);
+    let over = actions.overrides.get(id.as_str());
     if over.and_then(|o| o.hidden) == Some(true) {
         return None;
     }
@@ -201,7 +258,7 @@ pub fn item_costs(k: &Knowledge, items: &[canopy_content::game::Cost]) -> Vec<Co
         .filter_map(|c| {
             let d = k.content.definition(c.item.as_str())?;
             Some(CostView {
-                icon: d.icon.clone(),
+                kind: CostKind::Item(d.icon.clone()),
                 amount: c.amount,
                 order: currency_order(k, c.item.as_str()),
             })
@@ -229,7 +286,7 @@ fn creation_costs(k: &Knowledge, d: &Definition) -> Vec<CostView> {
         .unwrap_or_default();
     if let Some(supply) = d.supply_cost.filter(|&s| s > 0) {
         costs.push(CostView {
-            icon: k.content.rules.supply_icon.clone(),
+            kind: CostKind::Item(k.content.rules.supply_icon.clone()),
             amount: supply,
             order: i64::MAX,
         });
@@ -619,7 +676,7 @@ pub fn commands(k: &Knowledge, selection: &[u32]) -> Vec<Command> {
                     continue;
                 }
                 let mut c = Command::new(
-                    format!("research:{id}"),
+                    CommandId::of(verb::RESEARCH, id),
                     &rule.name,
                     &tr!(
                         "card.research-description",
@@ -672,25 +729,13 @@ pub fn commands(k: &Knowledge, selection: &[u32]) -> Vec<Command> {
                 };
                 let hd = k.def(h);
                 let level = h.combat.as_ref().map_or(1, |c| c.stats.level);
-                let items: Vec<canopy_content::game::Cost> = policy
-                    .items
-                    .iter()
-                    .map(|c| {
-                        let per = policy
-                            .items_per_level
-                            .iter()
-                            .find(|p| p.item == c.item)
-                            .map_or(0, |p| p.amount);
-                        canopy_content::game::Cost {
-                            item: c.item.clone(),
-                            amount: c.amount + per * level.saturating_sub(1),
-                        }
-                    })
+                let (price, ticks) = canopy_sim::economy::revival::terms(policy, level);
+                let items: Vec<canopy_content::game::Cost> = price
+                    .into_iter()
+                    .map(|(item, amount)| canopy_content::game::Cost { item, amount })
                     .collect();
-                let ticks =
-                    policy.work_ticks + policy.work_ticks_per_level * level.saturating_sub(1);
                 let mut c = Command::new(
-                    format!("revive:{}", hero.0),
+                    CommandId::of(verb::REVIVE, hero.0),
                     &tr!("card.revive", name = &hd.name),
                     &tr!(
                         "card.revive-description",
@@ -711,7 +756,7 @@ pub fn commands(k: &Knowledge, selection: &[u32]) -> Vec<Command> {
                 let supply = hd.supply_cost.unwrap_or(0);
                 if supply > 0 {
                     c.costs.push(CostView {
-                        icon: k.content.rules.supply_icon.clone(),
+                        kind: CostKind::Item(k.content.rules.supply_icon.clone()),
                         amount: supply,
                         order: i64::MAX,
                     });
@@ -1052,7 +1097,7 @@ fn spells(
             .unwrap_or_else(|| d.icon.clone());
         if let Some(levels) = &binding.learning {
             let mut c = Command::new(
-                format!("learn:{}", binding.id),
+                CommandId::of(verb::LEARN, &binding.id),
                 &ability.name,
                 "",
                 &icon,
@@ -1131,7 +1176,7 @@ fn spells(
             }),
         };
         let mut c = Command::new(
-            format!("cast:{}", binding.id),
+            CommandId::of(verb::CAST, &binding.id),
             &ability.name,
             "",
             &icon,
@@ -1158,7 +1203,7 @@ fn spells(
         c.description = description;
         if mana > 0 {
             c.costs.push(CostView {
-                icon: mana_icon(),
+                kind: CostKind::Mana,
                 amount: mana,
                 order: i64::MAX,
             });
@@ -1326,7 +1371,7 @@ fn shop(
                 tr!("card.buy", name = &item.name)
             };
             let mut c = Command::new(
-                format!("buy:{}", item.id),
+                CommandId::of(verb::BUY, &item.id),
                 &label,
                 &tr!(
                     "card.buy-description",
@@ -1398,7 +1443,7 @@ fn order(a: &Command, b: &Command) -> std::cmp::Ordering {
     b.priority
         .cmp(&a.priority)
         .then_with(|| {
-            if a.id.starts_with("learn:") && b.id.starts_with("learn:") {
+            if a.id.verb_name() == verb::LEARN && b.id.verb_name() == verb::LEARN {
                 let column = |c: &Command| c.column.unwrap_or(u32::MAX);
                 column(a).cmp(&column(b))
             } else {
@@ -1449,7 +1494,7 @@ pub fn menu(k: &Knowledge, all: &[Command], category: Option<&str>) -> Vec<Comma
         let parent = meta.parent.as_ref().map(|p| p.to_string());
         if parent.as_deref() == category && populated(id.as_str()) {
             let mut c = Command::new(
-                format!("category:{id}"),
+                CommandId::of(verb::CATEGORY, id),
                 &meta.name,
                 &meta.description,
                 &meta.icon,
@@ -1479,7 +1524,7 @@ pub fn menu(k: &Knowledge, all: &[Command], category: Option<&str>) -> Vec<Comma
             .and_then(|m| m.parent.as_ref())
             .map(|p| p.to_string());
         let mut c = Command::new(
-            "back",
+            CommandId::back(),
             &back.name,
             &back.description,
             &back.icon,
@@ -1539,7 +1584,7 @@ pub fn grid_keys(entries: &mut [Command], layout: &Layout) {
 }
 
 pub fn layout(entries: &[Command], page: usize) -> Layout {
-    let back = entries.iter().position(|c| c.id == "back");
+    let back = entries.iter().position(|c| c.id == CommandId::back());
     let banners: Vec<usize> = (0..entries.len())
         .filter(|&i| entries[i].placement == Some(ActionPlacement::Banner))
         .collect();
@@ -1652,7 +1697,7 @@ mod tests {
     fn cells_without_a_key_take_their_grid_key_unless_another_command_holds_it() {
         let icon = Id::new("asset.icon").unwrap();
         let entry = |id: &str, key: Option<&str>| {
-            let mut c = Command::new(id, id, "", &icon, 0, Activate::Menu(None));
+            let mut c = Command::new(CommandId::parse(id), id, "", &icon, 0, Activate::Menu(None));
             c.chord = key.map(Chord::key);
             c
         };
@@ -1736,7 +1781,7 @@ mod tests {
         column: Option<u32>,
     ) -> Command {
         let mut c = Command::new(
-            id,
+            CommandId::parse(id),
             id,
             "",
             &Id::new("icon").unwrap(),

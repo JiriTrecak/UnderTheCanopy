@@ -1,7 +1,10 @@
-//! The Rust outbox and mailbox against the old TypeScript `Lockstep` and `Room` on the same
-//! long random operation sequences: every message must be byte-identical.
+//! The Rust lockstep halves against their TypeScript counterparts on the same long random
+//! operation sequences: every message must be byte-identical.
 //!
-//! Skipped without the old repository, its `node_modules` and node (CI).
+//! - The mailbox (single-player's in-process server) against the match server's own `Room`
+//!   (`server/src/room.ts`). Skipped without node or the server's `node_modules`.
+//! - The outbox against the old client's `Lockstep`. Skipped without the old repository
+//!   beside this one.
 
 mod fixture;
 
@@ -10,6 +13,7 @@ use canopy_net::mailbox::Mailbox;
 use canopy_net::wire::{Bundle, ServerMsg};
 use canopy_sim::Action;
 use serde_json::{Value, json};
+use std::path::Path;
 use std::process::Command;
 
 /// A small deterministic generator (xorshift32).
@@ -85,10 +89,7 @@ fn outbox_ops(dice: &mut Dice) -> Vec<Value> {
 fn mailbox_ops(dice: &mut Dice, players: &[u8], delay: u32) -> Vec<Value> {
     let mut ops = Vec::new();
     let mut through = vec![0u32; players.len()];
-    for step in 0..900 {
-        if step == 600 {
-            ops.push(json!({"op": "drop", "player": players[2]}));
-        }
+    for _ in 0..900 {
         let i = dice.below(players.len() as u32) as usize;
         let t = if dice.below(40) == 0 {
             5000
@@ -105,7 +106,7 @@ fn mailbox_ops(dice: &mut Dice, players: &[u8], delay: u32) -> Vec<Value> {
                 json!({"tick": dice.around(t, 3, delay + 2), "actions": actions})
             })
             .collect();
-        ops.push(json!({"op": "confirm", "player": players[i], "through": t, "bundles": bundles}));
+        ops.push(json!({"player": players[i], "through": t, "bundles": bundles}));
     }
     ops
 }
@@ -126,29 +127,25 @@ fn rust_outbox(ops: &[Value]) -> Vec<String> {
 }
 
 fn rust_mailbox(players: &[u8], delay: u32, ops: &[Value]) -> Vec<String> {
-    let mut mailbox = Mailbox::new(players.iter().copied(), delay, true);
+    let mut mailbox = Mailbox::new(players.iter().copied(), delay);
     let mut out = Vec::new();
     for op in ops {
         let player = op["player"].as_u64().unwrap() as u8;
-        let commits = if op["op"] == "drop" {
-            mailbox.drop_player(player)
-        } else {
-            let bundles: Vec<Bundle> = op["bundles"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|b| Bundle {
-                    tick: b["tick"].as_u64().unwrap() as u32,
-                    actions: b["actions"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .map(|a| serde_json::from_str::<Action>(a.as_str().unwrap()).unwrap())
-                        .collect(),
-                })
-                .collect();
-            mailbox.confirm(player, op["through"].as_u64().unwrap() as u32, &bundles)
-        };
+        let bundles: Vec<Bundle> = op["bundles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| Bundle {
+                tick: b["tick"].as_u64().unwrap() as u32,
+                actions: b["actions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|a| serde_json::from_str::<Action>(a.as_str().unwrap()).unwrap())
+                    .collect(),
+            })
+            .collect();
+        let commits = mailbox.confirm(player, op["through"].as_u64().unwrap() as u32, &bundles);
         out.extend(commits.into_iter().map(|c| {
             serde_json::to_string(&ServerMsg::Commit {
                 tick: c.tick,
@@ -160,60 +157,71 @@ fn rust_mailbox(players: &[u8], delay: u32, ops: &[Value]) -> Vec<String> {
     out
 }
 
-#[test]
-fn outbox_and_mailbox_send_what_the_typescript_ones_send() {
-    let Some(repository) = fixture::old_repository() else {
-        eprintln!("skipped: the old repository is not available");
-        return;
-    };
-    let players = [2u8, 0, 1];
-    let delay = 3;
-    let mut dice = Dice(0x5eed_1234);
-    let outbox = outbox_ops(&mut dice);
-    let mailbox = mailbox_ops(&mut dice, &players, delay);
-    let file = std::env::temp_dir().join(format!("canopy-net-trace-{}.json", std::process::id()));
-    std::fs::write(
-        &file,
-        json!({"outbox": outbox, "mailbox": {"players": players, "delay": delay, "ops": mailbox}})
-            .to_string(),
-    )
-    .unwrap();
+/// The messages the TypeScript `half` of `trace.mts` sends for `trace`, run from `folder`
+/// (where its dependencies are); `None` without node.
+fn typescript(half: &str, folder: &Path, trace: Value) -> Option<Vec<String>> {
+    let file = std::env::temp_dir().join(format!(
+        "canopy-net-{half}-trace-{}.json",
+        std::process::id()
+    ));
+    std::fs::write(&file, trace.to_string()).unwrap();
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/ts/trace.mts");
-    let output = match Command::new("node")
-        .args(["--import", "tsx", script])
-        .arg(&repository)
+    let output = Command::new("node")
+        .args(["--import", "tsx", script, half])
+        .arg(folder)
         .arg(&file)
-        .current_dir(&repository)
-        .output()
-    {
-        Ok(output) => output,
-        Err(_) => {
-            eprintln!("skipped: node is not available");
-            return;
-        }
-    };
+        .current_dir(folder)
+        .output();
     let _ = std::fs::remove_file(&file);
+    let Ok(output) = output else {
+        eprintln!("skipped: node is not available");
+        return None;
+    };
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
     let text = String::from_utf8(output.stdout).unwrap();
-    let (ts_outbox, ts_mailbox) = text.split_once("---\n").expect("two sections");
-    let ts_outbox: Vec<&str> = ts_outbox.lines().collect();
-    let ts_mailbox: Vec<&str> = ts_mailbox.lines().collect();
+    Some(text.lines().map(str::to_string).collect())
+}
 
-    let rust = rust_outbox(&outbox);
+fn assert_same(rust: &[String], typescript: &[String], what: &str) {
     assert!(rust.len() > 100, "a long trace");
-    assert_eq!(rust.len(), ts_outbox.len());
-    for (i, (r, t)) in rust.iter().zip(&ts_outbox).enumerate() {
-        assert_eq!(r, t, "outbox message {i}");
+    assert_eq!(rust.len(), typescript.len(), "{what} count");
+    for (i, (r, t)) in rust.iter().zip(typescript).enumerate() {
+        assert_eq!(r, t, "{what} {i}");
     }
-    let rust = rust_mailbox(&players, delay, &mailbox);
-    assert!(rust.len() > 100, "a long trace");
+}
+
+#[test]
+fn the_mailbox_commits_what_the_match_server_commits() {
+    let folder = fixture::server_folder();
+    if !fixture::tsx(&folder).is_file() {
+        eprintln!("skipped: run `npm ci` in server/ to compare with the match server");
+        return;
+    }
+    let players = [2u8, 0, 1];
+    let delay = 3;
+    let ops = mailbox_ops(&mut Dice(0x5eed_1234), &players, delay);
+    let trace = json!({"players": players, "delay": delay, "ops": ops});
+    let Some(server) = typescript("mailbox", &folder, trace) else {
+        return;
+    };
+    let rust = rust_mailbox(&players, delay, &ops);
     assert!(rust.iter().any(|c| c.contains("\"move\"")));
-    assert_eq!(rust.len(), ts_mailbox.len());
-    for (i, (r, t)) in rust.iter().zip(&ts_mailbox).enumerate() {
-        assert_eq!(r, t, "commit {i}");
-    }
+    assert_same(&rust, &server, "commit");
+}
+
+#[test]
+fn the_outbox_sends_what_the_old_client_sends() {
+    let Some(repository) = fixture::old_repository() else {
+        eprintln!("skipped: the old repository is not available");
+        return;
+    };
+    let ops = outbox_ops(&mut Dice(0x5eed_1234));
+    let Some(old) = typescript("outbox", &repository, json!({"ops": ops})) else {
+        return;
+    };
+    assert_same(&rust_outbox(&ops), &old, "outbox message");
 }

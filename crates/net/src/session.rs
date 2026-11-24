@@ -37,7 +37,7 @@ use crate::wire::{
 };
 use canopy_sim::{Action, MatchSetup, Queued, World};
 use std::collections::BTreeMap;
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -137,8 +137,7 @@ pub enum Event {
         reason: String,
     },
     /// The match cannot continue here: a restart or save load by the host (not supported
-    /// by this client, nor handled by the old one), a content mismatch, or commits missed
-    /// by joining a running match.
+    /// by this client), a content mismatch, or a gap in the commits received.
     Stopped {
         reason: String,
     },
@@ -194,20 +193,24 @@ impl Status {
     }
 }
 
-/// Hands commands to a session from any thread.
+/// Hands commands to a session from any thread. A networked handle lasts the whole
+/// session: after a reconnect it sends through the new socket.
 #[derive(Clone)]
 pub struct Commands(Sink);
 
 #[derive(Clone)]
 enum Sink {
     Local(mpsc::Sender<Action>),
-    Remote(UnboundedSender<ToIo>),
+    Remote(Socket),
     Inert,
 }
 
+/// The sender of the session's current socket task, swapped when the session reconnects.
+type Socket = Arc<Mutex<UnboundedSender<ToIo>>>;
+
 impl Commands {
     /// Queues a command for this seat. Ignored for observers, before the match starts,
-    /// and after a desync (the socket task checks).
+    /// while the socket is reconnecting, and after a desync (the socket task checks).
     pub fn send(&self, action: Action) -> bool {
         match &self.0 {
             Sink::Local(tx) => tx.send(action).is_ok(),
@@ -215,7 +218,11 @@ impl Commands {
                 tracing::warn!(?action, "not in the match protocol: not sent");
                 false
             }
-            Sink::Remote(tx) => tx.send(ToIo::Command(action)).is_ok(),
+            Sink::Remote(socket) => socket
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .send(ToIo::Command(action))
+                .is_ok(),
             Sink::Inert => false,
         }
     }
@@ -241,6 +248,8 @@ struct Local {
 struct Remote {
     net: Net,
     link: Link,
+    /// `link`'s sender, shared with every [`Commands`] handle.
+    socket: Socket,
     room: String,
     token: String,
     /// The session closed the socket itself: no reconnecting.
@@ -248,6 +257,27 @@ struct Remote {
     /// Reconnection attempts since the socket closed, and when the next one is due.
     attempts: u32,
     retry_at: Option<Instant>,
+}
+
+impl Remote {
+    fn new(net: Net, link: Link, room: &str, token: &str) -> Self {
+        Self {
+            socket: Arc::new(Mutex::new(link.to_io.clone())),
+            net,
+            link,
+            room: room.into(),
+            token: token.into(),
+            closing: false,
+            attempts: 0,
+            retry_at: None,
+        }
+    }
+
+    /// Opens the room socket again, asking for the commits after `since`.
+    fn reconnect(&mut self, since: u32) {
+        self.link = self.net.link(&self.room, &self.token, since);
+        *self.socket.lock().unwrap_or_else(PoisonError::into_inner) = self.link.to_io.clone();
+    }
 }
 
 /// How long a session keeps trying to reconnect, and how often.
@@ -307,7 +337,7 @@ impl Session {
                 .unwrap_or_default(),
         });
         let local = Local {
-            mailbox: Mailbox::new(players.iter().copied(), 1, true),
+            mailbox: Mailbox::new(players.iter().copied(), 1),
             outboxes: players.iter().map(|p| (*p, Outbox::default())).collect(),
             commands,
             sender,
@@ -337,17 +367,8 @@ impl Session {
     }
 
     pub(crate) fn remote(net: Net, link: Link, joined: &Joined) -> Self {
-        let remote = Remote {
-            net,
-            link,
-            room: joined.room.id.clone(),
-            token: joined.token.clone(),
-            closing: false,
-            attempts: 0,
-            retry_at: None,
-        };
         Self::new(
-            Transport::Remote(remote),
+            Transport::Remote(Remote::new(net, link, &joined.room.id, &joined.token)),
             Some(joined.you.clone()),
             Some(joined.room.clone()),
             None,
@@ -357,17 +378,8 @@ impl Session {
 
     /// A seat kept from an earlier session: who it is and the room arrive with `welcome`.
     pub(crate) fn rejoining(net: Net, link: Link, room: &str, token: &str) -> Self {
-        let remote = Remote {
-            net,
-            link,
-            room: room.into(),
-            token: token.into(),
-            closing: false,
-            attempts: 0,
-            retry_at: None,
-        };
         Self::new(
-            Transport::Remote(remote),
+            Transport::Remote(Remote::new(net, link, room, token)),
             None,
             None,
             None,
@@ -458,7 +470,7 @@ impl Session {
         }
         Commands(match &self.transport {
             Transport::Local(local) => Sink::Local(local.sender.clone()),
-            Transport::Remote(remote) => Sink::Remote(remote.link.to_io.clone()),
+            Transport::Remote(remote) => Sink::Remote(remote.socket.clone()),
         })
     }
 
@@ -558,12 +570,14 @@ impl Session {
         self.message(ClientMsg::Pause {});
     }
 
-    /// `resume`: resumes a paused match (the one who paused at once, others after 30 s).
+    /// `resume`: resumes a paused match (the one who paused at once, others after
+    /// [`RESUME_BY_OTHERS_AFTER`](crate::wire::RESUME_BY_OTHERS_AFTER)).
     pub fn resume(&self) {
         self.message(ClientMsg::Resume {});
     }
 
-    /// `dropPlayer`: drops a seat the match has waited 30 s for.
+    /// `dropPlayer`: drops a seat the match has waited
+    /// [`DROP_AFTER`](crate::wire::DROP_AFTER) for.
     pub fn drop_player(&self, player: u8) {
         self.message(ClientMsg::DropPlayer { player });
     }
@@ -900,7 +914,7 @@ impl Session {
             return;
         }
         remote.retry_at = None;
-        remote.link = remote.net.link(&remote.room, &remote.token, since);
+        remote.reconnect(since);
     }
 
     fn stop(&mut self, reason: String) {
@@ -1156,15 +1170,7 @@ mod tests {
         let net = Net::new(crate::ServerAddress::parse("http://127.0.0.1:9").unwrap()).unwrap();
         let (to_io, _sent) = tokio::sync::mpsc::unbounded_channel();
         let (from, from_io) = mpsc::channel();
-        let remote = Remote {
-            net,
-            link: Link { to_io, from_io },
-            room: "room".into(),
-            token: "token".into(),
-            closing: false,
-            attempts: 0,
-            retry_at: None,
-        };
+        let remote = Remote::new(net, Link { to_io, from_io }, "room", "token");
         let you = ClientIdentity {
             role: Role::Player,
             player: Some(1),
@@ -1188,7 +1194,6 @@ mod tests {
             tick_ms: TICK_MS,
             slots: setup(2).slots,
             colors: None,
-            company: None,
             observer_delay: 0,
             queue: None,
             options: Default::default(),
@@ -1258,7 +1263,6 @@ mod tests {
             tick_ms: TICK_MS,
             slots: setup(2).slots,
             colors: None,
-            company: None,
             observer_delay: 0,
             queue: None,
             options: Default::default(),

@@ -18,7 +18,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 base64.workspace = true
 canopy-assets = { path = "../assets" }
 # The assistant's HTTPS client (docs/editor.md, The assistant): the game's TLS setup.
-canopy-net = { path = "../net" }
+canopy-tls = { path = "../tls" }
 reqwest.workspace = true
 canopy-content = { path = "../content" }
 # Effect graphs and outside ground tiles cook as the cooker cooks them (previews match the game).

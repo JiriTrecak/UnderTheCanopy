@@ -399,10 +399,10 @@ pub fn content_digest(paths: &Paths) -> Result<String> {
 pub fn map_files(paths: &Paths) -> Result<Vec<MapFile>> {
     let mut files = map::library(&paths.data).map_err(|e| anyhow!("maps: {e}"))?;
     for (folder, group) in [
-        (crate::paths::USER_MAPS, "custom"),
-        (crate::paths::DOWNLOADED_MAPS, "downloaded"),
+        (paths.user_maps(), "custom"),
+        (paths.downloaded_maps(), "downloaded"),
     ] {
-        match map::folder(&paths.user.join(folder), group) {
+        match map::folder(&folder, group) {
             Ok(found) => {
                 for file in found {
                     if files.iter().any(|f| f.id == file.id) {
@@ -594,15 +594,15 @@ mod tests {
         let base = map::library(&data).unwrap();
         let user = std::env::temp_dir().join(format!("canopy-user-maps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&user);
-        let maps = user.join(crate::paths::USER_MAPS);
-        copy_map(&base[0].path, &maps.join("mine.utcm"), "mine");
-        copy_map(&base[0].path, &maps.join("again.utcm"), base[0].id.as_str());
         let paths = Paths {
             data: data.clone(),
             user,
             cache: std::env::temp_dir(),
             replays: std::env::temp_dir(),
         };
+        let maps = paths.user_maps();
+        copy_map(&base[0].path, &maps.join("mine.utcm"), "mine");
+        copy_map(&base[0].path, &maps.join("again.utcm"), base[0].id.as_str());
         let files = map_files(&paths).unwrap();
         let mine = files
             .iter()

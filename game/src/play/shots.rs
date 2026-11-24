@@ -1,5 +1,5 @@
 //! Camera shots of mission scenes (docs/campaign.md "Scenes"): the map's saved cameras
-//! (`mission.cameras`) and the shot presets on actors (`mission.shot`, framed by
+//! (`mission.cameras`) and the shot presets on actors (`Camera.Shot`, framed by
 //! [`super::presets`]) as views, and the eased blend between two of them, or between one
 //! and the game's own camera, computed from the shot's start tick and length at the tick
 //! the picture shows, so saves and replays frame the same way.
@@ -176,7 +176,7 @@ impl Framing {
     }
 }
 
-/// A shot preset (`mission.shot`) resolved on the simulation thread: its actors as the
+/// A shot preset (`Camera.Shot`) resolved on the simulation thread: its actors as the
 /// entities they are, its options in world units and radians.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Preset {

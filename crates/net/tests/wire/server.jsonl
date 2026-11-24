@@ -1,0 +1,23 @@
+{"type":"latencyProbe","id":"8f0c"}
+{"type":"chat","message":{"name":"Ann","player":0,"text":"hi"}}
+{"type":"chat","message":{"name":"Cy","player":null,"text":"hi"}}
+{"type":"welcome","you":{"role":"player","player":1,"name":"Bo"},"room":{"id":"1","state":"waiting","name":"Ann's room","mapId":"map.a","host":"Ann","slots":[{"player":0,"name":"Ann","race":"race.a","hero":"unit.h1","roundTripMs":31,"playerId":"Ann1","kind":"human","team":1,"color":0},{"player":1,"name":null,"kind":"open","team":2,"color":1},{"player":2,"name":"Computer","kind":"ai","difficulty":"hard","team":3,"color":2},{"player":3,"name":"Bo","kind":"human","away":true}],"spectators":1,"spectatorPlaces":2,"observers":[{"id":"o1","name":"Cy","playerId":"cy"}],"observerDelay":120,"inputDelayMs":200,"options":{"mode":"all-random"}}}
+{"type":"room","room":{"id":"1","state":"playing","name":"Ann's room","mapId":"map.a","host":"Ann","slots":[{"player":0,"name":"Ann","race":"race.a","hero":"unit.h1","roundTripMs":31,"playerId":"Ann1","kind":"human","team":1,"color":0},{"player":1,"name":null,"kind":"open","team":2,"color":1},{"player":2,"name":"Computer","kind":"ai","difficulty":"hard","team":3,"color":2},{"player":3,"name":"Bo","kind":"human","away":true}],"spectators":1,"spectatorPlaces":2,"observers":[{"id":"o1","name":"Cy","playerId":"cy"}],"observerDelay":120,"inputDelayMs":200,"options":{"mode":"all-random"},"tick":480,"queue":"ranked"}}
+{"type":"start","config":{"v":2,"roomId":"1","mapId":"map.a","mapRevision":"r1","seed":3000000000,"delay":8,"checksumEvery":8,"tickMs":25,"slots":[{"player":0,"kind":"human","name":"Ann","race":"race.a","hero":"unit.h1","team":1},{"player":1,"kind":"human","name":"Bo","race":"race.a","team":2},{"player":2,"kind":"ai","difficulty":"easy"}],"observerDelay":4800,"colors":[0,1,2],"options":{"mode":"all-random"},"stores":[{"wins":{"Integer":3}},null,null]},"you":{"role":"player","player":1,"name":"Bo"}}
+{"type":"start","config":{"v":2,"roomId":"1","mapId":"map.a","mapRevision":"r1","seed":7,"delay":2,"checksumEvery":8,"tickMs":25,"slots":[{"player":0,"kind":"human","name":"Ann"},{"player":1,"kind":"human","name":"Bo"}],"observerDelay":0,"queue":"unranked"},"you":{"role":"spectator","name":"Cy"},"save":{"v":3}}
+{"type":"restart","config":{"v":2,"roomId":"1","mapId":"map.a","mapRevision":"r1","seed":7,"delay":2,"checksumEvery":8,"tickMs":25,"slots":[{"player":0,"kind":"human","name":"Ann"},{"player":1,"kind":"human","name":"Bo"}],"observerDelay":0,"queue":"unranked"},"you":{"role":"player","player":1,"name":"Bo"}}
+{"type":"go","tick":1}
+{"type":"commit","tick":5,"slots":[{"player":0,"actions":[{"type":"stop","actors":[4]},{"type":"ping"}]},{"player":1,"actions":[]}]}
+{"type":"history","through":40,"commits":[{"tick":12,"slots":[{"player":0,"actions":[{"type":"say","text":"-repick"}]},{"player":1,"actions":[]}]},{"tick":30,"slots":[{"player":0,"actions":[]},{"player":1,"actions":[{"type":"away"}]}]}]}
+{"type":"waiting","players":[1],"seconds":7}
+{"type":"dropped"}
+{"type":"kicked"}
+{"type":"paused","player":0,"name":"Ann","pausesLeft":2}
+{"type":"resuming","seconds":3}
+{"type":"resumed"}
+{"type":"hashOk","tick":8}
+{"type":"desync","tick":16,"hashes":[{"player":0,"checksum":1},{"player":1,"checksum":-2}]}
+{"type":"ended","outcome":{"winner":null,"defeated":[]},"replayId":"r"}
+{"type":"load","save":{"v":3},"you":{"role":"player","player":1,"name":"Bo"}}
+{"type":"error","code":"CONTENT_MISMATCH","message":"Players have different engine or published ability content. Reload with matching content."}
+{"type":"error","code":"bad_json","message":"bad json"}

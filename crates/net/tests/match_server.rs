@@ -9,7 +9,7 @@ mod fixture;
 use canopy_net::wire::{CreateRoom, JoinRoom, Joined, Role, SeatKind, WireOutcome};
 use canopy_net::{ContentIdentity, Event, Net, Phase, Session};
 use canopy_sim::{Queued, World};
-use fixture::{MatchServer, march, positions, wait_for};
+use fixture::{MatchServer, Relay, march, positions, wait_for};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -525,6 +525,62 @@ fn a_player_whose_game_restarts_rejoins_and_catches_up() {
     a.assert_no_trouble();
     again.assert_no_trouble();
     assert!(again.world().state().away.is_empty(), "Bo never left");
+}
+
+/// A network outage mid-match: the session reconnects by itself, and the command handle
+/// the game took at the start still reaches the match, also at once, before the seat has
+/// caught up and reported it is back.
+#[test]
+fn orders_reach_the_match_after_the_socket_reconnects() {
+    let Some(server) = MatchServer::start() else {
+        return;
+    };
+    let net = server.net();
+    let relay = Relay::start(&server.address);
+    let relayed = Net::new(relay.address.clone()).expect("network thread");
+    let host = create(&net, "Ann");
+    let guest = join(&relayed, &host.room.id, "Bo", Role::Player);
+    let mut a = Peer::new("Ann", &net, &host);
+    let mut b = Peer::new("Bo", &relayed, &guest);
+    start(&mut [&mut a, &mut b]);
+    // Taken once and kept, as the game's play module does.
+    let orders = b.session.commands();
+    run(&mut [&mut a, &mut b], 40, |_| {});
+    // An order just before the outage: its bundle raised Bo's confirmations one beat past
+    // the input delay, and Ann commits up to there while Bo's game is still at beat 40.
+    let b_start = positions(b.world(), 1);
+    assert!(orders.send(march(b.world(), 1, 20, 20)));
+    let delay = b.session.config().unwrap().delay;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while a.session.status().received < 41 + delay {
+        a.pump(41);
+        assert!(Instant::now() < deadline, "Bo's order was not committed");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    relay.cut();
+    wait_for(&mut b.session, &mut b.events, "the reconnect", |e| {
+        matches!(e, Event::Reconnected).then_some(())
+    });
+    assert!(orders.send(march(b.world(), 1, 30, 30)));
+    agree(&mut [&mut a, &mut b], 200);
+    let ordered = |peer: &Peer| -> Vec<u32> {
+        peer.turns
+            .iter()
+            .filter(|(_, commands)| commands.iter().any(|q| q.player == 1))
+            .map(|(beat, _)| *beat)
+            .collect()
+    };
+    assert_eq!(ordered(&a).len(), 2, "both orders were committed");
+    assert_eq!(ordered(&a), ordered(&b));
+    assert_ne!(positions(b.world(), 1), b_start, "Bo's march took effect");
+    a.assert_no_trouble();
+    b.assert_no_trouble();
+    assert!(
+        b.events
+            .iter()
+            .any(|e| matches!(e, Event::Reconnecting { .. })),
+        "the socket did close"
+    );
 }
 
 #[test]

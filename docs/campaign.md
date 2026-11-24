@@ -176,7 +176,7 @@ Built 2026-10-21 (`canopy-content` `campaign`, `canopy-sim` `campaign`, `game/sr
 - **Carried heroes.** When a mission of the next step is won, every hero of player 1 (fallen ones too, never summoned ones; one per definition) is saved over the earlier save of its definition. A placed hero of player 1 of a saved definition takes it on at the start: experience up to the mission's cap, items with their charges, permanent bonuses and its learned ranks, or, when its capped level no longer allows them, its initial ranks with the points to spend again; then full health and mana.
 - **Variables.** `Campaign.Set` checks names and values (at most 128 variables, each a number, a boolean or text of at most 2,000 characters); a run reads its own writes and a failed run changes nothing. A mission played on its own keeps no campaign variables; its `Campaign.Allow`/`Campaign.Forbid` act on player 1.
 - **Flow.** Continue runs the next step; a story or card finished, or a mission won, saves the progress and runs the step after it (a won mission shows its victory for 2.5 seconds first). Play, Read and Watch on an earlier step replay it and return to the campaign screen without changing the progress. A lost mission shows its result with Retry and Return to campaign. Reset campaign (beside Back, once something was played) asks first, then clears the campaign's progress, carried heroes and variables, as if never played. A loaded save of a campaign mission belongs to the furthest step reached that plays its map. Escape skips a story or card.
-- **Screens** (`config/ui/layouts`): `campaign` (the campaigns as cards), `campaign-steps` (the campaign screen), `card` (story pages revealed paragraph by paragraph with Continue and Skip; chapter and cinematic cards that move on after a few seconds or a click or key), and the `mission-view` of `loading`. `canopy capture-screens --only campaign` captures them.
+- **Screens** (`config/ui/layouts`): `campaign` (the campaigns as cards), `campaign-steps` (the campaign screen), `card` (story pages revealed paragraph by paragraph with Continue and Skip; chapter and cinematic cards that move on after a few seconds or a click or key), and the `mission-view` of `loading`. `just capture-screens --only campaign` captures them.
 
 ## Checking a mission
 
@@ -359,7 +359,7 @@ Events reach the handlers `Event.On` registers, in the run after they happen, fi
 
 **Starts without a fort.** When the races' setups (the map's own) have no fort, a start is a spawn: the checks ask only that it stands inside the playable area on open ground, and spawns may stand side by side.
 
-**Everywhere it plays.** The game, `canopy shot`, the editor's check and its map view, and the shipped-map tests all layer a map's own data over the base. Perf tests that pick "the largest shipped map" keep to ordinary skirmish maps (no mission section).
+**Everywhere it plays.** The game, `just shot`, the editor's check and its map view, and the shipped-map tests all layer a map's own data over the base. Perf tests that pick "the largest shipped map" keep to ordinary skirmish maps (no mission section).
 
 **Watching one headless.** `cargo run --release -p canopy-sim --example map_watch -- --data . --map <id> [--minutes 25] [--every 60]` puts a computer player in every start (on its locked team) and prints each player's units, heroes, buildings and goods every so often, any script error, and the outcome; `MAP_WATCH_AI=1` adds each computer player's latest decision and every hero seat's units.
 

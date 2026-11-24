@@ -188,7 +188,7 @@ pub fn generate(api: &str, key: &str, request: &Request) -> Result<Vec<Vec<u8>>,
         .build()
         .map_err(|e| e.to_string())?;
     runtime.block_on(async {
-        let tls = canopy_net::tls::client_config().map_err(|e| e.to_string())?;
+        let tls = canopy_tls::client_config().map_err(|e| e.to_string())?;
         let local = api.starts_with("http://127.0.0.1");
         let client = reqwest::Client::builder()
             .use_preconfigured_tls((*tls).clone())

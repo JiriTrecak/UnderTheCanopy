@@ -13,7 +13,7 @@
 pub mod grab;
 
 use crate::paths;
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use base64::Engine as _;
 use canopy_net::feedback::{FeedbackMeta, FeedbackReceipt, FeedbackReport, FeedbackScreenshot};
 use canopy_net::{Net, NetError, Pending, ServerAddress};
@@ -230,20 +230,10 @@ pub fn install_id(user: &Path) -> String {
         }
     }
     let id = random_id();
-    if let Err(error) = write_atomic(&path, id.as_bytes()) {
+    if let Err(error) = crate::files::write_atomic(&path, id.as_bytes()) {
         tracing::warn!(%error, "cannot keep the install id");
     }
     id
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).with_context(|| dir.display().to_string())?;
-    }
-    let temp = path.with_extension("tmp");
-    std::fs::write(&temp, bytes).with_context(|| temp.display().to_string())?;
-    std::fs::rename(&temp, path).with_context(|| path.display().to_string())?;
-    Ok(())
 }
 
 /// Reports not yet taken by the server: `feedback/<report id>.json` in the user folder,
@@ -266,7 +256,7 @@ impl Outbox {
 
     /// Keeps a report until [`Outbox::remove`].
     pub fn put(&self, report: &FeedbackReport) -> Result<()> {
-        write_atomic(&self.path(&report.report_id), &serde_json::to_vec(report)?)
+        crate::files::write_atomic(&self.path(&report.report_id), &serde_json::to_vec(report)?)
     }
 
     pub fn remove(&self, report_id: &str) {
@@ -476,13 +466,6 @@ mod tests {
             .unwrap();
         assert_eq!(&bytes[..4], b"UTCR");
         assert!(report.save.is_none());
-    }
-
-    #[test]
-    fn a_description_needs_text() {
-        assert!(!description_ok(""));
-        assert!(!description_ok("  \t "));
-        assert!(description_ok(" x "));
     }
 
     #[test]

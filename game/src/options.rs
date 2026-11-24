@@ -1,4 +1,5 @@
-//! Command-line options.
+//! Command-line options. `capture-screens`, `previews`, `shot` and `bench-render` are
+//! developer tools, in builds with the `dev-tools` feature only (the `just` recipes).
 //!
 //! ```text
 //! canopy [--data <folder>] [--no-vsync] [--map <id> [--autoplay] | --spectate <id>] [--players <n>] [--races <race,…>]
@@ -7,7 +8,7 @@
 //! canopy mcp [--data <folder>]   (the editor's MCP server without a window)
 //! canopy replay <file.utcr> [--verify] [--data <folder>]  (watch a replay; --verify plays it headless and checks it)
 //! canopy replay <out.utcr> --record <map> [--ticks <n>]  (records a stand-in match: a computer player's commands sent as a human's)
-//! canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only releases|multiplayer|editor|blocks|shape|neutrals|settings|feedback|replays|campaign|editor-campaigns]
+//! canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only <group>] (the groups: `screens::capture`)
 //!                         [--data <folder>]
 //! canopy previews [scenery|patch|scatter|soil|grass|wall|kind|water|base]… [--missing]
 //!                 (the map panel's pictures, rendered into base/previews; D176)
@@ -19,9 +20,9 @@
 //!             [--kill <text>[,<ticks>]] [--viewer <slot>]
 //!             [--select all|player:<slot>|<id,…>] [--health damaged|always|selected]
 //!             [--damage <percent>[,<percent>…]] [--data <folder>] [graphics]
-//!             [--play | --observe] [--input <script>] (the HUD; see `play::capture`)
+//!             [--play | --observe] [--input <script>] (the HUD; see `tools::rig`)
 //! canopy shot --play --map <mission> --scene <name> --out <folder> [--sheet] [--compare <rev>]
-//!             [--set <variable>=<value>]…  (a mission scene's frames; see `play::preview`)
+//!             [--set <variable>=<value>]…  (a mission scene's frames; see `tools::scene_preview`)
 //! canopy shot --map <mission> --scene list  (the mission's scenes)
 //! graphics: [--preset low|medium|high|ultra] (first; later options adjust it)
 //!           [--render-scale <0.5–1>] [--no-bloom]
@@ -277,11 +278,11 @@ pub struct Options {
     /// definition id contains the text dies (its death clip and its effects).
     pub kill: Option<(String, u32)>,
     /// A shot of the match with the HUD from player 1's seat (`--play`) or the
-    /// spectator's (`--observe`), after the `--input` script (`play::capture`).
+    /// spectator's (`--observe`), after the `--input` script (`tools::rig`).
     pub play: bool,
     pub observe: bool,
     pub input: String,
-    /// `--scene <name>`: a mission scene's frames instead of one shot (`play::preview`);
+    /// `--scene <name>`: a mission scene's frames instead of one shot (`tools::scene_preview`);
     /// `list` prints the mission's scenes.
     pub scene: Option<String>,
     /// `--sheet`: a scene preview's contact sheet.

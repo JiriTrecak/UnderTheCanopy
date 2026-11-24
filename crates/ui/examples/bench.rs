@@ -29,6 +29,7 @@ fn main() {
         },
     )
     .expect("ui");
+    sample::add_gallery(&mut ui);
     println!(
         "startup (fonts, build): {:.1} ms",
         t.elapsed().as_secs_f64() * 1e3
