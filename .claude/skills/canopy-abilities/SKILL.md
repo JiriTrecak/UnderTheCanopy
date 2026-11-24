@@ -92,30 +92,60 @@ The caster's unit definition binds abilities in `behaviors.abilities` (a fragmen
 
 How an effect should look and how to build it as graph layers (anatomy, timing, colour, motion, recipes) is skill **canopy-effect-design**; read it before designing any effect.
 
-An effect is a reusable stack of render-only layers (`ring`, `glow`, `pillar`, `burst`, `billboard`, `streaks`, `light`, `rain`, `missile`, `beam`, `wavefront`, `particles`, `sound`, `mesh`):
+An effect is a reusable stack of render-only layers. Each layer says where and when it plays (`startTick`, `anchor`, `follow`, `offset`, `sustain`, `space`, `travel`) and holds one graph: a chain of nodes from its Spawner to its renderer (Billboard, Ribbon, Light, Mesh or Sound), wired `<id>.out` → `<id>.in`. A flash light, a spark burst and a scorch on the ground:
 
 ```json effect
 {
   "id": "effect.example.burst",
   "name": "Ember burst",
-  "description": "Hot flash, sparks and a scorched ring where the seed lands.",
+  "description": "Hot flash, sparks and a scorch where the seed lands.",
   "durationTicks": 32,
   "loop": false,
   "layers": [
-    {"id": "flash", "shape": "light", "colour": "#ff8a2a", "accent": "#ffd9a0", "durationTicks": 10, "count": 1, "size": 5, "height": 1, "intensity": 2},
-    {"id": "sparks", "shape": "burst", "colour": "#ffb347", "accent": "#fff1c8", "durationTicks": 20, "count": 12, "size": 1.4, "height": 1, "blend": "additive"},
-    {"id": "scorch", "shape": "billboard", "colour": "#ffffff", "accent": "#ffb347", "durationTicks": 32, "count": 1, "size": 3, "height": 0.06,
-     "orientation": "ground", "texture": {"asset": "asset.effects.example.scorch-mark", "role": "image", "index": 1}}
+    {"id": "flash", "graph": {"nodes": [
+      {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.25, 0.25]}},
+      {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 1, 0]}},
+      {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [5, 5]}},
+      {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 0.45, 0.1, 1]}, {"t": 1, "v": [1, 0.45, 0.1, 0]}]}}},
+      {"id": "light", "kind": "light", "inputs": {"strength": 2}}
+    ], "wires": [
+      {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+      {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "light.in"}
+    ]}},
+    {"id": "sparks", "graph": {"nodes": [
+      {"id": "spawn", "kind": "spawner", "inputs": {"count": 12, "life": [0.3, 0.5]}},
+      {"id": "at", "kind": "shape", "inputs": {"shape": "sphere", "radius": 0.2, "fill": "surface", "offset": [0, 1, 0]}},
+      {"id": "out", "kind": "launch", "inputs": {"direction": "outward", "speed": [4, 8]}},
+      {"id": "drag", "kind": "physics", "inputs": {"gravity": [0, -6, 0], "drag": 2}},
+      {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [0.15, 0.3], "stretch": 0.05, "curve": {"keys": [{"t": 0, "v": [1]}, {"t": 1, "v": [0]}]}}},
+      {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 0.8, 0.4, 1]}, {"t": 1, "v": [1, 0.25, 0.02, 0]}]}, "shift": [0, 0.2, 2]}},
+      {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.soft-dot-tight", "facing": "velocity"}}
+    ], "wires": [
+      {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "out.in"}, {"from": "out.out", "to": "drag.in"},
+      {"from": "drag.out", "to": "size.in"}, {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+    ]}},
+    {"id": "scorch", "graph": {"nodes": [
+      {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [1.6, 1.6]}},
+      {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 0.06, 0]}},
+      {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [3, 3]}},
+      {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.2, 0.1, 0.04, 0]}, {"t": 0.1, "v": [0.2, 0.1, 0.04, 0.9]}, {"t": 1, "v": [0.2, 0.1, 0.04, 0]}]}}},
+      {"id": "turn", "kind": "spin", "inputs": {"angle": [0, 360]}},
+      {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.ground-scorch", "blend": "alpha", "facing": "ground"}}
+    ], "wires": [
+      {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"}, {"from": "size.out", "to": "colour.in"},
+      {"from": "colour.out", "to": "turn.in"}, {"from": "turn.out", "to": "draw.in"}
+    ]}}
   ]
 }
 ```
 
-- An ability's `presentation.effects` binds an effect by id to a simulation `event` (`released`, `projectile`, `impact`, `damaged`, `statusApplied`, …) at the `caster` or `target` anchor. `lifetime: "status"` (only with `statusApplied` and `anchor: "target"`) keeps it as long as the status; `durationFrom: "delivery"` and `sizeFrom`/`spreadFrom: "radius"` take timing and size from the event.
-- **Assets.** `presentation.icon` and `command.icon` are asset ids (folders under `assets/`, e.g. `asset.spells.marshal.rally-icon`) whose folder has an image. Layers name an asset's file by `{asset, role, index}` with role `image` (`texture`), `audio` (`sound`) or `geometry` (`model`): index 1 is `<role>.<ext>`, index 2 `<role>_2.<ext>`. The loader checks every one exists. New art is a new asset folder (skill **canopy-assets**).
+- Settings left out take the node's default (`crates/fx/src/flow/nodes.rs` is the authority). Times in graphs are seconds, the effect's and a layer's `startTick` ticks; sizes are full widths in metres; colours are linear RGBA, above 1 glowing.
+- An ability's `presentation.effects` binds an effect by id to a simulation `event` (`released`, `projectile`, `impact`, `damaged`, `statusApplied`, …) at the `caster` or `target` anchor. `lifetime: "status"` (only with `statusApplied` and `anchor: "target"`) keeps it as long as the status; `durationFrom: "delivery"` takes the event's duration: a `travel` layer flies as long as the delivery, and sustained or looping layers of a finite binding end with it. An effect is authored at the size of the area it shows; no binding scales it.
+- **Assets.** `presentation.icon` and `command.icon` are asset ids (folders under `assets/`, e.g. `asset.spells.marshal.rally-icon`) whose folder has an image. A Billboard's or Ribbon's `texture` is an asset id (its `image`), a Mesh's `model` an asset id with `index` (1 is `geometry.<ext>`, 2 `geometry_2.<ext>`), a Sound's `sound` a sound event id (`sounds/`, skill **canopy-sounds**). The loader checks every one exists. New art is a new asset folder (skill **canopy-assets**); the shared FX textures are `asset.effects.fx.*`.
 - An ability's `presentation.push` sets how hard a body its damage kills is thrown (D114): world units per second at the top of the body, outward from the centre when the damage strikes an area (a grenade, Flame Strike), else along the damage's flight from origin to point (the default is 5: a step or two back). A fireball throws hard; a curse barely nudges.
 - Presentation never changes the simulation: no damage, targeting or timing comes from effects.
 
-Layers, sub-objects, every event and its payload: `reference/presentation.md`.
+Layer fields, the node kinds, every event and its payload: `reference/presentation.md`.
 
 ## Deterministic mechanics
 
@@ -168,7 +198,7 @@ cargo test -q -p canopy-content --test shipped_data   # loads base/ and checks e
 cargo test -q -p canopy-content --test skills         # the examples in the skills still parse
 ```
 
-Errors read `<package>/<path> · <id>: <message>`, e.g. `base/abilities/example/fireball.json · ability.example.fireball: Delivery does not match targeting`. Effect rule errors name the effect's file and the layer: `base/effects/example/burst.json · effect.example.burst/layers/scorch: This layer requires a texture`. A parse error (unknown field, wrong literal) stops the ability rules from running, so fix those first. Fix the field the error names; do not delete requested mechanics to make validation pass. To see an ability in play, open it on the editor's Stage (its tab's Stage view: cast on test targets with the real simulation, with a timeline), run the editor MCP's `encounter` tool (the same take headless: events, refusals, health at the end), or bind it to a unit and run the game (`docs/play.md`).
+Errors read `<package>/<path> · <id>: <message>`, e.g. `base/abilities/example/fireball.json · ability.example.fireball: Delivery does not match targeting`. Effect rule errors name the effect's file and the layer: `base/effects/example/burst.json · effect.example.burst/layers/scorch: A layer starts with a Spawner node`. A parse error (unknown field, wrong literal) stops the ability rules from running, so fix those first. Fix the field the error names; do not delete requested mechanics to make validation pass. To see an ability in play, open it on the editor's Stage (its tab's Stage view: cast on test targets with the real simulation, with a timeline), run the editor MCP's `encounter` tool (the same take headless: events, refusals, health at the end), or bind it to a unit and run the game (`docs/play.md`).
 
 ## Reference
 
@@ -177,8 +207,8 @@ Errors read `<package>/<path> · <id>: <message>`, e.g. `base/abilities/example/
 | `reference/definition.md` | Every ability field and enum, ranges, targeting, filters, conditions, cast, delivery, persistent, aura, autocast, weaponCast, combatModifiers, templates, triggers, programs, recipients and cross-field rules. |
 | `reference/operations.md` | All 17 operations, every status field and modifier, scale and record. |
 | `reference/runtime.md` | Cast lifecycle, what caster/target mean in each context, recipient selection, program order, deliveries, persistent instances, auras, statuses, triggers, combat modifiers, AI and autocast, unit bindings, engine limits. |
-| `reference/presentation.md` | The `presentation` object, effect bindings, the event catalogue with payloads, effect files, layers per shape, asset references, budgets. |
+| `reference/presentation.md` | The `presentation` object, effect bindings, the event catalogue with payloads, effect files, layers and their graph nodes, Light, Mesh and Sound layers, asset references, budgets. |
 | `reference/examples.md` | Complete abilities and effects: single target with branch, areas, channels, projectile, chain, line, aura, persistent zone, toggle, buffs and debuffs, stacking marks, summons and factories, transformations, movement and charge, passive reactions, revival. |
-| `reference/examples-advanced.md` | Weapon casts, toggled attack bonuses and marks, until-death curses, charm, containment, sacrifice and result scaling, mana drain, swarm, split, scouting vision, concealment and detection, taunt, protection statuses, dispels, caster branches, interval pulses, sound layers. |
+| `reference/examples-advanced.md` | Weapon casts, toggled attack bonuses and marks, until-death curses, charm, containment, sacrifice and result scaling, mana drain, swarm, split, scouting vision, concealment and detection, taunt, protection statuses, dispels, caster branches, interval pulses, an effect with a sound. |
 
 Before designing a mechanic you have not used yet, read `runtime.md` and the matching example; read `presentation.md` before binding effects.
