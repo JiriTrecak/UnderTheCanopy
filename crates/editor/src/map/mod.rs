@@ -41,7 +41,7 @@ pub struct Scene {
     pub light: Arc<crate::stage::SceneLight>,
     pub hour: f32,
     /// The map's weather.
-    pub weather: canopy_render::environment::Weather,
+    pub weather: Vec<canopy_content::look::Mote>,
     /// The model box of everything drawn that Select picks (scenery, entities, starts'
     /// halls), where it stands: the pointer's ray picks by them.
     pub bounds: Vec<crate::world::picking::Bounds>,
@@ -524,7 +524,7 @@ pub fn place(
         light: Arc::new(crate::stage::SceneLight {
             biome: look.biome.clone(),
         }),
-        weather: look.weather(map),
+        weather: look.motes(map),
         hour,
         bounds,
     }

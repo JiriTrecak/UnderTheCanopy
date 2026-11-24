@@ -141,6 +141,7 @@ pub fn glows(content: &Content) -> BTreeMap<String, Glow> {
 struct LookView<'a> {
     biomes: &'a BTreeMap<String, serde_json::Value>,
     atmospheres: &'a BTreeMap<String, serde_json::Value>,
+    weathers: &'a BTreeMap<String, canopy_content::look::WeatherFile>,
     files: &'a BTreeMap<String, String>,
 }
 
@@ -148,6 +149,7 @@ fn looks_of(content: &Content) -> LookView<'_> {
     LookView {
         biomes: &content.biomes,
         atmospheres: &content.atmospheres,
+        weathers: &content.weathers,
         files: &content.files,
     }
 }
@@ -164,10 +166,12 @@ struct LookChoice<'a> {
 pub struct Look {
     pub biome: BiomeConfig,
     pub players: Players,
+    /// The weathers a map may name.
+    pub weathers: BTreeMap<String, canopy_content::look::WeatherFile>,
 }
 
 impl Look {
-    /// The look of a match on `map` (D118, `canopy_render::look`): its biome (or
+    /// The look of a match on `map` (D118, `canopy_content::look`): its biome (or
     /// `biome`, a preview) from `content`'s packages under the map's atmosphere (or
     /// `atmosphere`, a preview; else the biome's default), with the map's fog over it.
     pub fn for_map(
@@ -209,6 +213,7 @@ impl Look {
         let view = LookView {
             biomes: &looks.biomes,
             atmospheres: &looks.atmospheres,
+            weathers: &looks.weathers,
             files: &looks.files,
         };
         Self::compose(data, &view, chosen)
@@ -256,24 +261,20 @@ impl Look {
         Ok(Self {
             biome,
             players: Players::load(data)?,
+            weathers: looks.weathers.clone(),
         })
     }
 
-    /// The weather a match on `map` draws: the map's, else its atmosphere's default.
-    pub fn weather(&self, map: &UtcMap) -> canopy_render::environment::Weather {
-        let set = map
+    /// The motes a match on `map` draws: its weather's (the map's, else its atmosphere's
+    /// default); none in clear air.
+    pub fn motes(&self, map: &UtcMap) -> Vec<canopy_content::look::Mote> {
+        let id = map
             .landscape
             .as_ref()
-            .is_some_and(|l| l.environment.weather.is_some());
-        let default = self
-            .biome
-            .weather
-            .as_ref()
-            .and_then(|w| serde_json::from_value(serde_json::json!(w)).ok());
-        match default {
-            Some(kind) if !set => weather_kind(Some(kind)),
-            _ => weather_of(map),
-        }
+            .and_then(|l| l.environment.weather.as_ref())
+            .or(self.biome.weather.as_ref());
+        id.and_then(|id| self.weathers.get(id))
+            .map_or_else(Vec::new, |w| w.motes.clone())
     }
 }
 
@@ -493,28 +494,4 @@ pub fn build(
         scenery_effects: scene.effects,
         surface,
     })
-}
-
-/// The weather `map` asks for (`landscape.environment.weather`), as the renderer draws it.
-pub fn weather_of(map: &canopy_content::map::UtcMap) -> canopy_render::environment::Weather {
-    weather_kind(
-        map.landscape
-            .as_ref()
-            .and_then(|l| l.environment.weather.as_ref())
-            .map(|w| w.kind),
-    )
-}
-
-/// The renderer's weather for a map's kind.
-pub fn weather_kind(
-    kind: Option<canopy_content::map::WeatherKind>,
-) -> canopy_render::environment::Weather {
-    use canopy_content::map::WeatherKind;
-    use canopy_render::environment::Weather;
-    match kind {
-        Some(WeatherKind::Rain) => Weather::Rain,
-        Some(WeatherKind::Snow) => Weather::Snow,
-        Some(WeatherKind::EnchantedForest) => Weather::EnchantedForest,
-        Some(WeatherKind::Clear | WeatherKind::Spores) | None => Weather::Clear,
-    }
 }

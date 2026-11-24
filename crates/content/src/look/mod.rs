@@ -11,10 +11,12 @@
 pub mod biome;
 pub mod fog;
 pub mod light;
+pub mod weather;
 
 pub use biome::*;
 pub use fog::*;
 pub use light::*;
+pub use weather::*;
 
 use crate::atmosphere::AtmosphereFile;
 use glam::Vec3;

@@ -8,7 +8,7 @@ use crate::library::Kind;
 use crate::stage::{Pane, Readback, SceneLight};
 use crate::tabs::Edit;
 use crate::theme::*;
-use canopy_render::environment::Weather;
+use canopy_content::look::Mote;
 
 use egui::{Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
@@ -218,11 +218,14 @@ fn scene_light(
     Ok(light)
 }
 
-fn weather_of(document: &Value) -> Weather {
-    let kind = document
+/// The motes of the weather an atmosphere document names.
+fn weather_of(document: &Value, content: Option<&canopy_content::Content>) -> Vec<Mote> {
+    document
         .get("weather")
-        .and_then(|w| serde_json::from_value::<canopy_content::map::WeatherKind>(w.clone()).ok());
-    canopy_scene::weather_kind(kind)
+        .and_then(Value::as_str)
+        .zip(content)
+        .and_then(|(id, content)| content.weathers.get(id))
+        .map_or_else(Vec::new, |w| w.motes.clone())
 }
 
 /// The workbench. Returns its edits and what the stage should draw.
@@ -623,7 +626,7 @@ fn stage(
                 Ok(light) => {
                     pane_list.push(Pane {
                         light,
-                        weather: weather_of(doc),
+                        weather: weather_of(doc, view.content),
                     });
                 }
                 Err(e) => {

@@ -215,8 +215,6 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
     }
     // Other weather than the map's, to preview it (`--weather`).
     if let Some(weather) = spec.weather {
-        let kind: canopy_content::map::WeatherKind =
-            serde_json::from_value(serde_json::json!(weather)).context("--weather")?;
         let landscape = map.landscape.get_or_insert(canopy_content::map::Landscape {
             environment: canopy_content::map::EnvironmentConditions {
                 hour: 12.0,
@@ -228,7 +226,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 fog: None,
             },
         });
-        landscape.environment.weather = Some(canopy_content::map::WeatherConditions { kind });
+        landscape.environment.weather = Some(weather.to_owned());
     }
     // Another water than the map's, to preview it (`--water`).
     if let Some(water) = spec.water {
@@ -367,7 +365,7 @@ fn assemble(
     if let Some(hour) = hour {
         scene.hour = hour;
     }
-    let environment = Environment::new(&look.biome).with_weather(look.weather(map));
+    let environment = Environment::new(&look.biome).with_motes(look.motes(map));
     let _span = tracing::info_span!("match_obstacles").entered();
     let obstacles = canopy_scene::obstruction::Obstacles::new(
         &pack,

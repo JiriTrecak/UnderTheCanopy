@@ -68,6 +68,8 @@ pub struct Looks {
     pub biomes: BTreeMap<String, Value>,
     /// Resolved atmospheres by id.
     pub atmospheres: BTreeMap<String, Value>,
+    /// Weathers by id.
+    pub weathers: BTreeMap<String, crate::look::WeatherFile>,
     /// The file of each, by atmosphere id and [`biome_key`].
     pub files: BTreeMap<String, String>,
     /// The rules' default biome (`rules/game.json` `defaultBiome`).
@@ -82,6 +84,7 @@ impl Looks {
         let packages = std::slice::from_ref(&base);
         let mut errors = Vec::new();
         let mut files = BTreeMap::new();
+        let weathers = crate::look::weather::read(packages, &mut files, &mut errors);
         let atmospheres = crate::atmosphere::read(packages, &mut files, &mut errors);
         let biomes = read(packages, &atmospheres, &mut files, &mut errors);
         let rules = "rules/game.json";
@@ -94,6 +97,7 @@ impl Looks {
             Some(default_biome) if errors.is_empty() => Ok(Self {
                 biomes,
                 atmospheres,
+                weathers,
                 files,
                 default_biome,
             }),

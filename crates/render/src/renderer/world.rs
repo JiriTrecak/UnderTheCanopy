@@ -415,10 +415,8 @@ impl WorldUploader {
                     }
                     None => None,
                 };
-                let motes = environment
-                    .motes
-                    .as_ref()
-                    .map(|motes| MotesGpu::new(device, motes, layout));
+                let motes = (!environment.motes.is_empty())
+                    .then(|| MotesGpu::new(device, &environment.motes, layout));
                 Ok((Some(terrain), water, motes))
             });
             let dressing = scope.spawn(|| {

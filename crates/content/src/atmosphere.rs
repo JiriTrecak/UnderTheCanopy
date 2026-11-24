@@ -11,7 +11,6 @@
 use crate::{
     error::Error,
     look::{Bloom, Fog, FogStyle, Light},
-    map::WeatherKind,
     package::Package,
 };
 use serde::Deserialize;
@@ -36,9 +35,9 @@ pub struct AtmosphereFile {
     /// Distance and height fog over the whole world; none when absent.
     #[serde(default)]
     pub fog: Option<Fog>,
-    /// The weather of maps that set none.
+    /// The weather of maps that set none (`weather.<name>`).
     #[serde(default)]
-    pub weather: Option<WeatherKind>,
+    pub weather: Option<String>,
 }
 
 /// The atmospheres of `packages`, checked, by id.

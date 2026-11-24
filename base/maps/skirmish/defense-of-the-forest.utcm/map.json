@@ -8029,9 +8029,7 @@
       "hour": 15.5,
       "playing": false,
       "atmosphere": "atmosphere.enchanted-forest-night",
-      "weather": {
-        "kind": "enchantedForest"
-      }
+      "weather": "weather.fireflies"
     }
   },
   "playerStarts": [

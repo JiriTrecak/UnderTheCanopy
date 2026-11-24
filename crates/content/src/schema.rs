@@ -158,6 +158,9 @@ pub(crate) fn scatter(_: &str) -> Option<Value> {
 pub(crate) fn patch(_: &str) -> Option<Value> {
     Some(root::<crate::patch::PatchRecipe>())
 }
+pub(crate) fn weather(_: &str) -> Option<Value> {
+    Some(root::<crate::look::WeatherFile>())
+}
 pub(crate) fn atmosphere(_: &str) -> Option<Value> {
     Some(root::<crate::atmosphere::AtmosphereFile>())
 }

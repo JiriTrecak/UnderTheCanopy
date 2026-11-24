@@ -1,6 +1,6 @@
 //! The environment the renderer lights a world with, resolved from its look
 //! (`canopy_content::look`: a biome under an atmosphere): the values the shaders light with
-//! ([`Lighting`]), the colour grade's volume and the weather's motes.
+//! ([`Lighting`]) and the colour grade's volume.
 //!
 //! There is one lighting model (docs/renderer.md, the lighting model, D182): Unreal's
 //! default lit shading under one directional sun in lux and one sky light, a fixed exposure
@@ -10,52 +10,6 @@
 
 use canopy_content::look::{BiomeConfig, Cascades, FinishLook, FogOfWarLook, GradeLut, Light};
 use glam::Vec3;
-
-/// A map's weather motes ([`crate::motes`]): how many of each are drawn.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Motes {
-    /// Snowflakes falling round the view (a map's snow).
-    pub snow: u32,
-    /// Raindrops streaking down round the view (a map's rain).
-    pub rain: u32,
-    /// Fireflies drifting low over the ground round the view (an enchanted forest).
-    pub fireflies: u32,
-}
-
-/// A map's weather (`landscape.environment.weather`): what drifts through the air. It never
-/// changes the light.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Weather {
-    #[default]
-    Clear,
-    Rain,
-    Snow,
-    /// Fireflies drifting low over the ground (D92).
-    EnchantedForest,
-}
-
-impl Weather {
-    /// The motes this weather draws.
-    pub fn motes(self) -> Motes {
-        match self {
-            Weather::Clear => Motes::default(),
-            Weather::Snow => Motes {
-                snow: 9000,
-                ..Motes::default()
-            },
-            Weather::Rain => Motes {
-                rain: 12000,
-                ..Motes::default()
-            },
-            Weather::EnchantedForest => Motes {
-                fireflies: 280,
-                ..Motes::default()
-            },
-        }
-    }
-}
-
-// --- Resolved values -----------------------------------------------------------------
 
 /// What the shaders light with: an atmosphere's [`Light`] as the passes take it.
 #[derive(Debug, Clone, PartialEq)]

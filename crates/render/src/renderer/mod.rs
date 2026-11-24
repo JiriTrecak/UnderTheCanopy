@@ -57,8 +57,8 @@ pub struct Environment {
     pub grade: Vec<u8>,
     /// Bloom of highlights.
     pub bloom: Bloom,
-    /// The weather's motes.
-    pub motes: Option<crate::environment::Motes>,
+    /// The weather's motes (`canopy_content::look::WeatherFile`); none in clear air.
+    pub motes: Vec<canopy_content::look::Mote>,
 }
 
 impl Environment {
@@ -68,15 +68,13 @@ impl Environment {
             lighting: Lighting::resolve(biome),
             grade: crate::environment::bake_grade(biome.light.lut.as_ref()),
             bloom: biome.bloom,
-            motes: None,
+            motes: Vec::new(),
         }
     }
 
-    /// This environment under a map's `weather`: falling snow or rain, or fireflies. The
-    /// weather never changes the light.
-    pub fn with_weather(mut self, weather: crate::environment::Weather) -> Self {
-        let motes = weather.motes();
-        self.motes = (motes != crate::environment::Motes::default()).then_some(motes);
+    /// This environment with a weather's `motes`. The weather never changes the light.
+    pub fn with_motes(mut self, motes: Vec<canopy_content::look::Mote>) -> Self {
+        self.motes = motes;
         self
     }
 }

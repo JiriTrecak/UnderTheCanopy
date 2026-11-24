@@ -53,7 +53,7 @@ pub struct BiomeConfig {
     pub atmosphere_id: String,
     /// Its default weather, when the map sets none.
     #[serde(default)]
-    pub weather: Option<crate::map::WeatherKind>,
+    pub weather: Option<String>,
 }
 
 /// A biome's ambience loops by the hour: `day` from dawn to dusk, `night` after; one

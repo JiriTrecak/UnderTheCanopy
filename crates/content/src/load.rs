@@ -83,6 +83,8 @@ pub struct Content {
     /// Every atmosphere (D118, [`crate::atmosphere`]) by id, its document layered over
     /// the packages with its bases merged; its file is in `files`. The renderer reads them.
     pub atmospheres: BTreeMap<String, Value>,
+    /// Every weather (`crate::look::weather`) by id.
+    pub weathers: BTreeMap<String, crate::look::WeatherFile>,
     /// The Scatter brush's sets (D164, [`crate::scatter`]) by id.
     pub scatter: BTreeMap<String, crate::scatter::ScatterSet>,
     /// The Patch tool's recipes (D169, [`crate::patch`]) by id.
@@ -631,7 +633,9 @@ impl Content {
             .iter()
             .map(|d| look(asset_of(d.model.as_str()), d, rules.as_ref()))
             .collect();
+        let weathers = crate::look::weather::read(packages, &mut files, errors);
         let atmospheres = crate::atmosphere::read(packages, &mut files, errors);
+        crate::look::weather::check_defaults(&atmospheres, &weathers, &files, errors);
         let biomes = crate::biome::read(packages, &atmospheres, &mut files, errors);
         let scatter = crate::scatter::read(packages, &index.scenery, &mut files, errors);
         let patches = crate::patch::read(packages, &index.scenery, &scatter, &mut files, errors);
@@ -666,6 +670,7 @@ impl Content {
             files,
             biomes,
             atmospheres,
+            weathers,
             scatter,
             patches,
             scripts,

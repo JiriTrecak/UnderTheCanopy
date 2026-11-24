@@ -1036,9 +1036,7 @@
     "environment": {
       "hour": 18.5,
       "playing": true,
-      "weather": {
-        "kind": "enchantedForest"
-      },
+      "weather": "weather.fireflies",
       "dayMinutes": 240
     }
   }

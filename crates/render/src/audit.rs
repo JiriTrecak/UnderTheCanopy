@@ -118,7 +118,7 @@ impl Term {
             Term::SkyOcclusion => return NO_SKY_OCCLUSION,
             Term::PointLights => return NO_POINT_LIGHTS,
             Term::Fog => l.fog = Default::default(),
-            Term::Motes => environment.motes = None,
+            Term::Motes => environment.motes.clear(),
             Term::Bloom => environment.bloom.strength = 0.0,
             Term::Vignette => l.vignette = 0.0,
             Term::Water => return NO_WATER,

@@ -111,23 +111,6 @@ impl PlayerStart {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum WeatherKind {
-    Clear,
-    Rain,
-    Snow,
-    Spores,
-    /// Fireflies drifting low over the ground (D92).
-    EnchantedForest,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct WeatherConditions {
-    pub kind: WeatherKind,
-}
-
 /// The only environment values a map owns; its look comes from the biome.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -136,7 +119,9 @@ pub struct EnvironmentConditions {
     /// 0 to 24.
     pub hour: f64,
     pub playing: bool,
-    pub weather: Option<WeatherConditions>,
+    /// What drifts through its air (`weather.<name>`, `landscape/weather/`); its
+    /// atmosphere's default when absent.
+    pub weather: Option<String>,
     /// Minutes of match time a whole day takes while time passes ([`DAY_MINUTES`] when
     /// absent): a mission that turns slowly from dusk to night sets a long day.
     pub day_minutes: Option<f64>,
