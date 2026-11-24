@@ -2,7 +2,7 @@
 //! stands near it waits in their stash, and the first unit of theirs with an inventory and
 //! room that comes near any such shop takes it (a hero walking home, a courier).
 
-use super::{ItemRuntime, effects, equipment};
+use super::ItemRuntime;
 use crate::{
     catalog::{Catalog, Def},
     entity::{Entity, EntityId},
@@ -93,7 +93,7 @@ pub fn collect(catalog: &Catalog, state: &mut State) {
             || e.fallen
             || e.ready_tick > tick
             || !crate::spatial::present(e)
-            || !crate::abilities::actor::alive(e)
+            || !e.alive()
             || crate::abilities::actor::illusion(e).is_some()
             || catalog.get(e.definition).behaviors.inventory.is_none()
         {
@@ -127,20 +127,8 @@ pub fn collect(catalog: &Catalog, state: &mut State) {
         let mut left = Vec::new();
         for s in items {
             let e = state.entities.get_mut(taker).expect("taker");
-            let charges = s.runtime.as_ref().and_then(|r| r.charges);
-            if effects::stack_into(catalog, e, s.item, charges) {
-                continue;
-            }
-            let q = equipment(e);
-            match q.slots.iter().position(Option::is_none) {
-                Some(slot) => {
-                    q.slots[slot] = Some(s.item);
-                    if q.runtime.len() != q.slots.len() {
-                        q.runtime.resize(q.slots.len(), None);
-                    }
-                    q.runtime[slot] = s.runtime;
-                }
-                None => left.push(s),
+            if !super::receive(catalog, e, s.item, s.runtime.clone()) {
+                left.push(s);
             }
         }
         if left.is_empty() {

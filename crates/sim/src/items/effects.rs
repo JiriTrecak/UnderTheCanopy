@@ -19,10 +19,6 @@ fn allies(ctx: &Ctx, a: &Entity, b: &Entity) -> bool {
     ctx.senses.allied(a.owner, b.owner)
 }
 
-fn active_unit(e: &Entity, tick: u32) -> bool {
-    actor::alive(e) && e.ready_tick <= tick && crate::spatial::present(e)
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Relation {
     Caster,
@@ -46,7 +42,7 @@ fn targets(
     state
         .entities
         .iter()
-        .filter(|t| active_unit(t, tick))
+        .filter(|t| t.active(tick))
         .filter(|t| match relation {
             Relation::Caster => t.id == source,
             Relation::Allies => actor::within(s.position, t.position, r) && allies(ctx, s, t),
@@ -65,9 +61,6 @@ fn targets(
 fn runtime<'a>(ctx: &Ctx, e: &'a mut Entity, slot: usize) -> &'a mut ItemRuntime {
     let catalog = ctx.catalog();
     let q = equipment(e);
-    if q.runtime.len() != q.slots.len() {
-        q.runtime.resize(q.slots.len(), None);
-    }
     let effect = q.slots[slot]
         .and_then(|d| catalog.items.get(d))
         .map(|d| &d.effect);
@@ -77,7 +70,7 @@ fn runtime<'a>(ctx: &Ctx, e: &'a mut Entity, slot: usize) -> &'a mut ItemRuntime
             .or_else(|| rescue_of(e).map(|r| r.charges))
             .or_else(|| e.charge_rules().map(|r| r.initial))
     });
-    q.runtime[slot].get_or_insert(ItemRuntime {
+    q.runtimes()[slot].get_or_insert(ItemRuntime {
         ready_tick: 0,
         hits: 0,
         charges,
@@ -124,11 +117,7 @@ pub fn add_charges(catalog: &Catalog, e: &mut Entity, slot: usize, amount: u32) 
     let to = have
         .saturating_add(amount)
         .min(rules.max.unwrap_or(u32::MAX));
-    let q = equipment(e);
-    if q.runtime.len() != q.slots.len() {
-        q.runtime.resize(q.slots.len(), None);
-    }
-    let r = q.runtime[slot].get_or_insert(ItemRuntime {
+    let r = equipment(e).runtimes()[slot].get_or_insert(ItemRuntime {
         ready_tick: 0,
         hits: 0,
         charges: None,
@@ -182,11 +171,7 @@ fn regain(catalog: &Catalog, state: &mut State) {
             let every = rules.regain_ticks.expect("regains");
             let most = rules.max.unwrap_or(rules.initial);
             let have = charges(catalog, e, slot).unwrap_or(0);
-            let q = equipment(e);
-            if q.runtime.len() != q.slots.len() {
-                q.runtime.resize(q.slots.len(), None);
-            }
-            let r = q.runtime[slot].get_or_insert(ItemRuntime {
+            let r = equipment(e).runtimes()[slot].get_or_insert(ItemRuntime {
                 ready_tick: 0,
                 hits: 0,
                 charges: Some(have),
@@ -232,7 +217,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
         if e.unit.is_none() {
             continue;
         }
-        let living = actor::alive(e);
+        let living = e.alive();
         if let Some(q) = &mut e.equipment
             && !q.statuses.is_empty()
         {
@@ -244,7 +229,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
     let sources: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| active_unit(e, tick))
+        .filter(|e| e.active(tick))
         .map(|e| e.id)
         .collect();
     for &source in &sources {
@@ -316,7 +301,7 @@ pub fn power_up(ctx: &Ctx, state: &mut State, hero: EntityId, item: Def) -> bool
         }) => p.clone(),
         _ => return false,
     };
-    if !actor::alive(e) || e.progression.is_none() {
+    if !e.alive() || e.progression.is_none() {
         return false;
     }
     let e = state.entities.get_mut(hero).expect("hero");
@@ -388,7 +373,7 @@ pub fn use_item(
     if effect.active().is_none() && !consumable {
         return Err("message.this-item-cannot-be-used");
     }
-    if !actor::alive(e)
+    if !e.alive()
         || actor::illusion(e).is_some()
         || crate::abilities::statuses::stunned(catalog, e)
         || crate::abilities::statuses::item_blocked(catalog, e)
@@ -569,7 +554,7 @@ pub fn drain_hits(state: &mut State) -> Vec<crate::combat::resolve::Hit> {
             continue;
         }
         let list = std::mem::take(&mut q.hits);
-        if actor::alive(e) {
+        if e.alive() {
             for h in list {
                 hits.push(crate::combat::resolve::Hit {
                     source: e.id,
@@ -704,6 +689,7 @@ pub fn absorb(ctx: &crate::abilities::Ctx, e: &mut Entity, damage: u32) -> u32 {
     absorb_with(ctx.catalog(), e, damage)
 }
 
+/// [`absorb`] with the catalog alone (callers outside an ability context).
 pub fn absorb_with(catalog: &crate::catalog::Catalog, e: &mut Entity, mut damage: u32) -> u32 {
     if e.equipment.is_none() && e.statuses.is_empty() {
         return damage;

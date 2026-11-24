@@ -27,10 +27,6 @@ pub enum Item<'a> {
 }
 
 /// The order key of research: one from before D73 (0) goes after everything numbered.
-fn research_order(r: &ResearchEntry) -> u32 {
-    if r.order == 0 { u32::MAX } else { r.order }
-}
-
 impl Item<'_> {
     pub fn lane(&self) -> Lane {
         match self {
@@ -40,12 +36,12 @@ impl Item<'_> {
         }
     }
 
-    /// Where it stands in the building's queue: the smaller goes first; on a tie (only
-    /// unnumbered research from an old save) training goes before research.
+    /// Where it stands in the building's queue: the smaller goes first (training, research
+    /// and revivals are numbered from one counter).
     pub fn key(&self) -> (u32, Lane) {
         let order = match self {
             Self::Training(q) => q.id,
-            Self::Research(r) => research_order(r),
+            Self::Research(r) => r.order,
             Self::Revival(r) => r.id,
         };
         (order, self.lane())

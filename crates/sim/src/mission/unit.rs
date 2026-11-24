@@ -39,18 +39,22 @@ impl ScriptBonus {
 
     /// As the modifiers stats add.
     pub fn modifiers(&self) -> Modifiers {
-        Modifiers {
-            max_hp: self.max_hp,
-            max_mana: self.max_mana,
-            damage: self.damage,
-            armor: self.armor,
-            health_regen: self.health_regen,
-            mana_regen: self.mana_regen,
-            attack_speed_permille: self.attack_speed_permille,
-            move_speed_permille: self.move_speed_permille,
-            damage_permille: self.damage_permille,
-            ..Modifiers::default()
+        use crate::abilities::library::Key;
+        let mut m = Modifiers::default();
+        for (key, value) in [
+            (Key::MaxHp, self.max_hp as f64),
+            (Key::MaxMana, self.max_mana as f64),
+            (Key::Damage, self.damage as f64),
+            (Key::Armor, self.armor as f64),
+            (Key::HealthRegen, self.health_regen),
+            (Key::ManaRegen, self.mana_regen),
+            (Key::AttackSpeedPermille, self.attack_speed_permille as f64),
+            (Key::MoveSpeedPermille, self.move_speed_permille as f64),
+            (Key::DamagePermille, self.damage_permille as f64),
+        ] {
+            m.set(key, value);
         }
+        m
     }
 }
 

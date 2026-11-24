@@ -5,55 +5,15 @@
 //! `cargo test --release -p canopy-sim --test ai_perf -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
+mod span_timer;
+
 use canopy_content::{Content, map, map::PlayerStart};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, catalog::Catalog, spawn, terrain::Terrain};
-use std::{
-    collections::BTreeMap,
-    path::Path,
-    sync::{Arc, Mutex},
-    time::Instant,
-};
+use span_timer::SpanTimer;
+use std::{path::Path, sync::Arc, time::Instant};
 
 fn data() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
-
-/// Times spans by name: totals and every closed span's duration.
-#[derive(Default)]
-struct Timer {
-    names: Mutex<Vec<&'static str>>,
-    stack: Mutex<Vec<(u64, Instant)>>,
-    samples: Mutex<BTreeMap<&'static str, Vec<f64>>>,
-}
-
-impl tracing::Subscriber for Timer {
-    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
-        true
-    }
-    fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-        let mut names = self.names.lock().unwrap();
-        names.push(span.metadata().name());
-        tracing::span::Id::from_u64(names.len() as u64)
-    }
-    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
-    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-    fn event(&self, _: &tracing::Event<'_>) {}
-    fn enter(&self, span: &tracing::span::Id) {
-        self.stack
-            .lock()
-            .unwrap()
-            .push((span.into_u64(), Instant::now()));
-    }
-    fn exit(&self, _: &tracing::span::Id) {
-        let (id, start) = self.stack.lock().unwrap().pop().expect("entered");
-        let name = self.names.lock().unwrap()[id as usize - 1];
-        self.samples
-            .lock()
-            .unwrap()
-            .entry(name)
-            .or_default()
-            .push(start.elapsed().as_secs_f64() * 1000.0);
-    }
 }
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
@@ -157,7 +117,7 @@ fn seven_ai_players_over_twenty_thousand_ticks() {
     add_starts(&mut map, &catalog, &terrain, 7);
     let starts: Vec<(f64, f64)> = map.player_starts.iter().map(|s| (s.x, s.z)).collect();
     println!("{}: starts {starts:?}", map.name);
-    let timer = Arc::new(Timer::default());
+    let timer = Arc::new(SpanTimer::default());
     let dispatch = tracing::Dispatch::from(timer.clone());
     let started = Instant::now();
     let mut world = tracing::dispatcher::with_default(&dispatch, || {
@@ -167,7 +127,7 @@ fn seven_ai_players_over_twenty_thousand_ticks() {
         "world with 7 AIs created in {:.0} ms",
         started.elapsed().as_secs_f64() * 1000.0
     );
-    timer.samples.lock().unwrap().clear();
+    timer.clear();
     let mut steps = Vec::new();
     let ticks = 20_000;
     tracing::dispatcher::with_default(&dispatch, || {
@@ -180,7 +140,7 @@ fn seven_ai_players_over_twenty_thousand_ticks() {
             }
         }
     });
-    let samples = timer.samples.lock().unwrap();
+    let samples = timer.samples();
     let report = |name: &str, list: &[f64], per: usize| {
         let mut sorted = list.to_vec();
         sorted.sort_by(f64::total_cmp);

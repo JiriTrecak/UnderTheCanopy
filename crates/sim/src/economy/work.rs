@@ -2,7 +2,7 @@
 //! `abandon`, `interrupt`, `detachUnit`, `remove`, `depositCargo`, `applyPending`).
 
 use super::{
-    Ctx, Delivery, JobKind, Phase, active, alive,
+    Ctx, Delivery, JobKind, Phase,
     jobs::{self, Spec},
     sites, stock,
 };
@@ -29,7 +29,7 @@ pub fn workers(ctx: &Ctx, owner: Owner, unassigned: bool) -> Vec<EntityId> {
             ctx.state.entities.get(id).is_some_and(|e| {
                 let u = e.unit.as_ref().expect("unit");
                 e.owner == owner
-                    && active(e, tick)
+                    && e.active(tick)
                     && ctx.catalog.get(e.definition).behaviors.work.is_some()
                     && u.order.is_none()
                     && u.order_queue.is_empty()
@@ -241,7 +241,7 @@ pub fn reroute_carriers(ctx: &mut Ctx) {
         .copied()
         .filter(|&id| {
             ctx.state.entities.get(id).is_some_and(|e| {
-                active(e, tick)
+                e.active(tick)
                     && e.unit.as_ref().is_some_and(|u| {
                         u.taunt.is_none() && u.work.cargo.is_some() && u.work.job.is_none()
                     })
@@ -262,7 +262,7 @@ pub fn stores(ctx: &Ctx, owner: Owner, item: &str, need: u32, from: (i64, i64)) 
         .iter()
         .filter_map(|&id| ctx.state.entities.get(id))
         .filter(|e| {
-            alive(e)
+            e.alive()
                 && e.owner == owner
                 && e.construction.is_none()
                 && ctx
@@ -293,7 +293,7 @@ pub fn reroute(ctx: &mut Ctx, id: EntityId) {
     let Some(cargo) = u.work.cargo.clone() else {
         return;
     };
-    if !alive(e) || u.work.job.is_some() || tick < u.retry_at {
+    if !e.alive() || u.work.job.is_some() || tick < u.retry_at {
         return;
     }
     let constructing = matches!(u.order, Some(Order::Construct { .. }));
@@ -455,8 +455,12 @@ pub fn advance_jobs(ctx: &mut Ctx) {
             .state
             .entities
             .get(worker)
-            .is_some_and(|w| w.unit.is_some() && alive(w))
-            && ctx.state.entities.get(target).is_some_and(alive);
+            .is_some_and(|w| w.unit.is_some() && w.alive())
+            && ctx
+                .state
+                .entities
+                .get(target)
+                .is_some_and(crate::entity::Entity::alive);
         if !valid {
             abandon(ctx, id);
             continue;

@@ -4,7 +4,7 @@
 mod abilities_fixture;
 
 use abilities_fixture::*;
-use canopy_sim::{abilities::EventKind, stats::Stats};
+use canopy_sim::stats::Stats;
 use serde_json::{Value, json};
 
 fn pick(actor: u32, target: u32, append: bool) -> Value {
@@ -263,7 +263,7 @@ fn consumables_heal_restore_and_grant_permanent_bonuses() {
 }
 
 #[test]
-fn health_regenerates_through_the_accumulator() {
+fn health_regenerates_at_the_rate_of_hero_and_items() {
     let entities = vec![
         placed("a", "unit.hero", 100.0, 100.0, 1),
         placed("b", "item.sword", 101.0, 100.0, 0),
@@ -283,9 +283,4 @@ fn health_regenerates_through_the_accumulator() {
     let expected =
         (stats.health_regen * 1000.0).round() as u32 * 120 / canopy_sim::items::regeneration::POINT;
     assert!(gained.abs_diff(expected) <= 1, "{gained} vs {expected}");
-    assert!(
-        played.entity("a").unit.as_ref().unwrap().regeneration
-            < canopy_sim::items::regeneration::POINT
-    );
-    let _ = EventKind::Healed;
 }

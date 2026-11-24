@@ -41,8 +41,8 @@ pub struct EntityView {
     pub combat: Option<crate::combat::CombatView>,
     /// Statuses, casting, mana, ranks and items of a seen unit (`abilities`).
     pub magic: Option<crate::abilities::view::MagicView>,
-    /// A seen shop's wares and stock (`neutrals`).
-    pub shop: Option<Vec<crate::neutrals::WareView>>,
+    /// A seen shop's wares and stock (`items::shop`).
+    pub shop: Option<Vec<crate::items::shop::WareView>>,
 }
 
 /// Movement a renderer animates.
@@ -289,7 +289,7 @@ impl View {
                 ),
                 combat: None,
                 magic: None,
-                shop: crate::neutrals::view(catalog, state.tick, e),
+                shop: crate::items::shop::view(catalog, state.tick, e),
             })
             .peekable();
         // Remembered structures stand in where nothing with their id is seen.
@@ -448,7 +448,7 @@ impl View {
                 ),
                 combat: None,
                 magic: None,
-                shop: crate::neutrals::view(catalog, state.tick, e),
+                shop: crate::items::shop::view(catalog, state.tick, e),
             })
             .collect();
         Self {

@@ -1,4 +1,4 @@
-//! Tunnels (the ants' signature, docs/ants.md): every building with a `tunnel` is a mound,
+//! Tunnels (docs/ants.md): every building with a `tunnel` is a mound,
 //! and its owner's units travel underground between mounds when that is faster than
 //! walking.
 //!

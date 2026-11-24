@@ -1254,8 +1254,8 @@ pub fn buyer_at_shop<'k>(
 /// the parts `buyer` does not hold.
 pub fn ware_price(
     k: &Knowledge,
-    wares: &[canopy_sim::neutrals::WareView],
-    ware: &canopy_sim::neutrals::WareView,
+    wares: &[canopy_sim::items::shop::WareView],
+    ware: &canopy_sim::items::shop::WareView,
     buyer: Option<&canopy_sim::view::EntityView>,
 ) -> Vec<canopy_content::game::Cost> {
     // With no buyer near, a shop with a stash builds from what waits there (D214).
@@ -1269,7 +1269,7 @@ pub fn ware_price(
         None => stash_items(k).iter().map(|s| Some(s.item)).collect(),
     };
     let price_of = |d| wares.iter().find(|w| w.item == d).map(|w| w.price.clone());
-    canopy_sim::neutrals::whole(&k.catalog, &slots, ware.item, &price_of)
+    canopy_sim::items::shop::whole(&k.catalog, &slots, ware.item, &price_of)
         .map_or_else(|| ware.price.clone(), |w| w.price)
 }
 
@@ -1279,7 +1279,7 @@ pub fn listed_price(
     k: &Knowledge,
     item: canopy_sim::catalog::Def,
 ) -> Vec<canopy_content::game::Cost> {
-    canopy_sim::neutrals::list_price(&k.catalog, None, item).unwrap_or_default()
+    canopy_sim::items::shop::list_price(&k.catalog, None, item).unwrap_or_default()
 }
 
 /// What waits in the player's stash (D214).
@@ -1304,7 +1304,7 @@ pub fn stash_open(k: &Knowledge, shop: &canopy_sim::view::EntityView) -> bool {
 fn shop(
     k: &Knowledge,
     focus: &canopy_sim::view::EntityView,
-    wares: &[canopy_sim::neutrals::WareView],
+    wares: &[canopy_sim::items::shop::WareView],
 ) -> Vec<Command> {
     if k.owner().is_none() {
         return Vec::new();
@@ -1360,7 +1360,7 @@ fn shop(
 /// Why a ware cannot be bought now, if it cannot.
 pub fn ware_reason(
     k: &Knowledge,
-    ware: &canopy_sim::neutrals::WareView,
+    ware: &canopy_sim::items::shop::WareView,
     price: &[canopy_content::game::Cost],
     hire: bool,
     near: bool,

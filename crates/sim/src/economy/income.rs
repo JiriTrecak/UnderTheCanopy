@@ -1,4 +1,4 @@
-//! Goods buildings make by themselves (`income`, D62: a Substance Well pumps its deposit
+//! Goods buildings make by themselves (`income`, D62: a well pumps its deposit
 //! with nobody working it).
 //!
 //! A building with `income` counts ticks while it stands complete and alive, held by a
@@ -8,7 +8,7 @@
 //!
 //! A definition's `bounty` pays the owner of whoever kills it (Warcraft III's bounty).
 
-use super::{Ctx, Delivery, alive, stock};
+use super::{Ctx, Delivery, stock};
 use crate::state::FactKind;
 use crate::{catalog::Catalog, entity::EntityId, state::State};
 use canopy_content::placement::Owner;
@@ -25,7 +25,7 @@ pub fn advance(ctx: &mut Ctx) {
         let Some(income) = ctx.catalog.get(e.definition).income.as_ref() else {
             continue;
         };
-        if !alive(e)
+        if !e.alive()
             || e.construction.is_some()
             || e.owner == Owner::Nobody
             || ctx.network.unpowered(id)
@@ -48,7 +48,7 @@ pub fn advance(ctx: &mut Ctx) {
             ctx.state,
             owner,
             FactKind::Produced,
-            "Income",
+            "message.income",
             Some((&income.item, income.amount)),
         );
         ctx.deliveries.push(Delivery {
@@ -100,7 +100,7 @@ pub fn bounty(
             state,
             killer,
             FactKind::Produced,
-            "Bounty",
+            "message.bounty",
             Some((&paid.item, paid.amount)),
         );
         deliveries.push(Delivery {

@@ -108,7 +108,10 @@ pub fn advance(ctx: &mut Ctx) {
             ctx.state,
             owner,
             FactKind::Command,
-            format!("{} completed", new.name),
+            crate::msg!(
+                "message.upgraded",
+                name = canopy_content::text::name(ctx.catalog.id(target))
+            ),
             None,
         );
     }

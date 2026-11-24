@@ -23,7 +23,12 @@ pub fn lifecycle(ctx: &mut Ctx, state: &mut State) {
     world_ops::tick_containment(ctx, state);
     world_ops::tick_splits(ctx, state);
     let tick = state.tick;
-    let alive_source = |state: &State, id| state.entities.get(id).is_some_and(actor::alive);
+    let alive_source = |state: &State, id| {
+        state
+            .entities
+            .get(id)
+            .is_some_and(crate::entity::Entity::alive)
+    };
     let visions: Vec<bool> = state
         .knowledge
         .spells
@@ -106,7 +111,7 @@ fn innate(ctx: &mut Ctx, state: &mut State) {
         let Some(e) = state.entities.get(id) else {
             continue;
         };
-        if !actor::alive(e) || !actor::targetable(e) {
+        if !e.alive() || !actor::targetable(e) {
             continue;
         }
         let bound: Vec<(library::AbilityId, u8)> = super::bound::all(catalog, e)

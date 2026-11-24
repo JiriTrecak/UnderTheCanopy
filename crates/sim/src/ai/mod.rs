@@ -1,6 +1,8 @@
 //! AI players (old `src/sim/ai/*`, the brains of `World`): one per AI slot, run inside
 //! the simulation on every peer (step 12 of the tick), deciding from their own player's
-//! knowledge and issuing ordinary [`Action`]s for the next tick.
+//! knowledge and issuing ordinary [`Action`]s for the next tick. The campaign AI that
+//! plays a mission's own computer players ([`campaign`]) is not one of them: it runs at
+//! step 10 after the mission script, reads the whole state and acts on it directly.
 //!
 //! # Layers
 //!
@@ -13,6 +15,8 @@
 //! - Decisions, in the old order: ability learning and casting ([`powers`]), heroes and
 //!   items, strategy (every `strategyTicks`), economy (every `economyTicks`), reactions
 //!   (every decision), operations (every `operationTicks`).
+//! - [`bots`]: a seat with neither workers nor buildings plays its heroes instead, one
+//!   mode per file, through the same frame and commands.
 //! - [`continuity`]: orders already in progress are kept rather than reissued.
 //!
 //! # Commands
@@ -72,11 +76,6 @@ pub struct Summary {
     pub metrics: state::Metrics,
     /// The latest decisions.
     pub trace: Vec<Trace>,
-}
-
-/// The actors a command addresses: its units, or the building or unit it acts through.
-pub fn actors(action: &Action) -> Vec<u32> {
-    action.actors()
 }
 
 /// Replaces the units a group command addresses.
@@ -163,7 +162,8 @@ impl<'f, 'a> Beat<'f, 'a> {
         let f = self.f;
         let tick = f.tick;
         if grouped(&action) {
-            let available: Vec<u32> = actors(&action)
+            let available: Vec<u32> = action
+                .actors()
                 .into_iter()
                 .filter(|&id| !self.claimed(id))
                 .collect();
@@ -172,12 +172,12 @@ impl<'f, 'a> Beat<'f, 'a> {
             }
             set_actors(&mut action, available);
         }
-        let mut ids = actors(&action);
+        let mut ids = action.actors();
         let signature = continuity::canonical(&action);
         if self.out.len() >= self.rules().limits.commands_per_beat as usize
             || ids.iter().any(|&id| self.claimed(id))
             || (spends(&action) && self.spent)
-            || self.rules().forbids(&action)
+            || !self.f.may_make(&action)
             || self.s.pending.len() >= MAX_PENDING
             || self
                 .s
@@ -191,7 +191,7 @@ impl<'f, 'a> Beat<'f, 'a> {
             self.s
                 .pending
                 .iter()
-                .any(|p| actors(&p.action).contains(id))
+                .any(|p| p.action.actors().contains(id))
         }) {
             return false;
         }
@@ -238,7 +238,7 @@ impl<'f, 'a> Beat<'f, 'a> {
             match f.get(id) {
                 Some(e) if e.owner == f.me => units.push(e),
                 // A purchase is addressed to the shop, whoever owns it.
-                Some(_) if crate::neutrals::buys(f.input.state, &action) => {}
+                Some(_) if f.buys(&action) => {}
                 _ => return false,
             }
         }
@@ -356,11 +356,7 @@ impl Brains {
     /// experiments; the next decision uses it).
     pub fn restyle(&mut self, catalog: &crate::catalog::Catalog, player: u8, style: AiStyle) {
         for b in self.brains.iter_mut().filter(|b| b.player == player) {
-            let mut rules = AiRules::for_race(catalog, b.race.as_deref(), style).at(b.difficulty);
-            rules.forbidden = b.rules.forbidden.clone();
-            rules
-                .composition
-                .retain(|c| !rules.forbidden.contains(&c.definition));
+            let rules = AiRules::for_race(catalog, b.race.as_deref(), style).at(b.difficulty);
             b.phase = b.phase.min(rules.decision_ticks.saturating_sub(1));
             b.rules = rules;
         }
@@ -396,25 +392,8 @@ impl Brains {
                 rules.reaction_ticks = slow(rules.reaction_ticks);
                 rules.order_interval_ticks = slow(rules.order_interval_ticks);
             }
-            rules.forbidden = b.rules.forbidden.clone();
-            rules
-                .composition
-                .retain(|c| !rules.forbidden.contains(&c.definition));
             b.phase = b.phase.min(rules.decision_ticks.saturating_sub(1));
             b.rules = rules;
-        }
-    }
-
-    /// The mission's tech limits for `player`: definitions and research it may not build,
-    /// train or research (the campaign's tech gating fills this; without it
-    /// every tech is open). Its recruits drop them, and commands that would make them are
-    /// never issued.
-    pub fn forbid(&mut self, player: u8, forbidden: Vec<canopy_content::Id>) {
-        for b in self.brains.iter_mut().filter(|b| b.player == player) {
-            b.rules
-                .composition
-                .retain(|c| !forbidden.contains(&c.definition));
-            b.rules.forbidden = forbidden.clone();
         }
     }
 
@@ -550,7 +529,7 @@ impl Brains {
             );
             s.failed_sites.insert(key, tick + 1200);
         }
-        for id in actors(&p.action) {
+        for id in p.action.actors() {
             s.orders.remove(&id);
         }
         // A bounded cooldown after a refusal: do not probe an unseen blocker every beat.
@@ -613,14 +592,6 @@ impl Brains {
                 trace: s.trace[s.trace.len().saturating_sub(8)..].to_vec(),
             })
             .collect()
-    }
-
-    /// Reachability searches run by every AI's navigation (profiling).
-    pub fn searches(&self) -> u64 {
-        self.brains
-            .iter()
-            .filter_map(|b| b.navigation.borrow().as_ref().map(|n| n.searches))
-            .sum()
     }
 }
 

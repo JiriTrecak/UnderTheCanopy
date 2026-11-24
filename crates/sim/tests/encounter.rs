@@ -318,6 +318,7 @@ fn presets_and_suggestions_set_the_scene() {
     let base = settings(Relation::Enemy, 1);
     for preset in &PRESETS {
         let s = preset.apply(&base);
+        assert_eq!(Preset::of(&s).map(|p| p.id), Some(preset.id));
         let fixture = Fixture::new(&content, "ability.test.bolt", &s).unwrap();
         let world = fixture.world().unwrap();
         let targets = world
@@ -338,6 +339,12 @@ fn presets_and_suggestions_set_the_scene() {
             assert_eq!(targets, s.targets, "{}", preset.id);
         }
     }
+    // A scene changed by hand is no preset.
+    let custom = Settings {
+        targets: 3,
+        ..Preset::find("enemy-single").unwrap().apply(&base)
+    };
+    assert!(Preset::of(&custom).is_none());
     // The caster that binds the ability casts it; the scene follows its aim.
     let bolt = encounter::suggest(&content, "ability.test.bolt");
     assert_eq!(bolt.caster, "unit.caster");

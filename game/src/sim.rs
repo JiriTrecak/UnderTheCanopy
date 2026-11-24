@@ -639,7 +639,7 @@ fn production(world: &World, player: u8) -> Vec<Producing> {
         }),
     };
     for e in state.entities.iter() {
-        if e.owner != Owner::Player(player) || !canopy_sim::abilities::actor::alive(e) {
+        if e.owner != Owner::Player(player) || !e.alive() {
             continue;
         }
         let d = catalog.get(e.definition);
@@ -726,7 +726,7 @@ pub fn colonies_with(
     let reviving: std::collections::BTreeSet<canopy_sim::entity::EntityId> = state
         .entities
         .iter()
-        .filter(|e| canopy_sim::abilities::actor::alive(e))
+        .filter(|e| e.alive())
         .flat_map(|e| {
             e.revival
                 .iter()
@@ -768,7 +768,7 @@ pub fn colonies_with(
             continue;
         };
         let d = catalog.get(e.definition);
-        let living = canopy_sim::abilities::actor::alive(e);
+        let living = e.alive();
         if e.unit.is_none() {
             if living && d.kind == canopy_content::game::Kind::Building {
                 row.buildings += 1;

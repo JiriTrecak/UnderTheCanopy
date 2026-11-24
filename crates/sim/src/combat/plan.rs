@@ -25,10 +25,6 @@ pub struct Scratch {
     candidates: Vec<EntityId>,
 }
 
-fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
 fn unit(state: &State, id: EntityId) -> &crate::entity::Unit {
     state
         .entities
@@ -77,7 +73,7 @@ pub fn plan(
     let units: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| alive(e) && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.active(tick))
         .map(|e| e.id)
         .collect();
     let targets = &mut scratch.targets;
@@ -128,12 +124,12 @@ fn plan_unit(
     // A swing in progress holds the unit until it is released.
     if let Some(attack) = &unit(state, id).combat.attack {
         let target = attack.target;
-        let victim = state.entities.get(target).filter(|v| alive(v));
+        let victim = state.entities.get(target).filter(|v| v.alive());
         let seen = victim.is_some_and(|v| senses.perceives(state, e, v));
         if seen {
             remember(state, id, target);
         }
-        let victim = state.entities.get(target).filter(|v| alive(v));
+        let victim = state.entities.get(target).filter(|v| v.alive());
         let u = unit(state, id);
         let attack = u.combat.attack.as_ref().expect("attack");
         let e = state.entities.get(id).expect("unit");
@@ -344,7 +340,7 @@ fn plan_unit(
         None => unit(state, id).target.is_some(),
         Some(None) => true,
         Some(Some(t)) => {
-            !alive(t)
+            !t.alive()
                 || t.hp.is_none()
                 || t.unit.as_ref().is_some_and(|u| {
                     u.contained.is_some() || u.garrison.is_some() || u.release.is_some()
@@ -399,7 +395,7 @@ fn plan_unit(
             .and_then(|c| c.alarm)
         {
             let fit = state.entities.get(a).is_some_and(|t| {
-                alive(t)
+                t.alive()
                     && t.unit.as_ref().is_some_and(|u| {
                         u.contained.is_none() && u.garrison.is_none() && u.release.is_none()
                     })
@@ -510,7 +506,7 @@ fn taunted(
         u.combat.cooldown = u.combat.cooldown.saturating_sub(1);
     }
     let e = state.entities.get(id).expect("unit");
-    let target = state.entities.get(source).filter(|t| alive(t));
+    let target = state.entities.get(source).filter(|t| t.alive());
     let usable = weapon.is_some()
         && target.is_some_and(|t| senses.weapon_eligible(e, t) && senses.perceives(state, e, t))
         && !crate::abilities::statuses::disarmed(senses.catalog, e)

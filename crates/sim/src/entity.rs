@@ -224,16 +224,27 @@ pub struct Entity {
     /// Ticks towards a building's next income (`economy::income`).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub income: u32,
-    /// A shop's wares and their stock (`neutrals`).
-    pub shop: Option<Box<crate::neutrals::Shop>>,
+    /// A shop's wares and their stock (`items::shop`).
+    pub shop: Option<Box<crate::items::shop::Shop>>,
     /// Stat bonuses and shown stats a map script gave it (`mission::unit`, D206).
     pub scripted: Option<Box<crate::mission::unit::ScriptUnit>>,
 }
 
 impl Entity {
-    /// Not dead: without health, or with some left (old `isAlive`).
+    /// Without a health pool or with health left, and not a fallen hero waiting for revival.
     pub fn alive(&self) -> bool {
-        self.hp.is_none_or(|hp| hp > 0)
+        self.hp.is_none_or(|hp| hp > 0) && !self.fallen
+    }
+
+    /// Alive, past its first tick and in the world: not held inside another unit nor
+    /// waiting to be released.
+    pub fn active(&self, tick: u32) -> bool {
+        self.alive()
+            && self.ready_tick <= tick
+            && self
+                .unit
+                .as_ref()
+                .is_some_and(|u| u.contained.is_none() && u.release.is_none())
     }
 }
 

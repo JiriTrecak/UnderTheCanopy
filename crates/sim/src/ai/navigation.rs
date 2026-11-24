@@ -213,8 +213,6 @@ pub struct ObservedNavigation {
     profiles: Vec<((i32, u64, bool), Profile)>,
     scratch: Scratch,
     surface_scratch: SurfaceScratch,
-    /// Reachability searches run (profiling).
-    pub searches: u64,
     /// Compiled neighbour sweeps by radius (milli-cells), for checks outside the profiles.
     sweeps: BTreeMap<i32, AdjacentSweep>,
     /// Remembered neighbour steps of the placement doorway check, by radius.
@@ -252,7 +250,6 @@ impl ObservedNavigation {
             profiles: Vec::new(),
             scratch: Scratch::default(),
             surface_scratch: SurfaceScratch::default(),
-            searches: 0,
             sweeps: BTreeMap::new(),
             door_edges: BTreeMap::new(),
         }
@@ -525,7 +522,6 @@ impl ObservedNavigation {
 
     fn find_reachable(&mut self, geo: &Geography, i: usize, from: &Mover, to: Pt) -> bool {
         let _span = tracing::trace_span!("ai reach search").entered();
-        self.searches += 1;
         let a = from.at;
         let b = fixed(to);
         // The mover fits at `b` (the caller's check).

@@ -1,6 +1,6 @@
 //! Hero revival: the queue shares its building's training lane, pays a level-based bill,
-//! and brings the fallen hero back beside the doorway. Fallen heroes are set up directly
-//! (combat makes them in play).
+//! and brings the fallen hero back beside the doorway. Fallen heroes are set up directly,
+//! except one that falls in combat.
 
 mod economy_fixture;
 
@@ -80,13 +80,11 @@ fn a_fallen_hero_is_revived_beside_the_doorway() {
         (consumed.kind, consumed.amount),
         (FactKind::Consumed, Some(30))
     );
-    assert!(
-        world
-            .state()
-            .facts
-            .iter()
-            .any(|f| f.message == "unit.test.hero has returned")
-    );
+    assert!(world.state().facts.iter().any(|f| f.message
+        == canopy_sim::msg!(
+            "message.hero-returned",
+            name = canopy_content::text::name("unit.test.hero")
+        )));
 }
 
 #[test]
@@ -225,4 +223,21 @@ fn a_fallen_hero_stays_in_its_owners_view_to_be_revived() {
         !world.view(P2).entities.iter().any(|e| e.id() == fallen),
         "rivals do not see it"
     );
+}
+
+#[test]
+fn a_hero_fallen_in_combat_is_revived() {
+    let mut world = world(&sandbox(vec![
+        place("sanctuary", SANCTUARY, 19.5, 19.5),
+        place("house", HOUSE, 13.5, 33.5),
+        place("hero", HERO, 60.0, 60.0),
+        place_for("raider", SOLDIER, "player.2", 61.0, 60.0),
+    ]));
+    fund(&mut world, P1, AMBER, 100);
+    let (sanctuary, hero) = (id(&world, "sanctuary"), id(&world, "hero"));
+    run_until(&mut world, 200, |w| get(w, hero).fallen);
+    assert_eq!(get(&world, hero).hp, Some(0));
+    assert_eq!(try_command(&mut world, revive(sanctuary, hero)), None);
+    run_until(&mut world, 100, |w| !get(w, hero).fallen);
+    assert_eq!(get(&world, hero).hp, Some(300));
 }

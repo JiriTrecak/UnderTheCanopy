@@ -74,13 +74,11 @@ fn research_is_paid_progresses_and_completes_for_the_colony() {
         .filter(|f| f.kind == FactKind::Consumed)
         .collect();
     assert_eq!(facts.len(), 2);
-    assert!(
-        world
-            .state()
-            .facts
-            .iter()
-            .any(|f| f.message == "Tools researched")
-    );
+    assert!(world.state().facts.iter().any(|f| f.message
+        == canopy_sim::msg!(
+            "message.researched",
+            name = canopy_content::text::name(TOOLS)
+        )));
     assert_eq!(
         try_command(&mut world, research(forge, TOOLS)),
         Some("message.already-researched".into())
@@ -196,13 +194,11 @@ fn an_upgrade_transforms_the_building_in_place() {
         "wounds are kept: +100 capacity"
     );
     assert!(get(&world, hall).upgrade.is_none());
-    assert!(
-        world
-            .state()
-            .facts
-            .iter()
-            .any(|f| f.message == "building.test.keep completed")
-    );
+    assert!(world.state().facts.iter().any(|f| f.message
+        == canopy_sim::msg!(
+            "message.upgraded",
+            name = canopy_content::text::name("building.test.keep")
+        )));
     run_until(&mut world, 40, |w| !all_of(w, P1, WORKER).is_empty());
 }
 

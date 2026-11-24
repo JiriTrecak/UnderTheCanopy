@@ -5,7 +5,7 @@ use super::literal::Exactly;
 use crate::{
     conditions::{AbilityCondition, CasterSubject, Locomotion, Relation, Subject, TargetFilter},
     id::Id,
-    items::ItemModifiers,
+    items::{ItemModifiers, ModifierKey},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 use serde_with::skip_serializing_none;
@@ -427,20 +427,21 @@ pub enum RankedModifier {
 }
 
 impl RankedModifier {
-    pub fn name(self) -> &'static str {
+    /// The modifier key it scales.
+    pub fn key(self) -> ModifierKey {
         match self {
-            Self::MaxHp => "maxHp",
-            Self::HealthRegenPerSecond => "healthRegenPerSecond",
-            Self::ManaRegenPerSecond => "manaRegenPerSecond",
-            Self::Damage => "damage",
-            Self::Armor => "armor",
-            Self::DamagePermille => "damagePermille",
-            Self::AttackSpeedPermille => "attackSpeedPermille",
-            Self::MoveSpeedPermille => "moveSpeedPermille",
-            Self::LifestealPermille => "lifestealPermille",
-            Self::MeleeReflectionPermille => "meleeReflectionPermille",
-            Self::AttackRange => "attackRange",
-            Self::CastRange => "castRange",
+            Self::MaxHp => ModifierKey::MaxHp,
+            Self::HealthRegenPerSecond => ModifierKey::HealthRegen,
+            Self::ManaRegenPerSecond => ModifierKey::ManaRegen,
+            Self::Damage => ModifierKey::Damage,
+            Self::Armor => ModifierKey::Armor,
+            Self::DamagePermille => ModifierKey::DamagePermille,
+            Self::AttackSpeedPermille => ModifierKey::AttackSpeedPermille,
+            Self::MoveSpeedPermille => ModifierKey::MoveSpeedPermille,
+            Self::LifestealPermille => ModifierKey::LifestealPermille,
+            Self::MeleeReflectionPermille => ModifierKey::MeleeReflectionPermille,
+            Self::AttackRange => ModifierKey::AttackRange,
+            Self::CastRange => ModifierKey::CastRange,
         }
     }
 }

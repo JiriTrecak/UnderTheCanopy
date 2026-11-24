@@ -22,7 +22,7 @@ use canopy_content::{
     },
     conditions::Relation as Side,
     game::{Definition, Kind},
-    map::{DRY_WATER_HEIGHT, MAP_HALO, SavedScene, TerrainData, UtcMap, Version, grid::Grid},
+    map::UtcMap,
     placement::{Aggression, Camp, Owner, Placement, Point},
 };
 use std::sync::Arc;
@@ -335,72 +335,10 @@ fn preview(d: &Definition, id: &str, combat: bool, camp: bool) -> Result<Definit
     Ok(d)
 }
 
-/// A grid of `count` equal little-endian floats.
-fn floats(value: f32, count: usize) -> Grid {
-    Grid(
-        std::iter::repeat_n(value.to_le_bytes(), count)
-            .flatten()
-            .collect(),
-    )
-}
-
 /// A flat, dry sandbox map of [`SIZE`] cells covered in grass, with `entities` and
 /// `camps`.
 pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
-    let span = (SIZE + 2 * MAP_HALO) as usize;
-    let vertices = (span + 1) * (span + 1);
-    UtcMap {
-        v: Version,
-        size: SIZE,
-        name: "Ability encounter".into(),
-        biome: None,
-        description: None,
-        music: None,
-        mission: None,
-        sandbox: true,
-        initial_exploration: None,
-        stamps: Vec::new(),
-        bases: Vec::new(),
-        player_starts: Vec::new(),
-        entities,
-        camps,
-        landscape: None,
-        playable: None,
-        authoring: SavedScene {
-            terrain: TerrainData {
-                version: Version,
-                size: SIZE,
-                texture_grid: None,
-                heights: floats(2.0, vertices),
-                water_heights: floats(DRY_WATER_HEIGHT as f32, vertices),
-                water_flow: Grid(
-                    std::iter::repeat_n([128u8, 128, 0, 0], span * span)
-                        .flatten()
-                        .collect(),
-                ),
-                water_profiles: Vec::new(),
-                grass: floats(1.0, vertices),
-                rock: floats(0.0, vertices),
-                paint: Vec::new(),
-                shade: None,
-                blocked: None,
-                overlay: None,
-                blocks: None,
-                weights: None,
-                walls: None,
-                grass_cover: None,
-                shape: None,
-                ramps: Vec::new(),
-                outlines: Vec::new(),
-                curves: Default::default(),
-                blocks_base: None,
-            },
-            version: Version,
-            objects: Vec::new(),
-            details: Vec::new(),
-            patches: Vec::new(),
-        },
-    }
+    crate::lab::flat_map("Ability encounter", SIZE, entities, camps, None)
 }
 
 /// The value of `amount` at `rank` (0 when the rank lacks it).
@@ -1175,44 +1113,4 @@ pub fn timeline(fixture: &Fixture, id: Option<AbilityId>, events: &[AbilityEvent
         });
     }
     t
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_sandbox_is_a_valid_map() {
-        let map = sandbox(Vec::new(), Vec::new());
-        let value = serde_json::to_value(&map).unwrap();
-        let parsed = UtcMap::from_value(value, "encounter").unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(parsed.size, SIZE);
-        assert!(parsed.sandbox);
-    }
-
-    #[test]
-    fn presets_set_the_scene_and_are_recognised() {
-        let base = Settings {
-            caster: "unit.a".into(),
-            target: "unit.b".into(),
-            distance: 20.0,
-            ..Settings::default()
-        };
-        for preset in &PRESETS {
-            let s = preset.apply(&base);
-            assert_eq!(Preset::of(&s).map(|p| p.id), Some(preset.id));
-            // A scene puts the targets back at the stage's own distance.
-            assert_eq!(
-                (s.caster.as_str(), s.distance),
-                ("unit.a", Settings::default().distance)
-            );
-        }
-        let fallen = Preset::find("fallen-allies").unwrap().apply(&base);
-        assert!(fallen.fallen && fallen.relation == Relation::Ally);
-        let custom = Settings {
-            targets: 3,
-            ..Preset::find("enemy-single").unwrap().apply(&base)
-        };
-        assert!(Preset::of(&custom).is_none());
-    }
 }

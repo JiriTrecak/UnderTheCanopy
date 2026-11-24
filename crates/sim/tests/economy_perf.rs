@@ -5,6 +5,8 @@
 //! `cargo test --release -p canopy-sim --test economy_perf -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
+mod span_timer;
+
 use canopy_content::{
     Content,
     game::{Creation, Kind, ProductionMode},
@@ -19,49 +21,11 @@ use canopy_sim::{
     spatial::Spot,
     spawn,
 };
-use std::{
-    collections::BTreeMap,
-    path::Path,
-    sync::{Arc, Mutex},
-    time::Instant,
-};
+use span_timer::SpanTimer;
+use std::{path::Path, sync::Arc, time::Instant};
 
 fn data() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
-
-/// Times spans by name.
-#[derive(Default)]
-struct Timer {
-    names: Mutex<Vec<&'static str>>,
-    stack: Mutex<Vec<(u64, Instant)>>,
-    totals: Mutex<BTreeMap<&'static str, f64>>,
-}
-
-impl tracing::Subscriber for Timer {
-    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
-        true
-    }
-    fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-        let mut names = self.names.lock().unwrap();
-        names.push(span.metadata().name());
-        tracing::span::Id::from_u64(names.len() as u64)
-    }
-    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
-    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-    fn event(&self, _: &tracing::Event<'_>) {}
-    fn enter(&self, span: &tracing::span::Id) {
-        self.stack
-            .lock()
-            .unwrap()
-            .push((span.into_u64(), Instant::now()));
-    }
-    fn exit(&self, _: &tracing::span::Id) {
-        let (id, start) = self.stack.lock().unwrap().pop().expect("entered");
-        let name = self.names.lock().unwrap()[id as usize - 1];
-        *self.totals.lock().unwrap().entry(name).or_default() +=
-            start.elapsed().as_secs_f64() * 1000.0;
-    }
 }
 
 fn place(
@@ -564,7 +528,7 @@ fn eight_colonies_run_a_full_economy() {
         map.name,
         built.elapsed().as_secs_f64() * 1000.0
     );
-    let timer = Arc::new(Timer::default());
+    let timer = Arc::new(SpanTimer::default());
     let ticks: u32 = std::env::var("TICKS")
         .ok()
         .and_then(|t| t.parse().ok())
@@ -584,7 +548,7 @@ fn eight_colonies_run_a_full_economy() {
             }
         }
     });
-    let totals = timer.totals.lock().unwrap().clone();
+    let totals = timer.totals();
     let per_tick = |name: &str| totals.get(name).copied().unwrap_or(0.0) / f64::from(ticks);
     println!(
         "economy per tick: assign {:.3} ms + advance {:.3} ms = {:.3} ms (step {:.3} ms on average)",

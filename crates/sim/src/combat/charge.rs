@@ -123,7 +123,7 @@ pub fn start(
     });
 }
 
-/// The research multipliers on a unit's charge cooldown (M2.5 research).
+/// The research multipliers on a unit's charge cooldown.
 pub fn cooldown_research(state: &State, catalog: &crate::catalog::Catalog, e: &Entity) -> Vec<u32> {
     let id = catalog.id(e.definition);
     crate::stats::research(state, e.owner)

@@ -4,7 +4,7 @@
 //! `advance`, `workplaceQueue.ts`, and the produce/cancel/pause/rally commands).
 
 use super::{
-    Active, Ctx, JobKind, QueueEntry, Rally, Status, alive, coarse, distance2,
+    Active, Ctx, JobKind, QueueEntry, Rally, Status, coarse, distance2,
     harvest::{can_assign_gather, harvest_item, set_regrowth},
     jobs::{self, Spec},
     lane::{self, Lane},
@@ -219,7 +219,12 @@ pub fn start_workplace(ctx: &mut Ctx, b: EntityId, supply: &mut Cache) {
                 set_status(ctx, b, Status::WorkerBusy);
                 return;
             }
-            let worker = match staff.filter(|&w| ctx.state.entities.get(w).is_some_and(alive)) {
+            let worker = match staff.filter(|&w| {
+                ctx.state
+                    .entities
+                    .get(w)
+                    .is_some_and(crate::entity::Entity::alive)
+            }) {
                 Some(w) => w,
                 None => match workers(ctx, owner, true).first() {
                     Some(&w) => w,
@@ -255,7 +260,7 @@ fn plant(ctx: &mut Ctx, b: EntityId, def: Def, worker: EntityId) {
         .into_iter()
         .filter_map(|id| ctx.state.entities.get(id))
         .filter(|r| {
-            alive(r)
+            r.alive()
                 && r.definition == def
                 && r.resource
                     .as_ref()
@@ -452,7 +457,7 @@ fn complete_unit(ctx: &mut Ctx, b: EntityId) -> bool {
         .as_ref()
         .and_then(|r| r.target)
         .and_then(|t| ctx.state.entities.get(t));
-    let toward = match (target.filter(|t| alive(t)), &rally) {
+    let toward = match (target.filter(|t| t.alive()), &rally) {
         (Some(t), _) => {
             let (x, y) = coarse(t);
             Milli {
@@ -536,7 +541,7 @@ fn hatch(
                 Some(Order::Gather { target: t.id })
             }
             Some(t)
-                if alive(t)
+                if t.alive()
                     && t.owner == owner
                     && t.unit.as_ref().is_some_and(|tu| tu.contained.is_none()) =>
             {

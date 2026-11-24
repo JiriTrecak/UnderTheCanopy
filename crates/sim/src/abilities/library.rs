@@ -10,8 +10,8 @@ use canopy_content::{
     Content,
     abilities::{
         Ability, AbilityAi, Activation, Amount, Control, ControlKind, Effect, Polarity,
-        RankParameters, RankedModifier, RankedReference, ShieldDepletion, StackScope, StatusEffect,
-        StatusLifetime, TriggerEvent,
+        RankParameters, RankedReference, ShieldDepletion, StackScope, StatusEffect, StatusLifetime,
+        TriggerEvent,
     },
     items::ItemModifiers,
 };
@@ -56,78 +56,93 @@ pub fn control_bit(kind: ControlKind) -> u8 {
     }
 }
 
-/// Stat modifiers of an item, aura or status (old `ItemModifiers`), with which keys are
-/// present: stacking statuses keep the strongest value per present key.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Modifiers {
-    pub max_hp: i64,
-    pub max_mana: i64,
-    pub damage: i64,
-    pub armor: i64,
-    pub health_regen: f64,
-    pub mana_regen: f64,
-    pub damage_permille: i64,
-    pub attack_speed_permille: i64,
-    pub move_speed_permille: i64,
-    pub cooldown_reduction_permille: i64,
-    pub lifesteal_permille: i64,
-    pub melee_reflection_permille: i64,
-    pub spell_lifesteal_permille: i64,
-    /// World units.
-    pub attack_range: f64,
-    /// World units.
-    pub cast_range: f64,
-    pub area_permille: i64,
-    pub rooted: bool,
-    pub control_immune: bool,
-    pub invulnerable: bool,
-    /// Bit per key ([`Key`] order) that the declaration names.
-    pub present: u32,
+/// Modifier keys, as bits of [`Modifiers::present`]: the content's key table.
+pub use canopy_content::items::ModifierKey as Key;
+
+/// The resolved type of an authored modifier value: amounts add as `i64`, rates and
+/// ranges as `f64`.
+macro_rules! resolved {
+    (u32) => {
+        i64
+    };
+    (i32) => {
+        i64
+    };
+    (f64) => {
+        f64
+    };
+    (bool) => {
+        bool
+    };
 }
 
-/// Modifier keys, as bits of [`Modifiers::present`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Key {
-    MaxHp,
-    MaxMana,
-    Damage,
-    Armor,
-    HealthRegen,
-    ManaRegen,
-    DamagePermille,
-    AttackSpeedPermille,
-    MoveSpeedPermille,
-    CooldownReductionPermille,
-    LifestealPermille,
-    MeleeReflectionPermille,
-    SpellLifestealPermille,
-    AttackRange,
-    CastRange,
-    AreaPermille,
-    Rooted,
-    ControlImmune,
-    Invulnerable,
+/// A number stored as a key of type `$ty` (flags: non-zero is true).
+macro_rules! store {
+    (f64, $v:expr) => {
+        $v
+    };
+    (bool, $v:expr) => {
+        $v != 0.0
+    };
+    ($int:ident, $v:expr) => {
+        $v as i64
+    };
 }
 
-const NUMERIC: [Key; 16] = [
-    Key::MaxHp,
-    Key::MaxMana,
-    Key::Damage,
-    Key::Armor,
-    Key::HealthRegen,
-    Key::ManaRegen,
-    Key::DamagePermille,
-    Key::AttackSpeedPermille,
-    Key::MoveSpeedPermille,
-    Key::CooldownReductionPermille,
-    Key::LifestealPermille,
-    Key::MeleeReflectionPermille,
-    Key::SpellLifestealPermille,
-    Key::AttackRange,
-    Key::CastRange,
-    Key::AreaPermille,
-];
+/// A key of type `$ty` as a number.
+macro_rules! load {
+    (f64, $v:expr) => {
+        $v
+    };
+    (bool, $v:expr) => {
+        f64::from(u8::from($v))
+    };
+    ($int:ident, $v:expr) => {
+        $v as f64
+    };
+}
+
+macro_rules! modifiers {
+    ($($(#[$doc:meta])* $key:ident $field:ident $name:literal: $ty:ident,)*) => {
+        /// Stat modifiers of an item, aura or status (old `ItemModifiers`), with which keys
+        /// are present: stacking statuses keep the strongest value per present key.
+        #[derive(Debug, Clone, Copy, Default, PartialEq)]
+        pub struct Modifiers {
+            $($(#[$doc])* pub $field: resolved!($ty),)*
+            /// Bit per key ([`Key`] order) that the declaration names.
+            pub present: u32,
+        }
+
+        impl Modifiers {
+            /// Sets a key from a number (flags: non-zero is true).
+            pub fn set(&mut self, key: Key, value: f64) {
+                self.mark(key);
+                match key {
+                    $(Key::$key => self.$field = store!($ty, value),)*
+                }
+            }
+
+            /// A key as a number (flags 0 or 1; 0 when not present).
+            pub fn get(&self, key: Key) -> f64 {
+                match key {
+                    $(Key::$key => load!($ty, self.$field),)*
+                }
+            }
+        }
+    };
+}
+
+canopy_content::modifier_keys!(modifiers);
+
+/// The amount keys (every key but the flags), in key order.
+fn amounts() -> impl Iterator<Item = Key> {
+    Key::ALL.iter().copied().filter(|k| !k.flag())
+}
+
+/// The flag keys, in key order.
+fn flags() -> impl Iterator<Item = Key> {
+    Key::ALL.iter().copied().filter(|k| k.flag())
+}
 
 impl Modifiers {
     pub fn has(&self, key: Key) -> bool {
@@ -138,115 +153,20 @@ impl Modifiers {
         self.present |= 1 << key as u8;
     }
 
+    /// Takes `key` out: no longer present, its value zero.
     pub fn clear(&mut self, key: Key) {
+        self.set(key, 0.0);
         self.present &= !(1 << key as u8);
-        match key {
-            Key::Rooted => self.rooted = false,
-            Key::MoveSpeedPermille => self.move_speed_permille = 0,
-            Key::AttackSpeedPermille => self.attack_speed_permille = 0,
-            _ => self.set(key, 0.0),
-        }
     }
 
     pub fn of(m: &ItemModifiers) -> Self {
         let mut out = Self::default();
-        let mut set = |key: Key, value: Option<f64>| {
-            if let Some(v) = value {
+        for &key in Key::ALL {
+            if let Some(v) = m.value(key) {
                 out.set(key, v);
             }
-        };
-        set(Key::MaxHp, m.max_hp.map(f64::from));
-        set(Key::MaxMana, m.max_mana.map(f64::from));
-        set(Key::Damage, m.damage.map(f64::from));
-        set(Key::Armor, m.armor.map(f64::from));
-        set(Key::HealthRegen, m.health_regen_per_second);
-        set(Key::ManaRegen, m.mana_regen_per_second);
-        set(Key::DamagePermille, m.damage_permille.map(f64::from));
-        set(
-            Key::AttackSpeedPermille,
-            m.attack_speed_permille.map(f64::from),
-        );
-        set(Key::MoveSpeedPermille, m.move_speed_permille.map(f64::from));
-        set(
-            Key::CooldownReductionPermille,
-            m.cooldown_reduction_permille.map(f64::from),
-        );
-        set(Key::LifestealPermille, m.lifesteal_permille.map(f64::from));
-        set(
-            Key::MeleeReflectionPermille,
-            m.melee_reflection_permille.map(f64::from),
-        );
-        set(
-            Key::SpellLifestealPermille,
-            m.spell_lifesteal_permille.map(f64::from),
-        );
-        set(Key::AttackRange, m.attack_range);
-        set(Key::CastRange, m.cast_range);
-        set(Key::AreaPermille, m.area_permille.map(f64::from));
-        if let Some(v) = m.rooted {
-            out.rooted = v;
-            out.mark(Key::Rooted);
-        }
-        if let Some(v) = m.control_immune {
-            out.control_immune = v;
-            out.mark(Key::ControlImmune);
-        }
-        if let Some(v) = m.invulnerable {
-            out.invulnerable = v;
-            out.mark(Key::Invulnerable);
         }
         out
-    }
-
-    /// Sets a numeric key (booleans: non-zero is true).
-    pub fn set(&mut self, key: Key, value: f64) {
-        self.mark(key);
-        let int = value as i64;
-        match key {
-            Key::MaxHp => self.max_hp = int,
-            Key::MaxMana => self.max_mana = int,
-            Key::Damage => self.damage = int,
-            Key::Armor => self.armor = int,
-            Key::HealthRegen => self.health_regen = value,
-            Key::ManaRegen => self.mana_regen = value,
-            Key::DamagePermille => self.damage_permille = int,
-            Key::AttackSpeedPermille => self.attack_speed_permille = int,
-            Key::MoveSpeedPermille => self.move_speed_permille = int,
-            Key::CooldownReductionPermille => self.cooldown_reduction_permille = int,
-            Key::LifestealPermille => self.lifesteal_permille = int,
-            Key::MeleeReflectionPermille => self.melee_reflection_permille = int,
-            Key::SpellLifestealPermille => self.spell_lifesteal_permille = int,
-            Key::AttackRange => self.attack_range = value,
-            Key::CastRange => self.cast_range = value,
-            Key::AreaPermille => self.area_permille = int,
-            Key::Rooted => self.rooted = value != 0.0,
-            Key::ControlImmune => self.control_immune = value != 0.0,
-            Key::Invulnerable => self.invulnerable = value != 0.0,
-        }
-    }
-
-    pub fn get(&self, key: Key) -> f64 {
-        match key {
-            Key::MaxHp => self.max_hp as f64,
-            Key::MaxMana => self.max_mana as f64,
-            Key::Damage => self.damage as f64,
-            Key::Armor => self.armor as f64,
-            Key::HealthRegen => self.health_regen,
-            Key::ManaRegen => self.mana_regen,
-            Key::DamagePermille => self.damage_permille as f64,
-            Key::AttackSpeedPermille => self.attack_speed_permille as f64,
-            Key::MoveSpeedPermille => self.move_speed_permille as f64,
-            Key::CooldownReductionPermille => self.cooldown_reduction_permille as f64,
-            Key::LifestealPermille => self.lifesteal_permille as f64,
-            Key::MeleeReflectionPermille => self.melee_reflection_permille as f64,
-            Key::SpellLifestealPermille => self.spell_lifesteal_permille as f64,
-            Key::AttackRange => self.attack_range,
-            Key::CastRange => self.cast_range,
-            Key::AreaPermille => self.area_permille as f64,
-            Key::Rooted => f64::from(u8::from(self.rooted)),
-            Key::ControlImmune => f64::from(u8::from(self.control_immune)),
-            Key::Invulnerable => f64::from(u8::from(self.invulnerable)),
-        }
     }
 
     /// Numeric values multiplied by `stacks` (old stacking statuses).
@@ -254,7 +174,7 @@ impl Modifiers {
         if stacks == 1 {
             return self;
         }
-        for key in NUMERIC {
+        for key in amounts() {
             if self.has(key) {
                 self.set(key, self.get(key) * f64::from(stacks));
             }
@@ -265,7 +185,7 @@ impl Modifiers {
     /// Merges `other` into a per-source group: a key not yet present is taken; a numeric
     /// key replaces the kept one when its magnitude is larger (old `spellModifiers`).
     pub fn strongest(&mut self, other: &Self) {
-        for key in NUMERIC {
+        for key in amounts() {
             if !other.has(key) {
                 continue;
             }
@@ -274,7 +194,7 @@ impl Modifiers {
                 self.set(key, v);
             }
         }
-        for key in [Key::Rooted, Key::ControlImmune, Key::Invulnerable] {
+        for key in flags() {
             if other.has(key) && !self.has(key) {
                 self.set(key, other.get(key));
             }
@@ -283,10 +203,7 @@ impl Modifiers {
 
     /// Whether any present value is truthy (old `Object.values(m).some(Boolean)`).
     pub fn any(&self) -> bool {
-        NUMERIC
-            .iter()
-            .chain(&[Key::Rooted, Key::ControlImmune, Key::Invulnerable])
-            .any(|&k| self.has(k) && self.get(k) != 0.0)
+        Key::ALL.iter().any(|&k| self.has(k) && self.get(k) != 0.0)
     }
 }
 
@@ -637,7 +554,7 @@ impl Spells {
                 let mut modifiers = fixed;
                 for (key, amount) in s.ranked_modifiers.iter().flatten() {
                     let v = amount.at(rank).unwrap_or(0) as f64;
-                    modifiers.set(ranked_key(*key), v);
+                    modifiers.set(key.key(), v);
                 }
                 StatusRank {
                     modifiers,
@@ -707,23 +624,6 @@ impl Spells {
             source: s.clone(),
             ranks,
         }
-    }
-}
-
-fn ranked_key(key: RankedModifier) -> Key {
-    match key {
-        RankedModifier::MaxHp => Key::MaxHp,
-        RankedModifier::HealthRegenPerSecond => Key::HealthRegen,
-        RankedModifier::ManaRegenPerSecond => Key::ManaRegen,
-        RankedModifier::Damage => Key::Damage,
-        RankedModifier::Armor => Key::Armor,
-        RankedModifier::DamagePermille => Key::DamagePermille,
-        RankedModifier::AttackSpeedPermille => Key::AttackSpeedPermille,
-        RankedModifier::MoveSpeedPermille => Key::MoveSpeedPermille,
-        RankedModifier::LifestealPermille => Key::LifestealPermille,
-        RankedModifier::MeleeReflectionPermille => Key::MeleeReflectionPermille,
-        RankedModifier::AttackRange => Key::AttackRange,
-        RankedModifier::CastRange => Key::CastRange,
     }
 }
 

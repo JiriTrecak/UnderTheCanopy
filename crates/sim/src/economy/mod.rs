@@ -512,20 +512,8 @@ pub fn advance(ctx: &mut Ctx) {
     income::advance(ctx);
 }
 
-pub(crate) fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
 pub(crate) fn ready(e: &Entity, tick: u32) -> bool {
-    alive(e) && e.ready_tick <= tick
-}
-
-/// Ready, alive and physically on the map (old `activeUnits` membership).
-pub(crate) fn active(e: &Entity, tick: u32) -> bool {
-    ready(e, tick)
-        && e.unit
-            .as_ref()
-            .is_some_and(|u| u.contained.is_none() && u.release.is_none())
+    e.alive() && e.ready_tick <= tick
 }
 
 /// A taunt holds the unit on its challenger: no work, no hauling (old `u.taunt`).
