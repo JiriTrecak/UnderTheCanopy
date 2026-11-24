@@ -12,6 +12,7 @@ use crate::library::{DocKind, Element, KINDS, Kind, Library, Node};
 use crate::references::{self, Use};
 use crate::tabs::{self, Doc, Edit, Viewer};
 use crate::theme::*;
+use crate::viewports::{Draw, Pane};
 use crate::watch::Watch;
 use crate::widgets::*;
 use canopy_content::package::{Form as Storage, Package};
@@ -287,18 +288,8 @@ pub struct Shell {
     autostart: bool,
     mcp_error: Option<String>,
     mcp_open: bool,
-    /// The viewport: last frame's picture, why it cannot draw, this frame's request and
-    /// its camera.
-    pub viewport_texture: Option<egui::TextureId>,
-    /// A map's scene's last picture, and the stages' (an ability's or effect's, the lab's).
-    pub viewport_texture_scene: Option<egui::TextureId>,
-    pub viewport_texture_encounter: Option<egui::TextureId>,
-    /// The second viewport's last picture: the split view's generated world.
-    pub viewport_texture_generated: Option<egui::TextureId>,
-    /// The atmosphere workbench's extra panes' last pictures, and its first pane read
-    /// back (the scopes, the eyedropper).
-    pub viewport_pane_textures: Vec<egui::TextureId>,
-    pub stage_readback: Option<crate::stage::Readback>,
+    /// The viewports: this frame's requests, last frame's pictures.
+    pub viewports: crate::viewports::Viewports,
     /// Atmosphere workbenches by document (D124), and every map to see them on as of a
     /// store generation.
     atmospheres: HashMap<String, crate::atmosphere::workbench::Session>,
@@ -319,8 +310,6 @@ pub struct Shell {
     cook_waiting: Vec<tokio::sync::oneshot::Sender<Result<Value, String>>>,
     /// Outline pictures being painted (`crate::images`), and the calls waiting for them.
     image_jobs: Vec<pictures::ImageJob>,
-    pub viewport_error: Option<String>,
-    pub shot: Option<crate::stage::Shot>,
     orbit: crate::stage::Orbit,
     /// The preview's clip playing, and the clips of the model last previewed.
     clip: Option<usize>,
@@ -339,9 +328,6 @@ pub struct Shell {
     /// No looks (while the pack cannot open).
     no_looks: HashMap<String, canopy_scene::Look>,
     data: Option<std::path::PathBuf>,
-    pub scene: Option<crate::stage::SceneShot>,
-    /// The split view's generated world to draw this frame, in the second viewport.
-    pub scene_generated: Option<crate::stage::SceneShot>,
     /// Abilities' stages by document, the looks their grounds asked for, and the
     /// encounter to draw this frame.
     encounters: HashMap<String, crate::encounter::Session>,
@@ -353,9 +339,6 @@ pub struct Shell {
     /// The lab's open scenarios, by document.
     labs: HashMap<String, crate::lab::Session>,
     wanted_looks: Vec<String>,
-    pub encounter: Option<crate::stage::EncounterShot>,
-    /// The stage drawn this frame plays (its take or run steps in the interface's frames).
-    pub encounter_playing: bool,
     /// Test in game, asked for this frame.
     pub test: Option<crate::Test>,
     /// Calls answered in the order they came: those at the front that depend on the
@@ -406,16 +389,9 @@ impl Shell {
             mcp_open: false,
             after_check: Vec::new(),
             test: None,
-            viewport_texture: None,
-            viewport_texture_scene: None,
-            viewport_texture_encounter: None,
-            viewport_texture_generated: None,
-            viewport_pane_textures: Vec::new(),
-            stage_readback: None,
+            viewports: Default::default(),
             atmospheres: HashMap::new(),
             map_list: (u64::MAX, Vec::new()),
-            viewport_error: None,
-            shot: None,
             orbit: crate::stage::Orbit::default(),
             clip: None,
             clips: None,
@@ -432,16 +408,12 @@ impl Shell {
             resources: None,
             no_looks: HashMap::new(),
             data,
-            scene: None,
-            scene_generated: None,
             encounters: HashMap::new(),
             graphs: HashMap::new(),
             thumbs: None,
             thumbs_texture: None,
             labs: HashMap::new(),
             wanted_looks: Vec::new(),
-            encounter: None,
-            encounter_playing: false,
             user,
             watch,
             lab_watch,
@@ -635,6 +607,7 @@ impl Shell {
         };
         // A workbench's own panel (a map's settings, what is selected) stands in for the
         // properties.
+        let mut model_shot = None;
         let request = if !panels.properties || kind.spec().own_panel {
             None
         } else {
@@ -657,16 +630,19 @@ impl Shell {
                     preview: subject.map(|(model, scale)| inspector::Preview {
                         model,
                         scale,
-                        texture: self.viewport_texture,
-                        error: self.viewport_error.as_deref(),
+                        texture: self.viewports.picture(Pane::Model),
+                        error: self.viewports.error(),
                         orbit: &mut self.orbit,
-                        shot: &mut self.shot,
+                        shot: &mut model_shot,
                         clips,
                         clip: &mut self.clip,
                     }),
                 },
             )
         };
+        if let Some(shot) = model_shot {
+            self.viewports.ask(Pane::Model, Draw::Model(shot));
+        }
         if workspace
             .highlight
             .as_ref()
@@ -718,7 +694,7 @@ impl Shell {
         let mut encounter_size = None;
         let mut lab_size = None;
         let mut atmosphere_request = None;
-        let readback = self.stage_readback.take();
+        let readback = self.viewports.readback.take();
         let mut closing = None;
         let documents = tracing::info_span!("shell_documents").entered();
         tabs::documents(
@@ -739,10 +715,10 @@ impl Shell {
                 maps: &mut self.maps,
                 ground: &mut self.ground,
                 content,
-                scene_texture: self.viewport_texture_scene,
-                encounter_texture: self.viewport_texture_encounter,
+                scene_texture: self.viewports.picture(Pane::Scene),
+                encounter_texture: self.viewports.picture(Pane::Encounter),
                 map_size: &mut map_size,
-                generated_texture: self.viewport_texture_generated,
+                generated_texture: self.viewports.picture(Pane::Generated),
                 generated_size: &mut generated_size,
                 preview: &mut preview,
                 root: Some(package.root.clone()),
@@ -755,7 +731,7 @@ impl Shell {
                 atmospheres: &mut self.atmospheres,
                 atmosphere_request: &mut atmosphere_request,
                 map_list: &self.map_list.1,
-                pane_textures: &self.viewport_pane_textures,
+                pane_textures: &self.viewports.pane_pictures,
                 readback: readback.as_ref(),
                 user: self.user.as_deref(),
                 closing: &mut closing,
@@ -779,14 +755,18 @@ impl Shell {
         if let Some((document, size)) = encounter_size
             && let Some(session) = self.encounters.get(&document)
         {
-            self.encounter = session.shot(size);
-            self.encounter_playing = session.playing();
+            if let Some(shot) = session.shot(size) {
+                self.viewports.ask(Pane::Encounter, Draw::Encounter(shot));
+            }
+            self.viewports.playing = session.playing();
         }
         if let Some((document, size)) = lab_size
             && let Some(session) = self.labs.get(&document)
         {
-            self.encounter = session.shot(size);
-            self.encounter_playing = session.playing();
+            if let Some(shot) = session.shot(size) {
+                self.viewports.ask(Pane::Encounter, Draw::Encounter(shot));
+            }
+            self.viewports.playing = session.playing();
         }
         if let Some(root) = preview {
             match self.write_preview(&root) {
@@ -811,7 +791,7 @@ impl Shell {
         {
             let ground =
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
-            self.scene_generated = Some(crate::stage::SceneShot {
+            let shot = crate::stage::SceneShot {
                 root: root.clone(),
                 scene: scene.clone(),
                 camera: session.camera,
@@ -823,7 +803,8 @@ impl Shell {
                 reference: session.blocks.reference.overlay(),
                 details: session.details.clone(),
                 ground_look: ground_generated,
-            });
+            };
+            self.viewports.ask(Pane::Generated, Draw::Scene(shot));
         }
         if let Some(request) = atmosphere_request
             && !request.panes.is_empty()
@@ -832,19 +813,22 @@ impl Shell {
         {
             let ground =
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
-            self.scene = Some(crate::stage::SceneShot {
-                root: request.stage.clone(),
-                scene: scene.clone(),
-                camera: session.camera,
-                ground,
-                size: request.size,
-                overlay: Default::default(),
-                panes: request.panes,
-                read: request.read,
-                reference: None,
-                details: None,
-                ground_look: ground_scene.clone(),
-            });
+            self.viewports.ask(
+                Pane::Scene,
+                Draw::Scene(crate::stage::SceneShot {
+                    root: request.stage.clone(),
+                    scene: scene.clone(),
+                    camera: session.camera,
+                    ground,
+                    size: request.size,
+                    overlay: Default::default(),
+                    panes: request.panes,
+                    read: request.read,
+                    reference: None,
+                    details: None,
+                    ground_look: ground_scene.clone(),
+                }),
+            );
         }
         if let Some((root, size)) = map_size
             && let Some(session) = self.maps.get(&root)
@@ -852,23 +836,26 @@ impl Shell {
         {
             let ground =
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
-            self.scene = Some(crate::stage::SceneShot {
-                root: root.clone(),
-                scene: scene.clone(),
-                camera: session.camera,
-                ground,
-                size,
-                overlay: session.overlay.clone(),
-                panes: Vec::new(),
-                read: false,
-                reference: session.blocks.reference.overlay(),
-                // The split view's details lie on its generated half.
-                details: session
-                    .details
-                    .clone()
-                    .filter(|_| session.blocks.view == crate::world::View::Generated),
-                ground_look: ground_scene,
-            });
+            self.viewports.ask(
+                Pane::Scene,
+                Draw::Scene(crate::stage::SceneShot {
+                    root: root.clone(),
+                    scene: scene.clone(),
+                    camera: session.camera,
+                    ground,
+                    size,
+                    overlay: session.overlay.clone(),
+                    panes: Vec::new(),
+                    read: false,
+                    reference: session.blocks.reference.overlay(),
+                    // The split view's details lie on its generated half.
+                    details: session
+                        .details
+                        .clone()
+                        .filter(|_| session.blocks.view == crate::world::View::Generated),
+                    ground_look: ground_scene,
+                }),
+            );
         }
         for edit in edits {
             self.run(edit);
