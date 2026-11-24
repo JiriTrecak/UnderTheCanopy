@@ -417,28 +417,9 @@ impl<'a> Frame<'a> {
         if k.owner == self.me { k.live } else { None }
     }
 
-    /// The wares of a known shop: what anyone who sees a shop knows.
-    pub fn shop(&self, k: &Known<'a>) -> Option<&'a crate::items::shop::Shop> {
-        let e = self
-            .input
-            .state
-            .entities
-            .get(crate::entity::EntityId(k.id))?;
-        e.shop.as_deref()
-    }
-
     /// Whether `action` is a purchase: a `produce` addressed to a shop, whoever owns it.
     pub fn buys(&self, action: &crate::action::Action) -> bool {
         crate::items::shop::buys(self.input.state, action)
-    }
-
-    /// Whether the rules refuse a deny of ally `k` now (D221): its health share is public.
-    pub fn deny_blocked(&self, k: &Known<'a>) -> bool {
-        self.input
-            .state
-            .entities
-            .get(crate::entity::EntityId(k.id))
-            .is_none_or(|e| crate::combat::deny_blocked(self.catalog(), self.input.state, false, e))
     }
 
     /// The player's own hero roster.
