@@ -89,7 +89,8 @@ impl Teams {
 
     /// Sight groups: these teams, except that each of `private` (players) sees on its own,
     /// as a team of one: allies that keep their vision to themselves (campaign
-    /// `mission.players[].vision`). Vision is built on these; alliance stays with `self`.
+    /// `mission.players[].vision`). Vision is built on these; alliance stays with `self`,
+    /// and a script's alliances never change who shares sight (D204).
     pub fn with_private_sight(&self, private: &[u8]) -> Self {
         let mut used: Vec<u8> = self.slots.iter().map(|s| s.1).collect();
         let mut free = 0u8;
@@ -114,7 +115,7 @@ impl Teams {
             slots,
             teams,
             owners: self.owners.clone(),
-            overrides: self.overrides.clone(),
+            overrides: Vec::new(),
         }
     }
 

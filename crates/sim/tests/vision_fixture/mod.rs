@@ -263,12 +263,7 @@ pub fn sight_cells(world: &World, player: u8) -> Vec<u32> {
 pub fn verify(world: &World) {
     world
         .vision()
-        .verify(
-            world.state(),
-            world.catalog(),
-            world.terrain(),
-            &canopy_sim::vision::Current,
-        )
+        .verify(world.state(), world.catalog(), world.terrain())
         .unwrap_or_else(|e| panic!("tick {}: {e}", world.state().tick));
 }
 

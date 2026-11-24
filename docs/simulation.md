@@ -5,7 +5,7 @@ Design of `canopy-sim` (milestone M2). Behaviour comes from the old game ([surve
 ## Shape
 
 - `canopy-sim` is a library with no I/O and no clocks. The game runs it on its own thread; tests run it directly. Its own threads only do independent pure work merged in input order (`canopy_sim::parallel`: navigation mesh tiles, an AI's body profiles), so every thread count gives bit-identical results; a test plays one match on one worker thread and on four.
-- `World::new(content, map, setup)` → `world.tick(commands)` → `world.view(owner)` / `world.hash()` / `world.save()`.
+- `World::new(content, map, setup)` → `world.enqueue(command)` and `world.step()` → `world.view(owner)` / `world.fingerprint()` / `world.save()`.
 - Input is the frozen protocol's `Action` (same JSON shape as the TypeScript `actionSchema`, so `canopy-net` sends it unchanged), stamped with `(tick, player, seq)`.
 - Output is a per-owner `View`: everything the renderer and HUD may know, already fog-filtered, plus the events of the tick. The renderer never reads simulation state directly.
 - AI players run inside the simulation on every peer, deterministically, from their own player's knowledge (the entities its view lists, read through `Sight` without building a `View`); their commands are ordinary `Action`s queued for the next tick (`ai`, D27).
@@ -28,24 +28,24 @@ Design of `canopy-sim` (milestone M2). Behaviour comes from the old game ([surve
 
 ## Tick
 
-One function per system, called in a fixed order (from the old game, `Game.tick`):
+One function per system, called in a fixed order (from the old game, `Game.tick`). The names are the `tick: …` spans of `World::step`, which the profiler and `just bench-sim` show:
 
-1. Apply due commands, sorted by (tick, player, seq); rejected commands become error facts.
-2. Ability lifecycle → cast orders → ambient effects → taunts.
-3. Item effects → regeneration → springs and shop restocking (`neutrals`).
-4. Order advance → economy assignment.
-5. Garrisons → inventory → combat planning → separation → idle motion → movement.
-6. Cast orders (second pass) → item effects.
-7. Combat resolution (sight sensors brought up to date after movement; shells, then missiles, then swings), deaths.
-8. Ability delivery → taunts.
-9. Revival → economy → inventory → upgrades → research.
-10. Mission script, then the mission's computer players (campaign AI, [campaign](campaign.md)).
-11. Observation (fog and knowledge) → defeat and victory.
-12. AI decisions, enqueued for the next tick.
+1. **commands**: apply due commands, sorted by (tick, player, seq), each routed to its system by `Action::route`; rejected commands become error facts. While cinematic dialogue pauses the game only the clock moves on, and a decided match only lets its script hear the end (`MatchEnded`).
+2. **abilities**: ability lifecycle → cast orders → ambient effects → taunts.
+3. **items**: item effects → regeneration → springs and shop restocking (`neutrals`).
+4. **orders**: queued orders start, replayed through the same command routing → **economy assign**.
+5. **garrisons**: garrisons → tunnels → staffing → inventory and courier planning; **combat plan** (with order navigation); **separation**; **idle**; **movement**.
+6. **cast approach**: cast orders (second pass) → item effects.
+7. **combat resolve**: sight sensors brought up to date after movement; shells, then missiles, then swings; deaths.
+8. **ability resolve**: ability delivery → taunts.
+9. **economy advance**: hero returns → economy (jobs, training, regrowth, upgrades, research, revival) → inventory and courier → item combining.
+10. **mission**: the mission script, then its engine effects; **campaign ai**: the mission's computer players ([campaign](campaign.md)).
+11. **vision**: fog and knowledge; **victory**: defeat and victory.
+12. **ai**: AI decisions, enqueued for the next tick.
 
 ## Map
 
-`World::new` compiles the map: decodes terrain grids, rounds heights to centimetres, derives walkability (ground at least 60 cm above water), bridge decks and scenery blockers, and projects harvestable scenery objects into resource placements (first object per cell wins). Then it creates entities from placements in placement-id order and adds each player's starting setup.
+`World::new` compiles the map: decodes terrain grids, rounds heights to centimetres, derives walkability (ground units wade water up to 60 cm deep), bridge decks and scenery blockers, and projects harvestable scenery objects into resource placements (first object per cell wins). Then it creates entities from placements in placement-id order and adds each player's starting setup.
 
 ## Lua
 
@@ -62,7 +62,7 @@ Vendored Lua 5.4 through `mlua`: the core language with `string`, `table` and `m
 ## Saves and hashing
 
 - A save is the serialized state plus pending commands; AI memories are part of the state (`State::ai`), their derived navigation is rebuilt on load (new format, D16).
-- `World::rewind(save)` moves a world to a save of another moment of the same match (replays' keyframes, D60) as `World::restore` would rebuild it, keeping what was built from the map and syncing the spatial model and the AI players' navigation to the saved state as after any tick; it plays on identically to a restored world, ten to fifteen times faster.
+- `World::rewind(save)` moves a world to a save of another moment of the same match (replays' keyframes, D60) as `World::restore` would rebuild it, keeping what was built from the map and syncing the spatial model and the AI players' navigation to the saved state as after any tick; it plays on identically to a restored world, ten to fifteen times faster. Start, restore and rewind derive everything else from the state through one `World::resync` (economy indexes, level cap, a script's alliances and hidden doodads, AI tech and navigation).
 - Desync detection (D13): every 8 ticks a cheap fingerprint of counters, jobs, stocks, outcome and a rotating sample of up to 32 actors.
 - Tests run long AI-versus-AI matches and require identical fingerprints across runs, across save/load, and (while CI ran, D50) on macOS and Windows.
 
@@ -70,7 +70,7 @@ Vendored Lua 5.4 through `mlua`: the core language with `string`, `table` and `m
 
 Budget: a tick must finish well inside 25 ms (D3) on the base M1 while the render thread keeps 60 fps; the worst case is eight players with about 50 units each fighting at once (plan).
 
-**Benchmark.** `just bench-sim` runs the `match_bench` example of `canopy-sim`: the measured crowd battle (`canopy_sim::crowd`, the same scenario as `canopy shot --crowd 50`: eight players with 50 soldiers each in a ring on echo-isles, every soldier type of the default race, armies meeting from tick ~120 to a melee that leaves ~350 alive at tick 1600). It prints the whole tick (step, and the observer view) as mean, p50, p99 and max, the worst tick with its steps, every `tick: …` step span of `World::step` and the costliest inner spans, and a digest of every tick's fingerprint plus the final save: equal digests mean identical simulations (D37). Other scenarios: `just bench-sim --map turtle-rock --crowd 50`, `--ai 4 --ticks 12000` (computer players), `--no-spans` (no span subscriber overhead). The observer view and the live presenter are timed by `canopy shot --tick N` (`step + view + present`).
+**Benchmark.** `just bench-sim` runs the `match_bench` example of `canopy-sim`: the measured crowd battle (`canopy_sim::crowd`, the same scenario as `canopy shot --crowd 50`: eight players with 50 soldiers each in a ring on test-match, every soldier type of the default race, armies meeting from tick ~120 to a melee that leaves ~350 alive at tick 1600). It prints the whole tick (step, and the observer view) as mean, p50, p99 and max, the worst tick with its steps, every `tick: …` step span of `World::step` and the costliest inner spans, and a digest of every tick's fingerprint plus the final save: equal digests mean identical simulations (D37). Other scenarios: `just bench-sim --map silver-lake --crowd 50`, `--ai 4 --ticks 12000` (computer players), `--no-spans` (no span subscriber overhead). The observer view and the live presenter are timed by `canopy shot --tick N` (`step + view + present`).
 
 **Measured** (M4 Max, release, `just bench-sim`, ms per tick, best of three runs while other builds were running):
 
@@ -90,7 +90,7 @@ Budget: a tick must finish well inside 25 ms (D3) on the base M1 while the rende
 | movement, separation, idle | 0.14 / 4.0 | 0.12 / 0.5 |
 | everything else | < 0.3 | < 0.3 |
 
-turtle-rock with the same crowd: 7.69 → 1.92 mean, 32.6 → 5.2 max. AI matches are cheap (after: four AIs on turtle-rock, 0.37 ms mean and 1.9 ms max over 12,000 ticks). Outside the simulation, `canopy shot --crowd 50 --tick 801`: observer view 0.16 ms, presenter 1.13 → 0.18 ms per tick.
+On turtle-rock (a map since retired) with the same crowd: 7.69 → 1.92 mean, 32.6 → 5.2 max. AI matches are cheap (after: four AIs on turtle-rock, 0.37 ms mean and 1.9 ms max over 12,000 ticks). Outside the simulation, `canopy shot --crowd 50 --tick 801`: observer view 0.16 ms, presenter 1.13 → 0.18 ms per tick.
 
 **What it was.**
 - *Exact sight* (`Sight::visible`) walked every sensor in the target's sectors, looking each up twice by binary search before checking whether it even shared its sight with the asking team. In an eight-player crowd seven of eight sensors were someone else's. The sector index now stores each sensor's team mask and sector range, so other teams' sensors are skipped without a lookup (autocast, combat perception, projectile witnesses and events all ask this).

@@ -1,6 +1,6 @@
 //! A map's mission compiled for the simulation: the script and everything it names.
 
-use super::sandbox;
+use super::sandbox::{self, Libraries, Program};
 use crate::setup::MatchSetup;
 use canopy_content::{
     map::{Mission, Objective, Region, UtcMap},
@@ -24,6 +24,10 @@ pub struct Script {
     pub teams: crate::teams::Teams,
     /// Scenery objects scripts may hide (`Doodad`, D204) by id: asset and cell.
     pub doodads: std::collections::BTreeMap<String, Doodad>,
+    /// The mission's regions by id: their index in its list.
+    regions: std::collections::BTreeMap<String, usize>,
+    /// The script compiled with the libraries it may require, at its first run.
+    program: std::sync::OnceLock<Result<Program, String>>,
 }
 
 /// A scenery object as scripts see it.
@@ -64,6 +68,14 @@ impl Script {
             size: map.size,
             teams: crate::teams::Teams::new(setup),
             doodads: Default::default(),
+            regions: mission
+                .regions
+                .iter()
+                .enumerate()
+                .rev()
+                .map(|(i, r)| (r.id.clone(), i))
+                .collect(),
+            program: Default::default(),
         }))
     }
 
@@ -107,7 +119,15 @@ impl Script {
     }
 
     pub fn region(&self, id: &str) -> Option<&Region> {
-        self.mission.regions.iter().find(|r| r.id == id)
+        self.regions.get(id).map(|&i| &self.mission.regions[i])
+    }
+
+    /// The script compiled once for the match, with `libraries` (the content's, D205).
+    pub fn program(&self, libraries: &Libraries) -> Result<&Program, String> {
+        self.program
+            .get_or_init(|| Program::compile(&self.mission.script, libraries))
+            .as_ref()
+            .map_err(Clone::clone)
     }
 
     pub fn objectives(&self) -> &[Objective] {

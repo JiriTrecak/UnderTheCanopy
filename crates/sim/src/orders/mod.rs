@@ -6,14 +6,16 @@
 pub mod command;
 pub mod plan;
 
-use crate::entity::{Entity, EntityId, Place, Unit};
+use crate::{
+    action::{Action, CellPoint},
+    entity::{Entity, EntityId, Place, Unit},
+};
 use serde::{Deserialize, Serialize};
 
 /// Most orders a unit queues behind its current one.
 pub const MAX_QUEUED_ORDERS: usize = 16;
 
-/// What a unit was told to do. Combat, work and ability orders join this as their
-/// systems arrive.
+/// What a unit was told to do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Order {
@@ -91,8 +93,87 @@ pub enum CourierStage {
 }
 
 impl Order {
+    /// The command that starts this order of `unit` when it comes up in the queue (step 4),
+    /// checked by that command's rules; `None` for orders that start directly (a courier's
+    /// round, joining a construction site).
+    pub fn command(&self, unit: EntityId) -> Option<Action> {
+        let actors = vec![unit.0];
+        let point = |p: &Place| CellPoint {
+            x: p.x.max(0) as u32,
+            y: p.y.max(0) as u32,
+            surface: p.surface.clone(),
+        };
+        Some(match self {
+            Self::Move {
+                destination,
+                attack_move,
+            } => Action::Move {
+                actors,
+                destination: point(destination),
+                attack_move: Some(*attack_move),
+                append: None,
+            },
+            Self::Hold => Action::Hold {
+                actors,
+                append: None,
+            },
+            Self::Patrol { destination, .. } => Action::Patrol {
+                actors,
+                destination: point(destination),
+                append: None,
+            },
+            Self::Follow { target, .. } => Action::Follow {
+                actors,
+                target: target.0,
+                append: None,
+            },
+            Self::Attack { target, force } => Action::Attack {
+                actors,
+                target: target.0,
+                force: Some(*force),
+                append: None,
+            },
+            Self::Garrison { target } => Action::Garrison {
+                actors,
+                target: target.0,
+                append: None,
+            },
+            Self::Gather { target } => Action::Gather {
+                actors,
+                target: target.0,
+                append: None,
+            },
+            Self::CastAbility {
+                binding, target, ..
+            } => Action::CastAbility {
+                actor: unit.0,
+                binding: binding.clone(),
+                target: target.clone(),
+            },
+            Self::Pickup { target } => Action::Pickup {
+                actor: unit.0,
+                target: target.0,
+                append: None,
+            },
+            Self::Deliver { slot, to, .. } => Action::DropItem {
+                actor: unit.0,
+                slot: u32::from(*slot),
+                position: match to {
+                    Handover::Ground(p) => Some(point(p)),
+                    Handover::Unit(_) => None,
+                },
+                target: match to {
+                    Handover::Unit(t) => Some(t.0),
+                    Handover::Ground(_) => None,
+                },
+                to_slot: None,
+            },
+            Self::Courier { .. } | Self::Construct { .. } => return None,
+        })
+    }
+
     /// Orders another system carries out on its own (old `planUnits`: work, pickup and
-    /// garrison orders): combat stands down while one runs. The item step adds pickups.
+    /// garrison orders): combat stands down while one runs.
     pub fn stands_down(&self) -> bool {
         matches!(
             self,

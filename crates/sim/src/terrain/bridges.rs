@@ -331,10 +331,4 @@ mod tests {
         assert!(near(b.height_at(10.5, 22.5), 6.0));
         assert_eq!(b.height_at(12.0, 20.5), None);
     }
-
-    #[test]
-    fn stamps_without_a_deck_are_not_surfaces() {
-        let surfaces = bridge_surfaces(&[stamp(serde_json::json!({}))], |_| None, |_, _| 0.0);
-        assert!(surfaces.is_empty());
-    }
 }

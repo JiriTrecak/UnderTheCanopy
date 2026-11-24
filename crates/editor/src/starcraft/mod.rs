@@ -533,7 +533,7 @@ pub fn convert(
                 .iter()
                 .any(|t| rect[0] < t[2] && t[0] < rect[2] && rect[1] < t[3] && t[1] < rect[3]);
             let fits =
-                canopy_sim::spawn::site_problem(&map, &terrain, definition, x, z, 0.0).is_none();
+                canopy_sim::mapcheck::site_problem(&map, &terrain, definition, x, z, 0.0).is_none();
             (clear && fits).then_some((x, z, rect))
         })?;
         taken.push(rect);
@@ -647,8 +647,8 @@ pub fn import(
     match canopy_sim::World::new(content.clone(), &map, setup) {
         Ok(world) => {
             for check in [
-                canopy_sim::spawn::playable(&map, world.catalog(), world.terrain()),
-                canopy_sim::spawn::connected(&map, world.terrain()),
+                canopy_sim::mapcheck::playable(&map, world.catalog(), world.terrain()),
+                canopy_sim::mapcheck::connected(&map, world.terrain()),
             ] {
                 if let Err(error) = check {
                     report.warnings.push(error);

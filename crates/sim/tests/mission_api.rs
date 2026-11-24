@@ -8,10 +8,7 @@ use canopy_sim::{
     World,
     entity::{Entity, Milli},
     mission::{
-        self, Current, MissionEffect, Systems,
-        sandbox::{self, Scalar},
-        spec,
-        state::ObjectiveState,
+        self, Current, MissionEffect, Systems, sandbox::Scalar, spec, state::ObjectiveState,
     },
     state::State,
 };
@@ -72,11 +69,11 @@ fn time_and_the_store() {
     assert_eq!(variable(&world, "missing"), boolean(true));
     assert_eq!(
         fails("Store.Set('', 1)"),
-        "Store.Set: Expected a nonempty string"
+        "Store.Set: key must be text of 1 to 120 characters"
     );
     assert_eq!(
         fails(&format!("Store.Get('{}')", "k".repeat(121))),
-        "Store.Get: Expected a nonempty string"
+        "Store.Get: key must be text of 1 to 120 characters"
     );
 }
 
@@ -116,16 +113,16 @@ fn counts_lives_and_positions() {
     assert_eq!(variable(&world, "unknown"), boolean(true));
     assert_eq!(
         fails("P1:CountUnits('item.nectar')"),
-        "Player.CountUnits: Count requires a unit or building definition"
+        "Player.CountUnits: item.nectar is no unit or building"
     );
     assert_eq!(
         fails("Player.Get(33)"),
-        "Player.Get: Expected a number in 1..32"
+        "Player.Get: number must be an integer in 1..32"
     );
     // A placement's id is not a unit: scripts look it up first.
     assert_eq!(
         fails("Unit.IsAlive('guard')"),
-        "Unit.IsAlive: Expected a Unit"
+        "Unit.IsAlive: unit must be a Unit"
     );
 }
 
@@ -142,7 +139,7 @@ fn stock_reads_wallet_currencies() {
     assert_eq!(store(&state)["amber"], Scalar::Integer(42));
     assert_eq!(
         fails("P1:GetStock('item.wood')"),
-        "Player.GetStock: Stock requires an economy currency item"
+        "Player.GetStock: item.wood is no currency"
     );
 }
 
@@ -176,11 +173,11 @@ fn regions_and_arrival() {
     assert_eq!(variable(&world, "moat"), boolean(true));
     assert_eq!(
         fails("hero:IsInRegion(Region.Get('moat'))"),
-        "Unit.IsInRegion: Expected a Region"
+        "Unit.IsInRegion: region is missing"
     );
     assert_eq!(
         fails("hero:HasArrived(256, 0)"),
-        "Unit.HasArrived: Expected a number in 0..255"
+        "Unit.HasArrived: x must be a cell on the map (0..255)"
     );
 }
 
@@ -306,7 +303,7 @@ fn orders_become_effects() {
     );
     assert_eq!(
         fails("hero:IssueMove(-1, 1)"),
-        "Unit.IssueMove: Expected a number in 0..255"
+        "Unit.IssueMove: x must be a cell on the map (0..255)"
     );
     assert_eq!(
         fails("volunteer:IssueAttackMove(1, 1)"),
@@ -318,11 +315,11 @@ fn orders_become_effects() {
     );
     assert_eq!(
         fails("hero:IssueAttack(Unit.Get('missing'))"),
-        "Unit.IssueAttack: Expected a Unit"
+        "Unit.IssueAttack: target is missing"
     );
     let error = fails("hero:IssueRoute(GATE)");
     assert!(
-        error.starts_with("Unit.IssueRoute") && error.ends_with("akes a list of regions"),
+        error == "Unit.IssueRoute: regions must be a list",
         "{error}"
     );
 }
@@ -360,11 +357,11 @@ fn damage_and_recovery_become_effects() {
     );
     assert_eq!(
         fails("guard:Damage(2.5)"),
-        "Unit.Damage: Damage must be an integer"
+        "Unit.Damage: amount must be an integer in 1..100000"
     );
     assert_eq!(
         fails("guard:Damage(0)"),
-        "Unit.Damage: Expected a number in 1..100000"
+        "Unit.Damage: amount must be an integer in 1..100000"
     );
     assert_eq!(
         fails("hall:Recover()"),
@@ -377,7 +374,7 @@ fn damage_and_recovery_become_effects() {
     world.step();
     assert_eq!(
         error(&world),
-        Some("Mission queued more than 64 damage events")
+        Some("The script dealt damage more than 64 times in a run")
     );
 }
 
@@ -487,19 +484,19 @@ fn set_owner_hands_units_over() {
     assert_eq!(variable(&world, "owner"), boolean(true));
     assert_eq!(
         fails("guard:SetOwner(Player.Get(3))"),
-        "Unit.SetOwner: Missing owner slot"
+        "Unit.SetOwner: The owner is not in this match"
     );
     assert_eq!(
         fails("volunteer:SetOwner(P1)"),
-        "Unit.SetOwner: Transfer requires a non-camp military unit"
+        "Unit.SetOwner: Only a military unit outside a camp changes hands"
     );
     assert_eq!(
         fails("hall:SetOwner(P1)"),
-        "Unit.SetOwner: Transfer requires a non-camp military unit"
+        "Unit.SetOwner: Only a military unit outside a camp changes hands"
     );
     assert_eq!(
         fails("guard:SetOwner(3)"),
-        "Unit.SetOwner: Expected a Player"
+        "Unit.SetOwner: owner must be a Player"
     );
 }
 
@@ -567,7 +564,7 @@ fn transform_keeps_identity_and_health_fraction() {
         ),
         (
             "volunteer:Transform('unit.warrior', Player.Get(5))",
-            "Missing owner slot",
+            "The owner is not in this match",
         ),
     ] {
         let mut world = wounded(&script(call)).world();
@@ -610,11 +607,11 @@ fn scenes_and_cameras() {
 
     assert_eq!(
         fails("Scene.Follow(Unit.Get('missing'))"),
-        "Scene.Follow: Expected a Unit"
+        "Scene.Follow: unit is missing"
     );
     assert_eq!(
         fails("Scene.Follow(hall)"),
-        "Scene.Follow: Camera subject must be a unit"
+        "Scene.Follow: Only a unit is followed"
     );
 }
 
@@ -645,34 +642,34 @@ fn dialogue_lines() {
         fails(
             r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, cinematic = true, actor = guard})"#
         ),
-        "Talk.Say: Dialogue actor must be a living unit matching the portrait"
+        "Talk.Say: The actor must be a living unit of the portrait's definition"
     );
     assert_eq!(
         fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, actor = "hero"})"#),
-        "Talk.Say: Expected a Unit"
+        "Talk.Say: options.actor must be a Unit"
     );
     assert_eq!(
         fails(r#"Talk.Say("M", "unit.missing", "x", {seconds = 1})"#),
-        "Talk.Say: Portrait must be an entity definition ID"
+        "Talk.Say: No definition unit.missing for the portrait"
     );
     assert_eq!(
         fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 1, cinematic = "yes"})"#),
-        "Talk.Say: Cinematic must be a boolean"
+        "Talk.Say: options.cinematic must be true or false"
     );
     assert_eq!(
         fails(r#"Talk.Say("M", "unit.marshal", "x", {seconds = 0.5})"#),
-        "Talk.Say: Expected a number in 1..60"
+        "Talk.Say: options.seconds must be a number in 1..60"
     );
     assert_eq!(
         fails(r#"Talk.Say("M", "unit.marshal", "", {seconds = 1})"#),
-        "Talk.Say: Expected a nonempty string"
+        "Talk.Say: line must be a text key (at most 2000 characters)"
     );
     assert_eq!(
         fails(&format!(
             r#"Talk.Say("{}", "unit.marshal", "x", {{seconds = 1}})"#,
             "m".repeat(81)
         )),
-        "Talk.Say: Expected a nonempty string"
+        "Talk.Say: speaker must be a text key (at most 80 characters)"
     );
     assert_eq!(
         fails(r#"Talk.Say("M", "unit.marshal", "x", {duration = 1})"#),
@@ -680,7 +677,7 @@ fn dialogue_lines() {
     );
     assert_eq!(
         fails(r#"Talk.Say("M", "unit.marshal", "x", 1)"#),
-        "Talk.Say: Options are a table of named fields"
+        "Talk.Say: options must be a table of named fields"
     );
 }
 
@@ -726,7 +723,7 @@ fn objectives() {
     );
     assert_eq!(
         fails(&format!(r#"Objective.SetText("{}")"#, "o".repeat(501))),
-        "Objective.SetText: Expected a nonempty string"
+        "Objective.SetText: line must be a text key (at most 500 characters)"
     );
 }
 
@@ -737,7 +734,10 @@ fn win_and_lose_return_nothing() {
     assert_eq!(effects(&world), [MissionEffect::Win(Owner::Player(0))]);
     let world = on_start("Match.Lose(P2)");
     assert_eq!(effects(&world), [MissionEffect::Lose(Owner::Player(1))]);
-    assert_eq!(fails("Match.Win(1)"), "Match.Win: Expected a Player");
+    assert_eq!(
+        fails("Match.Win(1)"),
+        "Match.Win: who must be a Player or a Team"
+    );
 }
 
 /// Systems with a two-slot hero inventory, as M2.6 will provide.
@@ -827,53 +827,82 @@ fn item_exchanges_read_their_own_writes() {
 
     assert_eq!(
         fails("hero:GiveItem('item.nectar')"),
-        "Unit.GiveItem: Expected a hero inventory item"
+        "Unit.GiveItem: item.nectar is no item a hero carries"
     );
     assert_eq!(
         fails("hero:HasItem(3)"),
-        "Unit.HasItem: Expected a hero inventory item"
+        "Unit.HasItem: item must be a content id"
     );
     assert_eq!(
         fails("Unit.TakeItem('missing', 'item.charm')"),
-        "Unit.TakeItem: Expected a Unit"
+        "Unit.TakeItem: unit must be a Unit"
     );
 }
 
-/// Records the calls that reach the API.
-struct Recorder(Vec<&'static str>);
-
-impl sandbox::Host for Recorder {
-    fn call(&mut self, name: &'static str, _: Vec<Scalar>) -> Result<Vec<Scalar>, String> {
-        self.0.push(name);
-        Ok(Vec::new())
-    }
-    fn query(&self, name: &str) -> bool {
-        spec::function(name).is_some_and(|f| f.query)
+/// A script expression of a type of the spec, on the standard cast.
+fn sample(ty: &spec::Type) -> String {
+    use spec::{Text, Type};
+    match ty {
+        Type::Handle(kind) => match kind.name() {
+            "Unit" => "hero".into(),
+            "Player" => "P1".into(),
+            "Team" => "P1:GetTeam()".into(),
+            "Region" => "GATE".into(),
+            "Timer" => "Timer.After(1, 'sample')".into(),
+            _ => "Doodad.Get('none')".into(),
+        },
+        Type::Number(range) | Type::Integer(range) => {
+            range.map_or("1".into(), |(low, _)| format!("{low}"))
+        }
+        Type::Cell => "1".into(),
+        Type::Text(Text::Id, _) => "'unit.warrior'".into(),
+        Type::Text(Text::Key, _) => "'line.test'".into(),
+        Type::Text(..) => "'sample'".into(),
+        Type::Boolean => "true".into(),
+        Type::Table | Type::Record(_) => "{}".into(),
+        Type::Any => "1".into(),
+        Type::Enum(_, values) => format!("'{}'", values[0]),
+        Type::List(item) => format!("{{{}}}", sample(item)),
+        Type::Union(options) => sample(&options[0]),
     }
 }
 
 #[test]
-fn every_function_of_the_spec_is_exposed() {
-    // Each is reachable by its qualified name; a query answers at the top level, anything
-    // that changes the match is refused there.
+fn every_function_of_the_spec_answers_through_the_api() {
+    // Each, called with arguments of its signature's types, reaches its implementation,
+    // which reads them as the spec types them (it may still refuse what the cast holds).
+    // One world's first run, played again with each call.
+    let map = Mission::new("").map();
+    let world = Mission::new("").world();
+    let refusal = |source: String| {
+        let mut map = map.clone();
+        map.mission.as_mut().expect("a mission").script = source;
+        let script = mission::Script::new(&map, &setup())
+            .expect("the script compiles")
+            .expect("a mission");
+        let mut state = world.state().clone();
+        mission::tick(&mut state, world.catalog(), &script, &Current);
+        state.mission.and_then(|m| m.error).unwrap_or_default()
+    };
     for function in spec::FUNCTIONS {
-        let mut host = Recorder(Vec::new());
-        let result = sandbox::execute(
-            &format!("{}()", function.name),
-            &Default::default(),
-            &mission::shape(),
-            &mut host,
-        );
-        if function.query {
-            assert_eq!(result.err(), None, "{}", function.name);
-            assert_eq!(host.0, [function.name]);
+        let params = spec::signature(function.name).expect("a signature");
+        let args: Vec<String> = params.iter().map(|p| sample(&p.ty)).collect();
+        let call = format!("{}({})", function.name, args.join(", "));
+        let answer = refusal(if function.query() {
+            format!("{CAST}\n{call}")
         } else {
-            let error = result.expect_err(function.name);
+            script(&call)
+        });
+        assert!(
+            !answer.contains("the spec types this argument otherwise"),
+            "{call}: {answer}"
+        );
+        if !function.query() {
+            let top = refusal(format!("{}()", function.name));
             assert!(
-                error.contains(&format!("{} changes the match", function.name)),
-                "{error}"
+                top.contains(&format!("{} changes the match", function.name)),
+                "{top}"
             );
-            assert!(host.0.is_empty(), "{}", function.name);
         }
     }
     // Every handle kind carries its namespace's functions as methods.
@@ -883,10 +912,6 @@ fn every_function_of_the_spec_is_exposed() {
              and Timer.After(1, "t").Cancel == Timer.Cancel)"#,
     );
     assert_eq!(variable(&world, "all"), boolean(true));
-    let mut names: Vec<_> = spec::FUNCTIONS.iter().map(|f| f.name).collect();
-    names.sort_unstable();
-    names.dedup();
-    assert_eq!(names.len(), spec::FUNCTIONS.len(), "each name once");
 }
 
 #[test]

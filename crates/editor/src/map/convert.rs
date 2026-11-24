@@ -174,7 +174,7 @@ pub fn bases_for(
             .filter(|&n| n != fruit_yield && n > 0)
     };
     let fits = |base: &Base, others: &[Placement], made: &[Base]| {
-        canopy_sim::spawn::base_problem_among(map, content, terrain, base, others, made)
+        canopy_sim::mapcheck::base_problem_among(map, content, terrain, base, others, made)
     };
     let mut starts: Vec<&PlayerStart> = map
         .player_starts

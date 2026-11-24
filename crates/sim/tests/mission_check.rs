@@ -259,6 +259,6 @@ end)
         &report,
         "scene `closing`, skipped with its cast in place, stops the script"
     ));
-    assert!(found(&report, "Effect key"));
+    assert!(found(&report, "Effect.Play: key must be a name"));
     assert!(!found(&report, "scene `found`"), "{:#?}", report.findings);
 }

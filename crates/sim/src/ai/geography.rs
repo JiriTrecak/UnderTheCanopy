@@ -53,10 +53,7 @@ impl Pt {
     }
 }
 
-/// `Math.round`: halves toward +∞.
-pub fn round(v: f64) -> f64 {
-    (v + 0.5).floor()
-}
+pub use crate::math::round_half_up as round;
 
 /// Euclidean distance in cells.
 pub fn dist(a: Pt, b: Pt) -> f64 {

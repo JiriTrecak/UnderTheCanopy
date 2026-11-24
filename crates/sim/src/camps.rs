@@ -419,7 +419,7 @@ pub fn neutral_sees(
     }
     let from = sight.sight_point(eye);
     let to = sight.sight_point(target);
-    if sight.rules.flight_cm(sight.catalog, target).is_some() {
+    if crate::vision::rules::flight_cm(sight.catalog, target).is_some() {
         sight.terrain.shot_clear(from, to)
     } else {
         sight.terrain.visible(from, to)

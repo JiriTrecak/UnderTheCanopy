@@ -394,15 +394,20 @@ pub fn encounter(map: &mut UtcMap, content: &Content, caster: &str) -> Result<Ma
         Owner::Player(0),
         experience,
     ));
-    // Allies: the race's other trainable units (the caster's race is its id's second part).
-    let race = caster.split('.').nth(1).unwrap_or_default();
+    // Allies: the other units of the caster's race roster, heroes aside.
+    let roster = content
+        .rules
+        .races
+        .values()
+        .map(|r| &r.roster)
+        .find(|roster| roster.iter().any(|x| x.as_str() == caster));
     let allies: Vec<&Definition> = content
         .definitions
         .iter()
         .filter(|d| {
             d.kind == Kind::Unit
                 && d.id.as_str() != caster
-                && d.id.as_str().split('.').nth(1) == Some(race)
+                && roster.is_some_and(|r| r.iter().any(|x| x == &d.id))
                 && d.behaviors.progression.is_none()
         })
         .take(3)

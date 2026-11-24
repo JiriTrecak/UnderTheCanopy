@@ -102,8 +102,9 @@ pub fn start(
     }
     let mut cooldown = policy.cooldown;
     for &permille in research_cooldown_permille {
-        cooldown =
-            (super::round_ratio(u64::from(cooldown), u64::from(permille), 1000) as u32).max(1);
+        cooldown = (crate::math::round_ratio(i64::from(cooldown), i64::from(permille), 1000)
+            as u32)
+            .max(1);
     }
     let own = state.entities.get(id).expect("unit").definition;
     let u = state
@@ -171,5 +172,5 @@ pub fn damage(
         .map_or(1000, |c| c.damage_permille);
     // Old `Math.round(base · permille / 1000)` on whole points.
     let points = base_milli as f64 / 1000.0 * f64::from(permille) / 1000.0;
-    super::round(points) as u64 * 1000
+    crate::math::round_half_up(points) as u64 * 1000
 }
