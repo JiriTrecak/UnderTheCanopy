@@ -8,8 +8,8 @@
 //! - Channel images of terrain materials whose catalogue entry declares packed runtime
 //!   tiles are editor previews; the tiles (`.bin`, gzip RGBA) are cooked instead.
 //! - Other `.bin` outputs are data; `.wav` outputs are sounds; `.mp3` and `.ogg` stay as
-//!   they are (data the game streams, D97); JSON outputs shaped as
-//!   daytime colour grades become volume textures.
+//!   they are (data the game streams, D97); JSON outputs are data the game reads from
+//!   the catalogue.
 //! - Map packages' preview images, and one `@scenery` table of every placeable prototype.
 
 use crate::texture::{AlphaPolicy, ColorSpace, Encoding, TextureParams};
@@ -47,9 +47,6 @@ pub enum Job {
         path: String,
     },
     Sound {
-        path: String,
-    },
-    Grades {
         path: String,
     },
     Scenery {
@@ -90,8 +87,7 @@ impl Job {
             Self::Image { path, .. }
             | Self::Tile { path, .. }
             | Self::Data { path }
-            | Self::Sound { path }
-            | Self::Grades { path } => vec![path.as_str()],
+            | Self::Sound { path } => vec![path.as_str()],
             Self::Scenery { .. } => Vec::new(),
             Self::Effects { images, .. } => images.iter().map(String::as_str).collect(),
         }
@@ -281,21 +277,7 @@ pub fn plan(inputs: &Inputs) -> Plan {
                 "wav" => jobs.push(Job::Sound { path }),
                 // Music and voice stay compressed and stream (D97).
                 "mp3" | "ogg" => jobs.push(Job::Data { path }),
-                "json" => {
-                    let mut errors = Vec::new();
-                    let file = inputs.locator.path(&path);
-                    if assets::textures::load_daytime_grades(
-                        Path::new("/"),
-                        &file.to_string_lossy(),
-                        &mut errors,
-                    )
-                    .is_some()
-                    {
-                        jobs.push(Job::Grades { path });
-                    } else {
-                        skipped.push((path, "data the game reads from the catalogue"));
-                    }
-                }
+                "json" => skipped.push((path, "data the game reads from the catalogue")),
                 _ => unknown.push(path),
             }
         }

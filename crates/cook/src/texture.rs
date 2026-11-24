@@ -214,24 +214,6 @@ pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
     builder.finish(EntryKind::Texture, &meta)
 }
 
-/// An uncompressed RGBA8 volume texture of `size`³ texels without mips (colour grades).
-pub fn cook_volume(size: u32, rgba: &[u8]) -> Vec<u8> {
-    let mut builder = BlobBuilder::new();
-    let span = builder.push_bytes(rgba);
-    let meta = TextureMeta {
-        format: TextureFormat::Rgba8Unorm,
-        dimension: TextureDimension::D3,
-        width: size,
-        height: size,
-        depth: size,
-        source_width: size,
-        source_height: size,
-        alpha: TextureAlpha::Data,
-        mips: vec![span],
-    };
-    builder.finish(EntryKind::Texture, &meta)
-}
-
 /// The nearest positive multiple of `block`.
 fn whole_blocks(size: u32, block: u32) -> u32 {
     ((size + block / 2) / block * block).max(block)

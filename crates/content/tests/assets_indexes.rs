@@ -1,11 +1,10 @@
-//! The model index and texture data files.
+//! The model index.
 
 use canopy_content::{
     Error,
     assets::{
         Manifest,
         models::{self, PublishedModel},
-        textures,
     },
 };
 use serde_json::{Value, json};
@@ -110,40 +109,4 @@ fn model_index_matches_the_manifest() {
     let mut unpublished = model();
     unpublished["id"] = json!("model.other");
     assert_eq!(check(unpublished)[0].location, "model.other");
-}
-
-#[test]
-fn texture_data_is_consistent() {
-    let volume = |size: u32, rgba: &str| json!({"size": size, "rgba": rgba});
-    let grades = |day: Value| {
-        json!({"day": day, "day_to_night": volume(1, "AAAAAA=="), "night": volume(1, "AAAAAA=="),
-            "night_to_day": volume(1, "AAAAAA=="), "winter_day": volume(1, "AAAAAA==")})
-    };
-    let root = folder(
-        "textures",
-        &[
-            ("a/grades.json", grades(volume(1, "AAAAAA==")).to_string()),
-            ("a/short.json", grades(volume(2, "AAAAAA==")).to_string()),
-            (
-                "a/cube.json",
-                json!({"size": 2, "levels": 2, "decodedBytes": 120,
-                "faceOrder": ["+X", "-X", "+Y", "-Y", "+Z", "-Z"], "method": "test"})
-                .to_string(),
-            ),
-            (
-                "a/table.json",
-                json!({"width": 2, "height": 2, "decodedBytes": 15,
-                "method": "test", "samples": 8})
-                .to_string(),
-            ),
-        ],
-    );
-    let mut errors = Vec::new();
-    assert!(textures::load_daytime_grades(&root, "a/grades.json", &mut errors).is_some());
-    assert!(textures::load_cube_metadata(&root, "a/cube.json", &mut errors).is_some());
-    assert_eq!(errors, vec![]);
-    textures::load_daytime_grades(&root, "a/short.json", &mut errors);
-    textures::load_table_metadata(&root, "a/table.json", &mut errors);
-    let locations: Vec<_> = errors.iter().map(|e| e.location.as_str()).collect();
-    assert_eq!(locations, ["day", "decodedBytes"]);
 }

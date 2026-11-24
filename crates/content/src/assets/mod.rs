@@ -1,24 +1,22 @@
 //! Assets: the folders packages keep them in ([`package`]) and the registries the game
-//! reads, built from them: asset records ([`Manifest`]), the model index ([`models`]), the
-//! landscape catalogue ([`landscape`]); texture
-//! data files the renderer imports ([`textures`]).
+//! reads, built from them: asset records ([`Manifest`]), the model index ([`models`]) and the
+//! landscape catalogue ([`landscape`]).
 
 pub mod landscape;
 pub mod models;
 pub mod package;
 pub mod scenery_look;
-pub mod textures;
 
 pub use scenery_look::{LightChange, LightFalloff, LightFlicker, SceneryEffect};
 
 use crate::{
     Content,
-    error::{Error, parse, read_json},
+    error::Error,
     game::RenderAsset,
 };
-use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_with::skip_serializing_none;
-use std::{collections::BTreeSet, fmt, path::Path};
+use std::{collections::BTreeSet, fmt};
 
 /// Every asset's runtime record, built from the asset folders.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -404,18 +402,6 @@ pub fn validate(content: &Content, errors: &mut Vec<Error>) {
         }
         errors.extend(found.into_iter().map(|m| Error::new("scenery", at, m)));
     }
-}
-
-/// Reads and parses one JSON file below `data`.
-pub(crate) fn read<T: DeserializeOwned>(
-    data: &Path,
-    file: &str,
-    errors: &mut Vec<Error>,
-) -> Option<T> {
-    read_json(data, file)
-        .and_then(|value| parse(value, file, ""))
-        .map_err(|error| errors.push(error))
-        .ok()
 }
 
 impl schemars::JsonSchema for AuthoringId {
