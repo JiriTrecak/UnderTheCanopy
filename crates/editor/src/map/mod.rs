@@ -379,7 +379,7 @@ pub fn build_world(
     let world = World {
         terrain,
         statics,
-        glows: look.glows.by_model(content).map_err(|e| e.to_string())?,
+        glows: canopy_scene::glows(content),
         point_lights,
         actor_models: Vec::new(),
         water,

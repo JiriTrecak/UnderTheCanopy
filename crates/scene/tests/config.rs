@@ -10,7 +10,6 @@ fn data() -> &'static Path {
 #[test]
 fn every_config_file_validates() {
     canopy_scene::Players::load(data()).unwrap();
-    canopy_scene::Glows::load(data()).unwrap();
     canopy_scene::Look::load(data(), None).unwrap();
     let looks = canopy_content::biome::Looks::base(data()).unwrap_or_else(|e| panic!("{e}"));
     assert!(!looks.biomes.is_empty() && !looks.atmospheres.is_empty());

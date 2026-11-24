@@ -14,7 +14,7 @@ The id inside `asset.json` is the asset's only id. Everything references assets 
 - spells: `presentation.icon`;
 - effects: `{asset, role, index}`;
 - maps: placement `appearance.asset`;
-- biomes, rules icons, `config/glow.json`.
+- biomes, rules icons.
 
 Authority: `crates/content/src/assets/package.rs` (formats and the registries built from them) and `assets/models.rs` (capabilities).
 
@@ -59,6 +59,7 @@ Authority: `crates/content/src/assets/package.rs` (formats and the registries bu
 **Model fields:**
 - `transform` is applied when cooking.
 - `display` is how the model is shown everywhere: runtime scale, `character` (`true` for an animated character: gameplay states drive its clips, work poses included), health bar height. A definition may override the health bar height and `character` in its own `presentation`.
+- `display.glow` (optional): light a model gives off where its colour says (the old deposit glow): `{"color": [r, g, b] linear, "strength": 0–8, "terms": [three {"weights": [r, g, b], "from", "to"}]}`, added to its emission as `color · strength · Π smoothstep(from, to, weights · albedo)`; every term ends after it starts.
 - `display.portrait` (optional): `{"focus": [x, y, z], "size": s, "turn": degrees}` in the model's own space. A model whose close dialogue portrait (a speaker's, in a scene) misses its face says what to frame: a cube of side `size` round `focus`, the model turned `turn` degrees (default −18) so a face hidden behind gear from the front shows. Scene singles favour that side too. Check it with a scene capture of the speaker's line.
 - `capabilities`:
   - `teamColor`: which material slots take the player colour, through a mask or a whole slot;

@@ -41,16 +41,14 @@ pub struct StaticInstance {
 
 /// A colour-keyed glow added to a model's emission (old deposit glow): `color ·
 /// strength · Π smoothstep(from, to, weights · albedo)` over three terms.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Glow {
     pub color: [f32; 3],
     pub strength: f32,
     pub terms: [GlowTerm; 3],
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GlowTerm {
     pub weights: [f32; 3],
     pub from: f32,

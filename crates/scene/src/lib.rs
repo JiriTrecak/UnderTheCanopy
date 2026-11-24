@@ -27,7 +27,7 @@ use canopy_content::{Content, map::UtcMap};
 use canopy_render::{
     World,
     environment::{BiomeConfig, CONFIG_FOLDER, Hex},
-    statics::Glow,
+    statics::{Glow, GlowTerm},
     terrain::TerrainDesc,
 };
 use canopy_sim::{MatchSetup, Slot, SlotKind};
@@ -104,71 +104,30 @@ impl Players {
     }
 }
 
-/// `config/glow.json`: models that glow by their colour (old deposit glow).
-pub const GLOW_FILE: &str = "glow.json";
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct GlowEntry {
-    /// Render assets whose models glow.
-    pub assets: Vec<String>,
-    pub color: [f32; 3],
-    pub strength: f32,
-    pub terms: [canopy_render::statics::GlowTerm; 3],
-}
-
-impl GlowEntry {
-    pub fn glow(&self) -> Glow {
-        Glow {
-            color: self.color,
-            strength: self.strength,
-            terms: self.terms,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Glows {
-    pub glows: Vec<GlowEntry>,
-}
-
-impl Glows {
-    pub fn load(data: &Path) -> Result<Self> {
-        let path = data.join(CONFIG_FOLDER).join(GLOW_FILE);
-        let glows: Self = serde_json::from_slice(
-            &std::fs::read(&path).with_context(|| path.display().to_string())?,
-        )
-        .with_context(|| path.display().to_string())?;
-        for entry in &glows.glows {
-            let g = entry.glow();
-            if !(0.0..=8.0).contains(&g.strength) || g.terms.iter().any(|t| t.to <= t.from) {
-                bail!(
-                    "{}: glow strengths are 0–8 and every term ends after it starts",
-                    path.display()
-                );
-            }
-        }
-        Ok(glows)
-    }
-
-    /// Glows by model entry, through the content's render assets.
-    pub fn by_model(&self, content: &Content) -> Result<BTreeMap<String, Glow>> {
-        let mut out = BTreeMap::new();
-        for entry in &self.glows {
-            for id in &entry.assets {
-                let asset = content
-                    .asset(id)
-                    .with_context(|| format!("glow: unknown render asset {id}"))?;
-                let file = asset
-                    .file
-                    .as_ref()
-                    .with_context(|| format!("glow: {id} has no model"))?;
-                out.insert(file.clone(), entry.glow());
-            }
-        }
-        Ok(out)
-    }
+/// The models that glow by their colour (asset.json `display.glow`, old deposit glow), by
+/// model entry.
+pub fn glows(content: &Content) -> BTreeMap<String, Glow> {
+    content
+        .assets
+        .iter()
+        .filter_map(|a| {
+            let glow = a.display.as_ref()?.glow?;
+            let file = content.asset(a.id.as_str())?.file.clone()?;
+            let term = |t: canopy_content::assets::package::GlowTerm| GlowTerm {
+                weights: t.weights,
+                from: t.from,
+                to: t.to,
+            };
+            Some((
+                file,
+                Glow {
+                    color: glow.color,
+                    strength: glow.strength,
+                    terms: glow.terms.map(term),
+                },
+            ))
+        })
+        .collect()
 }
 
 /// The resolved look documents a look is composed from.
@@ -198,7 +157,6 @@ struct LookChoice<'a> {
 pub struct Look {
     pub biome: BiomeConfig,
     pub players: Players,
-    pub glows: Glows,
 }
 
 impl Look {
@@ -291,7 +249,6 @@ impl Look {
         Ok(Self {
             biome,
             players: Players::load(data)?,
-            glows: Glows::load(data)?,
         })
     }
 
@@ -526,7 +483,7 @@ pub fn build(
         world: World {
             terrain: Some(terrain),
             statics: scene.instances,
-            glows: look.glows.by_model(content)?,
+            glows: glows(content),
             point_lights: scene.lights,
             actor_models: Vec::new(),
             water: Some(water),
