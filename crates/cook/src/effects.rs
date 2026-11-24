@@ -30,21 +30,9 @@ pub fn seconds(ticks: u32) -> f32 {
     (f64::from(ticks) * f64::from(AUTHORED_TICK_MS) / 1000.0) as f32
 }
 
-/// `#rrggbb` as linear RGB (white when malformed; the content reader checks the format).
+/// `#rrggbb` as linear RGB (white when malformed; the content check refuses those).
 pub fn linear(hex: &str) -> [f32; 3] {
-    let digits = hex.trim_start_matches('#');
-    std::array::from_fn(|i| {
-        let c = digits
-            .get(i * 2..i * 2 + 2)
-            .and_then(|h| u8::from_str_radix(h, 16).ok())
-            .unwrap_or(255);
-        let c = f64::from(c) / 255.0;
-        (if c <= 0.04045 {
-            c / 12.92
-        } else {
-            libm::pow((c + 0.055) / 1.055, 2.4)
-        }) as f32
-    })
+    canopy_colour::hex_to_linear(hex).unwrap_or([1.0; 3])
 }
 
 fn curve(keys: &Option<Vec<fx::CurveKey>>) -> Option<Curve> {

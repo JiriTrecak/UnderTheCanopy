@@ -114,17 +114,8 @@ fn bc7_settings(alpha: bool, normal_map: bool) -> intel_tex_2::bc7::EncodeSettin
     }
 }
 
-static SRGB_TO_LINEAR: LazyLock<[f32; 256]> = LazyLock::new(|| {
-    std::array::from_fn(|i| {
-        let c = i as f64 / 255.0;
-        let linear = if c <= 0.04045 {
-            c / 12.92
-        } else {
-            libm::pow((c + 0.055) / 1.055, 2.4)
-        };
-        linear as f32
-    })
-});
+static SRGB_TO_LINEAR: LazyLock<[f32; 256]> =
+    LazyLock::new(|| std::array::from_fn(|i| canopy_colour::srgb8_to_linear(i as u8)));
 
 /// Linear values halfway between consecutive sRGB codes: encoding is a search.
 static SRGB_THRESHOLDS: LazyLock<[f32; 255]> = LazyLock::new(|| {

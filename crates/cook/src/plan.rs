@@ -406,7 +406,7 @@ fn scenery(index: &AssetIndex) -> SceneryTable {
             model: geometry(s.model.as_str()),
             light: s.light.as_ref().map(|l| PointLight {
                 position: [l.x as f32, l.y as f32, l.z as f32],
-                color: hex_color(&l.color),
+                color: crate::effects::linear(&l.color),
                 intensity: l.intensity as f32,
                 range: l.range as f32,
             }),
@@ -422,23 +422,6 @@ fn scenery(index: &AssetIndex) -> SceneryTable {
     SceneryTable { prototypes }
 }
 
-/// `#rrggbb` as linear RGB.
-fn hex_color(text: &str) -> [f32; 3] {
-    let hex = text.trim_start_matches('#');
-    std::array::from_fn(|i| {
-        let c = hex
-            .get(i * 2..i * 2 + 2)
-            .and_then(|h| u8::from_str_radix(h, 16).ok())
-            .unwrap_or(255);
-        let c = f64::from(c) / 255.0;
-        (if c <= 0.04045 {
-            c / 12.92
-        } else {
-            libm::pow((c + 0.055) / 1.055, 2.4)
-        }) as f32
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -448,11 +431,5 @@ mod tests {
         assert_eq!(image_params(FileRole::TeamMask).encoding, Encoding::R8);
         assert_eq!(image_params(FileRole::Image).color, ColorSpace::Srgb);
         assert!(image_params(FileRole::Normal).normal_map);
-    }
-
-    #[test]
-    fn hex_colours_are_linear() {
-        assert_eq!(hex_color("#ffffff"), [1.0; 3]);
-        assert_eq!(hex_color("#000000"), [0.0; 3]);
     }
 }

@@ -497,10 +497,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "canopy-colour"
+version = "0.5.2"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "canopy-content"
 version = "0.5.2"
 dependencies = [
  "base64",
+ "canopy-colour",
  "canopy-content",
  "canopy-fx",
  "flate2",
@@ -523,6 +531,7 @@ dependencies = [
  "block_compression",
  "bytemuck",
  "canopy-assets",
+ "canopy-colour",
  "canopy-content",
  "canopy-fx",
  "flate2",
@@ -588,6 +597,7 @@ dependencies = [
 name = "canopy-fx"
 version = "0.5.2"
 dependencies = [
+ "canopy-colour",
  "naga",
  "schemars 1.2.3",
  "serde",

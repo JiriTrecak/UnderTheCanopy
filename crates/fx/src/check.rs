@@ -120,19 +120,8 @@ fn problem(node: &str, pin: Option<&str>, message: impl Into<String>) -> Problem
 
 /// `#rrggbb` (sRGB) to linear RGBA.
 pub fn parse_colour(text: &str) -> Option<[f32; 4]> {
-    let hex = text.strip_prefix('#')?;
-    if hex.len() != 6 {
-        return None;
-    }
-    let channel = |i: usize| -> Option<f32> {
-        let c = u8::from_str_radix(&hex[i..i + 2], 16).ok()? as f32 / 255.0;
-        Some(if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        })
-    };
-    Some([channel(0)?, channel(2)?, channel(4)?, 1.0])
+    let [r, g, b] = canopy_colour::hex_to_linear(text)?;
+    Some([r, g, b, 1.0])
 }
 
 /// A given value as an input of type `ty`.

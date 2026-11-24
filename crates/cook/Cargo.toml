@@ -18,6 +18,7 @@ block_compression.workspace = true
 bytemuck.workspace = true
 canopy-assets = { path = "../assets" }
 canopy-content = { path = "../content" }
+canopy-colour = { path = "../colour" }
 canopy-fx = { path = "../fx" }
 flate2.workspace = true
 gltf = { workspace = true, features = ["extensions"] }
