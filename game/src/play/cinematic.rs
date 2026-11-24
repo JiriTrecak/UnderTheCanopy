@@ -48,8 +48,7 @@ impl Lens {
 /// the content's default starting hero (the first race's when the content has no default
 /// hero) facing a rival of the same kind twelve cells north, in cinematic mode, a single
 /// shot on the hero, and a cinematic line. Every id comes from the
-/// content and the map, so the same builder serves test-owned content and captures of
-/// the shipped game.
+/// content and the map.
 #[cfg(test)]
 pub fn scene_map(
     content: &canopy_content::Content,
@@ -216,25 +215,5 @@ mod tests {
             lens.update(false, 50.0);
         }
         assert_eq!(lens.apply(rts), rts);
-    }
-
-    /// Writes the scene mission on a shipped map for `canopy shot --map <file>`:
-    /// `cargo test -p canopy -- --ignored write_the_scene_capture_map`.
-    #[test]
-    #[ignore = "reads the shipped data; writes target/scene-capture.utcm"]
-    fn write_the_scene_capture_map() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let content = canopy_content::Content::load(&root).unwrap();
-        let base = canopy_content::map::library(&root)
-            .unwrap()
-            .into_iter()
-            .find(|m| m.id == "test-match")
-            .unwrap()
-            .load()
-            .unwrap();
-        let map = scene_map(&content, &base).unwrap();
-        let out = root.join("target/scene-capture.utcm");
-        canopy_content::map::package::write(&map, "scene-capture", "1.0.0", &out).unwrap();
-        canopy_content::map::package::load(&out).unwrap();
     }
 }

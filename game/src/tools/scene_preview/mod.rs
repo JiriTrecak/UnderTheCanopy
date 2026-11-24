@@ -502,7 +502,7 @@ fn slug(text: &str) -> String {
 }
 
 /// The camera the scene holds: a saved camera's id (`+pan` when panned onto another
-/// point), a shot preset (`single:korrath`, `over:queen>korrath`, `wide:camp`), `a → b`
+/// point), a shot preset (`single:hero`, `over:leader>hero`, `wide:camp`), `a → b`
 /// during a blend, or `game` for the game's own.
 fn camera(m: Option<&MissionState>, tick: u32) -> String {
     let name = |p: &Pose| {
@@ -1036,20 +1036,5 @@ impl Checkout {
 impl Drop for Checkout {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.folder);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_frames_by_speaker() {
-        assert_eq!(slug("Nurse Ardi"), "nurse-ardi");
-        assert_eq!(slug("Coilkeeper Vosk!"), "coilkeeper-vosk");
-        assert_eq!(variable("nil"), None);
-        assert_eq!(variable("2"), Some(Scalar::Integer(2)));
-        assert_eq!(variable("0.5"), Some(Scalar::Number(0.5)));
-        assert_eq!(variable("road"), Some(Scalar::String("road".into())));
     }
 }

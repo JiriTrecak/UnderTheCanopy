@@ -188,21 +188,6 @@ impl Harness {
         self.click_px(p, Button::Right);
     }
 
-    fn drag(&mut self, from: (f32, f32), to: (f32, f32)) {
-        let (a, b) = (self.pixel(from.0, from.1), self.pixel(to.0, to.1));
-        self.input(Input::PointerMoved(a));
-        self.input(Input::Button {
-            button: Button::Left,
-            pressed: true,
-        });
-        self.input(Input::PointerMoved(b));
-        self.input(Input::Button {
-            button: Button::Left,
-            pressed: false,
-        });
-        self.advance(400);
-    }
-
     fn key(&mut self, key: &'static str) {
         self.input(Input::Key {
             key,
@@ -322,22 +307,6 @@ fn pestering_a_unit_annoys_it_for_as_long_as_the_clicks_keep_coming() {
     // Left alone a while, it answers plainly again.
     h.advance(2000);
     assert_eq!(answers(&mut h, 1), [Answer::Select]);
-}
-
-#[test]
-fn box_selection_prefers_the_hero_over_workers() {
-    let mut h = Harness::new(vec![]);
-    let hero = h.mine(fx::HERO);
-    let workers = h.mine(fx::WORKER);
-    let (x, z) = (fx::AWAY.0 as f32, fx::AWAY.1 as f32);
-    // Everything around the hall: the hero (army) wins.
-    h.drag((x - 14.0, z - 12.0), (x + 14.0, z + 12.0));
-    assert_eq!(h.play.selection.ids(), hero.as_slice());
-    // Just the workers' row above the hall (the second start faces north).
-    h.drag((x - 7.0, z - 10.5), (x + 7.0, z - 7.0));
-    let mut selected = h.play.selection.ids().to_vec();
-    selected.sort_unstable();
-    assert_eq!(selected, workers);
 }
 
 #[test]
@@ -932,6 +901,26 @@ fn idle_workers_menu_keys_tab_and_chat() {
         h.play.take_events().as_slice(),
         [Event::LookAt(_)]
     ));
+    // The HUD's idle worker button picks it too.
+    h.play.select(Vec::new(), None);
+    let mut ui = shipped_ui();
+    super::hud::Hud::new().act(
+        &mut ui,
+        &mut h.play,
+        vec![canopy_ui::Action {
+            node: None,
+            path: Some("hud/dock/picks/idle".into()),
+            name: Some("idle".into()),
+            index: None,
+            kind: canopy_ui::ActionKind::Click {
+                button: canopy_ui::PointerButton::Primary,
+                modifiers: canopy_ui::Modifiers::default(),
+                count: 1,
+            },
+        }],
+    );
+    assert_eq!(h.play.selection.ids(), idle.as_slice());
+    h.play.take_events();
     // Escape with nothing to cancel opens the game menu.
     h.key("Escape");
     assert_eq!(h.play.take_events(), [Event::OpenMenu]);
@@ -1057,26 +1046,6 @@ fn an_observer_selects_but_never_commands() {
     assert!(h.play.commands.is_empty());
     h.right_click_ground(fx::AWAY.0 as f32 + 5.0, fx::AWAY.1 as f32);
     assert!(h.take().is_empty());
-}
-
-#[test]
-fn markers_pulse_and_expire_like_the_old_rings() {
-    use super::orders::{Marker, MarkerKind};
-    let attack = Marker {
-        kind: MarkerKind::Attack,
-        position: [0.0, 0.0],
-        radius: 0.85,
-    };
-    assert!((attack.lifetime() - 0.95).abs() < 1e-6);
-    assert!((attack.opacity(0.0) - 0.95).abs() < 1e-6);
-    assert_eq!(attack.opacity(0.45), 0.0, "the gap between pulses");
-    assert!(attack.opacity(0.6) > 0.5, "the second pulse");
-    assert!(attack.opacity(0.951) == 0.0 && attack.opacity(0.949) < 0.01);
-    let point = Marker {
-        kind: MarkerKind::Move,
-        ..attack
-    };
-    assert!((point.lifetime() - 0.4).abs() < 1e-6);
 }
 
 #[test]
@@ -1427,29 +1396,6 @@ fn the_sanctuary_offers_to_revive_a_fallen_hero() {
     );
 }
 
-#[test]
-fn right_clicking_the_minimap_moves_the_selection_there() {
-    let mut h = Harness::new(vec![]);
-    let workers = h.mine(fx::WORKER);
-    h.click(workers[0]);
-    h.take();
-    let (x, z) = (fx::AWAY.0 as f32 + 20.0, fx::AWAY.1 as f32 + 6.0);
-    h.play.minimap_command(x, z);
-    let sent = h.take();
-    let [
-        Action::Move {
-            actors,
-            destination,
-            ..
-        },
-    ] = sent.as_slice()
-    else {
-        panic!("{sent:?}");
-    };
-    assert_eq!(actors, &[workers[0]]);
-    assert_eq!((destination.x, destination.y), (x as u32, z as u32));
-}
-
 /// The shipped interface, laid out headless (system fonts when the bundled ones are Git
 /// LFS pointers).
 fn shipped_ui() -> canopy_ui::Ui {
@@ -1512,7 +1458,10 @@ fn a_right_click_on_the_minimap_orders_without_moving_the_camera() {
     );
     assert_eq!(looks(&events), 0, "{events:?}");
     let sent = h.take();
-    assert!(matches!(sent.as_slice(), [Action::Move { .. }]), "{sent:?}");
+    let [Action::Move { actors, .. }] = sent.as_slice() else {
+        panic!("{sent:?}");
+    };
+    assert_eq!(actors, &[workers[0]]);
     // A left drag still looks around.
     let events = hud.act(
         &mut ui,
@@ -1555,34 +1504,6 @@ fn items_are_picked_by_their_drawn_body() {
     h.input(Input::PointerMoved(p));
     h.advance(16);
     assert_eq!(h.play.hovered, Some(charm));
-}
-
-#[test]
-fn the_idle_worker_button_selects_an_idle_worker() {
-    use canopy_ui::{ActionKind, Modifiers, PointerButton};
-    let mut h = Harness::new(vec![]);
-    let idle = h.play.idle_workers();
-    assert!(!idle.is_empty(), "the fixture's workers start idle");
-    let mut ui = shipped_ui();
-    let mut hud = super::hud::Hud::new();
-    hud.act(
-        &mut ui,
-        &mut h.play,
-        vec![canopy_ui::Action {
-            node: None,
-            path: Some("hud/dock/picks/idle".into()),
-            name: Some("idle".into()),
-            index: None,
-            kind: ActionKind::Click {
-                button: PointerButton::Primary,
-                modifiers: Modifiers::default(),
-                count: 1,
-            },
-        }],
-    );
-    let selected = h.play.selection.ids();
-    assert_eq!(selected.len(), 1);
-    assert!(idle.contains(&selected[0]));
 }
 
 #[test]

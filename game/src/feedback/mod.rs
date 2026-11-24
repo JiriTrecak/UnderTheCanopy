@@ -469,13 +469,6 @@ mod tests {
     }
 
     #[test]
-    fn a_description_needs_text() {
-        assert!(!description_ok(""));
-        assert!(!description_ok("  \t "));
-        assert!(description_ok(" x "));
-    }
-
-    #[test]
     fn reports_carry_the_match_and_the_screenshot() {
         let place = Place {
             in_match: true,

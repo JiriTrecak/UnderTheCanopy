@@ -508,13 +508,20 @@ mod tests {
     }
 
     #[test]
-    fn the_compact_hud_is_at_most_1240_pixels_wide() {
+    fn the_compact_dock_is_never_wider_than_its_limit() {
         let mut hud = Hud::default();
-        assert_eq!(hud.dock_scale(2560.0), 0.65);
-        hud.layout = HudLayout::Compact;
-        assert!((hud.dock_scale(2492.0) - 0.65 * 0.5).abs() < 1e-6);
-        // Narrow windows keep the spread width.
-        assert_eq!(hud.dock_scale(1000.0), 0.65);
+        for width in (600..=4000).step_by(100).map(|w| w as f32) {
+            hud.layout = HudLayout::Spread;
+            assert_eq!(hud.dock_scale(width), hud.scale());
+            // The dock spans the window less its margin at the HUD's own scale.
+            hud.layout = HudLayout::Compact;
+            let dock = (width - 12.0) * hud.dock_scale(width) / hud.scale();
+            assert!(dock <= COMPACT_HUD_WIDTH + 1e-3, "{width}: {dock}");
+            assert!(
+                dock >= (width - 12.0).min(COMPACT_HUD_WIDTH) - 1e-3,
+                "{width}: {dock}"
+            );
+        }
     }
 
     #[test]
