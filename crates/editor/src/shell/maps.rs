@@ -107,36 +107,25 @@ impl Shell {
             .and_then(|f| std::fs::read(f).ok())
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             .and_then(|v| v.get("base").cloned());
-        let package = self.package.as_ref().map_err(Clone::clone)?.root.clone();
-        let mut used_by = Vec::new();
-        for group in std::fs::read_dir(package.join("maps"))
+        // Every map that chose it, unsaved choices and campaigns' missions included.
+        let maps: Vec<(String, String)> = self
+            .workspaces
+            .get(&Kind::Maps)
+            .map(|w| w.library.elements())
+            .unwrap_or_default()
             .into_iter()
-            .flatten()
-            .flatten()
-        {
-            for entry in std::fs::read_dir(group.path())
-                .into_iter()
-                .flatten()
-                .flatten()
-            {
-                let map = entry.path().join("map.json");
-                let Some(value) = std::fs::read(&map)
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                else {
-                    continue;
-                };
-                let chosen = value
-                    .pointer("/landscape/environment/atmosphere")
-                    .and_then(Value::as_str);
-                if chosen == Some(id) {
-                    used_by.push(
-                        entry
-                            .file_name()
-                            .to_string_lossy()
-                            .trim_end_matches(".utcm")
-                            .to_string(),
-                    );
+            .map(|e| (e.id.clone(), e.document.clone()))
+            .collect();
+        let mut used_by = Vec::new();
+        if let Some(store) = &mut self.store {
+            for (map, document) in maps {
+                let chosen = store.value(&document).and_then(|v| {
+                    v.pointer("/landscape/environment/atmosphere")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                });
+                if chosen.as_deref() == Some(id) {
+                    used_by.push(map);
                 }
             }
         }
@@ -213,24 +202,7 @@ impl Shell {
 
     fn map_docs(&mut self, root: &str) -> Result<Docs, String> {
         let store = self.store.as_mut().ok_or("No package")?;
-        let mut get = |file: &str| {
-            store
-                .get(&format!("{root}/{file}"))
-                .ok()
-                .flatten()
-                .cloned()
-                .ok_or_else(|| format!("{root}/{file} does not read"))
-        };
-        Ok(Docs {
-            map: get("map.json")?,
-            scenery: get("scenery.json")?,
-            package: get("package.json").unwrap_or(Value::Null),
-            details: get(canopy_content::map::package::DETAILS_FILE).is_ok(),
-            patches: get(canopy_content::map::package::PATCHES_FILE).is_ok(),
-            script: get(canopy_content::map::package::MISSION_SCRIPT)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string)),
-        })
+        Docs::read(store, root).ok_or_else(|| format!("{root}: its map or scenery does not read"))
     }
 
     pub(crate) fn content(&self) -> Result<Arc<canopy_content::Content>, String> {

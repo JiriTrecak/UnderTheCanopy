@@ -92,6 +92,16 @@ impl Shell {
         self.server = None;
     }
 
+    /// Takes in what finished between frames: a check, a cook, files changed on disk.
+    pub(super) fn poll(&mut self) {
+        let _span = tracing::info_span!("shell_poll").entered();
+        if let Some(checker) = &mut self.checker {
+            checker.poll();
+        }
+        self.poll_cook();
+        self.follow_disk();
+    }
+
     /// The command that adds the server to Claude Code.
     pub fn claude_command(&self) -> String {
         mcp::claude_command(mcp::port(), &self.token)
@@ -100,11 +110,7 @@ impl Shell {
     /// What the editor does each frame besides drawing: finished checks, files changed on
     /// disk, libraries, the next check and MCP's calls. A headless editor runs only this.
     pub fn tick(&mut self) {
-        if let Some(checker) = &mut self.checker {
-            checker.poll();
-        }
-        self.poll_cook();
-        self.follow_disk();
+        self.poll();
         if let Ok(package) = self.package.clone() {
             self.refresh_libraries(&package);
         }

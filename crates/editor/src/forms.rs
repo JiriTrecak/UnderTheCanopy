@@ -19,6 +19,22 @@ pub struct Change {
     pub merge: bool,
 }
 
+impl Change {
+    /// The undo step it is, in `editor`'s `document`.
+    pub fn into_edit(self, editor: crate::library::Kind, document: &str) -> crate::tabs::Edit {
+        crate::tabs::Edit {
+            merge: self.merge.then(|| format!("{document}{}", self.pointer)),
+            label: self.label,
+            context: crate::document::Context {
+                editor,
+                document: document.to_string(),
+                pointer: Some(self.pointer),
+            },
+            commands: self.commands,
+        }
+    }
+}
+
 pub struct Form<'a> {
     /// The root schema (`$defs` are resolved against it), if the format has one.
     pub root: Option<&'a Value>,

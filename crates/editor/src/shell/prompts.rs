@@ -182,7 +182,7 @@ impl Shell {
             .flatten()
             .and_then(|d| self.workspaces.get(&Kind::Maps).map(|w| w.element(&d)));
         let map_package = match &open {
-            Some(element) => match self.unsaved_map(&element.path, &element.id) {
+            Some(element) => match self.unsaved_map(&element.path) {
                 Ok(path) => path,
                 Err(error) => {
                     self.say(

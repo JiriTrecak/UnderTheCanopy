@@ -433,13 +433,7 @@ impl Shell {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
-        let span = tracing::info_span!("shell_poll").entered();
-        if let Some(checker) = &mut self.checker {
-            checker.poll();
-        }
-        self.poll_cook();
-        self.follow_disk();
-        drop(span);
+        self.poll();
         self.shortcuts(ui.ctx());
         self.rail(ui);
         // A call waiting for the user's approval brings the sidebar back.
@@ -920,47 +914,24 @@ impl Shell {
         }
     }
 
-    /// Every map package of the base package (`maps/<group>/<id>.utcm`) with its name,
-    /// read again when the store changed.
+    /// Every map with its name, from the Maps library (unsaved maps and campaigns'
+    /// missions too), for the atmosphere workbench's "Seen on".
     fn refresh_map_list(&mut self) {
-        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
+        let Some(store) = &self.store else {
             return;
         };
         let generation = store.generation();
         if self.map_list.0 == generation {
             return;
         }
-        let mut list = Vec::new();
-        let maps = package.root.join("maps");
-        for group in std::fs::read_dir(&maps).into_iter().flatten().flatten() {
-            for entry in std::fs::read_dir(group.path())
-                .into_iter()
-                .flatten()
-                .flatten()
-            {
-                let path = entry.path();
-                if path.extension().and_then(|e| e.to_str())
-                    != Some(canopy_content::package::MAP_EXTENSION)
-                {
-                    continue;
-                }
-                let (Some(group), Some(file)) = (
-                    group.file_name().to_str().map(str::to_string),
-                    path.file_name()
-                        .and_then(|f| f.to_str())
-                        .map(str::to_string),
-                ) else {
-                    continue;
-                };
-                let root = format!("maps/{group}/{file}");
-                let name = std::fs::read(path.join("package.json"))
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                    .and_then(|p| p.get("name").and_then(Value::as_str).map(str::to_string))
-                    .unwrap_or_else(|| file.trim_end_matches(".utcm").to_string());
-                list.push((root, name));
-            }
-        }
+        let mut list: Vec<(String, String)> = self
+            .workspaces
+            .get(&Kind::Maps)
+            .map(|w| w.library.elements())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| (e.path.clone(), e.name.clone()))
+            .collect();
         list.sort_by_key(|(_, n)| n.to_lowercase());
         self.map_list = (generation, list);
     }
@@ -1442,25 +1413,34 @@ impl Shell {
 
     /// The map package at `root` with its unsaved edits, written to a temporary folder;
     /// none when it has no unsaved edits.
-    pub(crate) fn unsaved_map(
-        &self,
-        root: &str,
-        id: &str,
-    ) -> Result<Option<std::path::PathBuf>, String> {
-        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
+    pub(crate) fn unsaved_map(&self, root: &str) -> Result<Option<std::path::PathBuf>, String> {
+        let Some(store) = &self.store else {
             return Ok(None);
         };
-        let overlay = store.overlay().below(root);
-        if overlay.0.is_empty() {
+        if store.overlay().below(root).0.is_empty() {
             return Ok(None);
         }
+        self.overlaid_copy(root).map(Some)
+    }
+
+    /// A copy of the nested package at `root` (a map or a campaign) with its unsaved edits,
+    /// in a temporary folder of this process, for the game to play.
+    pub(crate) fn overlaid_copy(&self, root: &str) -> Result<std::path::PathBuf, String> {
+        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
+            return Err("No package".into());
+        };
+        let name = root.rsplit('/').next().unwrap_or(root);
         let target = std::env::temp_dir()
             .join(format!("canopy-editor-test-{}", std::process::id()))
-            .join(format!("{id}.utcm"));
+            .join(name);
         let _ = std::fs::remove_dir_all(&target);
-        let source = package.root.join(root);
-        crate::map::write_overlaid(&source, &overlay, &target).map_err(|e| e.to_string())?;
-        Ok(Some(target))
+        crate::map::write_overlaid(
+            &package.root.join(root),
+            &store.overlay().below(root),
+            &target,
+        )
+        .map_err(|e| format!("The edits of {root} could not be copied: {e}"))?;
+        Ok(target)
     }
 
     /// Loads the map at `root` into its session when the store changed since (an undo,
@@ -1611,16 +1591,8 @@ impl Shell {
 
     /// The cooked pack the viewports draw from, opened on first use.
     fn pack(&mut self) -> Result<Arc<canopy_assets::Pack>, String> {
-        let resources = self.resources.get_or_insert_with(|| {
-            let data = self.data.as_ref().ok_or("no data folder")?;
-            let path =
-                canopy_assets::find_pack(data).ok_or("no cooked asset pack (run `just cook`)")?;
-            let pack = canopy_assets::Pack::open(&path).map_err(|e| e.to_string())?;
-            Ok(Resources {
-                pack: Arc::new(pack),
-                looks: HashMap::new(),
-            })
-        });
+        let data = self.data.as_deref();
+        let resources = self.resources.get_or_insert_with(|| Resources::open(data));
         resources
             .as_ref()
             .map(|r| r.pack.clone())

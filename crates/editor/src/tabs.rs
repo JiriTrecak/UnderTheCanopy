@@ -289,25 +289,7 @@ impl TabViewer for Viewer<'_> {
                 let Some(root) = crate::map::root_of(&tab.document).map(str::to_string) else {
                     return;
                 };
-                // The map's documents as the view reads them, cloned again only when one
-                // changed: scenery holds tens of thousands of objects on a large map, and a
-                // clone a frame cost milliseconds.
-                let files = [
-                    "map.json",
-                    "scenery.json",
-                    "package.json",
-                    canopy_content::map::package::DETAILS_FILE,
-                    canopy_content::map::package::PATCHES_FILE,
-                    canopy_content::map::package::MISSION_SCRIPT,
-                ];
-                for file in files {
-                    let _ = self.store.get(&format!("{root}/{file}"));
-                }
-                let key: Vec<u64> = files
-                    .iter()
-                    .map(|file| self.store.revision(&format!("{root}/{file}")))
-                    .chain([self.store.structure()])
-                    .collect();
+                let key = crate::map::view::Docs::key(self.store, &root);
                 let cached = self
                     .maps
                     .get(&root)
@@ -317,60 +299,7 @@ impl TabViewer for Viewer<'_> {
                 let docs = match cached {
                     Some(docs) => docs,
                     None => {
-                        let made = match (
-                            self.store
-                                .get(&format!("{root}/map.json"))
-                                .ok()
-                                .flatten()
-                                .cloned(),
-                            self.store
-                                .get(&format!("{root}/scenery.json"))
-                                .ok()
-                                .flatten()
-                                .cloned(),
-                        ) {
-                            (Some(map), Some(scenery)) => Some(crate::map::view::Docs {
-                                map,
-                                scenery,
-                                package: self
-                                    .store
-                                    .get(&format!("{root}/package.json"))
-                                    .ok()
-                                    .flatten()
-                                    .cloned()
-                                    .unwrap_or_default(),
-                                details: self
-                                    .store
-                                    .get(&format!(
-                                        "{root}/{}",
-                                        canopy_content::map::package::DETAILS_FILE
-                                    ))
-                                    .ok()
-                                    .flatten()
-                                    .is_some(),
-                                patches: self
-                                    .store
-                                    .get(&format!(
-                                        "{root}/{}",
-                                        canopy_content::map::package::PATCHES_FILE
-                                    ))
-                                    .ok()
-                                    .flatten()
-                                    .is_some(),
-                                script: self
-                                    .store
-                                    .get(&format!(
-                                        "{root}/{}",
-                                        canopy_content::map::package::MISSION_SCRIPT
-                                    ))
-                                    .ok()
-                                    .flatten()
-                                    .and_then(Value::as_str)
-                                    .map(str::to_string),
-                            }),
-                            _ => None,
-                        };
-                        made.map(std::sync::Arc::new)
+                        crate::map::view::Docs::read(self.store, &root).map(std::sync::Arc::new)
                     }
                 };
                 // A campaign's mission: its campaign and step, for the Tech view and the
@@ -506,21 +435,11 @@ impl TabViewer for Viewer<'_> {
                 }
                 // The previews play.
                 ui.ctx().request_repaint();
-                for change in out.changes {
-                    let merge = change
-                        .merge
-                        .then(|| format!("{}{}", tab.document, change.pointer));
-                    self.edits.push(Edit {
-                        label: change.label,
-                        context: Context {
-                            editor: self.kind,
-                            document: tab.document.clone(),
-                            pointer: Some(change.pointer),
-                        },
-                        commands: change.commands,
-                        merge,
-                    });
-                }
+                self.edits.extend(
+                    out.changes
+                        .into_iter()
+                        .map(|change| change.into_edit(self.kind, &tab.document)),
+                );
             }
             View::Atmosphere => {
                 let session = self
@@ -602,21 +521,12 @@ impl TabViewer for Viewer<'_> {
                         .set_caster(&unit);
                     tab.view = View::Stage;
                 }
-                for change in overview.changes {
-                    let merge = change
-                        .merge
-                        .then(|| format!("{}{}", tab.document, change.pointer));
-                    self.edits.push(Edit {
-                        label: change.label,
-                        context: Context {
-                            editor: self.kind,
-                            document: tab.document.clone(),
-                            pointer: Some(change.pointer),
-                        },
-                        commands: change.commands,
-                        merge,
-                    });
-                }
+                self.edits.extend(
+                    overview
+                        .changes
+                        .into_iter()
+                        .map(|change| change.into_edit(self.kind, &tab.document)),
+                );
             }
             View::Campaign => {
                 let maps = crate::campaign::root_of(&tab.document)
@@ -736,21 +646,11 @@ impl Viewer<'_> {
                 form.show(ui, value);
             });
         self.opens.extend(std::mem::take(&mut form.opens));
-        for change in form.changes {
-            let merge = change
-                .merge
-                .then(|| format!("{}{}", tab.document, change.pointer));
-            self.edits.push(Edit {
-                label: change.label,
-                context: Context {
-                    editor: self.kind,
-                    document: tab.document.clone(),
-                    pointer: Some(change.pointer),
-                },
-                commands: change.commands,
-                merge,
-            });
-        }
+        self.edits.extend(
+            form.changes
+                .into_iter()
+                .map(|change| change.into_edit(self.kind, &tab.document)),
+        );
     }
 
     /// The form or JSON modal over the document's view; Esc, the backdrop or the close

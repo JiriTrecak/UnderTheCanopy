@@ -9,6 +9,7 @@ use crate::document::{Command, Context};
 use crate::library::Kind;
 use crate::tabs::Edit;
 use canopy_content::Content;
+use canopy_content::map::package;
 use egui::{Pos2, Rect, pos2, vec2};
 use glam::{Mat4, Vec3, Vec4};
 use serde_json::Value;
@@ -342,6 +343,48 @@ pub struct Docs {
     pub patches: bool,
     /// Its mission script (`mission.lua`) as the store holds it, when it has one.
     pub script: Option<String>,
+}
+
+impl Docs {
+    /// The files the documents come from.
+    const FILES: [&str; 6] = [
+        package::MAP_FILE,
+        package::SCENERY_FILE,
+        "package.json",
+        package::DETAILS_FILE,
+        package::PATCHES_FILE,
+        package::MISSION_SCRIPT,
+    ];
+
+    /// What the documents of the map at `root` are as of now: each file's revision and
+    /// the store's structure (a view keeps its copy while it stays the same: scenery
+    /// holds tens of thousands of objects, and a clone a frame costs milliseconds).
+    pub fn key(store: &mut crate::document::Store, root: &str) -> Vec<u64> {
+        let mut key: Vec<u64> = Self::FILES
+            .iter()
+            .map(|file| {
+                let path = format!("{root}/{file}");
+                let _ = store.get(&path);
+                store.revision(&path)
+            })
+            .collect();
+        key.push(store.structure());
+        key
+    }
+
+    /// The documents of the map at `root` as `store` holds them; none without its map
+    /// and scenery.
+    pub fn read(store: &mut crate::document::Store, root: &str) -> Option<Docs> {
+        let mut get = |file: &str| store.value(&format!("{root}/{file}"));
+        Some(Docs {
+            map: get(package::MAP_FILE)?,
+            scenery: get(package::SCENERY_FILE)?,
+            package: get("package.json").unwrap_or_default(),
+            details: get(package::DETAILS_FILE).is_some(),
+            patches: get(package::PATCHES_FILE).is_some(),
+            script: get(package::MISSION_SCRIPT).and_then(|v| v.as_str().map(str::to_string)),
+        })
+    }
 }
 
 pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Edit {

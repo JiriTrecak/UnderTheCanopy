@@ -168,8 +168,8 @@ impl Shell {
         self.clip = Some(index);
     }
 
-    /// Starts cooking the changed assets into the pack (`canopy-cook`, as `just cook`
-    /// does), unless a cook is running.
+    /// Starts cooking the changed assets into the pack on a thread, with the cooker's
+    /// library (as `just cook` does), unless a cook is running.
     pub(super) fn start_cook(&mut self) {
         if self.cooking.is_some() {
             return;
@@ -180,37 +180,39 @@ impl Shell {
         };
         self.say("Cooking the changed assets…".into(), false);
         self.cooking = Some(std::thread::spawn(move || {
-            let output = std::process::Command::new("cargo")
-                .args(["run", "-q", "-p", "canopy-cook", "--", "--data"])
-                .arg(&data)
-                .arg("--out")
-                .arg(data.join("target/cooked"))
-                .current_dir(&data)
-                .output()
-                .map_err(|e| format!("cannot run the cooker: {e}"))?;
-            let text = format!(
-                "{}\n{}",
-                String::from_utf8_lossy(&output.stdout),
-                String::from_utf8_lossy(&output.stderr)
-            );
-            if output.status.success() {
-                // The cooker's summary line ("cook: 3 of 364 jobs cooked, …").
-                Ok(text
-                    .lines()
-                    .rev()
-                    .find(|l| l.starts_with("cook:"))
-                    .map_or("the pack is up to date", |l| {
-                        l.trim_start_matches("cook:").trim()
-                    })
-                    .to_string())
-            } else {
-                let error = String::from_utf8_lossy(&output.stderr);
-                let last: Vec<&str> = error.lines().rev().take(6).collect();
-                Err(format!(
-                    "The cook failed: {}",
-                    last.into_iter().rev().collect::<Vec<_>>().join("\n")
-                ))
+            let _span = tracing::info_span!("editor_cook").entered();
+            let options = canopy_cook::Options {
+                out: data.join("target/cooked"),
+                data,
+                force: false,
+                allow_lfs_pointers: false,
+                release: false,
+                effect_budget: None,
+            };
+            let report =
+                canopy_cook::cook(&options).map_err(|e| format!("The cook failed: {e:#}"))?;
+            if report.errors() > 0 {
+                let errors: Vec<String> = report
+                    .diagnostics
+                    .iter()
+                    .filter(|d| d.severity == canopy_cook::diag::Severity::Error)
+                    .take(6)
+                    .map(ToString::to_string)
+                    .collect();
+                return Err(format!(
+                    "The cook failed: {} errors in the inputs; the pack was not written: {}",
+                    report.errors(),
+                    errors.join("\n")
+                ));
             }
+            Ok(if report.up_to_date {
+                "the pack is up to date".to_string()
+            } else {
+                format!(
+                    "{} of {} jobs cooked, {} entries",
+                    report.cooked, report.jobs, report.entries
+                )
+            })
         }));
     }
 

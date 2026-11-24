@@ -264,19 +264,7 @@ impl Shell {
             .testable()
             .ok_or("Fix the problems first: the game loads only a package that passes the check")?;
         let id = campaign::id_of(&root).to_string();
-        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
-            return Err("No package".into());
-        };
-        let target = std::env::temp_dir()
-            .join(format!("canopy-editor-campaign-{}", std::process::id()))
-            .join(format!("{id}.utcc"));
-        let _ = std::fs::remove_dir_all(&target);
-        crate::map::write_overlaid(
-            &package.root.join(&root),
-            &store.overlay().below(&root),
-            &target,
-        )
-        .map_err(|e| format!("The campaign's edits could not be copied: {e}"))?;
+        let target = self.overlaid_copy(&root)?;
         self.test = Some(crate::Test {
             content,
             map: None,
