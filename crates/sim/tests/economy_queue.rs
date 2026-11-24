@@ -168,4 +168,3 @@ fn a_restored_save_keeps_the_order_and_plays_on_identically() {
     assert_eq!(world.save(), restored.save());
     assert!(learned(&restored));
 }
-
