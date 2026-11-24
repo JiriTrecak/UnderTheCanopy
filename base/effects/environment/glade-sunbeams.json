@@ -4,7 +4,7 @@
   "description": "Morning shafts of sun through the canopy, golden dust turning in them.",
   "durationTicks": 240,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "pool-0",
       "name": "Sun pool 1",

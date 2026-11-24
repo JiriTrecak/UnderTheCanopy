@@ -1623,6 +1623,22 @@ fn item_effects(check: &mut Checker) {
             check.fail(at, "an item effect's socket is a socket* model node");
         }
     }
+    let fight = &content.rules.fight_effects;
+    for (name, id) in [
+        ("hitSpark", &fight.hit_spark),
+        ("hitDust", &fight.hit_dust),
+        ("bladeTrail", &fight.blade_trail),
+        ("burning", &fight.burning),
+    ] {
+        if let Some(id) = id
+            && !content.effects.iter().any(|v| v.id == *id)
+        {
+            check.fail(
+                format!("rules.fightEffects.{name}"),
+                format!("unknown effect {id}"),
+            );
+        }
+    }
     if let Some(level_up) = &content.rules.level_up
         && !content.effects.iter().any(|v| v.id == level_up.effect)
     {

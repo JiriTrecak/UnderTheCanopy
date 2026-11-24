@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.titan-horn.mace-flight.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.spark-2"
+  ],
+  "volume": 0.4,
+  "pitch": 0.9,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

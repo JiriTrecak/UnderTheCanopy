@@ -4,7 +4,7 @@
   "description": "Dust where a melee blow lands.",
   "durationTicks": 22,
   "loop": false,
-  "graphs": [
+  "layers": [
     {
       "id": "dust",
       "graph": {

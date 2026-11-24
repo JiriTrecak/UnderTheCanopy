@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.twigshade.twig-step-out.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-1"
+  ],
+  "volume": 0.3,
+  "pitch": 1.5,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

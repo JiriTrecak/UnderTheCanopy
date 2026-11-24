@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 30,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "wreath",
       "name": "Flame wreath",

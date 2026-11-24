@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.veil-wasp.dart-in.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-2"
+  ],
+  "volume": 0.55,
+  "pitch": 1.2,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

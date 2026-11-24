@@ -4,8 +4,7 @@
   "description": "The totem glows with stored power.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "aura",
       "name": "Power aura",

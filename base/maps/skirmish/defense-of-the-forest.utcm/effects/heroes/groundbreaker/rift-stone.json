@@ -4,8 +4,7 @@
   "description": "Heat glows at the foot of a rift stone.",
   "durationTicks": 80,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "glow",
       "name": "Fissure glow",

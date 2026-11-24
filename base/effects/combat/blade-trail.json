@@ -4,7 +4,7 @@
   "description": "The streak a swung blade leaves.",
   "durationTicks": 40,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "streak",
       "space": "world",

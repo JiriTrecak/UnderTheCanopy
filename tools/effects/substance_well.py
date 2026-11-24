@@ -67,7 +67,7 @@ def pool():
 def main():
     package = sys.argv[1]
     doc, layers = pool()
-    doc = dict(doc, layers=[], graphs=layers)
+    doc = dict({k: v for k, v in doc.items() if k != 'graphs'}, layers=layers)
     path = os.path.join(package, 'effects', 'buildings', 'substance-well-pool.json')
     with open(path, 'w') as f:
         json.dump(doc, f, indent=2)

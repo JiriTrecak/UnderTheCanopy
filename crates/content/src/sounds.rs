@@ -446,6 +446,17 @@ pub(crate) fn validate(content: &crate::Content, errors: &mut Vec<Error>) {
             refer(id, &[Music, Interface], format!("rules/sounds.{name}"));
         }
     }
+    for effect in &content.effects {
+        for layer in &effect.layers {
+            for sound in layer.sounds() {
+                let location = format!("{}/layers/{}", effect.id.as_str(), layer.id);
+                match Id::new(sound) {
+                    Ok(id) => refer(&id, &[Effect, World], location),
+                    Err(e) => wrong.push((location, e)),
+                }
+            }
+        }
+    }
     if let Some(sound) = content
         .rules
         .level_up

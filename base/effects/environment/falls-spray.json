@@ -4,7 +4,7 @@
   "description": "Clear spray, foam and mist where a waterfall lands, glinting in the sun.",
   "durationTicks": 240,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "ripples",
       "name": "Ripples",

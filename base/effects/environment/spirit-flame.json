@@ -4,7 +4,7 @@
   "description": "A cold blue flame burning in an old brazier.",
   "durationTicks": 120,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "heart",
       "name": "Heart",

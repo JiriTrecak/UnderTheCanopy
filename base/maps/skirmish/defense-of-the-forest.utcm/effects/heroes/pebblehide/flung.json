@@ -4,8 +4,7 @@
   "description": "A dust trail behind a flung unit.",
   "durationTicks": 60,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "trail",
       "name": "Dust trail",

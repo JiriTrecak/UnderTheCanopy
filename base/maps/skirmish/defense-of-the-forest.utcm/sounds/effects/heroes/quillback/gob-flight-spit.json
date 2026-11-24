@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.quillback.gob-flight.spit",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.acid-2"
+  ],
+  "volume": 0.45,
+  "pitch": 1.2,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.2
+}

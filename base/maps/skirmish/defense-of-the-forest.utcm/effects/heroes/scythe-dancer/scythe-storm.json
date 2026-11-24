@@ -7,30 +7,55 @@
   "layers": [
     {
       "id": "whirr",
-      "enabled": true,
-      "startTick": 0,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.combat.blade-4",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.35,
-        "pitch": 1.3,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 4,
-        "referenceDistance": 8,
-        "maxDistance": 50
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 24,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
-    }
-  ],
-  "graphs": [
+      "follow": false,
+      "sustain": true,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.scythe-dancer.scythe-storm.whirr"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
+    },
     {
       "id": "blades",
       "name": "Blades",

@@ -7,44 +7,174 @@
   "layers": [
     {
       "id": "sparks",
+      "follow": false,
       "sustain": true,
-      "enabled": true,
-      "startTick": 0,
-      "emitter": {
-        "mode": "continuous",
-        "lifetimeTicks": 12,
-        "rate": 18,
-        "speed": 1.8,
-        "speedVariation": 0.5,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 180,
-        "gravity": 0,
-        "drag": 1.2,
-        "spawnRadius": 0.125,
-        "startSize": 0.16,
-        "endSize": 0.0,
-        "spin": 0,
-        "fadeIn": 0.0,
-        "fadeOut": 0.5
-      },
-      "anchor": "target",
-      "shape": "particles",
-      "colour": "#d2c2ff",
-      "accent": "#8a5cff",
-      "durationTicks": 80,
-      "count": 10,
-      "size": 0.1,
-      "height": 0,
-      "blend": "additive",
-      "intensity": 3.2,
-      "texture": {
-        "asset": "asset.effects.holy-light-spark",
-        "role": "image",
-        "index": 1
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "stream",
+              "rate": 18.0,
+              "duration": 0,
+              "life": [
+                0.3,
+                0.3
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 0.125,
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 360.0,
+              "speed": [
+                0.9,
+                2.7
+              ]
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                0.0,
+                0
+              ],
+              "drag": 1.2
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.16
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.64448,
+                      0.539479,
+                      1.0,
+                      3.2
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.449316,
+                      0.323251,
+                      1.0,
+                      3.2
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.254152,
+                      0.107023,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.holy-light-spark",
+              "blend": "additive",
+              "soft": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     }
   ]

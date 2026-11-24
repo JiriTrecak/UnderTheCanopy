@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 80,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "sigil",
       "name": "Sigil",

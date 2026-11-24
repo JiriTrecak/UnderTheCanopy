@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.veil-wasp.haze-cast.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.magic-3"
+  ],
+  "volume": 0.5,
+  "pitch": 0.8,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

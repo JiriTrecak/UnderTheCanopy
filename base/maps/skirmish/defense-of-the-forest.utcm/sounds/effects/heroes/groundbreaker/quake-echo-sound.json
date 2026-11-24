@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.groundbreaker.quake-echo.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.building-collapse-1"
+  ],
+  "volume": 1.0,
+  "pitch": 0.8,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

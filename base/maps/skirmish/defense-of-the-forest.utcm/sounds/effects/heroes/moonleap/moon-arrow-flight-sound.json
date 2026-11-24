@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.moonleap.moon-arrow-flight.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.radiant-chime"
+  ],
+  "volume": 0.3,
+  "pitch": 1.6,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

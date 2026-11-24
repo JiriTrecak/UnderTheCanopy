@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.mourncap.bloom-mark.toll",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.6,
+  "pitch": 0.45,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.2
+}

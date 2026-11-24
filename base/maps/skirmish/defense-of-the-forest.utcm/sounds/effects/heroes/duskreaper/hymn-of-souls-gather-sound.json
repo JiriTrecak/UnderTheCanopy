@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.duskreaper.hymn-of-souls-gather.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.5,
+  "pitch": 0.45,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

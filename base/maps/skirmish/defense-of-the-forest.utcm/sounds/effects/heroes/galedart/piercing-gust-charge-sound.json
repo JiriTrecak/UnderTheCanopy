@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.galedart.piercing-gust-charge.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.35,
+  "pitch": 1.6,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

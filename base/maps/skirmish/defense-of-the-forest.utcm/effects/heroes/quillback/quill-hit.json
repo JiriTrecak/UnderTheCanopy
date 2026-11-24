@@ -4,8 +4,7 @@
   "description": "Quills sting the struck.",
   "durationTicks": 16,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "sting",
       "name": "Sparks",

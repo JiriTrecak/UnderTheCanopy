@@ -4,8 +4,7 @@
   "description": "A dark violet wisp drawn off a withering enemy.",
   "durationTicks": 30,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "wisp",
       "name": "Wisp",

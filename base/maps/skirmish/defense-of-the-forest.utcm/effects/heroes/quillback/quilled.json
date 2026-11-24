@@ -4,8 +4,7 @@
   "description": "Quills stuck in a struck unit.",
   "durationTicks": 60,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "quills",
       "name": "Stuck quills",

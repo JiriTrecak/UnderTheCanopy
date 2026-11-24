@@ -4,7 +4,7 @@
   "description": "Moonlit glints and a faint glow on still water.",
   "durationTicks": 320,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "glints",
       "name": "Glints",

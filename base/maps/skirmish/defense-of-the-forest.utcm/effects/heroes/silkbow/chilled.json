@@ -4,8 +4,7 @@
   "description": "Frost clings to a slowed foe.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "rime",
       "name": "Rime ring",

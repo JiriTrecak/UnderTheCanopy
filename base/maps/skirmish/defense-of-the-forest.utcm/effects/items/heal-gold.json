@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 52,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "core",
       "name": "Core glow",

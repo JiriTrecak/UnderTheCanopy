@@ -4,8 +4,7 @@
   "description": "The blow passes through a blur of her.",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "blur",
       "name": "Afterimage",

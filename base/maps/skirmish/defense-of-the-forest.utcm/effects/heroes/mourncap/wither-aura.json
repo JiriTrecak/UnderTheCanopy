@@ -4,8 +4,7 @@
   "description": "A faint violet ring breathing round him.",
   "durationTicks": 40,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "breath",
       "name": "Shock ring",

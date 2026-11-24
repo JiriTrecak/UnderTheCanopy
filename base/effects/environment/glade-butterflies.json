@@ -4,7 +4,7 @@
   "description": "A few bright butterflies fluttering round a flower bed.",
   "durationTicks": 240,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "warm",
       "name": "Sunwings",

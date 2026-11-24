@@ -4,7 +4,7 @@
   "description": "Sparks where a blow lands.",
   "durationTicks": 12,
   "loop": false,
-  "graphs": [
+  "layers": [
     {
       "id": "sparks",
       "graph": {

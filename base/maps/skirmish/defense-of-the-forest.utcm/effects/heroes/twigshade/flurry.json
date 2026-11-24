@@ -7,102 +7,203 @@
   "layers": [
     {
       "id": "sound",
-      "enabled": true,
-      "startTick": 0,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.combat.blade-3",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.4,
-        "pitch": 1.4,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 6,
-        "referenceDistance": 8,
-        "maxDistance": 50
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.35,
+                1.35
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.twigshade.flurry.sound"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
     },
     {
       "id": "sound2",
-      "enabled": true,
       "startTick": 30,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.combat.blade-4",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.4,
-        "pitch": 1.2,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 6,
-        "referenceDistance": 8,
-        "maxDistance": 50
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.35,
+                1.35
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.twigshade.flurry.sound2"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
     },
     {
       "id": "sound3",
-      "enabled": true,
       "startTick": 60,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.combat.blade-1",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.4,
-        "pitch": 1.3,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 6,
-        "referenceDistance": 8,
-        "maxDistance": 50
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.35,
+                1.35
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.twigshade.flurry.sound3"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
     },
     {
       "id": "sound4",
-      "enabled": true,
       "startTick": 90,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.combat.blade-2",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.4,
-        "pitch": 1.2,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 6,
-        "referenceDistance": 8,
-        "maxDistance": 50
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
-    }
-  ],
-  "graphs": [
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.35,
+                1.35
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.twigshade.flurry.sound4"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
+    },
     {
       "id": "slashes",
       "name": "Whirling slashes",

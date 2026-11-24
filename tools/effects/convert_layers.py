@@ -5,9 +5,12 @@ layers into sound events (D97).
 
     python3 tools/effects/convert_layers.py <package dir> [<package dir> ...] [--status ids.json]
 
-Rewrites every effect file under each package's `effects/` that has old `layers`: each
+Rewrites every effect file under each package's `effects/` that has old layers: each
 enabled layer becomes one graph layer (two for a missile with a trail or rain with
-splashes), written before the effect's own graph layers; disabled layers are dropped.
+splashes), written before the effect's own graph layers (`graphs`, as effects kept them
+until 2026-11-24), all of them under `layers`; disabled layers are dropped. The effect
+generators (`founding.py`, `glass_road.py`, `hollow_brood.py`) write their lights through
+`converted`.
 Each sound layer's clip becomes a sound event under the package's `sounds/effects/`.
 `--status` names a JSON file whose `status` list holds the effects bound only for as long
 as a status lasts: the old player froze such layers at their start and held them, and so
@@ -555,7 +558,10 @@ class Converter:
                 # A tracer: as long as `length` times its width, along its flight.
                 extra = {'facing': 'velocity', 'aspect': r6(length)}
             if l['shape'] == 'wavefront':
-                self.note(effect, l, 'a travelling crest drawn as a quad')
+                if length != 1.0:
+                    extra = {'aspect': r6(length)}
+                if l.get('orientation') == 'ground':
+                    self.note(effect, l, 'a crest on the ground keeps its turn instead of facing its travel')
             self.flipbook(L, l)
             ground = l.get('orientation') == 'ground'
             self.billboard(L, l, self.texture(l, None if textured else 'mask-fresnel'), ground, 0.4, **extra)
@@ -783,8 +789,18 @@ class Converter:
             for L in self.layer(effect, l, by_id, package, path):
                 layers.append(L.placement(effect.get('loop'), l.get('sustain', False) or persistent_effect))
         out = {k: v for k, v in effect.items() if k not in ('layers', 'graphs')}
-        out['graphs'] = layers + effect.get('graphs', [])
+        out['layers'] = layers + effect.get('graphs', [])
         return out
+
+
+def converted(effect):
+    """`effect` (an old-format dict: `layers` of old shapes and `graphs`) as layers of graphs
+    alone; for the effect generators whose helpers still write old light layers."""
+    conv = Converter(set())
+    out = conv.effect(effect, None, None)
+    if conv.sounds:
+        raise ValueError('sound layers need a package: convert their files instead')
+    return out
 
 
 def main():
@@ -804,7 +820,7 @@ def main():
                     continue
                 path = os.path.join(dirpath, name)
                 effect = json.load(open(path))
-                if not effect.get('layers'):
+                if not effect.get('layers') or all('graph' in l for l in effect['layers']):
                     continue
                 out = conv.effect(effect, package, path)
                 with open(path, 'w') as f:

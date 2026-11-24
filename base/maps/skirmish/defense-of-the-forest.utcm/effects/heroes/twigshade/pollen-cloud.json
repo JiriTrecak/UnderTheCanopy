@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 240,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "cloud",
       "name": "Smoke",
