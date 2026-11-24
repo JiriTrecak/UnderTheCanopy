@@ -648,7 +648,7 @@ mod tests {
         assert!(check_string("{n, plural, one {x}}").is_err());
         assert!(check_string("{n, select, a {x} other {y}}").is_err());
         assert!(check_string("a } b").is_err());
-        assert!(check_key("unit.ants.warrior.name").is_ok());
+        assert!(check_key("unit.red.warrior.name").is_ok());
         assert!(check_key("unit..ants").is_err());
         assert!(check_key("unit ants").is_err());
     }

@@ -171,6 +171,28 @@ impl Glows {
     }
 }
 
+/// The resolved look documents a look is composed from.
+struct LookView<'a> {
+    biomes: &'a BTreeMap<String, serde_json::Value>,
+    atmospheres: &'a BTreeMap<String, serde_json::Value>,
+    files: &'a BTreeMap<String, String>,
+}
+
+fn looks_of(content: &Content) -> LookView<'_> {
+    LookView {
+        biomes: &content.biomes,
+        atmospheres: &content.atmospheres,
+        files: &content.files,
+    }
+}
+
+/// What a look shows: a biome, an atmosphere other than the biome's, the map's fog.
+struct LookChoice<'a> {
+    biome: &'a str,
+    atmosphere: Option<&'a str>,
+    fog: Option<&'a canopy_content::map::look::MapFog>,
+}
+
 /// The configuration a map's look needs.
 #[derive(Clone)]
 pub struct Look {
@@ -190,25 +212,81 @@ impl Look {
         biome: Option<&str>,
         atmosphere: Option<&str>,
     ) -> Result<Self> {
-        let mut sources = canopy_render::look::Sources::base(data);
-        sources.biomes.extend(content.biomes.clone());
-        for (id, document) in &content.atmospheres {
-            let file = content.files.get(id).cloned().unwrap_or_else(|| id.clone());
-            sources
-                .atmospheres
-                .insert(id.clone(), (file, document.clone()));
-        }
         let environment = map.landscape.as_ref().map(|l| &l.environment);
+        let chosen = LookChoice {
+            biome: biome.unwrap_or(content.biome_of(map)),
+            atmosphere: atmosphere.or(environment.and_then(|e| e.atmosphere.as_deref())),
+            fog: environment.and_then(|e| e.fog.as_ref()),
+        };
+        Self::compose(data, &looks_of(content), chosen)
+    }
+
+    /// The look of `biome` (the rules' default when `None`) under its default atmosphere,
+    /// from `content`'s packages.
+    pub fn of_biome(data: &Path, content: &Content, biome: Option<&str>) -> Result<Self> {
+        let chosen = LookChoice {
+            biome: biome.unwrap_or(&content.rules.default_biome),
+            atmosphere: None,
+            fog: None,
+        };
+        Self::compose(data, &looks_of(content), chosen)
+    }
+
+    /// The look of `biome` (the base's default when `None`) from the base package alone:
+    /// tools that load no content.
+    pub fn load(data: &Path, biome: Option<&str>) -> Result<Self> {
+        let looks = canopy_content::biome::Looks::base(data).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let chosen = LookChoice {
+            biome: biome.unwrap_or(&looks.default_biome),
+            atmosphere: None,
+            fog: None,
+        };
+        let view = LookView {
+            biomes: &looks.biomes,
+            atmospheres: &looks.atmospheres,
+            files: &looks.files,
+        };
+        Self::compose(data, &view, chosen)
+    }
+
+    /// The biome under the chosen atmosphere (else the biome's), with `fog` merged over the
+    /// atmosphere's field by field, as packages layer documents.
+    fn compose(data: &Path, looks: &LookView<'_>, chosen: LookChoice<'_>) -> Result<Self> {
+        let _span = tracing::info_span!("look_compose", biome = chosen.biome).entered();
+        let biome = looks
+            .biomes
+            .get(chosen.biome)
+            .with_context(|| format!("no biome {:?} in the packages", chosen.biome))?;
+        let atmosphere_id = chosen
+            .atmosphere
+            .or_else(|| biome.get("atmosphere").and_then(serde_json::Value::as_str))
+            .context("the biome names no atmosphere")?;
+        let mut atmosphere = looks
+            .atmospheres
+            .get(atmosphere_id)
+            .with_context(|| format!("unknown atmosphere {atmosphere_id:?}"))?
+            .clone();
+        let file = |key: &str| {
+            looks
+                .files
+                .get(key)
+                .cloned()
+                .unwrap_or_else(|| key.to_owned())
+        };
+        let mut atmosphere_file = file(atmosphere_id);
         // An absent fog is no override (`null` would remove the atmosphere's).
-        let overrides = environment
-            .and_then(|e| e.fog.as_ref())
-            .map(|fog| serde_json::json!({ "fog": fog }));
-        let atmosphere = atmosphere.or(environment.and_then(|e| e.atmosphere.as_deref()));
+        if let Some(fog) = chosen.fog {
+            canopy_content::package::layer::merge(
+                &mut atmosphere,
+                &serde_json::json!({ "fog": fog }),
+            );
+            atmosphere_file.push_str(" with the map's fog");
+        }
         let biome = canopy_render::look::load(
-            &sources,
-            biome.unwrap_or(map.biome()),
+            &file(&canopy_content::biome::biome_key(chosen.biome)),
+            biome.clone(),
+            &atmosphere_file,
             atmosphere,
-            overrides.as_ref(),
         )?;
         Ok(Self {
             biome,
@@ -232,16 +310,6 @@ impl Look {
             Some(kind) if !set => weather_kind(Some(kind)),
             _ => weather_of(map),
         }
-    }
-
-    /// Reads `config/` for the map's biome.
-    pub fn load(data: &Path, biome: &str) -> Result<Self> {
-        let biome = BiomeConfig::load(data, biome)?;
-        Ok(Self {
-            biome,
-            players: Players::load(data)?,
-            glows: Glows::load(data)?,
-        })
     }
 }
 

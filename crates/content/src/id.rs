@@ -88,7 +88,7 @@ mod tests {
     fn accepts_dotted_and_dashed_segments() {
         for text in [
             "unit",
-            "unit.ants.warrior",
+            "unit.red.warrior",
             "asset.icons.spell-holy-light",
             "a1.b2",
         ] {

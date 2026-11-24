@@ -7,6 +7,7 @@ use canopy_content::{
     assets::Files,
     package::{Overlay, Package},
 };
+use std::path::Path;
 use std::sync::{Arc, mpsc};
 use std::time::Instant;
 
@@ -150,29 +151,32 @@ impl Checker {
                                 continue;
                             }
                         };
-                        // A map with game data of its own (D198) plays with it layered
-                        // over the base.
+                        // The map plays on the base with its campaign and its own data
+                        // layered over it, as in a match.
+                        let campaign = canopy_content::kinds::campaign_of(Path::new(root))
+                            .and_then(|c| c.to_str())
+                            .and_then(|c| package.nested(c).ok());
+                        let mut packages = vec![package.clone()];
+                        packages.extend(canopy_content::kinds::layers(campaign, map_package));
                         let layered;
-                        let content = if canopy_content::campaign::has_content(&map_package) {
-                            match Content::from_packages(
-                                &[package.clone(), map_package],
-                                Files::Check,
-                            ) {
-                                Ok(loaded) => {
-                                    layered = Arc::new(loaded);
-                                    layered_maps.push((root.clone(), layered.clone()));
-                                    &layered
-                                }
-                                Err(errors) => {
-                                    for e in errors.0 {
-                                        fail(format!("{}: {}", e.file, e.message));
+                        let content =
+                            if let Some(loaded) = Content::layered(&packages, Files::Check) {
+                                match loaded {
+                                    Ok(loaded) => {
+                                        layered = Arc::new(loaded);
+                                        layered_maps.push((root.clone(), layered.clone()));
+                                        &layered
                                     }
-                                    continue;
+                                    Err(errors) => {
+                                        for e in errors.0 {
+                                            fail(format!("{}: {}", e.file, e.message));
+                                        }
+                                        continue;
+                                    }
                                 }
-                            }
-                        } else {
-                            content
-                        };
+                            } else {
+                                content
+                            };
                         for error in canopy_content::map::validate(&map, content) {
                             fail(format!("{}: {}", error.location, error.message));
                         }

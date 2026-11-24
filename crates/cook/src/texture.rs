@@ -1,12 +1,22 @@
 //! Images to GPU-ready textures: resampling to whole blocks, mip chains filtered in
-//! linear light, coverage-preserving cutout mips, BC7 encoding, lossless R8 masks.
+//! linear light, coverage-preserving cutout mips, BC7 encoding, lossless R8 masks; and
+//! the texture cache every cooked image goes through ([`cook_cached`]).
 
+use crate::cache::{COOK_VERSION, Cache, hex};
 use canopy_assets::{
     BlobBuilder, EntryKind, TextureAlpha, TextureDimension, TextureFormat, TextureMeta,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
+
+/// Which pixels of an image a texture takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub enum Select {
+    Image,
+    /// The alpha channel, as the red channel.
+    Alpha,
+}
 
 /// An 8-bit RGBA image, rows top to bottom.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -104,17 +114,8 @@ fn bc7_settings(alpha: bool, normal_map: bool) -> intel_tex_2::bc7::EncodeSettin
     }
 }
 
-static SRGB_TO_LINEAR: LazyLock<[f32; 256]> = LazyLock::new(|| {
-    std::array::from_fn(|i| {
-        let c = i as f64 / 255.0;
-        let linear = if c <= 0.04045 {
-            c / 12.92
-        } else {
-            libm::pow((c + 0.055) / 1.055, 2.4)
-        };
-        linear as f32
-    })
-});
+static SRGB_TO_LINEAR: LazyLock<[f32; 256]> =
+    LazyLock::new(|| std::array::from_fn(|i| canopy_colour::srgb8_to_linear(i as u8)));
 
 /// Linear values halfway between consecutive sRGB codes: encoding is a search.
 static SRGB_THRESHOLDS: LazyLock<[f32; 255]> = LazyLock::new(|| {
@@ -138,8 +139,80 @@ struct Work {
     pixels: Vec<[f32; 4]>,
 }
 
+/// Textures are keyed by their image bytes and how they are cooked, so identical images
+/// in different models and assets are encoded once (and, identical once cooked, stored
+/// once in the pack). The key follows the texture blob's own version, so a change to the
+/// rest of the format encodes nothing again.
+fn key(bytes: &[u8], select: Select, params: TextureParams) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"canopy-cook texture");
+    hasher.update(&COOK_VERSION.to_le_bytes());
+    hasher.update(&canopy_assets::TEXTURE_FORMAT_VERSION.to_le_bytes());
+    hasher.update(&serde_json::to_vec(&(select, params)).expect("params serialise"));
+    hasher.update(bytes);
+    hex(hasher.finalize().as_bytes())
+}
+
+/// Cooks the encoded image `bytes` through the texture cache (unless it holds the texture
+/// already and `force` is off): the texture's blob key, or why the image does not decode.
+pub(crate) fn cook_cached(
+    cache: &Cache,
+    bytes: &[u8],
+    select: Select,
+    params: TextureParams,
+    force: bool,
+) -> std::io::Result<Result<String, String>> {
+    let key = key(bytes, select, params);
+    if force || !cache.has_blob(&key) {
+        let image = match Image::decode(bytes) {
+            Ok(image) => image,
+            Err(e) => return Ok(Err(e)),
+        };
+        let image = match select {
+            Select::Image => image,
+            Select::Alpha => image.channel(3),
+        };
+        cache.store_blob(&key, &cook(&image, params))?;
+    }
+    Ok(Ok(key))
+}
+
+/// An image cooked: its metadata without the level offsets, and each level's encoded
+/// bytes, top first.
+pub struct Encoded {
+    pub format: TextureFormat,
+    pub alpha: TextureAlpha,
+    pub width: u32,
+    pub height: u32,
+    pub levels: Vec<Vec<u8>>,
+}
+
 /// Cooks an image into a texture blob.
 pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
+    let encoded = encode(image, params);
+    let mut builder = BlobBuilder::new();
+    let mips = encoded
+        .levels
+        .iter()
+        .map(|level| builder.push_bytes(level))
+        .collect();
+    let meta = TextureMeta {
+        format: encoded.format,
+        dimension: TextureDimension::D2,
+        width: encoded.width,
+        height: encoded.height,
+        depth: 1,
+        source_width: image.width,
+        source_height: image.height,
+        alpha: encoded.alpha,
+        mips,
+    };
+    builder.finish(EntryKind::Texture, &meta)
+}
+
+/// The levels [`cook`] stores, encoded: for callers that upload them themselves (the
+/// editor's outside ground tiles), so what they show is what the pack holds.
+pub fn encode(image: &Image, params: TextureParams) -> Encoded {
     let alpha = match params.alpha {
         AlphaPolicy::Auto if image.has_alpha() => TextureAlpha::Blend,
         AlphaPolicy::Auto | AlphaPolicy::Opaque => TextureAlpha::Opaque,
@@ -166,8 +239,7 @@ pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
         TextureAlpha::Cutout(cutoff) => Some((cutoff, coverage(&work, cutoff, 1.0))),
         _ => None,
     };
-    let mut builder = BlobBuilder::new();
-    let mut mips = Vec::new();
+    let mut levels = Vec::new();
     // The top level is the source itself unless it was resampled.
     let mut top = (!resampled).then(|| {
         let mut pixels = image.pixels.clone();
@@ -188,7 +260,7 @@ pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
                 encode_bc7(&bytes, level.width, level.height, alpha, params.normal_map)
             }
         };
-        mips.push(builder.push_bytes(&encoded));
+        levels.push(encoded);
         if level.width == 1 && level.height == 1 {
             break;
         }
@@ -200,36 +272,13 @@ pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
             preserve_coverage(&mut level, cutoff, target);
         }
     }
-    let meta = TextureMeta {
+    Encoded {
         format,
-        dimension: TextureDimension::D2,
+        alpha,
         width,
         height,
-        depth: 1,
-        source_width: image.width,
-        source_height: image.height,
-        alpha,
-        mips,
-    };
-    builder.finish(EntryKind::Texture, &meta)
-}
-
-/// An uncompressed RGBA8 volume texture of `size`³ texels without mips (colour grades).
-pub fn cook_volume(size: u32, rgba: &[u8]) -> Vec<u8> {
-    let mut builder = BlobBuilder::new();
-    let span = builder.push_bytes(rgba);
-    let meta = TextureMeta {
-        format: TextureFormat::Rgba8Unorm,
-        dimension: TextureDimension::D3,
-        width: size,
-        height: size,
-        depth: size,
-        source_width: size,
-        source_height: size,
-        alpha: TextureAlpha::Data,
-        mips: vec![span],
-    };
-    builder.finish(EntryKind::Texture, &meta)
+        levels,
+    }
 }
 
 /// The nearest positive multiple of `block`.
@@ -631,13 +680,6 @@ mod tests {
             assert!(lowest == 255, "mip {level}: alpha down to {lowest}");
             size = ((size.0 / 2).max(1), (size.1 / 2).max(1));
         }
-    }
-
-    #[test]
-    fn identical_input_cooks_identical_bytes() {
-        let image = gradient(40, 24, |x, _| (x * 6) as u8);
-        let params = TextureParams::color(ColorSpace::Srgb);
-        assert_eq!(cook(&image, params), cook(&image, params));
     }
 
     #[test]

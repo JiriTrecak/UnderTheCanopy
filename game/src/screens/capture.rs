@@ -292,7 +292,7 @@ pub fn run(
         cache: user.join("cache"),
         replays: user.join("replays"),
     };
-    let look = canopy_scene::Look::load(&paths.data, canopy_content::map::BIOMES[0])?;
+    let look = canopy_scene::Look::load(&paths.data, None)?;
     let environment = canopy_render::Environment::new(&look.biome);
     let renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
     let settings = Settings {

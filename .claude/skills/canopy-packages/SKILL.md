@@ -93,7 +93,7 @@ Every player-facing string is in the package's text library (D96), `text/<langua
 ## Rules files
 
 `rules/` holds four documents with fixed names:
-- `game.json`: caps, supply, construction, repair, `defaultRace`, `supplyIcon`.
+- `game.json`: caps, supply, construction, repair, `defaultRace`, `defaultBiome` (the biome of maps that name none and of tools that need one), `supplyIcon`.
 - `combat.json`: armour types, damage types, the damage table, the armour formula.
 - `experience.json`: experience tables.
 - `commands.json`: command-card actions, categories, navigation.

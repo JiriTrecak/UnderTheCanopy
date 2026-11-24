@@ -1,10 +1,8 @@
-//! Reading `.utcmap` documents: what the old parser accepts, rejects and returns.
+//! Reading map documents and packages: what the format accepts, rejects and returns.
 
 mod map_fixture;
 
-use canopy_content::map::{
-    DEFAULT_MAP_NAME, Exploration, HeightMode, StampVariant, UtcMap, WeatherKind,
-};
+use canopy_content::map::{DEFAULT_MAP_NAME, Exploration, HeightMode, UtcMap, WeatherKind};
 use map_fixture::{map, parse, remove, set, with};
 use serde_json::{Value, json};
 
@@ -19,12 +17,10 @@ fn rejected(document: Value) -> String {
 fn minimal_map_parses_with_defaults() {
     let mut document = map();
     remove(&mut document, "/name");
-    remove(&mut document, "/stamps");
     let parsed = parse(document).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(parsed.name, DEFAULT_MAP_NAME);
-    assert!(parsed.stamps.is_empty());
     assert!(!parsed.sandbox);
-    assert_eq!(parsed.biome(), canopy_content::map::DEFAULT_BIOME);
+    assert_eq!(parsed.biome, None);
     assert_eq!(parsed.exploration(), Exploration::Explored);
     let object = &parsed.authoring.objects[0];
     assert_eq!(
@@ -37,35 +33,20 @@ fn minimal_map_parses_with_defaults() {
 }
 
 #[test]
-fn normalises_like_the_old_parser() {
+fn texts_are_trimmed_and_defaults_not_saved() {
     let mut document = map();
     set(&mut document, "/name", json!("  Spaced  "));
     set(&mut document, "/description", json!(" \n "));
     set(&mut document, "/sandbox", json!(false));
     set(
         &mut document,
-        "/stamps",
-        json!([
-            {"id": "s1", "asset": "pebble", "x": 3, "y": 4, "scale": 1, "variant": "slate", "note": "ignored"},
-            {"id": "s2", "asset": "pebble", "x": 5, "y": 6, "scale": 2},
-        ]),
-    );
-    set(
-        &mut document,
         "/landscape",
-        json!({
-            "environment": {"hour": 7, "playing": true, "season": "summer", "light": null, "weather": {"kind": "rain"}},
-            "water": null,
-        }),
+        json!({"environment": {"hour": 7, "playing": true, "weather": {"kind": "rain"}}}),
     );
     let parsed = parse(document).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(parsed.name, "Spaced");
     assert_eq!(parsed.description, None);
-    assert_eq!(parsed.stamps[0].scale, None);
-    assert_eq!(parsed.stamps[0].variant, Some(StampVariant::Slate));
-    assert_eq!(parsed.stamps[1].scale, Some(2.0));
     let landscape = parsed.landscape.as_ref().expect("landscape");
-    assert_eq!(landscape.water, None);
     assert_eq!(
         landscape.environment.weather.as_ref().map(|w| w.kind),
         Some(WeatherKind::Rain)
@@ -76,7 +57,6 @@ fn normalises_like_the_old_parser() {
         saved["landscape"],
         json!({"environment": {"hour": 7.0, "playing": true, "weather": {"kind": "rain"}}})
     );
-    assert_eq!(saved["stamps"][0].get("note"), None);
 }
 
 #[test]
@@ -145,15 +125,16 @@ fn packages_round_trip() {
     canopy_content::map::package::write(&parsed, "fixture", "1.0.0", &path).expect("written");
     let loaded = canopy_content::map::package::load(&path).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(loaded, parsed);
-    // A package in the old format, its ground painted in map.json, is refused.
-    let file = path.join("map.json");
-    let mut old: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    old["terrain"] = json!({"paint": [], "waterProfiles": []});
-    std::fs::write(&file, old.to_string()).unwrap();
-    assert!(canopy_content::map::package::load(&path).is_err());
     let summary = canopy_content::map::package::summary(&path).unwrap();
     assert_eq!(summary.name, "Fixture");
     assert_eq!(summary.starts.len(), parsed.player_starts.len());
+    // A package in the old format, its ground painted in map.json, is refused.
+    let file = path.join("map.json");
+    let mut old: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    old["terrain"] = json!({"paint": []});
+    std::fs::write(&file, old.to_string()).unwrap();
+    assert!(canopy_content::map::package::load(&path).is_err());
+    assert!(canopy_content::map::package::summary(&path).is_err());
     assert!(canopy_content::map::package::load(&folder.join("missing.utcm")).is_err());
 }
 
@@ -342,19 +323,11 @@ fn an_autoplay_plan_travels_outside_the_identity() {
 }
 
 #[test]
-fn accepts_what_the_old_parser_tolerates() {
+fn accepts_the_optional_sections() {
     for (pointer, value) in [
         (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "anything": null}]),
-        ),
-        (
             "/landscape",
-            json!({"environment": {"hour": 0, "playing": false, "extra": null}, "water": {"rippleScale": 9}}),
-        ),
-        (
-            "/landscape",
-            json!({"environment": {"hour": 24, "playing": false}, "decals": []}),
+            json!({"environment": {"hour": 24, "playing": false}}),
         ),
         (
             "/landscape",
@@ -362,7 +335,6 @@ fn accepts_what_the_old_parser_tolerates() {
         ),
         ("/initialExploration", json!("hidden")),
         ("/biome", json!("test-match")),
-        ("/v", json!(3.0)),
     ] {
         if let Err(errors) = parse(with(pointer, value.clone())) {
             panic!("{pointer} = {value}: {errors}");
@@ -371,22 +343,17 @@ fn accepts_what_the_old_parser_tolerates() {
 }
 
 #[test]
-fn rejects_what_the_old_parser_rejects() {
+fn rejects_what_the_format_forbids() {
     let start = |player: u32, x: f64| json!({"player": player, "x": x, "z": 100, "setup": "s", "mainFort": "f"});
     let entity = |id: &str, x: f64| json!({"id": id, "definition": "unit.a", "position": {"x": x, "y": 3}, "owner": "none"});
     let cases: Vec<(&str, Value)> = vec![
-        ("/v", json!(2)),
         ("/size", json!(300)),
         ("/unknown", json!(1)),
-        ("/height", json!([])),
-        ("/waterLevel", json!(0)),
         // Whether a biome exists is the content's to say (map_rules); its id is the map's.
         ("/biome", json!("lava pit!")),
-        ("/biome", Value::Null),
         ("/name", json!(5)),
         ("/name", Value::Null),
         ("/description", json!("x".repeat(1201))),
-        ("/description", Value::Null),
         ("/sandbox", json!("yes")),
         ("/initialExploration", json!("partial")),
         ("/playerStarts", json!([start(1, 40.0), start(1, 80.0)])),
@@ -415,40 +382,6 @@ fn rejects_what_the_old_parser_rejects() {
             json!([{"id": "c", "members": ["m"], "home": {"x": 1, "y": 1}, "aggroRange": 4, "leash": 8, "aggression": "players", "lootPool": "loot.a", "fixedDrops": ["item.a"]}]),
         ),
         (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "pitch": 2}]),
-        ),
-        (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "heightScale": 5}]),
-        ),
-        (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "elevation": 33}]),
-        ),
-        (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "yaw": null}]),
-        ),
-        (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "variant": "blue"}]),
-        ),
-        (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "walk": {"level": 0}}]),
-        ),
-        (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "walk": {"level": 1, "mesh": {"positions": [[0,0,0],[1,0,0],[0,0,1]], "indices": [0, 1, 3]}}}]),
-        ),
-        (
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "sourceTransform": {"height": 0, "quaternion": [0, 0, 0, 2]}}]),
-        ),
-        ("/stamps", json!([{"asset": "a", "x": 1, "y": 2}])),
-        ("/stamps", json!({})),
-        (
             "/landscape",
             json!({"environment": {"hour": 25, "playing": false}}),
         ),
@@ -458,26 +391,26 @@ fn rejects_what_the_old_parser_rejects() {
         ),
         (
             "/landscape",
-            json!({"environment": {"hour": 1, "playing": false, "weather": null}}),
-        ),
-        ("/landscape", json!({"water": {}})),
-        ("/landscape", Value::Null),
-        (
-            "/landscape",
             json!({"environment": {"hour": 1, "playing": true, "dayMinutes": 0}}),
         ),
+        // Keys the format does not know, also in its smaller sections.
+        ("/v", json!(3)),
         (
             "/landscape",
-            json!({"environment": {"hour": 1, "playing": false}, "decals": [{"id": "d", "kind": "pebbles", "x": 0, "z": 0, "size": 40, "rotation": 0, "opacity": 1}]}),
+            json!({"environment": {"hour": 1, "playing": false, "season": "summer"}}),
         ),
-        ("/mission", Value::Null),
-        ("/authoring/terrain/size", json!(512)),
-        ("/authoring/terrain/version", json!(2)),
-        ("/authoring/terrain/heights", json!("AAAA")),
         (
-            "/authoring/terrain/waterProfiles",
-            json!(["water.a", "water.a"]),
+            "/landscape",
+            json!({"environment": {"hour": 1, "playing": false, "weather": {"kind": "rain", "wind": 2}}}),
         ),
+        (
+            "/landscape",
+            json!({"environment": {"hour": 1, "playing": false}, "decals": []}),
+        ),
+        ("/stamps", json!([])),
+        ("/authoring/version", json!(1)),
+        ("/authoring/terrain/size", json!(512)),
+        ("/authoring/terrain/heights", json!("AAAA")),
         (
             "/authoring/terrain/paint",
             json!([{"material": "", "weights": ""}]),
@@ -645,7 +578,7 @@ fn mission_rules() {
         // Campaign fields moved to campaign.json (D85).
         ("/mission/campaign", json!("c")),
         ("/mission/order", json!(1)),
-        ("/mission/race", json!("ants")),
+        ("/mission/race", json!("red")),
         ("/mission/nextMission", json!("next")),
         ("/mission/company", json!(["a"])),
         ("/mission/heroLevelCap", json!(3)),
@@ -742,11 +675,11 @@ fn errors_name_the_offending_field() {
     );
     assert!(
         rejected(with(
-            "/stamps",
-            json!([{"id": "s", "asset": "a", "x": 1, "y": 2, "pitch": 2}])
+            "/landscape",
+            json!({"environment": {"hour": 1, "playing": false, "dayMinute": 5}})
         ))
-        .contains("stamps[0]")
+        .contains("landscape.environment")
     );
     assert!(parse(json!([])).is_err());
-    assert!(UtcMap::parse(b"{", "broken.utcmap").is_err());
+    assert!(UtcMap::parse(b"{", "broken.utcm").is_err());
 }

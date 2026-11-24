@@ -1036,7 +1036,7 @@ pub static NODES: &[NodeDef] = &[
             input("axis", F3, Numbers(&[0.0, 1.0, 0.0])),
             input("frame", F1, Numbers(&[0.0])),
             input("enabled", Bool, Numbers(&[1.0])),
-            setting("texture", Ty::Text, Required),
+            setting("texture", Ty::Text, Fallback::Text("")),
             choice(
                 "mode",
                 "camera",
@@ -1062,7 +1062,7 @@ pub static NODES: &[NodeDef] = &[
             input("colour", F4, Numbers(&[1.0, 1.0, 1.0, 1.0])),
             input("along", F1, Attribute("lifeRatio")),
             input("enabled", Bool, Numbers(&[1.0])),
-            setting("texture", Ty::Text, Required),
+            setting("texture", Ty::Text, Fallback::Text("")),
             choice("blend", "additive", &["additive", "alpha"]),
             setting("soft", F1, Numbers(&[0.0])),
         ],

@@ -304,21 +304,15 @@ impl GameData {
         self.campaigns.iter().find(|c| c.id() == id)
     }
 
-    /// The packages a map's match layers over the base, when its campaign or the map
-    /// itself changes game data (docs/campaign.md: base, campaign, map). `None`: the
-    /// base content plays it.
-    /// Any map may carry game data of its own (D198, Warcraft III's object data): a map of
-    /// its own layers only itself.
+    /// The packages a map's match layers over the base (`kinds::layers`: its campaign
+    /// and the map, when they change content); `None`: the base content plays it.
     fn layers(&self, map: &MapEntry) -> Option<Vec<canopy_content::package::Package>> {
         let package = canopy_content::package::Package::open(&map.file.path).ok()?;
-        let own = canopy_content::campaign::has_content(&package);
-        match map.campaign.as_deref() {
-            Some(c) => {
-                let campaign = self.campaign(c)?;
-                (campaign.has_content() || own).then(|| vec![campaign.package.clone(), package])
-            }
-            None => own.then(|| vec![package]),
-        }
+        let campaign = match map.campaign.as_deref() {
+            Some(c) => Some(self.campaign(c)?.package.clone()),
+            None => None,
+        };
+        Some(canopy_content::kinds::layers(campaign, package)).filter(|l| !l.is_empty())
     }
 
     /// The content a match on `map` plays: the base's, or the base with its campaign (if
@@ -495,13 +489,9 @@ fn campaign_images(
             canopy_content::assets::Files::Skip,
             &mut errors,
         );
-        for record in &index.manifest.records {
-            if let Some(output) = record
-                .outputs
-                .iter()
-                .find(|o| o.role == canopy_content::assets::OutputRole::Image)
-            {
-                images.insert(record.id.to_string(), output.path.clone());
+        for asset in &index.assets {
+            if let Some(image) = asset.image() {
+                images.insert(asset.id.to_string(), image);
             }
         }
     }

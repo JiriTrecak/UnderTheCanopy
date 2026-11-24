@@ -2,7 +2,6 @@
 //! loader's own walk ([`Collection::read`]), as a tree of the package's folders.
 
 use canopy_content::{
-    assets::package::{ASSETS, SCENERY, WATER},
     collections::*,
     package::{CAMPAIGN_EXTENSION, Collection, Form, Found, MANIFEST, MAP_EXTENSION, Package},
 };
@@ -42,8 +41,6 @@ const MAPS: Collection = Collection {
     dir: "maps",
     form: Form::Packages(MAP_EXTENSION),
 };
-const BIOMES: Collection = Collection::files("landscape/biomes");
-const ATMOSPHERES: Collection = Collection::files("landscape/atmospheres");
 /// The lab's scenarios: mounted beside the package (`crate::lab`), never read from it.
 const LABS: Collection = Collection::files("@labs");
 /// Campaigns' mission maps (`campaigns/<id>.utcc/missions/<map>.utcm`): the Maps editor
@@ -151,8 +148,8 @@ impl Kind {
                 ("Assets", ASSETS),
                 ("Sounds", SOUNDS),
                 ("Scenery", SCENERY),
-                ("Scatter sets", canopy_content::scatter::SCATTER),
-                ("Patch recipes", canopy_content::patch::PATCHES),
+                ("Scatter sets", SCATTER),
+                ("Patch recipes", PATCHES),
                 ("Biomes", BIOMES),
                 ("Water", WATER),
             ],

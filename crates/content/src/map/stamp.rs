@@ -1,4 +1,5 @@
-//! Stamps: catalogue assets placed directly on the map (`stamps`).
+//! Stamps: placed scenery as the simulation's terrain sees it, one per scenery object
+//! (`canopy_sim::terrain::scene`), with what makes it a blocker or a walkable deck.
 
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -55,11 +56,10 @@ pub struct SourceTransform {
     pub quaternion: [f64; 4],
 }
 
-/// A placed catalogue asset in cell coordinates. The old parser ignores (and drops) keys it
-/// does not know here, so unknown keys are accepted.
+/// A placed catalogue asset in cell coordinates.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Stamp {
     pub id: String,
     pub locked: Option<bool>,
@@ -85,23 +85,3 @@ pub struct Stamp {
     pub elevation: Option<f64>,
     pub variant: Option<StampVariant>,
 }
-
-/// Keys of a stamp the old parser reads; anything else is ignored.
-pub(super) const STAMP_KEYS: [&str; 16] = [
-    "id",
-    "locked",
-    "asset",
-    "walk",
-    "sourceTransform",
-    "x",
-    "y",
-    "yaw",
-    "pitch",
-    "roll",
-    "scale",
-    "heightScale",
-    "widthScale",
-    "depthScale",
-    "elevation",
-    "variant",
-];

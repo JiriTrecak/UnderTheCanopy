@@ -17,7 +17,7 @@ fn order(world: &canopy_sim::World, placement: &str) -> Option<Order> {
 
 #[test]
 fn a_walker_crosses_open_ground_and_stops_on_the_cell() {
-    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
@@ -52,7 +52,6 @@ fn walkers_go_around_a_cliff_and_never_cross_it() {
             unit("t", "unit.trooper", 30, 40),
         ],
         walls(|x, y| (39..=41).contains(&x) && y <= 60),
-        vec![],
     );
     let mut world = world(&map);
     let (a, t) = (id(&world, "a"), id(&world, "t"));
@@ -94,7 +93,6 @@ fn wedged_body_steps_free(definition: &str, cell: i32, x: i32) {
     let map = map(
         vec![unit("t", definition, cell, 50)],
         walls(|x, _| x >= 100),
-        vec![],
     );
     let mut world = world(&map);
     let t = id(&world, "t");
@@ -163,7 +161,7 @@ fn settle(world: &mut canopy_sim::World, placements: &[&str], ticks: u32) {
 
 #[test]
 fn a_unit_sent_far_out_into_deep_water_stops_on_the_nearest_shore() {
-    let map = map(vec![unit("a", "unit.walker", 60, 52)], lake(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 60, 52)], lake());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
@@ -178,7 +176,7 @@ fn a_unit_sent_far_out_into_deep_water_stops_on_the_nearest_shore() {
 
 #[test]
 fn a_unit_sent_onto_a_plateau_without_a_ramp_stops_at_the_foot_of_its_cliff() {
-    let map = map(vec![unit("a", "unit.walker", 60, 30)], plateau(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 60, 30)], plateau());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
@@ -200,7 +198,6 @@ fn attack_moves_and_patrols_go_as_near_as_they_can() {
             unit("p", "unit.walker", 60, 80),
         ],
         lake(),
-        vec![],
     );
     let mut world = world(&map);
     let (f, p) = (id(&world, "f"), id(&world, "p"));
@@ -241,7 +238,7 @@ fn a_group_sent_where_it_cannot_go_gathers_spread_at_the_nearest_point() {
                 )
             })
             .collect();
-        let map = map(units, terrain, vec![]);
+        let map = map(units, terrain);
         let mut world = world(&map);
         let actors: Vec<u32> = placements.iter().map(|p| id(&world, p)).collect();
         command(
@@ -272,7 +269,7 @@ fn a_group_sent_where_it_cannot_go_gathers_spread_at_the_nearest_point() {
 
 #[test]
 fn stop_halts_at_once_and_clears_the_queue() {
-    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
@@ -298,7 +295,7 @@ fn stop_halts_at_once_and_clears_the_queue() {
 
 #[test]
 fn queued_orders_run_in_turn_and_the_queue_is_bounded() {
-    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
@@ -340,7 +337,7 @@ fn queued_orders_run_in_turn_and_the_queue_is_bounded() {
 
 #[test]
 fn hold_keeps_a_unit_in_place() {
-    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
@@ -358,7 +355,7 @@ fn hold_keeps_a_unit_in_place() {
 
 #[test]
 fn patrols_walk_back_and_forth() {
-    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 20, 20)], flat());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
@@ -386,7 +383,6 @@ fn followers_keep_close_to_a_moving_leader() {
             unit("f", "unit.walker", 20, 20),
         ],
         flat(),
-        vec![],
     );
     let mut world = world(&map);
     let (leader, f) = (id(&world, "leader"), id(&world, "f"));
@@ -438,7 +434,7 @@ fn formation_goals(spacing: i32) -> Vec<(i32, i32)> {
             )
         })
         .collect();
-    let map = map(units, flat(), vec![]);
+    let map = map(units, flat());
     let mut world = world(&map);
     let ids: Vec<u32> = (0..9).map(|i| id(&world, &format!("u{i}"))).collect();
     command(
@@ -487,7 +483,6 @@ fn attack_moves_need_a_weapon_and_keep_the_flag() {
             unit("f", "unit.fighter", 24, 20),
         ],
         flat(),
-        vec![],
     );
     let mut world = world(&map);
     let (w, f) = (id(&world, "w"), id(&world, "f"));
@@ -516,7 +511,6 @@ fn commands_are_validated_like_the_old_game() {
             unit("post", "unit.post", 30, 20),
         ],
         flat(),
-        vec![],
     );
     let mut world = world(&map);
     let (w, post) = (id(&world, "w"), id(&world, "post"));

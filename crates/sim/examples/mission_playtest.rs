@@ -153,18 +153,12 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(2);
     });
-    let mut content = Content::load(&args.data).unwrap_or_else(|e| panic!("content: {e}"));
-    // The mission's lines and names: its campaign's text and its own over the base's.
-    let packages: Vec<_> = args
-        .map
-        .ancestors()
-        .filter(|p| p.extension().is_some_and(|e| e == "utcc"))
-        .take(1)
-        .chain([args.map.as_path()])
-        .filter_map(|p| canopy_content::package::Package::open(p).ok())
-        .collect();
-    content.text.layer(&packages, &mut Vec::new());
-    let content = Arc::new(content);
+    let packages = canopy_content::kinds::match_packages(&args.data, &args.map)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let content = Arc::new(
+        Content::from_packages(&packages, canopy_content::assets::Files::Check)
+            .unwrap_or_else(|e| panic!("content: {e}")),
+    );
     let map = map::package::load(&args.map).unwrap_or_else(|e| panic!("{e}"));
     let race = content.rules.default_race.clone();
     let locked: std::collections::BTreeSet<Id> = match &args.tech {

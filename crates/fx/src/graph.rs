@@ -1,6 +1,7 @@
-//! The authored form of an effect layer's graph: nodes placed on a canvas, their input
-//! values, and the wires between their pins. This is what `base/effects/*.json` holds
-//! and what the node editor edits; [`crate::check`] turns it into a typed, staged graph.
+//! The file form of an effect layer's graph: nodes, their input values, and the wires
+//! between their pins. Effects hold authoring nodes ([`crate::flow`]), which expand into
+//! primitive nodes of the same form; [`crate::check`] turns either into a typed, staged
+//! graph.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

@@ -1,8 +1,7 @@
 //! WAV to 16-bit PCM.
 //!
-//! Sounds stay uncompressed: today's two effect sounds are 82 KB in total, so decoding a
-//! compressed format at load would cost more than it saves. Revisit when music or larger
-//! banks arrive (M4).
+//! WAVs (short effect sounds) stay uncompressed, so they play without decoding; MP3 and
+//! Ogg (music, voices, long loops) reach the pack as data, kept encoded and streamed.
 
 use canopy_assets::{BlobBuilder, EntryKind, SoundMeta};
 use std::io::Cursor;

@@ -50,12 +50,12 @@ fn field(entities: Vec<Value>) -> UtcMap {
     let span = (SIZE + 2 * HALO as u32) as usize;
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(0.0);
-    let terrain = json!({"version": 1, "size": SIZE, "heights": zero.clone(), "waterHeights": grid(-1.0),
-        "waterFlow": base64(&flow), "waterProfiles": [], "grass": zero.clone(), "rock": zero, "paint": []});
+    let terrain = json!({"size": SIZE, "heights": zero.clone(), "waterHeights": grid(-1.0),
+        "waterFlow": base64(&flow), "paint": []});
     let document = json!({
-        "v": 3, "size": SIZE, "name": "Army clash", "stamps": [], "sandbox": true,
+        "size": SIZE, "name": "Army clash", "sandbox": true,
         "playerStarts": [], "entities": entities, "camps": [],
-        "authoring": {"version": 1, "terrain": terrain, "objects": []},
+        "authoring": {"terrain": terrain, "objects": []},
     });
     UtcMap::from_value(document, "clash.utcmap").unwrap_or_else(|e| panic!("{e}"))
 }

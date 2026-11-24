@@ -1,5 +1,5 @@
-//! Map rules that need the content: the old `validatePlacements` (src/content/map.ts) and
-//! the non-spatial rules of `playableMapError` (src/shared/map/playable.ts).
+//! Map rules that need the content: what the placements, camps, starts, bases and mission
+//! players name exists and fits, and the terrain's ramps, outlines and curves can stand.
 //!
 //! Rules that need navigation or footprint geometry, the terrain projection or the Lua
 //! compiler are the simulation's: placement geometry, building footprints inside the map,
@@ -48,8 +48,7 @@ impl<'a> Validator<'a> {
     }
 }
 
-/// The starting setup of a race (the default race when `None`), as the old
-/// `raceDefinition` resolves it.
+/// The starting setup of a race (the default race when `None`): its own, else the rules'.
 fn race_setup<'r>(rules: &'r Rules, race: Option<&str>) -> Result<&'r StartingSetup, String> {
     let key = race.unwrap_or(&rules.default_race);
     match rules.races.get(key) {
@@ -171,13 +170,7 @@ fn scenery_looks(v: &mut Validator<'_>) {
             continue;
         }
         let at = format!("authoring.objects[{i}]");
-        let scenery_id = content
-            .landscape
-            .iter()
-            .find(|a| a.id.as_str() == o.asset)
-            .and_then(|a| a.scenery.as_ref())
-            .map_or(o.asset.as_str(), |s| s.as_str());
-        let entry = crate::assets::scenery(&content.manifest).find(|s| s.id.as_str() == scenery_id);
+        let entry = content.scenery_definition(content.scenery_id(&o.asset));
         let base = entry.and_then(|e| e.light.as_ref());
         let mut found = Vec::new();
         if o.light.is_some() {
@@ -560,21 +553,11 @@ fn bases(v: &mut Validator) {
     use super::bases::{FRUIT_SITE, fruit_site};
     let map = v.map;
     let content = v.content;
-    let detail_sets = content
-        .biomes
-        .get(map.biome())
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .map(|biome| {
-            biome["details"]
-                .as_array()
-                .map(|sets| {
-                    sets.iter()
-                        .filter_map(|s| s.as_str().map(String::from))
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default()
-        });
+    let detail_sets = content.biomes.get(content.biome_of(map)).map(|biome| {
+        crate::biome::detail_sets(biome)
+            .map(String::from)
+            .collect::<Vec<_>>()
+    });
     for (i, base) in map.bases.iter().enumerate() {
         let at = format!("bases[{i}]");
         match content.definition(base.fruit.as_str()) {

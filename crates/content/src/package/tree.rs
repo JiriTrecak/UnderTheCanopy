@@ -10,6 +10,9 @@ use std::path::Path;
 pub enum Form {
     /// One `.json` file per element, anywhere beneath the folder; the id is inside.
     Files,
+    /// One `.json` file per element, anywhere beneath the folder; the file's name is the
+    /// id (biomes, detail sets, kits).
+    Named,
     /// One folder per element, holding this manifest file (id inside) and the element's
     /// other files; any folder without it only organises.
     Folders(&'static str),
@@ -84,6 +87,13 @@ impl Collection {
         }
     }
 
+    pub const fn named(dir: &'static str) -> Self {
+        Self {
+            dir,
+            form: Form::Named,
+        }
+    }
+
     /// Every element of this collection in `package`, in path order. A missing folder is
     /// an empty collection.
     pub fn read(&self, package: &Package, errors: &mut Vec<Error>) -> Vec<Found> {
@@ -144,7 +154,21 @@ impl Collection {
                         Err(e) => errors.push(e),
                     }
                 }
-                (Form::Files, true) => self.walk(package, &path, found, errors),
+                (Form::Named, false) if name.ends_with(".json") => {
+                    let id = name.trim_end_matches(".json");
+                    match crate::Id::new(id)
+                        .map_err(|e| Error::new(&package.label(&path), "", e))
+                        .and_then(|_| read_document(package, &path))
+                    {
+                        Ok(value) => found.push(Found {
+                            id: id.to_string(),
+                            path,
+                            value,
+                        }),
+                        Err(e) => errors.push(e),
+                    }
+                }
+                (Form::Files | Form::Named, true) => self.walk(package, &path, found, errors),
                 (Form::Folders(manifest), true) => {
                     let file = join(&path, manifest);
                     if package.is_file(&file) {
@@ -174,7 +198,7 @@ impl Collection {
                     &package.label(&path),
                     "",
                     match self.form {
-                        Form::Files => "only .json elements and folders belong here",
+                        Form::Files | Form::Named => "only .json elements and folders belong here",
                         Form::Folders(_) => "only element folders belong here",
                         _ => "only packages and folders belong here",
                     },

@@ -2,12 +2,9 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 
-/// A number that must be exactly `N`, such as `schemaVersion: 1`.
+/// A number that must be exactly `N`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Exactly<const N: u32>;
-
-/// `schemaVersion` of every published document.
-pub type SchemaVersion = Exactly<1>;
 
 impl<const N: u32> Serialize for Exactly<N> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -82,8 +79,8 @@ mod tests {
 
     #[test]
     fn literals_accept_only_their_value() {
-        assert!(serde_json::from_value::<SchemaVersion>(json!(1)).is_ok());
-        assert!(serde_json::from_value::<SchemaVersion>(json!(2)).is_err());
+        assert!(serde_json::from_value::<Exactly<1>>(json!(1)).is_ok());
+        assert!(serde_json::from_value::<Exactly<1>>(json!(2)).is_err());
         assert_eq!(serde_json::to_value(Exactly::<1>).unwrap(), json!(1));
         assert!(serde_json::from_value::<True>(json!(true)).is_ok());
         assert!(serde_json::from_value::<True>(json!(false)).is_err());

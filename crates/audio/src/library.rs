@@ -3,7 +3,10 @@
 //! stream (D97).
 
 use canopy_assets::{EntryKind, Pack};
-use canopy_content::assets::Manifest;
+use canopy_content::{
+    Content,
+    assets::{AUDIO_FORMATS, FileRole, audio_format},
+};
 use kira::sound::static_sound::{StaticSoundData, StaticSoundSettings};
 use std::{collections::HashMap, sync::Arc};
 
@@ -57,7 +60,9 @@ impl Encoded {
 
 /// Whether a pack entry is a compressed sound that streams.
 pub fn is_streamed(name: &str) -> bool {
-    name.ends_with(".mp3") || name.ends_with(".ogg")
+    name.rsplit_once('.')
+        .and_then(|(_, extension)| audio_format(extension))
+        .is_some_and(|f| f.streamed)
 }
 
 /// Every sound the game can play, by pack entry name.
@@ -182,30 +187,19 @@ impl SoundLibrary {
 
     /// The first audio file of asset `asset` (`<asset>/audio.<ext>`), whatever its format.
     pub fn find_asset(&self, asset: &str) -> Option<SoundId> {
-        ["wav", "mp3", "ogg"]
+        AUDIO_FORMATS
             .iter()
-            .find_map(|ext| self.find(&format!("{asset}/audio.{ext}")))
+            .find_map(|f| self.find(&format!("{asset}/audio.{}", f.extension)))
     }
 
-    /// The published audio output `index` (one-based) of the asset record `asset`: the file
-    /// `audio.<ext>` for index 1 and `audio_<index>.<ext>` after that, as effect sound
+    /// The sound of `asset`'s audio file `index` (one-based) in `content`, as effect sound
     /// layers reference them.
-    pub fn find_published(&self, manifest: &Manifest, asset: &str, index: u32) -> Option<SoundId> {
-        let prefix = match index {
-            1 => "audio.".to_owned(),
-            index => format!("audio_{index}."),
-        };
-        let record = manifest.records.iter().find(|r| r.id.as_str() == asset)?;
-        record
-            .outputs
-            .iter()
-            .filter(|o| {
-                o.path
-                    .rsplit('/')
-                    .next()
-                    .is_some_and(|f| f.starts_with(&prefix))
-            })
-            .find_map(|o| self.find(&o.path))
+    pub fn find_published(&self, content: &Content, asset: &str, index: u32) -> Option<SoundId> {
+        let asset = content.asset_definition(asset)?;
+        asset
+            .runtime_files()
+            .filter(|f| f.role == FileRole::Audio && f.index == index)
+            .find_map(|f| self.find(&asset.entry(f)))
     }
 
     pub fn clip(&self, id: SoundId) -> &Clip {

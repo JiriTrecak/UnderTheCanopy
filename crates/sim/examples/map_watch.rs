@@ -20,7 +20,7 @@
 //! ```
 #![allow(clippy::disallowed_methods)]
 
-use canopy_content::{Content, map, package::Package, placement::Owner};
+use canopy_content::{Content, map, placement::Owner};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
@@ -80,15 +80,10 @@ fn main() -> Result<(), String> {
         .find(|m| m.id == args.map)
         .ok_or(format!("no map {}", args.map))?;
     let map = file.load().map_err(|e| format!("{}: {e}", file.file))?;
-    let package = Package::open(&file.path).map_err(|e| format!("{}: {e}", file.file))?;
-    let content = if canopy_content::campaign::has_content(&package) {
-        let base = Package::open(&args.data.join(canopy_content::BASE_DIR))
-            .map_err(|e| format!("base: {e}"))?;
-        Content::from_packages(&[base, package], canopy_content::assets::Files::Check)
-    } else {
-        Content::load(&args.data)
-    }
-    .map_err(|e| format!("content: {e}"))?;
+    let packages = canopy_content::kinds::match_packages(&args.data, &file.path)
+        .map_err(|e| format!("{}: {e}", file.file))?;
+    let content = Content::from_packages(&packages, canopy_content::assets::Files::Check)
+        .map_err(|e| format!("content: {e}"))?;
     let slots = map
         .player_starts
         .iter()

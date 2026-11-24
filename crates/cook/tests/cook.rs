@@ -4,7 +4,7 @@
 
 mod fixture;
 
-use canopy_assets::{AlphaMode, GroundContact, Pack, TextureFormat};
+use canopy_assets::{AlphaMode, GroundContact, Motion, Pack, Primitive, TextureFormat};
 use canopy_cook::{Options, PACK_FILE, cook, diag::Severity};
 use fixture::{BUILDING, CREATURE, ICON, SOUND, SPARK};
 use std::path::Path;
@@ -389,6 +389,40 @@ fn reports_problems_in_the_art() {
 #[test]
 fn effects_become_runtime_primitives_bound_to_pack_entries() {
     let data = fixture::data_folder("effects", |_| {});
+    // Every v1 shape the converter classifies, timed in authored ticks and coloured in sRGB.
+    let layer = |id: &str, shape: &str| {
+        serde_json::json!({
+            "id": id, "shape": shape, "colour": "#ff8000", "accent": "#ffffff",
+            "durationTicks": 20, "count": 3, "size": 1.5, "height": 2.0, "startTick": 4,
+        })
+    };
+    let missing = serde_json::json!({"asset": "asset.fixture.absent", "role": "image", "index": 1});
+    let mut ground = layer("ground", "billboard");
+    ground["texture"] = missing.clone();
+    ground["orientation"] = serde_json::json!("ground");
+    let mut emitter = layer("emitter", "particles");
+    emitter["emitter"] = serde_json::json!({
+        "mode": "continuous", "lifetimeTicks": 30, "rate": 5, "speed": 2,
+        "speedVariation": 0.5, "direction": {"x": 0, "y": 2, "z": 0}, "coneDegrees": 90,
+        "gravity": -1, "drag": 2, "spawnRadius": 0.5, "startSize": 0.2, "endSize": 0,
+        "spin": 1, "fadeIn": 0.1, "fadeOut": 0.5
+    });
+    let mut rain = layer("rain", "rain");
+    rain["fallSpeed"] = serde_json::json!(2.0);
+    rain["fallAngleDegrees"] = serde_json::json!(45.0);
+    rain["texture"] = missing;
+    let mut off = layer("off", "ring");
+    off["enabled"] = serde_json::json!(false);
+    let spark = serde_json::json!({
+        "id": "effect.fixture.shapes", "name": "Shapes", "durationTicks": 40, "loop": true,
+        "layers": [layer("ring", "ring"), layer("burst", "burst"), ground, emitter, rain, off],
+    });
+    std::fs::write(
+        data.join("base/effects/shapes.json"),
+        serde_json::to_vec_pretty(&spark).unwrap(),
+    )
+    .unwrap();
+
     let report = cook(&options(&data, &data.join("out"))).unwrap();
     assert_eq!(report.errors(), 0, "{:?}", report.diagnostics);
     let pack = Pack::load(&data.join("out").join(PACK_FILE)).unwrap();
@@ -396,13 +430,49 @@ fn effects_become_runtime_primitives_bound_to_pack_entries() {
     let effect = &table.effects[table.find("effect.fixture.sigil").unwrap()];
     assert!((effect.duration - 1.0).abs() < 1e-6);
     let sigil = &effect.layers[0];
-    assert_eq!(sigil.primitive, canopy_assets::Primitive::Particle);
+    assert_eq!(sigil.primitive, Primitive::Particle);
     assert_eq!(sigil.texture.as_deref(), Some(SPARK));
     // The image it samples is cooked.
     assert!(pack.texture(SPARK).is_ok());
     let hut = effect.layers[1].model.as_ref().unwrap();
     assert_eq!(hut.model, BUILDING);
     assert!((hut.rotation[1] - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+
+    let shapes = &table.effects[table.find("effect.fixture.shapes").unwrap()];
+    assert!(shapes.looping);
+    // Disabled layers are left out.
+    let kinds: Vec<_> = shapes
+        .layers
+        .iter()
+        .map(|l| (l.id.as_str(), l.primitive, l.motion))
+        .collect();
+    assert_eq!(kinds.len(), 5);
+    assert_eq!(kinds[0].1, Primitive::Decal);
+    assert_eq!(kinds[0].2, Motion::Ring);
+    // Untextured bursts are soft spheres.
+    assert_eq!(kinds[1].1, Primitive::Particle);
+    assert_eq!(kinds[2].1, Primitive::Decal);
+    assert_eq!(kinds[4].2, Motion::Rain);
+    // Ticks become seconds, sRGB colours linear, degrees radians, directions unit.
+    let ring = &shapes.layers[0];
+    assert!((ring.start - 0.1).abs() < 1e-6 && (ring.duration - 0.5).abs() < 1e-6);
+    assert_eq!((ring.color[0], ring.color[2]), (1.0, 0.0));
+    assert!(ring.color[1] > 0.0 && ring.color[1] < 128.0 / 255.0);
+    let emitter = shapes.layers[3].emitter.as_ref().unwrap();
+    assert!(!emitter.burst && (emitter.lifetime - 0.75).abs() < 1e-6);
+    assert_eq!(emitter.direction, [0.0, 1.0, 0.0]);
+    assert!((emitter.cone - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+    let fall = shapes.layers[4].rain.as_ref().unwrap();
+    assert!((fall.back[0] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5);
+    // A missing image is drawn untextured and reported.
+    assert!(shapes.layers[2].texture.is_none());
+    let reported = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.message.contains("asset.fixture.absent"))
+        .count();
+    assert_eq!(reported, 2, "{:?}", report.diagnostics);
+    std::fs::remove_dir_all(&data).ok();
 }
 
 #[test]

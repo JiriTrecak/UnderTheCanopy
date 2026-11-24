@@ -170,7 +170,7 @@ fn a_campaign_reads_its_steps_and_maps() {
     assert_eq!(messages(&found), Vec::<String>::new());
     assert_eq!(found.missions.len(), 2);
     assert_eq!(found.campaign.steps.len(), 5);
-    assert!(!found.has_content());
+    assert!(!canopy_content::kinds::changes_content(&found.package));
     let listed = campaign::folder(root.parent().unwrap()).unwrap_or_else(|e| panic!("{e}"));
     assert!(listed.iter().any(|c| c.id() == "valid"));
 }

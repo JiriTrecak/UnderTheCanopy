@@ -34,7 +34,7 @@ pub use tactical::{
 
 use canopy_content::{
     Content,
-    assets::{self, Blocker, SceneryEntry},
+    assets::{Blocker, package::SceneryDefinition},
     conditions::Locomotion,
     game::Kind,
     map::{GridError, MAP_HALO, UtcMap, shape::MAX_SHAPE_RELIEF_CM},
@@ -136,7 +136,7 @@ impl Terrain {
             closers: vec![0; walkable.len()],
             ..Default::default()
         };
-        for (i, stamp) in scene.stamps.iter().enumerate() {
+        for stamp in &scene.stamps {
             let list = collision.blockers.get(stamp.asset.as_str());
             let mut cells = Vec::new();
             blockers::cells(
@@ -154,7 +154,7 @@ impl Terrain {
                 *n = n.saturating_add(1);
                 walkable[c as usize] = false;
             }
-            if i >= scene.first_object && !cells.is_empty() {
+            if !cells.is_empty() {
                 doodads.closes.insert(stamp.id.clone(), cells);
             }
         }
@@ -197,7 +197,7 @@ impl Terrain {
 
     /// The scenery objects scripts may hide (D204), as stamps.
     pub fn doodads(&self) -> &[canopy_content::map::Stamp] {
-        &self.scene.stamps[self.scene.first_object.min(self.scene.stamps.len())..]
+        &self.scene.stamps
     }
 
     /// What hiding doodads opens.
@@ -382,7 +382,7 @@ fn terrain_point(p: SurfacePoint) -> TerrainPoint {
 
 /// Decks and blockers of the published scenery, by scenery id.
 struct Collision<'a> {
-    decks: BTreeMap<&'a str, &'a SceneryEntry>,
+    decks: BTreeMap<&'a str, &'a SceneryDefinition>,
     blockers: BTreeMap<&'a str, Vec<Blocker>>,
 }
 
@@ -390,7 +390,7 @@ impl<'a> Collision<'a> {
     fn new(content: &'a Content) -> Self {
         let mut decks = BTreeMap::new();
         let mut blockers = BTreeMap::new();
-        for entry in assets::scenery(&content.manifest) {
+        for entry in &content.scenery {
             if entry.deck.is_some() {
                 decks.insert(entry.id.as_str(), entry);
             }

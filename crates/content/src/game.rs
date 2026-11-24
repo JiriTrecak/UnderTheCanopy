@@ -1172,10 +1172,6 @@ pub struct RaceHud {
     pub resources: Option<Id>,
 }
 
-fn default_race() -> String {
-    "ants".into()
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Rules {
@@ -1197,8 +1193,10 @@ pub struct Rules {
     pub experience: Experience,
     pub damage_multipliers: BTreeMap<Id, BTreeMap<Id, u32>>,
     pub starting_setup: StartingSetup,
-    #[serde(default = "default_race")]
+    /// The race of seats and maps that name none.
     pub default_race: String,
+    /// The biome of maps that name none, and of tools that need one (D194).
+    pub default_biome: String,
     #[serde(default)]
     pub races: BTreeMap<String, Race>,
     /// Effects every item lying on the ground plays whose own `presentation.effects`
@@ -1242,7 +1240,9 @@ impl Rules {
     }
 }
 
-/// A render asset declared by a published asset record (`assets/manifest.json` → `render`).
+/// How an asset or a piece of scenery is drawn: derived from its folder
+/// ([`crate::assets::package::index`]), and for a definition with its presentation applied
+/// ([`crate::Content::look`]).
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

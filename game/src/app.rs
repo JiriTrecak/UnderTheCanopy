@@ -194,7 +194,7 @@ impl App {
         // `--no-vsync` (measuring) wins over the setting.
         let vsync = self.options.vsync && settings.graphics.vsync;
         let display = Display::new(window.clone(), vsync)?;
-        let look = canopy_scene::Look::load(&self.paths.data, canopy_content::map::BIOMES[0])?;
+        let look = canopy_scene::Look::load(&self.paths.data, None)?;
         let environment = canopy_render::Environment::new(&look.biome);
         let mut renderer =
             Renderer::new(&display.gpu, display.format(), display.size(), environment);

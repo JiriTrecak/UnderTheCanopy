@@ -300,7 +300,7 @@ fn a_hundred_units_through_a_chokepoint() {
             )
         })
         .collect();
-    let map = map(units, walls(wall), vec![]);
+    let map = map(units, walls(wall));
     let mut world = world(&map);
     let west: Vec<u32> = (0..100).map(|i| id(&world, &format!("w{i}"))).collect();
     command(

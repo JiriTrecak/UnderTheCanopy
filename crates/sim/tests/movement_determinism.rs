@@ -27,7 +27,7 @@ fn crowd() -> canopy_content::map::UtcMap {
             56 + (i / 2) * 4,
         ));
     }
-    map(units, walls(wall), vec![])
+    map(units, walls(wall))
 }
 
 fn order(world: &mut World) {
@@ -144,7 +144,7 @@ fn incremental_occupancy_matches_a_cold_rebuild() {
 
 #[test]
 fn units_replan_around_a_new_building() {
-    let map = map(vec![unit("a", "unit.walker", 20, 61)], flat(), vec![]);
+    let map = map(vec![unit("a", "unit.walker", 20, 61)], flat());
     let mut world = world(&map);
     let a = id(&world, "a");
     command(
