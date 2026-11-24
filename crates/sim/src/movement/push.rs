@@ -14,6 +14,7 @@ use crate::{
     orders::Order,
     spatial::{Fixed, geometry::length_ceil},
     state::State,
+    teams::Teams,
 };
 use canopy_content::placement::Owner;
 use std::collections::BTreeMap;
@@ -57,8 +58,8 @@ struct Body {
 }
 
 /// Whether `a` and `b` are on one side (one owner, or allies).
-fn friends(motion: &Motion, a: Owner, b: Owner) -> bool {
-    a == b || motion.teams.allied(a, b)
+fn friends(teams: &Teams, a: Owner, b: Owner) -> bool {
+    a == b || teams.allied(a, b)
 }
 
 impl Motion {
@@ -109,9 +110,15 @@ impl Motion {
 
     /// Whether `other` is a wall to a unit of `owner`'s steering: a unit of another side,
     /// or a planted ally. Allies that walk or stand idle are pushed instead.
-    pub(super) fn solid_to(&self, state: &State, owner: Owner, other: EntityId) -> bool {
+    pub(super) fn solid_to(
+        &self,
+        state: &State,
+        teams: &Teams,
+        owner: Owner,
+        other: EntityId,
+    ) -> bool {
         state.entities.get(other).is_none_or(|b| {
-            !friends(self, owner, b.owner) || self.stance(state, b) == Stance::Planted
+            !friends(teams, owner, b.owner) || self.stance(state, b) == Stance::Planted
         })
     }
 
@@ -119,6 +126,7 @@ impl Motion {
     pub(super) fn push_apart(
         &mut self,
         state: &mut State,
+        teams: &Teams,
         start: &BTreeMap<EntityId, crate::entity::Milli>,
     ) {
         let _span = tracing::trace_span!("push").entered();
@@ -321,7 +329,7 @@ impl Motion {
                                 d = 1000;
                             }
                             let overlap = reach - d;
-                            let (si, sj) = self.shares(&bodies[i], &bodies[j]);
+                            let (si, sj) = self.shares(teams, &bodies[i], &bodies[j]);
                             if si == 0 && sj == 0 {
                                 continue;
                             }
@@ -355,7 +363,7 @@ impl Motion {
                                 if tuning.aside
                                     && pushed.stance == Stance::Idle
                                     && mover.stance == Stance::Moving
-                                    && friends(self, pushed.owner, mover.owner)
+                                    && friends(teams, pushed.owner, mover.owner)
                                 {
                                     aside(mover, offset)
                                 } else {
@@ -420,9 +428,9 @@ impl Motion {
     }
 
     /// How much of an overlap each of two bodies takes, in hundredths.
-    fn shares(&self, a: &Body, b: &Body) -> (i64, i64) {
+    fn shares(&self, teams: &Teams, a: &Body, b: &Body) -> (i64, i64) {
         use Stance::*;
-        if !friends(self, a.owner, b.owner) {
+        if !friends(teams, a.owner, b.owner) {
             // Another side: nobody is pushed. A mover that walked into a standing foe is
             // put back; two moving foes part evenly.
             return match (a.stance, b.stance) {

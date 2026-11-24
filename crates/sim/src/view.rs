@@ -254,6 +254,7 @@ impl View {
         catalog: &Catalog,
         terrain: &Terrain,
         vision: &Vision,
+        teams: &crate::teams::Teams,
         economy: &Economy,
         owner: Owner,
         commanded: &[Owner],
@@ -266,7 +267,6 @@ impl View {
             catalog,
             terrain,
         };
-        let teams = vision.teams();
         let relation = |other: Owner| teams.relation(owner, other);
         let knowledge = sight.knowledge(owner);
         let mut live = vision

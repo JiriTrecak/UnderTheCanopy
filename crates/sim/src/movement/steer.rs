@@ -17,6 +17,7 @@ use crate::{
     entity::EntityId,
     spatial::{Body, Fixed, geometry::length_ceil},
     state::State,
+    teams::Teams,
 };
 
 /// Headings tried when the straight step is blocked, as (cos, sin) × 4096 of 0°, ±22°,
@@ -45,13 +46,14 @@ impl Motion {
     pub(super) fn steer(
         &mut self,
         state: &mut State,
+        teams: &Teams,
         id: EntityId,
         budget: i64,
         step: f64,
         requests: &mut Option<std::collections::BTreeMap<EntityId, super::traffic::Request>>,
     ) {
         let mut trace = self.probe.is_some().then(Trace::default);
-        self.steer_traced(state, id, budget, step, requests, &mut trace);
+        self.steer_traced(state, teams, id, budget, step, requests, &mut trace);
         if let (Some(p), Some(t)) = (self.probe.as_mut(), trace) {
             p.units.insert(id, t);
         }
@@ -60,6 +62,7 @@ impl Motion {
     fn steer_traced(
         &mut self,
         state: &mut State,
+        teams: &Teams,
         id: EntityId,
         budget: i64,
         step: f64,
@@ -114,7 +117,7 @@ impl Motion {
         if last
             && distance <= arrive
             && distance > radius
-            && self.touching_standing_ally(state, id, current, &body, owner)
+            && self.touching_standing_ally(state, teams, id, current, &body, owner)
         {
             let u = state
                 .entities
@@ -134,8 +137,8 @@ impl Motion {
         // Keep a little room from neighbours and sidestep bodies ahead early, except on
         // the final step onto the goal.
         if reach < distance && !(last && distance <= 2 * radius + self.spatial.tuning.gap) {
-            let (sx, sy) = self.separation(state, id, current, &body);
-            let (ax, ay) = self.avoidance(state, id, current, velocity, budget, &body);
+            let (sx, sy) = self.separation(state, teams, id, current, &body);
+            let (ax, ay) = self.avoidance(state, teams, id, current, velocity, budget, &body);
             note(trace, |t| {
                 t.separation = (sx / 2, sy / 2);
                 t.avoidance = (ax, ay);
@@ -208,7 +211,7 @@ impl Motion {
             let mut blockers = Vec::new();
             // Only foes and planted allies are walls (D100): allies walking or idle are
             // walked into, and the push pass parts them.
-            let counts = |b: &crate::spatial::BodyRecord| self.solid_to(state, owner, b.id);
+            let counts = |b: &crate::spatial::BodyRecord| self.solid_to(state, teams, owner, b.id);
             if self.spatial.unit_segment_clear(
                 current,
                 proposed,
@@ -226,7 +229,7 @@ impl Motion {
                 blockers.dedup();
                 beside_allies = blockers
                     .iter()
-                    .any(|&b| self.standing_ally(state, b, owner));
+                    .any(|&b| self.standing_ally(state, teams, b, owner));
                 // Near the goal, its way onto it blocked by the group standing there, or
                 // within its own radius of the spot and blocked at all: stop here rather
                 // than circle round them.
@@ -307,7 +310,7 @@ impl Motion {
                 current.y + velocity.1 as i32,
                 current.deck,
             );
-            self.recover(state, id, current, straight, requests);
+            self.recover(state, teams, id, current, straight, requests);
             note(trace, |t| t.outcome = Outcome::Recovering);
             return;
         }
@@ -338,7 +341,14 @@ impl Motion {
 
     /// How neighbours closer than touching plus the tuning's gap push this unit apart, milli-cells:
     /// each by its overlap, half as hard for allies on the move.
-    fn separation(&self, state: &State, id: EntityId, at: Fixed, body: &Body) -> (i64, i64) {
+    fn separation(
+        &self,
+        state: &State,
+        teams: &Teams,
+        id: EntityId,
+        at: Fixed,
+        body: &Body,
+    ) -> (i64, i64) {
         let radius = i64::from(body.radius_milli());
         let reach = radius + i64::from(self.spatial.profiles.max_radius) + self.spatial.tuning.gap;
         let (x, y) = (i64::from(at.x), i64::from(at.y));
@@ -357,8 +367,7 @@ impl Motion {
                     return true;
                 }
                 let overlap = room - d;
-                let weight = if b.has_route && owner.is_some_and(|o| self.teams.allied(o, b.owner))
-                {
+                let weight = if b.has_route && owner.is_some_and(|o| teams.allied(o, b.owner)) {
                     2
                 } else {
                     1
@@ -378,6 +387,7 @@ impl Motion {
     fn avoidance(
         &self,
         state: &State,
+        teams: &Teams,
         id: EntityId,
         at: Fixed,
         velocity: (i64, i64),
@@ -412,7 +422,7 @@ impl Motion {
                     return true;
                 }
                 let lateral = (rx * side.0 + ry * side.1) / speed;
-                if lateral.abs() >= clearance || self.pushable(state, b.id, owner) {
+                if lateral.abs() >= clearance || self.pushable(state, teams, b.id, owner) {
                     return true;
                 }
                 // Bodies walking the same way are followed, not avoided; oncoming ones are
@@ -451,6 +461,7 @@ impl Motion {
     fn touching_standing_ally(
         &self,
         state: &State,
+        teams: &Teams,
         id: EntityId,
         at: Fixed,
         body: &Body,
@@ -469,7 +480,7 @@ impl Motion {
                 }
                 let d = length_ceil(i64::from(b.x) - x, i64::from(b.y) - y);
                 if d < radius + i64::from(b.radius) + 2 * self.spatial.tuning.gap
-                    && self.standing_ally(state, b.id, owner)
+                    && self.standing_ally(state, teams, b.id, owner)
                 {
                     touching = true;
                     return false;
@@ -491,11 +502,12 @@ impl Motion {
     fn standing_ally(
         &self,
         state: &State,
+        teams: &Teams,
         other: EntityId,
         owner: canopy_content::placement::Owner,
     ) -> bool {
         state.entities.get(other).is_some_and(|b| {
-            self.teams.allied(b.owner, owner) && b.unit.as_ref().is_some_and(|u| u.route.is_empty())
+            teams.allied(b.owner, owner) && b.unit.as_ref().is_some_and(|u| u.route.is_empty())
         })
     }
 
@@ -505,6 +517,7 @@ impl Motion {
     fn pushable(
         &self,
         state: &State,
+        teams: &Teams,
         other: EntityId,
         owner: canopy_content::placement::Owner,
     ) -> bool {
@@ -519,7 +532,7 @@ impl Motion {
                 .get(b.definition)
                 .motion
                 .is_some_and(|m| m.speed > 0.0);
-            self.teams.allied(b.owner, owner)
+            teams.allied(b.owner, owner)
                 && ready(b, tick)
                 && alive(b)
                 && walks

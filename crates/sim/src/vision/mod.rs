@@ -49,7 +49,6 @@ pub use crate::teams::Teams;
 use crate::{
     catalog::Catalog,
     entity::{EntityId, Milli},
-    setup::MatchSetup,
     state::State,
     terrain::{DeckId, SurfacePoint, Terrain, round_half_up},
 };
@@ -68,8 +67,6 @@ pub struct Vision {
     nodes: usize,
     /// Sight groups: the teams, with allies that keep their vision on their own.
     sight: Teams,
-    /// The match's teams (who is allied).
-    alliance: Teams,
     ground: sensor::Ground,
     decks: Vec<[f64; 4]>,
     deck_cells: Arc<[u32]>,
@@ -94,17 +91,15 @@ pub struct Vision {
 }
 
 impl Vision {
-    /// Starts knowledge for a new match and observes the starting position.
+    /// Starts knowledge for a new match, kept by the sight groups `teams`
+    /// ([`Teams::with_private_sight`]), and observes the starting position.
     pub fn new(
         state: &mut State,
         catalog: &Catalog,
         terrain: &Terrain,
-        setup: &MatchSetup,
-        private: &[u8],
+        teams: Teams,
         exploration: Exploration,
     ) -> Self {
-        let alliance = Teams::new(setup);
-        let teams = alliance.with_private_sight(private);
         let nodes = node_count(terrain);
         let explored = exploration == Exploration::Explored;
         let mut team = TeamKnowledge {
@@ -150,7 +145,7 @@ impl Vision {
             spells: Vec::new(),
             cues: Vec::new(),
         };
-        let mut vision = Self::derive(state, catalog, terrain, teams, alliance);
+        let mut vision = Self::derive(state, catalog, terrain, teams);
         // The starting sight: everything covered is seen for the first time.
         for (t, team) in state.knowledge.teams.iter_mut().enumerate() {
             for record in &vision.statics.records {
@@ -172,16 +167,14 @@ impl Vision {
         vision
     }
 
-    /// Rebuilds the derived side for saved knowledge, after checking it fits the match.
+    /// Rebuilds the derived side for saved knowledge kept by the sight groups `teams`,
+    /// after checking it fits the match.
     pub fn restore(
         state: &mut State,
         catalog: &Catalog,
         terrain: &Terrain,
-        setup: &MatchSetup,
-        private: &[u8],
+        teams: Teams,
     ) -> Result<Self, String> {
-        let alliance = Teams::new(setup);
-        let teams = alliance.with_private_sight(private);
         check(
             &state.knowledge,
             &teams,
@@ -189,17 +182,11 @@ impl Vision {
             catalog,
             state,
         )?;
-        Ok(Self::derive(state, catalog, terrain, teams, alliance))
+        Ok(Self::derive(state, catalog, terrain, teams))
     }
 
     /// Everything derived, from scratch. Fog cells are made to agree with the coverage.
-    fn derive(
-        state: &mut State,
-        catalog: &Catalog,
-        terrain: &Terrain,
-        teams: Teams,
-        alliance: Teams,
-    ) -> Self {
+    fn derive(state: &mut State, catalog: &Catalog, terrain: &Terrain, teams: Teams) -> Self {
         let nodes = node_count(terrain);
         let deck_cells: Arc<[u32]> = terrain.surfaces().map_or_else(
             || Arc::from([]),
@@ -227,7 +214,6 @@ impl Vision {
             reshaped: Vec::new(),
             restyled: Vec::new(),
             sight: teams,
-            alliance,
         };
         vision.sync(state, catalog, terrain);
         for (mask, knowledge) in vision.masks.iter_mut().zip(&mut state.knowledge.teams) {
@@ -259,16 +245,6 @@ impl Vision {
         }
         vision.rebuild_scenery(state);
         vision
-    }
-
-    /// The match's teams: who is allied.
-    pub fn teams(&self) -> &Teams {
-        &self.alliance
-    }
-
-    /// The match's teams with a script's alliances (D204); sight groups stay.
-    pub fn set_alliance(&mut self, alliance: Teams) {
-        self.alliance = alliance;
     }
 
     /// The sight groups knowledge is kept by: the teams, except allies that keep their
@@ -662,13 +638,7 @@ impl Vision {
         terrain: &Terrain,
     ) -> Result<(), String> {
         let mut copy = state.clone();
-        let fresh = Self::derive(
-            &mut copy,
-            catalog,
-            terrain,
-            self.sight.clone(),
-            self.alliance.clone(),
-        );
+        let fresh = Self::derive(&mut copy, catalog, terrain, self.sight.clone());
         if copy.knowledge != state.knowledge {
             return Err("fog cells disagree with sensor coverage".into());
         }

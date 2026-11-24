@@ -133,8 +133,6 @@ pub struct Motion {
     pub spatial: Spatial,
     /// Statuses and items decide stuns, roots and speed.
     catalog: Arc<Catalog>,
-    /// Who cooperates in traffic: same-team units negotiate and yield to each other.
-    pub teams: Teams,
     units: Vec<EntityId>,
     ground: CellSet,
     air: CellSet,
@@ -149,7 +147,6 @@ impl Motion {
         terrain: Arc<crate::terrain::Terrain>,
         catalog: &Arc<Catalog>,
         state: &State,
-        teams: Teams,
         scales: BTreeMap<String, f64>,
     ) -> Self {
         let spatial = Spatial::new(terrain, catalog, state, scales);
@@ -157,7 +154,6 @@ impl Motion {
         Self {
             spatial,
             catalog: catalog.clone(),
-            teams,
             units: Vec::new(),
             ground: CellSet::new(n),
             air: CellSet::new(n),
@@ -193,7 +189,8 @@ impl Motion {
     }
 
     /// Step 5 movement (old `GameContext.move`): advances every unit along its route.
-    pub fn move_units(&mut self, state: &mut State) {
+    /// Same-team units (`teams`) negotiate traffic and yield to each other.
+    pub fn move_units(&mut self, state: &mut State, teams: &Teams) {
         let _span = tracing::trace_span!("movement").entered();
         if let Some(p) = self.probe.as_mut() {
             p.tick = state.tick;
@@ -234,14 +231,15 @@ impl Motion {
             .filter_map(|&id| Some((id, state.entities.get(id)?.position)))
             .collect();
         for id in live {
-            self.move_unit(state, id, &mut requests);
+            self.move_unit(state, teams, id, &mut requests);
         }
-        self.push_apart(state, &start);
+        self.push_apart(state, teams, &start);
     }
 
     fn move_unit(
         &mut self,
         state: &mut State,
+        teams: &Teams,
         id: EntityId,
         requests: &mut Option<BTreeMap<EntityId, Request>>,
     ) {
@@ -379,7 +377,7 @@ impl Motion {
         let budget =
             ((speed * 1000.0 * f64::from(pace) * f64::from(charge)) / 40_000_000.0).floor() as i64;
         if e.unit.as_ref().is_some_and(|u| u.detour.is_some()) {
-            self.move_detour(state, id, budget, step);
+            self.move_detour(state, teams, id, budget, step);
             if let Some(p) = self.probe.as_mut() {
                 p.units.insert(
                     id,
@@ -390,7 +388,7 @@ impl Motion {
                 );
             }
         } else {
-            self.steer(state, id, budget, step, requests);
+            self.steer(state, teams, id, budget, step, requests);
         }
         // Re-register the body and its claims.
         let e = state.entities.get(id).expect("unit");
@@ -409,6 +407,7 @@ impl Motion {
     fn recover(
         &mut self,
         state: &mut State,
+        teams: &Teams,
         id: EntityId,
         current: Fixed,
         proposed: Fixed,
@@ -420,7 +419,7 @@ impl Motion {
             *requests = Some(traffic::requests(
                 &self.catalog,
                 &self.spatial,
-                &self.teams,
+                teams,
                 state,
                 &self.units,
                 &mut self.local,
@@ -457,10 +456,10 @@ impl Motion {
         } else {
             None
         };
-        if self.begin_local_detour(state, id, target) {
+        if self.begin_local_detour(state, teams, id, target) {
             return;
         }
-        if self.ask_idle_ally_to_yield(state, id, current, proposed) {
+        if self.ask_idle_ally_to_yield(state, teams, id, current, proposed) {
             return;
         }
         // Stable yielding lets opposing friendly traffic pass without teleports.
@@ -470,7 +469,7 @@ impl Motion {
         let near = self.units.iter().any(|&b| {
             b < id
                 && self.spatial.bodies.get(b).is_some_and(|r| {
-                    self.teams.allied(r.owner, owner)
+                    teams.allied(r.owner, owner)
                         && r.has_route
                         && (crate::spatial::geometry::grid(r.x) - cx).abs() <= 1
                         && (crate::spatial::geometry::grid(r.y) - cy).abs() <= 1
@@ -569,6 +568,7 @@ impl Motion {
     fn begin_local_detour(
         &mut self,
         state: &mut State,
+        teams: &Teams,
         id: EntityId,
         destination: Option<Spot>,
     ) -> bool {
@@ -592,7 +592,7 @@ impl Motion {
         self.spatial
             .bodies
             .within(x - span, y - span, x + span, y + span, |b| {
-                if b.id != id && self.solid_to(state, owner, b.id) {
+                if b.id != id && self.solid_to(state, teams, owner, b.id) {
                     walls.push(b.id);
                 }
                 true
@@ -634,7 +634,7 @@ impl Motion {
         };
         let (dx, dy) = cells(next);
         let distance = (dx * dx + dy * dy).sqrt();
-        let reservations = reservations(&self.teams, spatial, &self.units, tick, &mover, owner);
+        let reservations = reservations(teams, spatial, &self.units, tick, &mover, owner);
         let edge = (i64::from(spatial.size()) - 1) * 1000;
         let projected = (
             f64::from(current.x) / 1000.0 + dx / distance * 3.0 * f64::from(probe),
@@ -746,6 +746,7 @@ impl Motion {
     fn ask_idle_ally_to_yield(
         &mut self,
         state: &mut State,
+        teams: &Teams,
         id: EntityId,
         from: Fixed,
         to: Fixed,
@@ -792,7 +793,7 @@ impl Motion {
                 .get(ally.definition)
                 .motion
                 .is_some_and(|m| m.speed > 0.0);
-            if !self.teams.allied(ally.owner, owner)
+            if !teams.allied(ally.owner, owner)
                 || !ready(ally, tick)
                 || idle.order.is_some()
                 || !idle.order_queue.is_empty()
@@ -891,7 +892,14 @@ impl Motion {
 
     /// Follows a detour's points (old `moveDetour`). A yielding body waits at its pocket
     /// until the leader passes, gives up, or the wait times out.
-    fn move_detour(&mut self, state: &mut State, id: EntityId, budget: i64, step: f64) {
+    fn move_detour(
+        &mut self,
+        state: &mut State,
+        teams: &Teams,
+        id: EntityId,
+        budget: i64,
+        step: f64,
+    ) {
         let tick = state.tick;
         let e = state.entities.get(id).expect("unit");
         let mover = Mover::of(&self.spatial, e);
@@ -912,7 +920,7 @@ impl Motion {
         {
             let waiting = state.entities.get(yielding.leader).is_some_and(|leader| {
                 alive(leader)
-                    && self.teams.allied(leader.owner, owner)
+                    && teams.allied(leader.owner, owner)
                     && leader.unit.as_ref().is_some_and(|l| l.goal.is_some())
                     && self.spatial.point_range(
                         f64::from(current.x) / 1000.0,
@@ -962,7 +970,7 @@ impl Motion {
         // Walls as for steering (D100): terrain, foes and planted allies; allies on the move
         // or idle are pushed aside rather than ending the detour.
         let clear = {
-            let wall = |b: &crate::spatial::BodyRecord| self.solid_to(state, owner, b.id);
+            let wall = |b: &crate::spatial::BodyRecord| self.solid_to(state, teams, owner, b.id);
             self.spatial
                 .clear_segment(current, proposed, None, &mover.body)
                 && self.spatial.unit_segment_clear(

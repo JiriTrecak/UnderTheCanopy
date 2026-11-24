@@ -14,6 +14,7 @@ use crate::{
     setup::MatchSetup,
     spawn,
     state::{FactKind, State},
+    teams::Teams,
     terrain::Terrain,
     victory,
     view::View,
@@ -35,7 +36,7 @@ macro_rules! senses {
             vision: &$world.vision,
             combat: &$world.combat.rules,
             camps: &$world.combat.camps,
-            teams: &$world.combat.teams,
+            teams: &$world.teams,
             cache: None,
         }
     };
@@ -85,6 +86,9 @@ pub struct World {
     /// Compiled once from the map; immutable and shared with every system.
     terrain: Arc<Terrain>,
     setup: MatchSetup,
+    /// Who is allied: the lobby's teams with a script's alliances (D204), the one copy
+    /// every system asks (D20).
+    teams: Teams,
     state: State,
     pending: Vec<Queued>,
     mission: Option<mission::Runtime>,
@@ -158,7 +162,7 @@ impl World {
         let setup = ai::campaign::mission_setup(map, setup);
         let campaign = ai::campaign::Campaign::new(map);
         let terrain = Arc::new(compile(map, &catalog)?);
-        let mut combat = combat::Runtime::new(&catalog, map, &setup).map_err(SetupError)?;
+        let mut combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
         let mut state = State::new(setup.seed);
         let mission = mission_runtime(map, &setup, &terrain)?;
         if mission.is_some() {
@@ -242,19 +246,18 @@ impl World {
             state.wallets.entry(Owner::Player(slot.player)).or_default();
         }
         state.campaign_ai = campaign.memories();
+        let teams = Teams::new(&setup);
         let vision = Vision::new(
             &mut state,
             &catalog,
             &terrain,
-            &setup,
-            &campaign.private_sight(),
+            teams.with_private_sight(&campaign.private_sight()),
             map.exploration(),
         );
         let mut motion = Motion::new(
             terrain.clone(),
             &catalog,
             &state,
-            crate::teams::Teams::new(&setup),
             appearance_scales(map, &terrain),
         );
         let mut economy = Economy::new(&state, &catalog, &setup);
@@ -276,6 +279,7 @@ impl World {
             catalog,
             terrain,
             setup,
+            teams,
             state,
             pending: Vec::new(),
             mission,
@@ -451,23 +455,19 @@ impl World {
         &self.terrain
     }
 
-    /// Every copy of the teams follows the script's alliances (D204): combat, movement,
-    /// vision's alliance and the script's own.
+    /// The teams follow the script's alliances (D204), and the script reads them too.
     fn apply_alliances(&mut self) {
-        let teams = crate::teams::Teams::new(&self.setup).with_alliances(&self.state.alliances);
-        self.combat.teams = teams.clone();
-        self.motion.teams = teams.clone();
-        self.vision.set_alliance(teams.clone());
+        self.teams = Teams::new(&self.setup).with_alliances(&self.state.alliances);
         if let Some(m) = &mut self.mission {
             let mut script = (*m.script).clone();
-            script.teams = teams;
+            script.teams = self.teams.clone();
             m.script = Arc::new(script);
         }
     }
 
     /// Who is allied now: the lobby's teams with a script's alliances (D204).
-    pub fn combat_teams(&self) -> &crate::teams::Teams {
-        &self.combat.teams
+    pub fn teams(&self) -> &Teams {
+        &self.teams
     }
 
     pub fn setup(&self) -> &MatchSetup {
@@ -611,8 +611,7 @@ impl World {
                         .iter()
                         .map(|s| Owner::Player(s.player))
                         .filter(|&o| {
-                            o == w
-                                || self.combat.teams.relation(o, w) == crate::teams::Relation::Ally
+                            o == w || self.teams.relation(o, w) == crate::teams::Relation::Ally
                         })
                         .collect()
                 });
@@ -674,7 +673,7 @@ impl World {
         self.motion.idle(&mut self.state);
         drop(s);
         let s = step!("movement");
-        self.motion.move_units(&mut self.state);
+        self.motion.move_units(&mut self.state, &self.teams);
         drop(s);
         // Step 6: casters that arrived in range; item effects after movement.
         let s = step!("cast approach");
@@ -802,7 +801,7 @@ impl World {
             let mut ctx =
                 self.economy
                     .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-            self.campaign.step(&mut ctx, &self.combat.teams);
+            self.campaign.step(&mut ctx, &self.teams);
             self.motion.spatial.sync_static(&self.state);
         }
         // Step 11: fog and knowledge, then defeat and victory: the scripts' verdicts, a
@@ -811,12 +810,11 @@ impl World {
         self.observe();
         drop(s);
         let _s = step!("victory");
-        victory::settle(&mut self.state, self.rules, &self.combat.teams);
+        victory::settle(&mut self.state, self.rules, &self.teams);
         if self.rules == victory::Rules::Mission {
-            victory::mission_vital(&mut self.state, &self.vital, &self.combat.teams);
+            victory::mission_vital(&mut self.state, &self.vital, &self.teams);
         }
         if self.rules == victory::Rules::Skirmish {
-            let teams = self.vision.teams().clone();
             let present: BTreeSet<u8> = self
                 .setup
                 .slots
@@ -828,7 +826,7 @@ impl World {
             let mut ctx =
                 self.economy
                     .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-            if victory::advance(&mut ctx, &teams, &self.vital, &present) {
+            if victory::advance(&mut ctx, &self.teams, &self.vital, &present) {
                 self.motion.spatial.sync_static(&self.state);
                 self.observe();
             }
@@ -911,7 +909,7 @@ impl World {
             .away
             .iter()
             .map(|&p| Owner::Player(p))
-            .filter(|&o| self.combat.teams.relation(owner, o) == crate::teams::Relation::Ally)
+            .filter(|&o| self.teams.relation(owner, o) == crate::teams::Relation::Ally)
             .collect()
     }
 
@@ -1095,7 +1093,7 @@ impl World {
             &self.state,
             &self.catalog,
             index,
-            (&self.vital, &self.combat.teams),
+            (&self.vital, &self.teams),
             owner,
         )
     }
@@ -1158,6 +1156,7 @@ impl World {
             &self.catalog,
             &self.terrain,
             &self.vision,
+            &self.teams,
             &self.economy,
             owner,
             &commanded,
@@ -1188,7 +1187,7 @@ impl World {
                     &self.state,
                     &self.catalog,
                     &self.economy.index,
-                    (&self.vital, &self.combat.teams),
+                    (&self.vital, &self.teams),
                     o,
                 )
             })
@@ -1293,7 +1292,7 @@ impl World {
         }
         let catalog = Arc::new(Catalog::new(content));
         let terrain = Arc::new(compile(map, &catalog)?);
-        let mut combat = combat::Runtime::new(&catalog, map, &save.setup).map_err(SetupError)?;
+        let mut combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
         combat.limits.level_cap = level_cap(&save.state);
         let mission = mission_runtime(map, &save.setup, &terrain)?;
         if mission.is_some() != save.state.mission.is_some() {
@@ -1305,19 +1304,18 @@ impl World {
         crate::economy::lane::order_legacy(&mut state);
         let campaign = ai::campaign::Campaign::new(map);
         campaign.check(&state.campaign_ai).map_err(SetupError)?;
+        let teams = Teams::new(&save.setup);
         let vision = Vision::restore(
             &mut state,
             &catalog,
             &terrain,
-            &save.setup,
-            &campaign.private_sight(),
+            teams.with_private_sight(&campaign.private_sight()),
         )
         .map_err(SetupError)?;
         let motion = Motion::new(
             terrain.clone(),
             &catalog,
             &state,
-            crate::teams::Teams::new(&save.setup),
             appearance_scales(map, &terrain),
         );
         let mut economy = Economy::new(&state, &catalog, &save.setup);
@@ -1334,6 +1332,7 @@ impl World {
             catalog,
             terrain,
             setup: save.setup,
+            teams,
             state,
             pending: save.pending,
             mission,
@@ -1396,8 +1395,8 @@ impl World {
             &mut state,
             &self.catalog,
             &self.terrain,
-            &self.setup,
-            &self.campaign.private_sight(),
+            self.teams
+                .with_private_sight(&self.campaign.private_sight()),
         )
         .map_err(SetupError)?;
         self.motion.rewind(&state);
