@@ -11,7 +11,13 @@ use serde_json::{Value, json};
 /// unset), so `--data` can point at another checkout or the local lab.
 pub(super) fn editor_layout(rig: &mut Rig, paths: &Paths) -> Result<()> {
     let mut editor = EditorRig::new(rig, paths);
-    let maps = std::env::var("CANOPY_LAYOUT_MAPS").unwrap_or_else(|_| "test/test-match".into());
+    let maps = match std::env::var("CANOPY_LAYOUT_MAPS") {
+        Ok(maps) => maps,
+        Err(_) => {
+            require(paths, &[("maps/test/test-match.utcm", "the map laid out")])?;
+            "test/test-match".into()
+        }
+    };
     editor.select(Kind::Maps);
     for map in maps.split(',').map(str::trim).filter(|m| !m.is_empty()) {
         let name = map.rsplit('/').next().unwrap_or(map);
@@ -82,15 +88,10 @@ pub(super) fn effect_graph(rig: &mut Rig, paths: &Paths) -> Result<()> {
         }
         return Ok(());
     }
-    // The effect lab's hand-built reference when the data has it, else the package's
-    // first effect with graph layers.
+    // The package's first effect with graph layers.
     let base = paths.base();
     let (document, id) = match std::env::var("CANOPY_CAPTURE_EFFECT") {
         Ok(document) => (document, None),
-        Err(_) if base.join("effects/wc3lab/holy-light.json").is_file() => (
-            "effects/wc3lab/holy-light.json".to_string(),
-            Some("effect.wc3lab.holy-light".to_string()),
-        ),
         Err(_) => {
             // The libraries are read with the first frames.
             for _ in 0..4 {
@@ -142,12 +143,25 @@ pub(super) fn effect_graph(rig: &mut Rig, paths: &Paths) -> Result<()> {
 }
 
 pub(super) fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
+    require(
+        paths,
+        &[
+            (
+                "maps/test/test-editor.utcm",
+                "the depth bench lit with lanterns",
+            ),
+            (
+                "assets/units/neutral-violet-sporeling",
+                "the asset whose clip plays",
+            ),
+        ],
+    )?;
     let mut editor = EditorRig::new(rig, paths);
     libraries(&mut editor, paths)?;
     ability_stage(&mut editor)?;
     asset_preview(&mut editor)?;
     map_view(&mut editor)?;
-    lights(&mut editor)?;
+    lights(&mut editor, paths)?;
     test_in_game(&mut editor)?;
     drop(editor);
     editor_campaigns(rig, paths)
@@ -204,20 +218,20 @@ fn libraries(editor: &mut EditorRig, paths: &Paths) -> Result<()> {
     let thread = serde_json::json!([
         {"role": "user", "content": [
             {"type": "text", "text": "<editor-context>\nEditor: Units and heroes\n</editor-context>"},
-            {"type": "text", "text": "Make the Warrior a little tougher, about 10%."}
+            {"type": "text", "text": "Make the Scout a little tougher, about 10%."}
         ]},
         {"role": "assistant", "content": [
-            {"type": "thinking", "thinking": "Reading the Warrior and the units skill first.", "signature": "s"},
+            {"type": "thinking", "thinking": "Reading the Scout and the units skill first.", "signature": "s"},
             {"type": "tool_use", "id": "t1", "name": "read_skill", "input": {"name": "canopy-definitions"}},
-            {"type": "tool_use", "id": "t2", "name": "read_document", "input": {"document": "units/ants/warrior.json"}}
+            {"type": "tool_use", "id": "t2", "name": "read_document", "input": {"document": "units/sample/scout.json"}}
         ]},
         {"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": "t1", "content": "{ \"skill\": \"canopy-definitions\" }"},
             {"type": "tool_result", "tool_use_id": "t2", "content": "{ \"body\": { \"maxHp\": 185, \"armor\": 1 } }"}
         ]},
         {"role": "assistant", "content": [
-            {"type": "tool_use", "id": "t3", "name": "edit", "input": {"label": "Warrior health 185 → 204", "commands": [
-                {"op": "set", "document": "units/ants/warrior.json", "pointer": "/body/maxHp", "value": 204}
+            {"type": "tool_use", "id": "t3", "name": "edit", "input": {"label": "Scout health 185 → 204", "commands": [
+                {"op": "set", "document": "units/sample/scout.json", "pointer": "/body/maxHp", "value": 204}
             ]}},
             {"type": "tool_use", "id": "t4", "name": "problems", "input": {}}
         ]},
@@ -362,11 +376,12 @@ fn map_view(editor: &mut EditorRig) -> Result<()> {
     Ok(())
 }
 
-fn lights(editor: &mut EditorRig) -> Result<()> {
+fn lights(editor: &mut EditorRig, paths: &Paths) -> Result<()> {
     // The light layer (M7) on the depth bench lit with a grid of lanterns (placed here: the
     // base package's maps carry no lights), in the generated world: every light with its
     // reach, a box of them selected, made blue as one step (as map_lights does it), the
     // budget overlay, the sun picked.
+    let lantern = first_scenery_with(paths, "light")?;
     editor.open_document("maps/test/test-editor.utcm/map.json");
     for _ in 0..60 {
         editor.frame(vec![]);
@@ -379,7 +394,7 @@ fn lights(editor: &mut EditorRig) -> Result<()> {
                 "document": "maps/test/test-editor.utcm/scenery.json",
                 "pointer": "/objects",
                 "index": k,
-                "value": {"id": format!("lantern.{k}"), "asset": "scenery.glass-road-lantern",
+                "value": {"id": format!("lantern.{k}"), "asset": lantern,
                           "x": x, "z": z},
             })
         })
@@ -437,6 +452,10 @@ fn lights(editor: &mut EditorRig) -> Result<()> {
 }
 
 fn test_in_game(editor: &mut EditorRig) -> Result<()> {
+    let race = (editor.rig.game.data.as_ref())
+        .and_then(|d| d.content.rules.races.keys().next().cloned())
+        .context("a race")?;
+    let renamed = format!("{race} (editor test)");
     // Test in game: the editor's checked data (a renamed race: its name is in the text
     // library, D96) plays a skirmish, and the game's own data is back once the match is
     // left.
@@ -446,8 +465,8 @@ fn test_in_game(editor: &mut EditorRig) -> Result<()> {
             "Rename for the test",
             vec![canopy_editor::Command::Set {
                 document: "text/en/races.json".into(),
-                pointer: "/race.ants.name".into(),
-                value: "Ants (editor test)".into(),
+                pointer: format!("/race.{race}.name"),
+                value: renamed.clone().into(),
                 at: None,
             }],
         )
@@ -458,8 +477,8 @@ fn test_in_game(editor: &mut EditorRig) -> Result<()> {
         content
             .rules
             .races
-            .get("ants")
-            .is_some_and(|r| r.name == "Ants (editor test)"),
+            .get(&race)
+            .is_some_and(|r| r.name == renamed),
         "the checked data has the unsaved edit"
     );
     editor
@@ -488,8 +507,8 @@ fn test_in_game(editor: &mut EditorRig) -> Result<()> {
         played
             .rules
             .races
-            .get("ants")
-            .is_some_and(|r| r.name == "Ants (editor test)"),
+            .get(&race)
+            .is_some_and(|r| r.name == renamed),
         "the match plays the editor's data"
     );
     editor.rig.settle(2.0);
@@ -555,8 +574,8 @@ fn test_in_game(editor: &mut EditorRig) -> Result<()> {
         own.content
             .rules
             .races
-            .get("ants")
-            .is_some_and(|r| r.name != "Ants (editor test)"),
+            .get(&race)
+            .is_some_and(|r| r.name != renamed),
         "the game's own data is back"
     );
     Ok(())
@@ -872,7 +891,7 @@ fn campaign_drafts(editor: &mut EditorRig, campaign: &Campaign) -> Result<()> {
         "set_campaign_outline",
         json!({"campaign": id, "step": "engine-yards", "fields": {
             "kinds": ["defend", "timed"],
-            "pitch": "The beetles come back for their condenser. Hold the yard until it runs.",
+            "pitch": "The rivals come back for their engine. Hold the yard until it runs.",
             "purpose": "The first defence: hold a wall while the story turns on the glass.",
             "pillars": {"play": "Hold a wall under pressure", "character": "Korrath starts to doubt", "story": "The condenser answers"},
             "objectives": [

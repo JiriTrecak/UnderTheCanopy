@@ -326,6 +326,7 @@ pub(super) fn biome_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
 /// The block editor on the test map Test Match: edits, its tools and pickers, symmetry,
 /// a lasso, pathing, the generated world and the split view.
 pub(super) fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
+    require(paths, &[("maps/test/test-match.utcm", "the map it edits")])?;
     let mut editor = EditorRig::new(rig, paths);
     blocks_edited(&mut editor)?;
     blocks_tools(&mut editor)?;

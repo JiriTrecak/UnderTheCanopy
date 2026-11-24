@@ -458,8 +458,8 @@ pub(super) fn multiplayer(rig: &mut Rig) -> Result<()> {
         let data = rig.game.data.clone().context("booted")?;
         rig.game.mp.go(
             &data.skirmish_maps().collect::<Vec<_>>(),
-            "Jiri",
-            "Jiri1",
+            PLAYER,
+            "capture-player",
             canopy_net::wire::Role::Player,
         );
         rig.until("the lobby", Duration::from_secs(20), |g| {
@@ -493,7 +493,9 @@ pub(super) fn lobby_host(rig: &mut Rig, net: &canopy_net::Net) -> Result<()> {
     rig.game.mp.tab = crate::screens::multiplayer::Tab::Create;
     rig.game.mp.selected_map = index;
     rig.game.mp.seats = map.starts.len().saturating_sub(2);
-    rig.game.mp.go(&maps, "Jiri", "Jiri1", Role::Player);
+    rig.game
+        .mp
+        .go(&maps, PLAYER, "capture-player", Role::Player);
     rig.until("the hosted lobby", Duration::from_secs(20), |g| {
         *g.flow.screen() == Screen::Lobby && g.mp.room().is_some()
     })?;
@@ -694,7 +696,7 @@ fn match_hud(rig: &mut Rig) -> Result<Vec<u32>> {
     if let Some(playing) = &mut rig.game.playing {
         for (player, name, text) in [
             (1, "Bo", "glhf!"),
-            (0, "Jiri", "you too, see you at the river"),
+            (0, PLAYER, "you too, see you at the river"),
         ] {
             playing.hear(&canopy_net::wire::ChatMessage {
                 name: name.into(),

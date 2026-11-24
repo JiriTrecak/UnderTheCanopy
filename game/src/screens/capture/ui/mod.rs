@@ -404,6 +404,56 @@ impl<'a> Ui<'a> {
 
 /// A scratch copy of the base package: its documents copied, its asset folders linked
 /// (read, never written by the flows).
+/// What the flows work on as it is: the test maps they open by name, the unit they rename
+/// (it has uses in other files), the assets, soils, biome and scenery whose names, files,
+/// clips and size they check.
+const FLOWS_NEED: &[(&str, &str)] = &[
+    ("maps/test/test-match.utcm", "the map flows' Test Match"),
+    (
+        "maps/test/test-details.utcm",
+        "the detail brush's Test Details",
+    ),
+    (
+        "maps/test/test-movement.utcm",
+        "the scatter and ground flows' Test Movement",
+    ),
+    (
+        "maps/test/test-patches.utcm",
+        "the patch flows' Test Patches",
+    ),
+    ("maps/test/test-editor.utcm", "the depth bench Test Editor"),
+    ("units/ants/warrior.json", "the Raider the shell renames"),
+    ("assets/units/ants-raider", "the asset with a walk clip"),
+    (
+        "assets/terrain/forest-soil-02-damp-brown",
+        "the ground texture searched for",
+    ),
+    (
+        "assets/terrain/forest-soil-31-reference-earth",
+        "a soil the ground flows choose",
+    ),
+    (
+        "assets/terrain/forest-soil-36-leaf-litter",
+        "a soil the ground flows choose",
+    ),
+    (
+        "assets/terrain/forest-soil-37-moss-ground",
+        "the ground stand-in's texture",
+    ),
+    (
+        "landscape/biomes/wood-grave.json",
+        "the biome whose soils the ground flows edit",
+    ),
+    (
+        "landscape/atmospheres/wood-grave.json",
+        "the atmosphere the shell opens",
+    ),
+    (
+        "scenery/charred/mass-shelf.json",
+        "the rock mass the selection flows raise",
+    ),
+];
+
 pub(crate) fn scratch_package(base: &Path, to: &Path) -> Result<()> {
     let _ = std::fs::remove_dir_all(to);
     std::fs::create_dir_all(to)?;
@@ -436,6 +486,7 @@ pub(super) fn copy_tree(from: &Path, to: &Path) -> Result<()> {
 }
 
 pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
+    require(paths, FLOWS_NEED)?;
     let scratch = paths.user.join("ui-base");
     scratch_package(&paths.base(), &scratch)?;
     let mut setup = crate::app::editor_setup(paths);

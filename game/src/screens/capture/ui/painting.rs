@@ -2,17 +2,17 @@
 
 use super::*;
 
-/// The Detail brush (D133) on the canyon bench: the tool by key and the dressed world it
+/// The Detail brush (D133) on Test Details: the tool by key and the dressed world it
 /// turns to, a stroke that lays details, the Eraser taking them away, undo, and the same
 /// brush through its tool, where the same call lays the same details.
 pub(super) fn detail_flows(ui: &mut Ui) {
     use egui::{Key, Modifiers, PointerButton, pos2};
     use serde_json::json;
     const DETAILS: &str = "maps/test/test-details.utcm/details.json";
-    ui.flow("details: open the canyon bench");
+    ui.flow("details: open Test Details");
     load_map(ui, "Test Details", "Test Details");
     ui.frames(30);
-    ui.check(ui.shows("Test Details"), "the canyon bench opens");
+    ui.check(ui.shows("Test Details"), "Test Details opens");
     let laid = |ui: &mut Ui| -> Vec<serde_json::Value> {
         ui.editor
             .run_tool("read_document", json!({"document": DETAILS}))

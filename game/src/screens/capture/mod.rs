@@ -282,6 +282,50 @@ impl Rig {
     }
 }
 
+/// The base package's elements a group's flows need as they are (a test map's layout, a
+/// scenery's size): each `(path in the base package, what for)` must be there, else the
+/// group stops at its start and says which.
+fn require(paths: &Paths, needs: &[(&str, &str)]) -> Result<()> {
+    let base = paths.base();
+    let missing: Vec<String> = needs
+        .iter()
+        .filter(|(path, _)| !base.join(path).exists())
+        .map(|(path, why)| format!("{path} ({why})"))
+        .collect();
+    anyhow::ensure!(
+        missing.is_empty(),
+        "this capture group needs, in the base package: {}",
+        missing.join(", ")
+    );
+    Ok(())
+}
+
+/// The id of the first scenery (by file, under the base package's `scenery/`) whose
+/// definition has `field`.
+fn first_scenery_with(paths: &Paths, field: &str) -> Result<String> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|x| x == "json") {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(&paths.base().join("scenery"), &mut files);
+    files.sort();
+    files
+        .iter()
+        .filter_map(|f| {
+            serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(f).ok()?).ok()
+        })
+        .find(|json| json.get(field).is_some())
+        .and_then(|json| json["id"].as_str().map(str::to_string))
+        .with_context(|| format!("no scenery with a {field}"))
+}
+
 /// The editor rendered offscreen into the rig's target, for the editor's groups and the
 /// benches. It derefs to the [`canopy_editor::Editor`] it drives.
 struct EditorRig<'a> {

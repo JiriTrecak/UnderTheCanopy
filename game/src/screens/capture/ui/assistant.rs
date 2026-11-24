@@ -22,6 +22,13 @@ pub(in crate::screens::capture) fn assistant_live(rig: &mut Rig, paths: &Paths) 
             folder.join(key_file),
         )?;
     }
+    require(
+        paths,
+        &[
+            ("maps/test/test-match.utcm", "the map it looks at"),
+            ("units/ants/warrior.json", "the Raider it edits"),
+        ],
+    )?;
     let scratch = paths.user.join("ui-base");
     scratch_package(&paths.base(), &scratch)?;
     let mut setup = crate::app::editor_setup(paths);
@@ -257,6 +264,13 @@ pub(in crate::screens::capture) fn assistant_ideation(rig: &mut Rig, paths: &Pat
             std::fs::copy(real.user.join("assistant").join(key), folder.join(key))?;
         }
     }
+    require(
+        paths,
+        &[
+            ("maps/test/test-match.utcm", "the map it looks at"),
+            ("units/ants/warrior.json", "the Raider it edits"),
+        ],
+    )?;
     let scratch = paths.user.join("ui-base");
     scratch_package(&paths.base(), &scratch)?;
     let mut setup = crate::app::editor_setup(paths);
