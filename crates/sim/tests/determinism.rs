@@ -1,5 +1,4 @@
-//! Every shipped map runs identically twice and across save/restore. CI runs this on macOS
-//! and Windows, so it also checks that both platforms simulate identically.
+//! Every shipped map runs identically twice and across save/restore.
 
 use canopy_content::{Content, map};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};

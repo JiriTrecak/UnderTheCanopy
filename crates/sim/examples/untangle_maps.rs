@@ -1,5 +1,5 @@
 //! Moves units that overlap at the start out of each other's way on every map the
-//! repository ships (`canopy_sim::spawn::untangle`), writing the maps' `map.json` in place:
+//! repository ships (`canopy_sim::mapcheck::untangle`), writing the maps' `map.json` in place:
 //! for camps laid out before their creeps' bodies grew.
 //!
 //! `cargo run --release -p canopy-sim --example untangle_maps -- --data .`
@@ -21,7 +21,7 @@ fn main() -> Result<(), String> {
         let mut map = file.load().map_err(|e| e.to_string())?;
         let terrain = canopy_sim::terrain::Terrain::compile(&map, &content)
             .map_err(|e| format!("{}: {e:?}", file.file))?;
-        let (moved, stuck) = canopy_sim::spawn::untangle(&mut map, &content, &terrain)?;
+        let (moved, stuck) = canopy_sim::mapcheck::untangle(&mut map, &content, &terrain)?;
         for id in &stuck {
             println!("{}: {id} found no room", file.file);
         }

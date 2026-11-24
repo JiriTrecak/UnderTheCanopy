@@ -106,14 +106,9 @@ impl Statics {
     }
 }
 
-/// Alive: no health, or some left.
-pub fn alive(entity: &Entity) -> bool {
-    entity.hp.is_none_or(|hp| hp > 0)
-}
-
 /// Buildings and resources that are not units stand still and are remembered under fog.
 pub fn stationary(catalog: &Catalog, entity: &Entity) -> bool {
-    alive(entity)
+    entity.alive()
         && entity.unit.is_none()
         && (entity.resource.is_some() || catalog.kind(entity.definition) == Kind::Building)
 }

@@ -150,10 +150,10 @@ impl Stats {
             max_hp: max_hp.clamp(0, i64::from(u32::MAX)) as u32,
             damage_milli: (damage * (1000 + damage_bonus).max(0)).max(0) as u64,
             armor: armor.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
-            cooldown_ticks: (crate::combat::round_ratio(
-                u64::from(cooldown),
+            cooldown_ticks: (crate::math::round_ratio(
+                i64::from(cooldown),
                 1000,
-                attack_speed.max(200) as u64,
+                attack_speed.max(200),
             ) as u32)
                 .max(1),
             max_mana: max_mana.clamp(0, i64::from(u32::MAX)) as u32,

@@ -2,7 +2,7 @@
 
 mod combat_fixture;
 
-use canopy_sim::{World, entity::EntityId, vision::SightRules};
+use canopy_sim::{World, entity::EntityId};
 use combat_fixture::*;
 use serde_json::json;
 
@@ -71,7 +71,7 @@ fn an_archer_walks_in_and_stands_on_the_lookout() {
         Some(canopy_sim::orders::Order::Hold)
     ));
     // It sees from 6 m up and ghosts through bodies.
-    assert_eq!(canopy_sim::vision::Current.lift_cm(archer), 600);
+    assert_eq!(canopy_sim::vision::rules::lift_cm(archer), 600);
     assert!(canopy_sim::spatial::ignores_units(
         world.state(),
         &world.spatial().profiles,

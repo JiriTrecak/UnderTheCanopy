@@ -436,7 +436,7 @@ fn near_fruit(ctx: &Ground, def: Def, x: f64, y: f64) -> bool {
 }
 
 fn round_milli(v: f64) -> i64 {
-    (v * 1000.0).round() as i64
+    crate::math::round_half_up(v * 1000.0) as i64
 }
 
 fn access_blocked(ctx: &Ground, bounds: &crate::terrain::CellBounds) -> bool {

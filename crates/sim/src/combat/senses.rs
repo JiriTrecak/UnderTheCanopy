@@ -9,7 +9,7 @@ use crate::{
     state::State,
     teams::{Relation, Teams},
     terrain::{SurfacePoint, Terrain},
-    vision::{Sight, SightRules, Vision},
+    vision::{Sight, Vision},
 };
 use canopy_content::placement::{MAX_PLAYERS, Owner};
 use std::cell::{Cell, RefCell};
@@ -93,7 +93,6 @@ pub struct Senses<'a> {
     pub catalog: &'a Catalog,
     pub terrain: &'a Terrain,
     pub vision: &'a Vision,
-    pub rules: &'a dyn SightRules,
     pub combat: &'a Rules,
     pub camps: &'a Camps,
     pub teams: &'a Teams,
@@ -126,7 +125,6 @@ impl<'a> Senses<'a> {
             state,
             catalog: self.catalog,
             terrain: self.terrain,
-            rules: self.rules,
         }
     }
 
@@ -264,7 +262,7 @@ impl<'a> Senses<'a> {
         deck: Option<crate::terrain::DeckId>,
     ) -> SurfacePoint {
         let mut elevation = 0;
-        if let Some(flight) = self.rules.flight_cm(self.catalog, e) {
+        if let Some(flight) = crate::vision::rules::flight_cm(self.catalog, e) {
             let at = crate::entity::Milli {
                 x: crate::terrain::round_half_up(x * 1000.0) as i32,
                 y: crate::terrain::round_half_up(y * 1000.0) as i32,

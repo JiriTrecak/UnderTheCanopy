@@ -78,6 +78,37 @@ Enum = {
   },
 }
 
+--- Which living units and buildings a search finds; every field narrows it.
+---@class UnitFilter
+---@field owners? Player[]
+---@field definitions? string[]
+---@field region? Region
+---@field near? {x: number, y: number, radius: number}
+---@field heroes? boolean
+---@field kinds? string[]
+---@field limit? integer
+
+--- A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent.
+---@class Bonus
+---@field maxHealth? number
+---@field maxMana? number
+---@field damage? number
+---@field armor? number
+---@field healthRegen? number
+---@field manaRegen? number
+---@field attackSpeed? number
+---@field moveSpeed? number
+---@field damagePercent? number
+
+--- How a shot frames its subjects, and the seconds it blends in.
+---@class ShotOptions
+---@field side? Enum.Side
+---@field distance? number
+---@field height? number
+---@field fov? number
+---@field roll? number
+---@field seconds? number
+
 ---@class MatchStartEvent
 
 ---@class TickEvent
@@ -207,7 +238,7 @@ function Match.Win(who) end
 ---@param who? Player|Team
 function Match.Lose(who) end
 
---- Percent of the authored kill bounties and experience paid from now on (100 each by default; a Turbo mode sets 200).
+--- Percent of the authored kill bounties and experience paid from now on (100 each by default).
 ---@param gold number
 ---@param experience number
 function Match.SetRewardRates(gold, experience) end
@@ -298,9 +329,9 @@ function Player.GetHeroes(self) end
 ---@return integer
 function Player.CountUnits(self, definition) end
 
---- The player's units matching a filter (see Unit.Find).
+--- The player's units matching a filter (as Unit.Find).
 ---@param self Player
----@param filter? table
+---@param filter? UnitFilter
 ---@return Unit[]
 function Player.FindUnits(self, filter) end
 
@@ -342,7 +373,7 @@ function Player.ShareVision(self, other, on) end
 ---@class Team
 Team = {}
 
---- A lobby team (1 to 4).
+--- A lobby team.
 ---@param number integer
 ---@return Team
 function Team.Get(number) end
@@ -366,12 +397,12 @@ Unit = {}
 ---@return Unit
 function Unit.Get(name) end
 
---- A unit or complete building, from the next tick (options facing, camp).
+--- A unit or complete building, from the next tick; a unit of nobody's may join a camp of the map's.
 ---@param definition string
 ---@param owner Player
 ---@param x number
 ---@param y number
----@param options? table
+---@param options? {facing?: number, camp?: string}
 ---@return Unit
 function Unit.Create(definition, owner, x, y, options) end
 
@@ -383,15 +414,15 @@ function Unit.Spawn(self) end
 ---@param self Unit
 function Unit.Remove(self) end
 
---- Living units and buildings: filter owners, definitions, region, near {x, y, radius}, heroes, kinds (unit, building, item), limit (at most 100).
----@param filter? table
+--- Living units and buildings that match, in the order they came into the match, at most 100.
+---@param filter? UnitFilter
 ---@return Unit[]
 function Unit.Find(filter) end
 
 --- The nearest living unit or building to a point that matches the filter (as Unit.Find); nil when none.
 ---@param x number
 ---@param y number
----@param filter? table
+---@param filter? UnitFilter
 ---@return Unit
 function Unit.FindNearest(x, y, filter) end
 
@@ -430,7 +461,7 @@ function Unit.GetInfo(self) end
 ---@return string
 function Unit.GetName(self) end
 
---- Its definition.
+--- Its definition (as placed).
 ---@param self Unit
 ---@return string
 function Unit.GetDefinition(self) end
@@ -475,14 +506,14 @@ function Unit.GetMana(self) end
 ---@param mana integer
 function Unit.SetMana(self, mana) end
 
---- Deals damage, as from the source when given.
+--- Deals spell damage, as from the source when given; false when it cannot be hurt.
 ---@param self Unit
 ---@param amount integer
 ---@param source? Unit
 ---@return boolean
 function Unit.Damage(self, amount, source) end
 
---- Kills it.
+--- Kills it, whatever shields it; false when it cannot die.
 ---@param self Unit
 ---@return boolean
 function Unit.Kill(self) end
@@ -542,9 +573,9 @@ function Unit.Transform(self, definition, owner, camp) end
 ---@return string[]
 function Unit.GetItems(self) end
 
---- The unit's own stat bonuses, replacing earlier ones: maxHealth, maxMana, damage, armor, healthRegen, manaRegen (a second), attackSpeed, moveSpeed, damagePercent (percent). Health and mana keep their share.
+--- The unit's own stat bonuses, replacing earlier ones. Health and mana keep their share.
 ---@param self Unit
----@param bonus table
+---@param bonus Bonus
 function Unit.SetBonus(self, bonus) end
 
 --- One of the map's stats (mission.stats) shown for the unit when selected, with the part of it that is a bonus; nil clears it.
@@ -572,7 +603,7 @@ function Unit.SetWareStock(self, item, count) end
 ---@return integer
 function Unit.GetItemCharges(self, item) end
 
---- Sets the charges shown on an item a hero carries (nil clears them); a script's own count, such as Spark Reed's.
+--- Sets the charges shown on an item a hero carries (nil clears them): a count the script keeps itself.
 ---@param self Unit
 ---@param item string
 ---@param charges? integer
@@ -675,11 +706,11 @@ function Unit.GetCooldown(self, ability) end
 ---@param ability? string
 function Unit.ResetCooldown(self, ability) end
 
---- Puts one of an ability's statuses on the unit, friend or foe (options seconds, rank, source).
+--- Puts one of an ability's statuses on the unit, friend or foe.
 ---@param self Unit
 ---@param ability string
 ---@param status string
----@param options? table
+---@param options? {seconds?: number, rank?: integer, source?: Unit}
 function Unit.AddStatus(self, ability, status, options) end
 
 --- Takes the ability's status off the unit, or all of its statuses.
@@ -761,7 +792,7 @@ function Region.Contains(self, x, y) end
 
 --- Living units in it (filter as Unit.Find).
 ---@param self Region
----@param filter? table
+---@param filter? UnitFilter
 ---@return Unit[]
 function Region.FindUnits(self, filter) end
 
@@ -826,13 +857,13 @@ function Store.Set(key, value) end
 -- What players see.
 Vision = {}
 
---- Shows an area to players for a while (options detect: concealed units too; terrain = false: see over cliffs).
----@param audience Player|Team|Player[]|Enum.Audience
+--- Shows an area to players for a while (detect: concealed units too; terrain = false: see over cliffs).
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param x number
 ---@param y number
 ---@param radius number
 ---@param seconds number
----@param options? table
+---@param options? {detect?: boolean, terrain?: boolean}
 function Vision.Reveal(audience, x, y, radius, seconds, options) end
 
 -- The map's scenery objects.
@@ -844,8 +875,8 @@ Doodad = {}
 ---@return Doodad?
 function Doodad.Get(id) end
 
---- Scenery objects: filter near {x, y, radius} (nearest first), assets, limit (at most 100).
----@param filter? table
+--- Scenery objects, nearest first when near a point.
+---@param filter? {near?: {x: number, y: number, radius: number}, assets?: string|string[], limit?: integer}
 ---@return Doodad[]
 function Doodad.Find(filter) end
 
@@ -898,7 +929,7 @@ function PersistentStore.Set(player, key, value) end
 ---@return string[]
 function PersistentStore.GetKeys(player) end
 
---- Whether the player's store came from their file and goes back to it: a person playing on this machine. Otherwise it lasts the match only.
+--- Whether the player's store came from a person playing, here or online, and goes back to them. Otherwise it lasts the match only.
 ---@param player Player
 ---@return boolean
 function PersistentStore.IsAvailable(player) end
@@ -948,17 +979,17 @@ function Objective.SetText(line) end
 -- Lines with portraits and lines units speak.
 Talk = {}
 
---- A line with a portrait (options seconds, cinematic, actor).
+--- A line with a portrait; a cinematic one holds the game until it ends.
 ---@param speaker string
 ---@param portrait string
 ---@param line string
----@param options? table
+---@param options? {seconds?: number, cinematic?: boolean, actor?: Unit}
 function Talk.Say(speaker, portrait, line, options) end
 
---- The unit says a line (options seconds, speaker).
+--- The unit says a line.
 ---@param unit Unit
 ---@param line string
----@param options? table
+---@param options? {seconds?: number, speaker?: string}
 function Talk.Speak(unit, line, options) end
 
 --- Whether a line is still showing.
@@ -968,9 +999,9 @@ function Talk.IsBusy() end
 -- Scenes (`Scenes.<name>`), cinematic mode and the waits.
 Scene = {}
 
---- Starts Scenes[name] (options skippable).
+--- Starts Scenes[name].
 ---@param name string
----@param options? table
+---@param options? {skippable?: boolean}
 function Scene.Play(name, options) end
 
 --- The scene in play, or nil.
@@ -1022,10 +1053,10 @@ function Camera.Focus(players, x, y) end
 ---@param seconds? number
 function Camera.To(camera, seconds) end
 
---- A shot preset on actors (options side (Enum.Side), distance, height, fov, roll, seconds).
+--- A shot preset on its subjects: one unit, two, or a unit or region for a wide shot.
 ---@param kind Enum.Shot
----@param subjects {Unit|Region}
----@param options? table
+---@param subjects (Unit|Region)[]
+---@param options? ShotOptions
 function Camera.Shot(kind, subjects, options) end
 
 --- The saved camera looks at another point.
@@ -1040,7 +1071,7 @@ function Camera.Pan(x, y, seconds) end
 ---@param y? number
 function Camera.Reset(seconds, x, y) end
 
---- Fades to a colour.
+--- Fades to a colour (black, white or #rrggbb).
 ---@param seconds? number
 ---@param colour? string
 function Camera.FadeOut(seconds, colour) end
@@ -1061,14 +1092,14 @@ Effect = {}
 ---@param seconds? number
 function Effect.Play(key, effect, x, y, seconds) end
 
---- A point light (options seconds, height).
+--- A point light (white or #rrggbb), ramping on over seconds.
 ---@param key string
 ---@param x number
 ---@param y number
 ---@param colour string
 ---@param intensity number
 ---@param radius number
----@param options? table
+---@param options? {seconds?: number, height?: number}
 function Effect.Light(key, x, y, colour, intensity, radius, options) end
 
 --- Ends an effect and light at once.
@@ -1078,87 +1109,87 @@ function Effect.Stop(key) end
 -- Sounds and music for an audience.
 Sound = {}
 
---- Plays a sound event (options players, x, y: on the ground there, else to the listener).
+--- Plays a sound event: on the ground at x, y, else to the listener.
 ---@param sound string
----@param options? table
+---@param options? {players?: Player|Team|Player[], x?: number, y?: number}
 function Sound.Play(sound, options) end
 
---- Plays a music event in place of the playlist (options players).
+--- Plays a music event in place of the playlist.
 ---@param sound string
----@param options? table
+---@param options? {players?: Player|Team|Player[]}
 function Sound.SetMusic(sound, options) end
 
 -- Minimap pings for an audience.
 Minimap = {}
 
---- Pings the minimap (options players, colour).
+--- Pings the minimap.
 ---@param x number
 ---@param y number
----@param options? table
+---@param options? {players?: Player|Team|Player[], colour?: string}
 function Minimap.Ping(x, y, options) end
 
 -- Text rising over a point for an audience.
 FloatingText = {}
 
---- Text rising over a point (options players, colour).
+--- Text rising over a point.
 ---@param x number
 ---@param y number
 ---@param text string|number
----@param options? table
+---@param options? {players?: Player|Team|Player[], colour?: string}
 function FloatingText.Show(x, y, text, options) end
 
 -- The map's own interface: layouts, node settings for an audience, live bindings.
 UI = {}
 
 --- Shows a layout (the map's own, or a built-in: boss-bar, banner, countdown, scoreboard, hero-pick).
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param layout string
 function UI.Show(audience, layout) end
 
 --- Hides a layout.
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param layout string
 function UI.Hide(audience, layout) end
 
 --- A node's text: a key, its arguments by name (numbers, text, content ids for their names).
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param path string
 ---@param text string|number
 ---@param args? table
 function UI.SetText(audience, path, text, args) end
 
---- A bar's fill, 0 to 1.
----@param audience Player|Team|Player[]|Enum.Audience
+--- A bar's fill.
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param path string
 ---@param value number
 function UI.SetValue(audience, path, value) end
 
 --- A node's image: an asset, or a content id (its icon).
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param path string
 ---@param image string
 function UI.SetImage(audience, path, image) end
 
 --- Shows or hides a node, the stock interface's too.
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param path string
 ---@param visible boolean
 function UI.SetVisible(audience, path, visible) end
 
 --- Enables or disables a button.
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param path string
 ---@param enabled boolean
 function UI.SetEnabled(audience, path, enabled) end
 
 --- A repeat list's entries: each a table of its children's text, or {text, image, value, visible, enabled} (image an asset or a content id).
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param path string
 ---@param entries table[]
 function UI.SetList(audience, path, entries) end
 
 --- A live value each player's game computes from what it sees: {unit = u, stat = "health"|"mana"}, {player = p, stock = id}, {timer = name}, {store = key}, {clock = true}.
----@param audience Player|Team|Player[]|Enum.Audience
+---@param audience Enum.Audience|Player|Team|Player[]
 ---@param path string
 ---@param binding table
 function UI.Bind(audience, path, binding) end

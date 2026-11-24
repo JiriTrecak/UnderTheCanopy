@@ -334,17 +334,13 @@ impl Serialize for Entities {
 impl<'de> Deserialize<'de> for Entities {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let list = Vec::<Entity>::deserialize(deserializer)?;
+        if list.windows(2).any(|pair| pair[0].id >= pair[1].id) {
+            return Err(serde::de::Error::custom(
+                "entities must be in increasing id order",
+            ));
+        }
         let mut entities = Self::default();
         for entity in list {
-            if entities
-                .iter()
-                .last()
-                .is_some_and(|last| last.id >= entity.id)
-            {
-                return Err(serde::de::Error::custom(
-                    "entities must be in increasing id order",
-                ));
-            }
             entities.insert(entity);
         }
         Ok(entities)

@@ -179,7 +179,7 @@ impl Checker {
                         let setup = canopy_scene::spectator_setup(&map, None);
                         match canopy_sim::World::new(content.clone(), &map, setup) {
                             Ok(world) => {
-                                if let Err(error) = canopy_sim::spawn::playable(
+                                if let Err(error) = canopy_sim::mapcheck::playable(
                                     &map,
                                     world.catalog(),
                                     world.terrain(),
@@ -187,7 +187,7 @@ impl Checker {
                                     fail(error);
                                 }
                                 if let Err(error) =
-                                    canopy_sim::spawn::connected(&map, world.terrain())
+                                    canopy_sim::mapcheck::connected(&map, world.terrain())
                                 {
                                     fail(error);
                                 }

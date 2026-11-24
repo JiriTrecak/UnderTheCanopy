@@ -1,11 +1,12 @@
 //! The world: state, content, map and the command queue, advanced one tick at a time.
 
-use crate::abilities::{self, sight::SpellSight};
 use crate::{
-    action::Action,
+    abilities,
+    action::{Action, Route},
     ai,
     catalog::Catalog,
     combat,
+    dispatch::{self, Origin},
     economy::{self, Economy},
     entity::EntityId,
     fingerprint, mission,
@@ -14,15 +15,46 @@ use crate::{
     setup::MatchSetup,
     spawn,
     state::{FactKind, State},
+    teams::Teams,
     terrain::Terrain,
     victory,
     view::View,
     vision::{Sight, Vision},
 };
-use canopy_content::{Content, map::UtcMap, placement::Owner};
+use canopy_content::{Content, abilities::Control, map::UtcMap, placement::Owner};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+
+/// Combat's senses over the world's parts. Macros rather than methods: a method would
+/// borrow the whole world, and the systems also need the state, the spatial model and the
+/// economy mutably beside these.
+macro_rules! senses {
+    ($world:expr) => {
+        combat::Senses {
+            catalog: &$world.catalog,
+            terrain: &$world.terrain,
+            vision: &$world.vision,
+            combat: &$world.combat.rules,
+            camps: &$world.combat.camps,
+            teams: &$world.teams,
+            cache: None,
+        }
+    };
+}
+
+/// The abilities' context over the world's parts (see `senses!`).
+macro_rules! ctx {
+    ($world:expr) => {
+        abilities::Ctx::new(
+            senses!($world),
+            &mut $world.motion.spatial,
+            &mut $world.events,
+            &mut $world.economy,
+            $world.combat.limits,
+        )
+    };
+}
 
 /// A command scheduled for a tick by a player. Sequence numbers order a player's commands
 /// within one tick.
@@ -55,6 +87,9 @@ pub struct World {
     /// Compiled once from the map; immutable and shared with every system.
     terrain: Arc<Terrain>,
     setup: MatchSetup,
+    /// Who is allied: the lobby's teams with a script's alliances (D204), the one copy
+    /// every system asks (D20).
+    teams: Teams,
     state: State,
     pending: Vec<Queued>,
     mission: Option<mission::Runtime>,
@@ -70,8 +105,6 @@ pub struct World {
     rules: victory::Rules,
     /// The map's vital buildings (D198), from the map.
     vital: victory::Vital,
-    /// What vision asks of abilities: forms, concealment, detection, lent sight.
-    sight: SpellSight,
     /// Recent ability events for views (cosmetic, never saved).
     events: abilities::Events,
     /// The AI players' derived side; their memories are in the state.
@@ -130,7 +163,7 @@ impl World {
         let setup = ai::campaign::mission_setup(map, setup);
         let campaign = ai::campaign::Campaign::new(map);
         let terrain = Arc::new(compile(map, &catalog)?);
-        let mut combat = combat::Runtime::new(&catalog, map, &setup).map_err(SetupError)?;
+        let combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
         let mut state = State::new(setup.seed);
         let mission = mission_runtime(map, &setup, &terrain)?;
         if mission.is_some() {
@@ -161,29 +194,8 @@ impl World {
         }
         if let Some(start) = start {
             crate::campaign::begin(&mut state, &catalog, start);
-            // A computer player of the campaign's race playing the held-back skirmish AI
-            // keeps to the mission's tech too (docs/campaign.md "Campaign AI").
-            let race = |player: u8| {
-                setup.slots.iter().find(|s| s.player == player).map(|s| {
-                    s.race
-                        .clone()
-                        .unwrap_or_else(|| catalog.content.rules.default_race.clone())
-                })
-            };
-            let skirmish = map.mission.iter().flat_map(|m| &m.players).filter(|p| {
-                p.ai.behaviour == canopy_content::map::Behaviour::Skirmish
-                    && p.player > 1
-                    && race(p.player - 1) == race(start.player)
-            });
-            for p in skirmish {
-                crate::campaign::lock(
-                    &mut state,
-                    Owner::Player(p.player - 1),
-                    start.locked.iter().cloned(),
-                );
-            }
+            lock_skirmish_ais(&mut state, &catalog, map, &setup, start);
         }
-        combat.limits.level_cap = level_cap(&state);
         let rules = match_rules(map);
         for (owner, goods) in &placements.stock {
             let wallet = state.wallets.entry(*owner).or_default();
@@ -213,32 +225,22 @@ impl World {
         for slot in &setup.slots {
             state.wallets.entry(Owner::Player(slot.player)).or_default();
         }
-        let sight = SpellSight {
-            catalog: catalog.clone(),
-        };
         state.campaign_ai = campaign.memories();
+        let teams = Teams::new(&setup);
         let vision = Vision::new(
             &mut state,
             &catalog,
             &terrain,
-            &setup,
-            &campaign.private_sight(),
+            teams.with_private_sight(&campaign.private_sight()),
             map.exploration(),
-            &sight,
         );
-        let mut motion = Motion::new(
+        let motion = Motion::new(
             terrain.clone(),
             &catalog,
             &state,
-            crate::teams::Teams::new(&setup),
             appearance_scales(map, &terrain),
         );
-        let mut economy = Economy::new(&state, &catalog, &setup);
-        // Starting workers go to work wherever starts give bases (skirmish and missions).
-        if rules != victory::Rules::Sandbox && !starting.is_empty() {
-            let mut ctx = economy.ctx(&mut state, &catalog, &mut motion.spatial);
-            economy::harvest::start_gathering(&mut ctx, &setup, &starting);
-        }
+        let economy = Economy::new(&state, &catalog, &setup);
         let mut brains = ai::Brains::new(
             &catalog,
             map,
@@ -247,11 +249,12 @@ impl World {
             appearance_scales(map, &terrain),
         );
         state.ai = brains.memories(setup.seed);
-        hold_back(&campaign, &catalog, &mut brains, &mut economy);
+        hold_back(&campaign, &catalog, &mut brains);
         let mut world = Self {
             catalog,
             terrain,
             setup,
+            teams,
             state,
             pending: Vec::new(),
             mission,
@@ -261,14 +264,39 @@ impl World {
             economy,
             rules,
             vital: victory::Vital::of(map),
-            sight,
             events: abilities::Events::default(),
             ai: brains,
             campaign,
             applied: Vec::new(),
         };
-        world.prepare_ai();
+        // Starting workers go to work wherever starts give bases (skirmish and missions).
+        if rules != victory::Rules::Sandbox && !starting.is_empty() {
+            let mut ctx =
+                world
+                    .economy
+                    .ctx(&mut world.state, &world.catalog, &mut world.motion.spatial);
+            economy::harvest::start_gathering(&mut ctx, &world.setup, &starting);
+        }
+        world.resync();
         Ok(world)
+    }
+
+    /// Derives what lives beside the state from it, the same way when a match starts, is
+    /// restored or jumps to another moment (a replay's rewind): the economy's indexes and
+    /// income handicaps, the campaign's level cap, fresh planning scratch, ability events
+    /// and receipts, the script's alliances and hidden doodads (D204), and what the AI
+    /// players know of the map. Vision and the spatial model are rebuilt or
+    /// rewound by the caller, as only it knows which.
+    fn resync(&mut self) {
+        self.economy = Economy::new(&self.state, &self.catalog, &self.setup);
+        income(&self.campaign, &mut self.economy);
+        self.combat.limits.level_cap = level_cap(&self.state);
+        self.combat.scratch = Default::default();
+        self.events = abilities::Events::default();
+        self.applied.clear();
+        self.apply_alliances();
+        self.motion.spatial.hide_doodads(&self.state.hidden_doodads);
+        self.prepare_ai();
     }
 
     /// Builds the AI players' known blockers and navigation from their knowledge.
@@ -278,23 +306,7 @@ impl World {
         }
         self.economy.index(&self.state, &self.catalog);
         let tick = mission::clock(&self.state);
-        let spells = abilities::Ctx {
-            senses: combat::Senses {
-                catalog: &self.catalog,
-                terrain: &self.terrain,
-                vision: &self.vision,
-                rules: &self.sight,
-                combat: &self.combat.rules,
-                camps: &self.combat.camps,
-                teams: &self.combat.teams,
-                cache: None,
-            },
-            spatial: &mut self.motion.spatial,
-            events: &mut self.events,
-            economy: &mut self.economy,
-            limits: self.combat.limits,
-            suppress: 0,
-        };
+        let spells = ctx!(self);
         let input = ai::frame::Input {
             state: &self.state,
             catalog: &self.catalog,
@@ -315,23 +327,7 @@ impl World {
         let idle = self.campaign.idle_brains(&self.state.campaign_ai);
         let mut memories = std::mem::take(&mut self.state.ai);
         let commands = {
-            let spells = abilities::Ctx {
-                senses: combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    rules: &self.sight,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                },
-                spatial: &mut self.motion.spatial,
-                events: &mut self.events,
-                economy: &mut self.economy,
-                limits: self.combat.limits,
-                suppress: 0,
-            };
+            let spells = ctx!(self);
             let input = ai::frame::Input {
                 state: &self.state,
                 catalog: &self.catalog,
@@ -398,23 +394,7 @@ impl World {
         let memories = brains.memories(setup.seed);
         self.economy.index(&self.state, &self.catalog);
         let tick = mission::clock(&self.state);
-        let spells = abilities::Ctx {
-            senses: combat::Senses {
-                catalog: &self.catalog,
-                terrain: &self.terrain,
-                vision: &self.vision,
-                rules: &self.sight,
-                combat: &self.combat.rules,
-                camps: &self.combat.camps,
-                teams: &self.combat.teams,
-                cache: None,
-            },
-            spatial: &mut self.motion.spatial,
-            events: &mut self.events,
-            economy: &mut self.economy,
-            limits: self.combat.limits,
-            suppress: 0,
-        };
+        let spells = ctx!(self);
         let input = ai::frame::Input {
             state: &self.state,
             catalog: &self.catalog,
@@ -433,23 +413,7 @@ impl World {
         }
         self.economy.index(&self.state, &self.catalog);
         let tick_now = self.tick();
-        let spells = abilities::Ctx {
-            senses: combat::Senses {
-                catalog: &self.catalog,
-                terrain: &self.terrain,
-                vision: &self.vision,
-                rules: &self.sight,
-                combat: &self.combat.rules,
-                camps: &self.combat.camps,
-                teams: &self.combat.teams,
-                cache: None,
-            },
-            spatial: &mut self.motion.spatial,
-            events: &mut self.events,
-            economy: &mut self.economy,
-            limits: self.combat.limits,
-            suppress: 0,
-        };
+        let spells = ctx!(self);
         let input = ai::frame::Input {
             state: &self.state,
             catalog: &self.catalog,
@@ -481,23 +445,19 @@ impl World {
         &self.terrain
     }
 
-    /// Every copy of the teams follows the script's alliances (D204): combat, movement,
-    /// vision's alliance and the script's own.
+    /// The teams follow the script's alliances (D204), and the script reads them too.
     fn apply_alliances(&mut self) {
-        let teams = crate::teams::Teams::new(&self.setup).with_alliances(&self.state.alliances);
-        self.combat.teams = teams.clone();
-        self.motion.teams = teams.clone();
-        self.vision.set_alliance(teams.clone());
+        self.teams = Teams::new(&self.setup).with_alliances(&self.state.alliances);
         if let Some(m) = &mut self.mission {
             let mut script = (*m.script).clone();
-            script.teams = teams;
+            script.teams = self.teams.clone();
             m.script = Arc::new(script);
         }
     }
 
     /// Who is allied now: the lobby's teams with a script's alliances (D204).
-    pub fn combat_teams(&self) -> &crate::teams::Teams {
-        &self.combat.teams
+    pub fn teams(&self) -> &Teams {
+        &self.teams
     }
 
     pub fn setup(&self) -> &MatchSetup {
@@ -612,36 +572,10 @@ impl World {
             let _s = step!("commands");
             self.apply_due();
         }
-        // Step 2: cinematic dialogue pauses the game; only the clock advances.
+        // Cinematic dialogue pauses the game; only the clock advances.
         if mission::pause(&mut self.state) {
             self.observe();
             return;
-        }
-        macro_rules! senses {
-            () => {
-                combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    rules: &self.sight,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                }
-            };
-        }
-        macro_rules! ctx {
-            () => {
-                abilities::Ctx {
-                    senses: senses!(),
-                    spatial: &mut self.motion.spatial,
-                    events: &mut self.events,
-                    economy: &mut self.economy,
-                    limits: self.combat.limits,
-                    suppress: 0,
-                }
-            };
         }
         // A decided match stands still; its script hears the end once (`MatchEnded`).
         if let Some(outcome) = &self.state.outcome {
@@ -654,8 +588,7 @@ impl World {
                         .iter()
                         .map(|s| Owner::Player(s.player))
                         .filter(|&o| {
-                            o == w
-                                || self.combat.teams.relation(o, w) == crate::teams::Relation::Ally
+                            o == w || self.teams.relation(o, w) == crate::teams::Relation::Ally
                         })
                         .collect()
                 });
@@ -671,35 +604,19 @@ impl World {
         let s = step!("abilities");
         self.motion.spatial.sync_static(&self.state);
         self.motion.spatial.sync_bodies(&self.state);
-        abilities::step::begin(&mut ctx!(), &mut self.state);
+        abilities::step::begin(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 3: item effects and regeneration.
         let s = step!("items");
-        crate::items::effects::tick(&mut ctx!(), &mut self.state);
-        crate::items::regeneration::tick(&mut ctx!(), &mut self.state);
+        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
+        crate::items::regeneration::tick(&mut ctx!(self), &mut self.state);
         crate::neutrals::tick(&self.catalog, &mut self.state);
         drop(s);
         // Step 4: order advance, then work assignment.
         let s = step!("orders");
         self.motion.spatial.sync_static(&self.state);
         let ai = self.ai_owners();
-        orders::plan::advance(
-            &mut self.motion,
-            &mut self.state,
-            &senses!(),
-            orders::plan::Work {
-                economy: &mut self.economy,
-                catalog: &self.catalog,
-                senses: economy::command::Senses {
-                    vision: &self.vision,
-                    terrain: &self.terrain,
-                    rules: &self.sight,
-                },
-                events: &mut self.events,
-                limits: self.combat.limits,
-                ai: &ai,
-            },
-        );
+        orders::plan::advance(&mut ctx!(self), &mut self.state, &ai);
         drop(s);
         {
             let _s = step!("economy assign");
@@ -713,13 +630,13 @@ impl World {
         let s = step!("garrisons");
         crate::garrisons::tick(&mut self.state, &self.catalog, &mut self.motion.spatial);
         crate::tunnels::tick(&mut self.state, &self.catalog, &mut self.motion.spatial);
-        crate::garrisons::staff(&mut ctx!(), &mut self.state);
-        crate::items::inventory::plan(&mut ctx!(), &mut self.state);
-        crate::items::courier::plan(&mut ctx!(), &mut self.state);
+        crate::garrisons::staff(&mut ctx!(self), &mut self.state);
+        crate::items::inventory::plan(&mut ctx!(self), &mut self.state);
+        crate::items::courier::plan(&mut ctx!(self), &mut self.state);
         drop(s);
         let s = step!("combat plan");
         combat::plan::plan(
-            &senses!(),
+            &senses!(self),
             &mut self.motion.spatial,
             &mut self.state,
             &mut self.combat.scratch,
@@ -733,125 +650,55 @@ impl World {
         self.motion.idle(&mut self.state);
         drop(s);
         let s = step!("movement");
-        self.motion.move_units(&mut self.state);
+        self.motion.move_units(&mut self.state, &self.teams);
         drop(s);
         // Step 6: casters that arrived in range; item effects after movement.
         let s = step!("cast approach");
-        abilities::step::after_movement(&mut ctx!(), &mut self.state);
-        crate::items::effects::tick(&mut ctx!(), &mut self.state);
+        abilities::step::after_movement(&mut ctx!(self), &mut self.state);
+        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 7: combat resolution on current sight, then deaths.
         let s = step!("combat resolve");
-        self.vision
-            .sync(&self.state, &self.catalog, &self.terrain, &self.sight);
-        let outcome = combat::resolve::resolve(&mut ctx!(), &mut self.state);
+        self.vision.sync(&self.state, &self.catalog, &self.terrain);
+        let outcome = combat::resolve::resolve(&mut ctx!(self), &mut self.state);
         if !outcome.dead.is_empty() {
             // The dead no longer see.
-            self.vision
-                .sync(&self.state, &self.catalog, &self.terrain, &self.sight);
-            combat::deaths::process(&mut ctx!(), &mut self.state, &outcome.dead);
+            self.vision.sync(&self.state, &self.catalog, &self.terrain);
+            combat::deaths::process(&mut ctx!(self), &mut self.state, &outcome.dead);
         }
         drop(s);
         // Step 8: reactions, persistent effects, deliveries and releases, then taunts.
         let s = step!("ability resolve");
-        self.vision
-            .sync(&self.state, &self.catalog, &self.terrain, &self.sight);
-        abilities::step::resolve(&mut ctx!(), &mut self.state);
+        self.vision.sync(&self.state, &self.catalog, &self.terrain);
+        abilities::step::resolve(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 9: hero returns, revival, jobs, training, regrowth, upgrades, research,
         // and items taken in reach.
         let s = step!("economy advance");
-        abilities::world_ops::tick_returns(&mut ctx!(), &mut self.state);
+        abilities::world_ops::tick_returns(&mut ctx!(self), &mut self.state);
         {
             let mut ctx =
                 self.economy
                     .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
             economy::advance(&mut ctx);
         }
-        crate::items::inventory::advance(&mut ctx!(), &mut self.state);
-        crate::items::courier::advance(&mut ctx!(), &mut self.state);
+        crate::items::inventory::advance(&mut ctx!(self), &mut self.state);
+        crate::items::courier::advance(&mut ctx!(self), &mut self.state);
         crate::items::inventory::combine(&self.catalog, &mut self.state);
         drop(s);
         // Step 10: the mission script.
-        if mission::listens(&self.state, "PlayerDefeated") {
+        if mission::listens(&self.state, mission::spec::Event::PlayerDefeated) {
             let out = self.defeated_players();
             mission::record_defeats(&mut self.state, &out);
         }
         if let Some(mission) = &mut self.mission {
             let _s = step!("mission");
-            let placed = mission.tick(&mut self.state, &self.catalog);
-            let realigned = mission
-                .effects()
-                .iter()
-                .any(|e| matches!(e, mission::MissionEffect::Alliance { .. }));
-            // Doodads the script hid or showed open or close their ground (D204).
-            if mission
-                .effects()
-                .iter()
-                .any(|e| matches!(e, mission::MissionEffect::Doodad { .. }))
-            {
-                self.motion.spatial.hide_doodads(&self.state.hidden_doodads);
-            }
-            // Statuses the script gave or took (D204) need the abilities' context.
-            for effect in mission.effects() {
-                match effect {
-                    mission::MissionEffect::Status {
-                        target,
-                        source,
-                        ability,
-                        status,
-                        rank,
-                        ticks,
-                    } => {
-                        abilities::program::script_status(
-                            &mut ctx!(),
-                            &mut self.state,
-                            *source,
-                            *target,
-                            *ability,
-                            *rank,
-                            status,
-                            *ticks,
-                        );
-                    }
-                    mission::MissionEffect::Unstatus {
-                        target,
-                        ability,
-                        status,
-                    } => abilities::program::script_unstatus(
-                        &mut ctx!(),
-                        &mut self.state,
-                        *target,
-                        *ability,
-                        status.as_deref(),
-                    ),
-                    _ => {}
-                }
-            }
-            // Entities the script removed (`remove`, D198) leave as a defeated player's do.
-            let removed: Vec<String> = mission
-                .effects()
-                .iter()
-                .filter_map(|e| match e {
-                    mission::MissionEffect::Remove { placement } => Some(placement.clone()),
-                    _ => None,
-                })
-                .collect();
-            if !removed.is_empty() {
-                let mut ctx =
-                    self.economy
-                        .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-                for name in removed {
-                    if let Some(id) = mission::entity_named(ctx.state, &name) {
-                        economy::work::remove(&mut ctx, id, false);
-                    }
-                }
-            }
+            let after = mission.step(&mut ctx!(self), &mut self.state);
             self.motion.spatial.sync_static(&self.state);
-            if placed {
+            if after.placed {
                 self.motion.spatial.sync_bodies(&self.state);
             }
-            if realigned {
+            if after.realigned {
                 self.apply_alliances();
             }
         }
@@ -864,7 +711,7 @@ impl World {
             let mut ctx =
                 self.economy
                     .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-            self.campaign.step(&mut ctx, &self.combat.teams);
+            self.campaign.step(&mut ctx, &self.teams);
             self.motion.spatial.sync_static(&self.state);
         }
         // Step 11: fog and knowledge, then defeat and victory: the scripts' verdicts, a
@@ -872,31 +719,41 @@ impl World {
         let s = step!("vision");
         self.observe();
         drop(s);
-        let _s = step!("victory");
-        victory::settle(&mut self.state, self.rules, &self.combat.teams);
-        if self.rules == victory::Rules::Mission {
-            victory::mission_vital(&mut self.state, &self.vital, &self.combat.teams);
-        }
-        if self.rules == victory::Rules::Skirmish {
-            let teams = self.vision.teams().clone();
-            let present: BTreeSet<u8> = self
-                .setup
-                .slots
-                .iter()
-                .filter(|s| s.kind == crate::setup::SlotKind::Human)
-                .map(|s| s.player)
-                .filter(|p| !self.state.away.contains(p))
-                .collect();
-            let mut ctx =
-                self.economy
-                    .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-            if victory::advance(&mut ctx, &teams, &self.vital, &present) {
-                self.motion.spatial.sync_static(&self.state);
-                self.observe();
-            }
+        {
+            let _s = step!("victory");
+            self.decide();
         }
         self.economy.index(&self.state, &self.catalog);
         self.state.tick += 1;
+    }
+
+    /// Step 11's verdicts: the scripts', a mission's vital buildings (D198), then a
+    /// skirmish's players, whose defeat removes their colonies.
+    fn decide(&mut self) {
+        victory::settle(&mut self.state, self.rules, &self.teams);
+        match self.rules {
+            victory::Rules::Mission => {
+                victory::mission_vital(&mut self.state, &self.vital, &self.teams);
+            }
+            victory::Rules::Skirmish => {
+                let present: BTreeSet<u8> = self
+                    .setup
+                    .slots
+                    .iter()
+                    .filter(|s| s.kind == crate::setup::SlotKind::Human)
+                    .map(|s| s.player)
+                    .filter(|p| !self.state.away.contains(p))
+                    .collect();
+                let mut ctx =
+                    self.economy
+                        .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
+                if victory::advance(&mut ctx, &self.teams, &self.vital, &present) {
+                    self.motion.spatial.sync_static(&self.state);
+                    self.observe();
+                }
+            }
+            victory::Rules::Sandbox => {}
+        }
     }
 
     /// Owners whose slot an AI plays.
@@ -911,7 +768,7 @@ impl World {
 
     fn observe(&mut self) {
         self.vision
-            .update(&mut self.state, &self.catalog, &self.terrain, &self.sight);
+            .update(&mut self.state, &self.catalog, &self.terrain);
     }
 
     fn apply_due(&mut self) {
@@ -973,7 +830,7 @@ impl World {
             .away
             .iter()
             .map(|&p| Owner::Player(p))
-            .filter(|&o| self.combat.teams.relation(owner, o) == crate::teams::Relation::Ally)
+            .filter(|&o| self.teams.relation(owner, o) == crate::teams::Relation::Ally)
             .collect()
     }
 
@@ -1011,25 +868,11 @@ impl World {
     }
 
     fn apply(&mut self, owner: Owner, action: &Action) -> Result<(), String> {
-        // Escape during a scene: allowed while every other command is refused.
-        match action {
-            Action::SkipScene => {
-                mission::skip(&mut self.state, owner);
-                return Ok(());
-            }
-            Action::Clicked { actor } => {
-                mission::clicked(&mut self.state, owner, *actor);
-                return Ok(());
-            }
-            Action::Interface {
-                node,
-                action,
-                index,
-            } => {
-                return mission::interface_action(&mut self.state, owner, node, action, *index);
-            }
-            Action::Say { text } => return mission::said(&mut self.state, owner, text),
-            _ => {}
+        let route = action.route();
+        // Answers to the script, a scene's skip among them, are taken while every other
+        // command is refused.
+        if route == Route::Script {
+            return self.answer_script(owner, action);
         }
         if let Some(reason) = mission::blocks_commands(&self.state) {
             return Err(reason.into());
@@ -1040,153 +883,64 @@ impl World {
         if self.defeated(owner) {
             return Err("message.your-colony-has-been-defeated".into());
         }
-        match action {
-            Action::Noop => Ok(()),
-            Action::Ping { position } => {
-                if let Some(p) = position {
-                    let tick = self.state.tick;
-                    let pings = &mut self.state.pings;
-                    pings.retain(|q| tick.saturating_sub(q.tick) < crate::state::PING_TICKS);
-                    if pings.len() >= 32 {
-                        pings.remove(0);
-                    }
-                    pings.push(crate::state::Ping {
-                        owner,
-                        x: p.x,
-                        y: p.y,
-                        tick,
-                    });
+        match route {
+            Route::Signal => {
+                if let Action::Ping { position: Some(p) } = action {
+                    self.ping(owner, p.x, p.y);
                 }
                 Ok(())
             }
-            _ if orders::command::handles(action) => {
-                self.motion.spatial.sync_static(&self.state);
-                let senses = combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    rules: &self.sight,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                };
-                let applied = orders::command::apply(
-                    &mut self.state,
-                    &mut self.motion.spatial,
-                    &senses,
-                    owner,
-                    action,
-                )?;
-                // A new order (or stop) cancels the casts of the units it reached.
-                let append = match action {
-                    Action::Move { append, .. }
-                    | Action::Hold { append, .. }
-                    | Action::Patrol { append, .. }
-                    | Action::Follow { append, .. }
-                    | Action::Attack { append, .. }
-                    | Action::Garrison { append, .. } => append.unwrap_or(false),
-                    _ => false,
-                };
-                if !append && !matches!(action, Action::Unload { .. }) {
-                    let mut ctx = abilities::Ctx {
-                        senses,
-                        spatial: &mut self.motion.spatial,
-                        events: &mut self.events,
-                        economy: &mut self.economy,
-                        limits: self.combat.limits,
-                        suppress: 0,
-                    };
-                    for id in applied {
-                        abilities::cast::cancel(&mut ctx, &mut self.state, id, "Interrupted");
-                    }
-                }
-                Ok(())
-            }
-            _ if abilities::orders::handles(action) || crate::items::inventory::handles(action) => {
-                self.motion.spatial.sync_static(&self.state);
-                self.motion.spatial.sync_bodies(&self.state);
+            // Presence is applied as the command comes due; script answers above.
+            Route::Presence | Route::Script => Err("message.invalid-request".into()),
+            Route::Unit | Route::Ability | Route::Item | Route::Economy => {
                 let control = if self.ai_owners().contains(&owner) {
-                    canopy_content::abilities::Control::Ai
+                    Control::Ai
                 } else {
-                    canopy_content::abilities::Control::Player
+                    Control::Player
                 };
-                let senses = combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    rules: &self.sight,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                };
-                let mut ctx = abilities::Ctx {
-                    senses,
-                    spatial: &mut self.motion.spatial,
-                    events: &mut self.events,
-                    economy: &mut self.economy,
-                    limits: self.combat.limits,
-                    suppress: 0,
-                };
-                // Commands act between ticks: like the old game, they see the last completed
-                // tick (casts accepted now release on the same tick as there).
-                let tick = self.state.tick;
-                self.state.tick = tick.saturating_sub(1);
-                let result = if crate::items::inventory::handles(action) {
-                    crate::items::inventory::apply(&mut ctx, &mut self.state, owner, action)
-                } else {
-                    abilities::orders::apply(&mut ctx, &mut self.state, owner, action, control)
-                };
-                self.state.tick = tick;
-                result
-            }
-            _ if crate::items::shop::buys(&self.state, action) => {
-                self.motion.spatial.sync_static(&self.state);
-                self.motion.spatial.sync_bodies(&self.state);
-                let mut ctx = abilities::Ctx {
-                    senses: combat::Senses {
-                        catalog: &self.catalog,
-                        terrain: &self.terrain,
-                        vision: &self.vision,
-                        rules: &self.sight,
-                        combat: &self.combat.rules,
-                        camps: &self.combat.camps,
-                        teams: &self.combat.teams,
-                        cache: None,
-                    },
-                    spatial: &mut self.motion.spatial,
-                    events: &mut self.events,
-                    economy: &mut self.economy,
-                    limits: self.combat.limits,
-                    suppress: 0,
-                };
-                let Action::Produce { actor, definition } = action else {
-                    unreachable!("a purchase is a produce");
-                };
-                crate::items::shop::buy(
-                    &mut ctx,
+                dispatch::apply(
+                    &mut ctx!(self),
                     &mut self.state,
                     owner,
-                    EntityId(*actor),
-                    definition,
+                    control,
+                    action,
+                    Origin::Player,
                 )
             }
-            _ if economy::command::handles(action) => {
-                self.motion.spatial.sync_static(&self.state);
-                self.motion.spatial.sync_bodies(&self.state);
-                let senses = economy::command::Senses {
-                    vision: &self.vision,
-                    terrain: &self.terrain,
-                    rules: &self.sight,
-                };
-                let mut ctx =
-                    self.economy
-                        .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-                economy::command::apply(&mut ctx, senses, owner, action).map(|_| ())
-            }
-            _ => Err("not available yet".into()),
         }
+    }
+
+    /// A player's answer to the map script: a scene skipped, a click, an interface action
+    /// or a chat line.
+    fn answer_script(&mut self, owner: Owner, action: &Action) -> Result<(), String> {
+        match action {
+            Action::SkipScene => {
+                mission::skip(&mut self.state, owner);
+                Ok(())
+            }
+            Action::Clicked { actor } => {
+                mission::clicked(&mut self.state, owner, *actor);
+                Ok(())
+            }
+            Action::Interface {
+                node,
+                action,
+                index,
+            } => mission::interface_action(&mut self.state, owner, node, action, *index),
+            Action::Say { text } => mission::said(&mut self.state, owner, text),
+            _ => Err("message.invalid-request".into()),
+        }
+    }
+
+    /// A ping on the map for `owner`'s team; the oldest of 32 give way.
+    fn ping(&mut self, owner: Owner, x: u32, y: u32) {
+        let tick = self.state.tick;
+        let pings = &mut self.state.pings;
+        pings.retain(|q| tick.saturating_sub(q.tick) < crate::state::PING_TICKS);
+        if pings.len() >= 32 {
+            pings.remove(0);
+        }
+        pings.push(crate::state::Ping { owner, x, y, tick });
     }
 
     /// Whether `owner` is out of the match (old `isDefeated`).
@@ -1197,7 +951,7 @@ impl World {
             &self.state,
             &self.catalog,
             index,
-            (&self.vital, &self.combat.teams),
+            (&self.vital, &self.teams),
             owner,
         )
     }
@@ -1213,15 +967,11 @@ impl World {
         rotation: i32,
     ) -> Option<String> {
         self.motion.spatial.sync_static(&self.state);
-        let senses = economy::command::Senses {
-            vision: &self.vision,
-            terrain: &self.terrain,
-            rules: &self.sight,
-        };
+        let senses = senses!(self);
         let ctx = self
             .economy
             .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-        let sight = senses.sight(&ctx);
+        let sight = senses.sight(ctx.state);
         economy::construction::can_build(&ctx, &sight, owner, definition, point, builder, rotation)
     }
 
@@ -1264,7 +1014,7 @@ impl World {
             &self.catalog,
             &self.terrain,
             &self.vision,
-            &self.sight,
+            &self.teams,
             &self.economy,
             owner,
             &commanded,
@@ -1295,7 +1045,7 @@ impl World {
                     &self.state,
                     &self.catalog,
                     &self.economy.index,
-                    (&self.vital, &self.combat.teams),
+                    (&self.vital, &self.teams),
                     o,
                 )
             })
@@ -1354,16 +1104,7 @@ impl World {
 
     /// Combat's perception and allegiance answers.
     pub fn senses(&self) -> combat::Senses<'_> {
-        combat::Senses {
-            catalog: &self.catalog,
-            terrain: &self.terrain,
-            vision: &self.vision,
-            rules: &self.sight,
-            combat: &self.combat.rules,
-            camps: &self.combat.camps,
-            teams: &self.combat.teams,
-            cache: None,
-        }
+        senses!(self)
     }
 
     /// Sight questions (what an owner sees, knows or detects) without building a view:
@@ -1374,7 +1115,6 @@ impl World {
             state: &self.state,
             catalog: &self.catalog,
             terrain: &self.terrain,
-            rules: &self.sight,
         }
     }
 
@@ -1410,8 +1150,7 @@ impl World {
         }
         let catalog = Arc::new(Catalog::new(content));
         let terrain = Arc::new(compile(map, &catalog)?);
-        let mut combat = combat::Runtime::new(&catalog, map, &save.setup).map_err(SetupError)?;
-        combat.limits.level_cap = level_cap(&save.state);
+        let combat = combat::Runtime::new(&catalog, map).map_err(SetupError)?;
         let mission = mission_runtime(map, &save.setup, &terrain)?;
         if mission.is_some() != save.state.mission.is_some() {
             return Err(SetupError(
@@ -1421,26 +1160,21 @@ impl World {
         let mut state = save.state;
         let campaign = ai::campaign::Campaign::new(map);
         campaign.check(&state.campaign_ai).map_err(SetupError)?;
-        let sight = SpellSight {
-            catalog: catalog.clone(),
-        };
+        let teams = Teams::new(&save.setup);
         let vision = Vision::restore(
             &mut state,
             &catalog,
             &terrain,
-            &save.setup,
-            &campaign.private_sight(),
-            &sight,
+            teams.with_private_sight(&campaign.private_sight()),
         )
         .map_err(SetupError)?;
         let motion = Motion::new(
             terrain.clone(),
             &catalog,
             &state,
-            crate::teams::Teams::new(&save.setup),
             appearance_scales(map, &terrain),
         );
-        let mut economy = Economy::new(&state, &catalog, &save.setup);
+        let economy = Economy::new(&state, &catalog, &save.setup);
         let mut brains = ai::Brains::new(
             &catalog,
             map,
@@ -1449,11 +1183,12 @@ impl World {
             appearance_scales(map, &terrain),
         );
         brains.check(&state.ai, &save.pending).map_err(SetupError)?;
-        hold_back(&campaign, &catalog, &mut brains, &mut economy);
+        hold_back(&campaign, &catalog, &mut brains);
         let mut world = Self {
             catalog,
             terrain,
             setup: save.setup,
+            teams,
             state,
             pending: save.pending,
             mission,
@@ -1463,21 +1198,12 @@ impl World {
             economy,
             rules: match_rules(map),
             vital: victory::Vital::of(map),
-            sight,
             events: abilities::Events::default(),
             ai: brains,
             campaign,
             applied: Vec::new(),
         };
-        // A script's alliances and hidden doodads hold (D204).
-        if !world.state.alliances.is_empty() {
-            world.apply_alliances();
-        }
-        world
-            .motion
-            .spatial
-            .hide_doodads(&world.state.hidden_doodads);
-        world.prepare_ai();
+        world.resync();
         Ok(world)
     }
 }
@@ -1515,39 +1241,58 @@ impl World {
             &mut state,
             &self.catalog,
             &self.terrain,
-            &self.setup,
-            &self.campaign.private_sight(),
-            &self.sight,
+            self.teams
+                .with_private_sight(&self.campaign.private_sight()),
         )
         .map_err(SetupError)?;
         self.motion.rewind(&state);
-        self.economy = Economy::new(&state, &self.catalog, &self.setup);
-        income(&self.campaign, &mut self.economy);
-        self.combat.scratch = Default::default();
-        self.combat.limits.level_cap = level_cap(&state);
         self.state = state;
         self.pending = save.pending;
         self.vision = vision;
-        self.events = abilities::Events::default();
         if let Some(m) = &self.mission {
             self.mission = Some(mission::Runtime::new(m.script.clone()));
         }
-        self.prepare_ai();
+        self.resync();
         Ok(())
     }
 }
 
-/// Holds the mission's Skirmish players back (style, army cap, pace, income).
-fn hold_back(
-    campaign: &ai::campaign::Campaign,
+/// A computer player of the campaign's race playing the held-back skirmish AI keeps to the
+/// mission's tech too (docs/campaign.md "Campaign AI").
+fn lock_skirmish_ais(
+    state: &mut State,
     catalog: &Catalog,
-    brains: &mut ai::Brains,
-    economy: &mut Economy,
+    map: &UtcMap,
+    setup: &MatchSetup,
+    start: &crate::campaign::CampaignStart,
 ) {
+    let race = |player: u8| {
+        setup.slots.iter().find(|s| s.player == player).map(|s| {
+            s.race
+                .clone()
+                .unwrap_or_else(|| catalog.content.rules.default_race.clone())
+        })
+    };
+    let skirmish = map.mission.iter().flat_map(|m| &m.players).filter(|p| {
+        p.ai.behaviour == canopy_content::map::Behaviour::Skirmish
+            && p.player > 1
+            && race(p.player - 1) == race(start.player)
+    });
+    for p in skirmish {
+        crate::campaign::lock(
+            state,
+            Owner::Player(p.player - 1),
+            start.locked.iter().cloned(),
+        );
+    }
+}
+
+/// Holds the mission's Skirmish players back (style, army cap, pace); their income
+/// follows in [`World::resync`].
+fn hold_back(campaign: &ai::campaign::Campaign, catalog: &Catalog, brains: &mut ai::Brains) {
     for (player, limits) in campaign.skirmish_limits() {
         brains.hold_back(catalog, player, &limits);
     }
-    income(campaign, economy);
 }
 
 /// The mission's income handicaps (derived economy tables).

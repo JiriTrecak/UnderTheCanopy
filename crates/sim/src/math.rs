@@ -47,6 +47,26 @@ pub fn length_ceil(dx: i64, dy: i64) -> u64 {
     isqrt_ceil(dx.unsigned_abs().pow(2) + dy.unsigned_abs().pow(2))
 }
 
+/// The old game's `Math.round`: halves toward positive infinity, exactly (adding 0.5
+/// first would round 0.49999999999999994 up).
+pub fn round_half_up(value: f64) -> f64 {
+    let floor = value.floor();
+    if value - floor >= 0.5 {
+        floor + 1.0
+    } else {
+        floor
+    }
+}
+
+/// Integer `round(a · b / c)` with halves up, as [`round_half_up`]; 0 when `c` is not
+/// positive (a step or a look-ahead of no length moves nothing).
+pub fn round_ratio(a: i64, b: i64, c: i64) -> i64 {
+    if c <= 0 {
+        return 0;
+    }
+    (2 * a * b + c).div_euclid(2 * c)
+}
+
 /// Floor division that rounds toward negative infinity for negative numerators.
 pub fn div_floor(a: i64, b: i64) -> i64 {
     a.div_euclid(b) - if b < 0 && a.rem_euclid(b) != 0 { 1 } else { 0 }
@@ -55,6 +75,19 @@ pub fn div_floor(a: i64, b: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn halves_round_up() {
+        assert_eq!(round_half_up(2.5), 3.0);
+        assert_eq!(round_half_up(-2.5), -2.0);
+        assert_eq!(round_half_up(-0.5), 0.0);
+        assert_eq!(round_half_up(0.49999999999999994), 0.0);
+        assert_eq!(round_half_up(1234.4999), 1234.0);
+        assert_eq!(round_ratio(10, 1, 4), 3);
+        assert_eq!(round_ratio(-10, 1, 4), -2);
+        assert_eq!(round_ratio(500, 0, 7), 0);
+        assert_eq!(round_ratio(500, 3, 0), 0);
+    }
 
     #[test]
     fn integer_roots_bracket_the_value() {

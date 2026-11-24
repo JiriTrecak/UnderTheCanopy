@@ -218,17 +218,6 @@ pub fn ticks(authored: u32) -> u32 {
     authored * canopy_content::game::AUTHORED_TICK_MS / (1000 / crate::mission::TICKS_PER_SECOND)
 }
 
-/// Integer `round(a · b / c)` with halves up (JavaScript `Math.round`) for non-negative
-/// values and `c > 0`.
-pub fn round_ratio(a: u64, b: u64, c: u64) -> u64 {
-    (2 * a * b + c) / (2 * c)
-}
-
-/// `Math.round`: halves toward +∞.
-pub fn round(x: f64) -> f64 {
-    (x + 0.5).floor()
-}
-
 /// Movement speed factors of a unit, permille each (old movement budget): its stats'
 /// move speed (slows, items) and its charge.
 pub fn speed_factors(
@@ -252,7 +241,6 @@ pub fn speed_factors(
 pub struct Runtime {
     pub rules: Rules,
     pub camps: crate::camps::Camps,
-    pub teams: crate::teams::Teams,
     pub limits: crate::heroes::Limits,
     pub scratch: plan::Scratch,
 }
@@ -261,12 +249,10 @@ impl Runtime {
     pub fn new(
         catalog: &crate::catalog::Catalog,
         map: &canopy_content::map::UtcMap,
-        setup: &crate::setup::MatchSetup,
     ) -> Result<Self, String> {
         Ok(Self {
             rules: Rules::new(catalog)?,
             camps: crate::camps::Camps::new(map),
-            teams: crate::teams::Teams::new(setup),
             // A campaign's cap is set once the state is known (`World`).
             limits: crate::heroes::Limits::default(),
             scratch: plan::Scratch::default(),

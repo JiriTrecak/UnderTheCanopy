@@ -1,12 +1,13 @@
 //! The saved part of a mission: script progress, presentation state and the pause clock.
 
+use super::spec::Event;
 use crate::entity::{EntityId, Milli};
 use canopy_content::Id;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use std::collections::BTreeMap;
 
-/// Variables a script may hold at the end of a run.
+/// Campaign variables a campaign holds at most (`Campaign.Set`).
 pub const MAX_VARIABLES: usize = 128;
 /// UTF-16 code units in a variable's string value.
 pub const MAX_VARIABLE_TEXT: usize = 2000;
@@ -78,16 +79,16 @@ pub struct MissionState {
     /// `win` and `lose` calls the world has yet to settle (`victory::settle`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub verdicts: Vec<crate::victory::Verdict>,
-    /// Players a script put out of a skirmish (`lose(p)`).
+    /// Players a script put out of a skirmish (`Match.Lose(player)`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub out: Vec<canopy_content::placement::Owner>,
-    /// How many placements the script created (`create`, D198), named `created.<n>`.
+    /// How many placements the script created (`Unit.Create`, `Item.Create`, D198), named `created.<n>`.
     #[serde(default)]
     pub created: u32,
-    /// Units walking a route of regions (`walk`, D198).
+    /// Units walking a route of regions (`Unit.IssueRoute`, D198).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub routes: Vec<Route>,
-    /// What happened since the last run, for the script's event functions (D198).
+    /// What happened since the last run, for the script's handlers (D198).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<MapEvent>,
 }
@@ -214,6 +215,30 @@ pub enum MapEvent {
 
 /// A running timer: fires `Timer` with its name and data when due, again every `every`
 /// ticks when it repeats.
+impl MapEvent {
+    /// The event scripts hear it as.
+    pub fn kind(&self) -> Event {
+        match self {
+            MapEvent::Death { .. } => Event::UnitDied,
+            MapEvent::Sold { .. } => Event::ItemSold,
+            MapEvent::Created { .. } => Event::UnitCreated,
+            MapEvent::Objective { .. } => Event::ObjectiveChanged,
+            MapEvent::Leveled { .. } => Event::HeroLeveled,
+            MapEvent::PickedUp { .. } => Event::ItemPickedUp,
+            MapEvent::Defeated { .. } => Event::PlayerDefeated,
+            MapEvent::Interface { .. } => Event::UIAction,
+            MapEvent::Damaged { .. } => Event::UnitDamaged,
+            MapEvent::Cast { .. } => Event::AbilityCast,
+            MapEvent::Researched { .. } => Event::ResearchCompleted,
+            MapEvent::Trained { .. } => Event::UnitTrained,
+            MapEvent::Constructed { .. } => Event::ConstructionFinished,
+            MapEvent::Said { .. } => Event::ChatMessage,
+            MapEvent::Ended { .. } => Event::MatchEnded,
+            MapEvent::Raised { .. } => Event::Custom,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimerState {
@@ -245,7 +270,7 @@ pub struct PlayerStore {
     pub entries: BTreeMap<String, super::sandbox::Scalar>,
 }
 
-/// A unit's route: the points it attack-moves to in turn (`walk`).
+/// A unit's route: the points it attack-moves to in turn (`Unit.IssueRoute`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Route {

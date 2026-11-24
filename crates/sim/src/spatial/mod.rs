@@ -114,7 +114,7 @@ fn inside_disc(
 
 /// Whether a unit is alive and physically present on the map.
 pub fn present(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
+    e.alive()
         && e.unit
             .as_ref()
             .is_some_and(|u| u.contained.is_none() && u.release.is_none())
@@ -381,7 +381,7 @@ impl Spatial {
         }
         let mut bodies = vec![self.profiles.navigation_body];
         for e in state.entities.iter() {
-            if e.unit.is_some() && e.hp.is_none_or(|hp| hp > 0) {
+            if e.unit.is_some() && e.alive() {
                 bodies.push(self.body_of(e));
             }
         }
@@ -559,7 +559,7 @@ impl Spatial {
     /// The cells a building or standing resource covers (old `footprint`/`collision`).
     fn cover(&self, e: &Entity) -> Cover {
         let profile = self.profiles.get(e.definition);
-        let alive = e.hp.is_none_or(|hp| hp > 0);
+        let alive = e.alive();
         let building = alive && profile.kind == Kind::Building;
         let resource = alive && e.resource.as_ref().is_some_and(|r| r.amount > 0);
         let mut cover = Cover::default();
@@ -687,7 +687,7 @@ impl Spatial {
 
     /// Brings one static blocker's cells up to date if what decides them changed.
     fn sync_one(&mut self, e: &Entity, changed: &mut Vec<u32>) {
-        let alive = e.hp.is_none_or(|hp| hp > 0);
+        let alive = e.alive();
         let standing = e.resource.as_ref().is_some_and(|r| r.amount > 0);
         let flags = u64::from(alive) | u64::from(standing) << 1;
         let slot = e.id.0 as usize;
