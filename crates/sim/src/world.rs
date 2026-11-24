@@ -51,7 +51,6 @@ macro_rules! ctx {
             &mut $world.motion.spatial,
             &mut $world.events,
             &mut $world.economy,
-            $world.combat.limits,
         )
     };
 }
@@ -283,14 +282,12 @@ impl World {
 
     /// Derives what lives beside the state from it, the same way when a match starts, is
     /// restored or jumps to another moment (a replay's rewind): the economy's indexes and
-    /// income handicaps, the campaign's level cap, fresh planning scratch, ability events
-    /// and receipts, the script's alliances and hidden doodads (D204), and what the AI
-    /// players know of the map. Vision and the spatial model are rebuilt or
+    /// income handicaps, fresh planning scratch, ability events and receipts, the script's
+    /// alliances and hidden doodads (D204), and what the AI players know of the map. Vision and the spatial model are rebuilt or
     /// rewound by the caller, as only it knows which.
     fn resync(&mut self) {
         self.economy = Economy::new(&self.state, &self.catalog, &self.setup);
         income(&self.campaign, &mut self.economy);
-        self.combat.limits.level_cap = level_cap(&self.state);
         self.combat.scratch = Default::default();
         self.events = abilities::Events::default();
         self.applied.clear();
@@ -1338,10 +1335,6 @@ pub(crate) fn appearance_scales(
 }
 
 /// A campaign's hero level cap, from the saved state.
-fn level_cap(state: &State) -> Option<u32> {
-    state.campaign.as_ref().and_then(|c| c.hero_level_cap)
-}
-
 fn mission_runtime(
     map: &UtcMap,
     setup: &MatchSetup,

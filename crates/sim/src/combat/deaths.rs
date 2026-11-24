@@ -74,7 +74,7 @@ pub fn process(ctx: &mut crate::abilities::Ctx, state: &mut State, dead: &[Dead]
         if senses.opponents(owner, None, target.owner, camp)
             && crate::abilities::actor::illusion(target).is_none()
         {
-            heroes::award(state, senses.catalog, senses.teams, ctx.limits, d.id, owner);
+            heroes::award(state, senses.catalog, senses.teams, d.id, owner);
             crate::economy::income::bounty(
                 state,
                 senses.catalog,
@@ -93,7 +93,7 @@ pub fn process(ctx: &mut crate::abilities::Ctx, state: &mut State, dead: &[Dead]
         {
             // Denied (D221): no bounty, its foes near it earn a share of its experience.
             let share = deny.experience_permille;
-            heroes::award_denied(state, senses.catalog, senses.teams, ctx.limits, d.id, share);
+            heroes::award_denied(state, senses.catalog, senses.teams, d.id, share);
             state.farm.entry(owner).or_default().denies += 1;
             ctx.economy.denies.push(crate::economy::DenyMark {
                 tick: state.tick,

@@ -100,24 +100,10 @@ impl Roster {
     }
 }
 
-/// Map-level limits on experience.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Limits {
-    /// The campaign's hero level cap.
-    pub level_cap: Option<u32>,
-}
-
 /// Pays experience for `dead`, killed by a hit credited to `owner` (old
 /// `Progression.award`). The caller checked that the kill was hostile.
-pub fn award(
-    state: &mut State,
-    catalog: &Catalog,
-    teams: &Teams,
-    limits: Limits,
-    dead: EntityId,
-    owner: Owner,
-) {
-    award_share(state, catalog, teams, limits, dead, owner, false, 1000);
+pub fn award(state: &mut State, catalog: &Catalog, teams: &Teams, dead: EntityId, owner: Owner) {
+    award_share(state, catalog, teams, dead, owner, false, 1000);
 }
 
 /// Pays the foes of `dead`'s owner near it `permille` of its experience: it was denied
@@ -126,14 +112,13 @@ pub fn award_denied(
     state: &mut State,
     catalog: &Catalog,
     teams: &Teams,
-    limits: Limits,
     dead: EntityId,
     permille: u32,
 ) {
     let Some(owner) = state.entities.get(dead).map(|e| e.owner) else {
         return;
     };
-    award_share(state, catalog, teams, limits, dead, owner, true, permille);
+    award_share(state, catalog, teams, dead, owner, true, permille);
 }
 
 /// Pays `permille` of `dead`'s experience to the heroes allied with `owner`, or with
@@ -143,7 +128,6 @@ fn award_share(
     state: &mut State,
     catalog: &Catalog,
     teams: &Teams,
-    limits: Limits,
     dead: EntityId,
     owner: Owner,
     foes: bool,
@@ -184,6 +168,7 @@ fn award_share(
     }
     let neutral = victim.owner == Owner::Nobody;
     let (vx, vy) = (i64::from(victim.position.x), i64::from(victim.position.y));
+    let level_cap = level_cap(state);
     let ceiling = |e: &Entity| {
         let levels = &catalog
             .get(e.definition)
@@ -193,7 +178,7 @@ fn award_share(
             .expect("progression")
             .levels;
         let mut top = levels.len();
-        if let Some(cap) = limits.level_cap {
+        if let Some(cap) = level_cap {
             top = top.min(cap as usize);
         }
         if neutral {
@@ -334,8 +319,13 @@ pub fn experience_cap(state: &State, catalog: &Catalog, e: &Entity) -> u32 {
     };
     let levels = &progression.levels;
     let mut top = levels.len();
-    if let Some(cap) = state.campaign.as_ref().and_then(|c| c.hero_level_cap) {
+    if let Some(cap) = level_cap(state) {
         top = top.min(cap as usize);
     }
     levels.get(top.max(1) - 1).map_or(0, |l| l.experience)
+}
+
+/// The campaign's hero level cap, if it sets one.
+pub fn level_cap(state: &State) -> Option<u32> {
+    state.campaign.as_ref().and_then(|c| c.hero_level_cap)
 }
