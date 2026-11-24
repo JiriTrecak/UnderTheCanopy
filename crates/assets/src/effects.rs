@@ -548,9 +548,9 @@ pub fn cook_program(
         .renderers
         .iter()
         .map(|r| {
-            let entry = texture(&r.texture);
-            if entry.is_none() {
-                missing.push(r.texture.clone());
+            let entry = r.texture.as_deref().and_then(&texture);
+            if let Some(asset) = r.texture.as_ref().filter(|_| entry.is_none()) {
+                missing.push(asset.clone());
             }
             CookedRenderer {
                 texture: entry,

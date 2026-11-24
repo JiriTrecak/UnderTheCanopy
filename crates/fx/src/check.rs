@@ -432,9 +432,6 @@ pub fn check(graph: &Graph) -> Result<Program, Vec<Problem>> {
     }
 
     for node in &nodes {
-        if node.def.role == Role::Renderer && node.text("texture").is_empty() {
-            problems.push(problem(&node.id, Some("texture"), "needs a texture"));
-        }
         if let Code::Builtin = node.def.code
             && node.def.kind == "parameter"
             && node.text("name").is_empty()
