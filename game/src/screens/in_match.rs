@@ -253,7 +253,10 @@ impl Playing {
     }
 
     /// The replay of this match so far (recorded matches), its result as `result`.
-    pub fn replay(&self, result: &str) -> Option<crate::replay::format::Replay> {
+    pub fn replay(
+        &self,
+        result: crate::replay::format::Verdict,
+    ) -> Option<crate::replay::format::Replay> {
         let recording = self.recorder.as_ref()?.snapshot();
         let info = self.info.as_ref()?;
         match crate::replay::build(&recording, info, result, crate::saves::now_ms()) {
@@ -265,9 +268,9 @@ impl Playing {
         }
     }
 
-    /// How the match stands for the local player, in a word (a replay's result).
-    pub fn result_word(&self, surrendered: bool) -> &'static str {
-        crate::replay::result_word(self.outcome.as_ref(), self.me, &self.setup, surrendered)
+    /// How the match went for the local player (a replay's result).
+    pub fn verdict(&self, surrendered: bool) -> crate::replay::format::Verdict {
+        crate::replay::verdict(self.outcome.as_ref(), self.me, &self.setup, surrendered)
     }
 
     /// A computer player whose colony falls says "gg" in the chat, on every seat (each

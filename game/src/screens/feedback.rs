@@ -381,9 +381,9 @@ impl Game {
             return;
         }
         let result = if playing.outcome.is_some() || self.match_menu.surrendered {
-            playing.result_word(self.match_menu.surrendered)
+            playing.verdict(self.match_menu.surrendered)
         } else {
-            "In progress"
+            crate::replay::format::Verdict::InProgress
         };
         let replay = playing.replay(result);
         let save = playing.kind.save_mode().and_then(|mode| {

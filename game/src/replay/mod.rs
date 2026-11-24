@@ -33,32 +33,33 @@ pub struct MatchInfo {
     pub colors: Option<Vec<usize>>,
 }
 
-/// How the match ended for whoever recorded it, in a word.
-pub fn result_word(
+/// How the match ended for whoever recorded it.
+pub fn verdict(
     outcome: Option<&canopy_sim::state::Outcome>,
     recorder: Option<u8>,
     setup: &canopy_sim::MatchSetup,
     surrendered: bool,
-) -> &'static str {
+) -> format::Verdict {
     use canopy_content::placement::Owner;
+    use format::Verdict;
     if surrendered {
-        return "Surrendered";
+        return Verdict::Surrendered;
     }
     let Some(o) = outcome else {
-        return "Unfinished";
+        return Verdict::Unfinished;
     };
     let Some(winner) = o.winner else {
-        return "Draw";
+        return Verdict::Draw;
     };
     let Some(me) = recorder else {
-        return "Finished";
+        return Verdict::Finished;
     };
     let teams = canopy_sim::teams::Teams::new(setup);
     let me = Owner::Player(me);
     if me == winner || teams.relation(me, winner) == canopy_sim::teams::Relation::Ally {
-        "Victory"
+        Verdict::Victory
     } else {
-        "Defeat"
+        Verdict::Defeat
     }
 }
 
@@ -66,7 +67,7 @@ pub fn result_word(
 pub fn build(
     recording: &record::Recording,
     info: &MatchInfo,
-    result: &str,
+    result: format::Verdict,
     recorded_at: u64,
 ) -> Result<Replay> {
     use canopy_content::placement::Owner;
@@ -89,7 +90,7 @@ pub fn build(
                 winner: o.winner.as_ref().and_then(slot),
                 defeated: o.defeated.iter().filter_map(slot).collect(),
             }),
-            result: result.into(),
+            result,
         },
         body: Body {
             setup: recording.setup.clone(),
@@ -108,7 +109,7 @@ pub fn default_name(header: &Header) -> String {
         "{} {} {}",
         header.map_name,
         crate::saves::format_time(header.recorded_at).replace(':', "-"),
-        header.result
+        header.result.label()
     )
 }
 

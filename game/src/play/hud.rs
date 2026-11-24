@@ -1444,8 +1444,7 @@ impl Hud {
                     Item::Revival(r) => {
                         let hero = k.entity(r.hero.0).map(|h| k.def(h));
                         let total = d.behaviors.revival.as_ref().map_or(1, |policy| {
-                            policy.work_ticks
-                                + policy.work_ticks_per_level * r.level.saturating_sub(1)
+                            canopy_sim::economy::revival::terms(policy, r.level).1
                         });
                         QueueEntry {
                             icon: hero.map_or(String::new(), |h| h.icon.to_string()),
@@ -2557,7 +2556,7 @@ pub(super) fn revival(k: &Knowledge, hero: u32) -> Option<Option<u32>> {
         if entry.progress == 0 {
             return Some(None);
         }
-        let total = policy.work_ticks + policy.work_ticks_per_level * entry.level.saturating_sub(1);
+        let (_, total) = canopy_sim::economy::revival::terms(policy, entry.level);
         let left = total.saturating_sub(entry.progress);
         Some(Some((f64::from(left) * SECONDS_PER_TICK).ceil() as u32))
     })

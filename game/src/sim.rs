@@ -635,11 +635,14 @@ fn production(world: &World, player: u8) -> Vec<Producing> {
                         .get(r.hero)
                         .map(|h| catalog.get(h.definition));
                     let total = d.behaviors.revival.as_ref().map_or(1, |policy| {
-                        policy.work_ticks + policy.work_ticks_per_level * r.level.saturating_sub(1)
+                        canopy_sim::economy::revival::terms(policy, r.level).1
                     });
                     add(
                         hero.map_or("", |h| h.icon.as_str()),
-                        &format!("Revive {}", hero.map_or("hero", |h| h.name.as_str())),
+                        &match hero {
+                            Some(h) => tr!("hud.revive-named", name = &h.name),
+                            None => tr!("hud.revive-hero"),
+                        },
                         fraction(r.progress, total),
                     );
                 }
@@ -649,7 +652,10 @@ fn production(world: &World, player: u8) -> Vec<Producing> {
             let target = content.definition(rule.target.as_str());
             add(
                 target.map_or("", |t| t.icon.as_str()),
-                &format!("{} upgrade", target.map_or("", |t| t.name.as_str())),
+                &tr!(
+                    "hud.upgrade-named",
+                    name = target.map_or("", |t| t.name.as_str())
+                ),
                 Some((up.progress as f32 / rule.work_ticks.max(1) as f32).clamp(0.0, 1.0)),
             );
         }

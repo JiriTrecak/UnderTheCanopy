@@ -134,7 +134,7 @@ impl Replays {
                         h.map_name,
                         crate::saves::format_time(h.recorded_at),
                         crate::format::long_clock(h.duration()),
-                        h.result
+                        h.result.label()
                     ),
                     players_line(h),
                     data.map(&h.identity.map_id).and_then(|m| m.preview.clone()),
@@ -180,7 +180,7 @@ impl Replays {
                 "replays.meta",
                 mode = &h.mode.name(),
                 map = &escape(&h.map_name),
-                result = h.result.as_str(),
+                result = &h.result.label(),
                 time = &crate::saves::format_time(h.recorded_at),
                 length = &crate::format::long_clock(h.duration()),
                 version = h.game_version.as_str(),

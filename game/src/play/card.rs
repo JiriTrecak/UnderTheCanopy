@@ -727,23 +727,11 @@ pub fn commands(k: &Knowledge, selection: &[u32]) -> Vec<Command> {
                 };
                 let hd = k.def(h);
                 let level = h.combat.as_ref().map_or(1, |c| c.stats.level);
-                let items: Vec<canopy_content::game::Cost> = policy
-                    .items
-                    .iter()
-                    .map(|c| {
-                        let per = policy
-                            .items_per_level
-                            .iter()
-                            .find(|p| p.item == c.item)
-                            .map_or(0, |p| p.amount);
-                        canopy_content::game::Cost {
-                            item: c.item.clone(),
-                            amount: c.amount + per * level.saturating_sub(1),
-                        }
-                    })
+                let (price, ticks) = canopy_sim::economy::revival::terms(policy, level);
+                let items: Vec<canopy_content::game::Cost> = price
+                    .into_iter()
+                    .map(|(item, amount)| canopy_content::game::Cost { item, amount })
                     .collect();
-                let ticks =
-                    policy.work_ticks + policy.work_ticks_per_level * level.saturating_sub(1);
                 let mut c = Command::new(
                     CommandId::of(verb::REVIVE, hero.0),
                     &tr!("card.revive", name = &hd.name),

@@ -118,8 +118,8 @@ pub fn run(paths: &Paths, file: &std::path::Path) -> Result<()> {
         }
     });
     match (&h.ending, &reached) {
-        (Some(want), Some(got)) if want == got => println!("outcome: as recorded ({})", h.result),
-        (None, None) => println!("outcome: undecided, as recorded ({})", h.result),
+        (Some(want), Some(got)) if want == got => println!("outcome: as recorded ({:?})", h.result),
+        (None, None) => println!("outcome: undecided, as recorded ({:?})", h.result),
         (want, got) => {
             ok = false;
             println!("OUTCOME DIFFERS: recorded {want:?}, played {got:?}");
@@ -224,7 +224,7 @@ pub fn record_stand_in(
         recorder: Some(me),
         colors: None,
     };
-    let result = super::result_word(recording.outcome.as_ref(), Some(me), &setup, false);
+    let result = super::verdict(recording.outcome.as_ref(), Some(me), &setup, false);
     let replay = super::build(&recording, &info, result, crate::saves::now_ms())?;
     let bytes = replay.to_bytes()?;
     std::fs::write(out, &bytes).with_context(|| format!("cannot write {}", out.display()))?;
@@ -235,7 +235,7 @@ pub fn record_stand_in(
         .filter(|e| e.owner == Owner::Player(me))
         .count();
     println!(
-        "recorded {} ({} ticks, {}) in {:.1} s: {} commands, {} fingerprints, result {result}; {} entities of the stand-in's at the end",
+        "recorded {} ({} ticks, {}) in {:.1} s: {} commands, {} fingerprints, result {result:?}; {} entities of the stand-in's at the end",
         out.display(),
         recording.tick,
         crate::format::long_clock(recording.tick),

@@ -426,9 +426,9 @@ impl Game {
             return;
         }
         let result = if playing.outcome.is_some() || self.match_menu.surrendered {
-            playing.result_word(self.match_menu.surrendered)
+            playing.verdict(self.match_menu.surrendered)
         } else {
-            "Left"
+            crate::replay::format::Verdict::Left
         };
         if let Some(replay) = playing.replay(result) {
             match self
@@ -453,7 +453,7 @@ impl Game {
         let Some(playing) = &self.playing else {
             return;
         };
-        let result = playing.result_word(self.match_menu.surrendered);
+        let result = playing.verdict(self.match_menu.surrendered);
         let saved = match playing.replay(result) {
             Some(replay) => {
                 let name = crate::replay::default_name(&replay.header);
