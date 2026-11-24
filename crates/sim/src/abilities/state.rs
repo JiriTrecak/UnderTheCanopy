@@ -383,7 +383,7 @@ impl Fine {
 
     /// Snapped to the 1/1024 grid (old `Math.round(v*1024)/1024`).
     pub fn snapped(x: f64, y: f64, h: f64) -> Self {
-        let snap = |v: f64| ((v * 1024.0 + 0.5).floor() as i64) * 125;
+        let snap = |v: f64| (crate::math::add_half_floor(v * 1024.0) as i64) * 125;
         Self {
             x: snap(x),
             y: snap(y),

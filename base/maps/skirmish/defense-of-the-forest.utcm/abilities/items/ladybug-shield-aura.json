@@ -1,0 +1,67 @@
+{
+  "id": "ability.lanes.item-ladybug-shield-aura",
+  "activation": "passive",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 0,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "aura",
+      "target": "target",
+      "amount": 1,
+      "polarity": "positive",
+      "dispel": false,
+      "modifiers": {
+        "armor": 2
+      }
+    }
+  ],
+  "aura": {
+    "radius": 17,
+    "meleeOnly": false
+  },
+  "presentation": {
+    "icon": "asset.icons.defense-of-the-forest.item-ladybug-shield",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

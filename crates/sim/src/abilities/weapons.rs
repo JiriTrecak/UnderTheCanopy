@@ -192,8 +192,7 @@ pub fn misses(catalog: &Catalog, state: &mut State, attacker: EntityId) -> Optio
         .into_iter()
         .filter(|g| g.miss > 0)
         .max_by_key(|g| g.miss)?;
-    (best.miss >= 1000 || crate::camps::random_below(state, 1000) < best.miss)
-        .then_some(best.ability)
+    (best.miss >= 1000 || state.random_below(1000) < best.miss).then_some(best.ability)
 }
 
 /// Whether the attacker's blows cannot be evaded (D215).
@@ -340,7 +339,7 @@ pub fn critical(
             continue;
         };
         if chance > 0
-            && (chance == 1000 || crate::camps::random_below(state, 1000) < chance)
+            && (chance == 1000 || state.random_below(1000) < chance)
             && multiplier > result.map_or(1000, |r| r.1)
         {
             result = Some((g.ability, multiplier));
@@ -361,8 +360,7 @@ pub fn evade(catalog: &Catalog, state: &mut State, holder: EntityId) -> Option<A
         .collect();
     list.sort_by_key(|g| std::cmp::Reverse(g.evasion));
     let best = list.first()?;
-    (best.evasion == 1000 || crate::camps::random_below(state, 1000) < best.evasion)
-        .then_some(best.ability)
+    (best.evasion == 1000 || state.random_below(1000) < best.evasion).then_some(best.ability)
 }
 
 /// What a blow of `points` on `holder` loses to damage block (D210): a weapon blow to the
@@ -388,7 +386,7 @@ pub fn blocked(
         .collect();
     list.sort_by_key(|b| (std::cmp::Reverse(b.amount), std::cmp::Reverse(b.chance)));
     for b in list {
-        if b.chance >= 1000 || crate::camps::random_below(state, 1000) < b.chance {
+        if b.chance >= 1000 || state.random_below(1000) < b.chance {
             return b.amount;
         }
     }
@@ -784,7 +782,9 @@ pub fn release(
         let cdr = crate::stats::Stats::of(catalog, e, crate::stats::research(state, e.owner))
             .cooldown_reduction_permille;
         let cooldown = library::value(spell, rank, &spell.cast.cooldown.ticks).max(0);
-        let ticks = cast::js_round(cooldown as f64 * f64::from(1000 - cdr as i32) / 1000.0) as u32;
+        let ticks =
+            crate::math::add_half_floor(cooldown as f64 * f64::from(1000 - cdr as i32) / 1000.0)
+                as u32;
         let tick = state.tick;
         let c = state
             .entities

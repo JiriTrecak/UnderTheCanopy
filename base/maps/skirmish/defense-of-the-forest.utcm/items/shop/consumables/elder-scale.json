@@ -6,7 +6,6 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 0,
     "permanent": {
       "upgrades": [
         "scale"

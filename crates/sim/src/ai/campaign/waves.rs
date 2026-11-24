@@ -4,7 +4,7 @@
 //! says so. Under way it keeps attacking until its units are gone; its heroes then walk
 //! home.
 
-use super::{Memory, Play, Purpose, Wave, living, seconds, within};
+use super::{Memory, Play, Purpose, Wave, seconds, within};
 use crate::{catalog::Def, entity::Milli};
 use canopy_content::map::{Behaviour, WaveSource};
 
@@ -147,7 +147,9 @@ impl Play<'_, '_> {
             } else {
                 let centre = self.centre(&wave.units);
                 // A line's path (D198): the wave walks its regions in turn, on to the next
-                // once its middle is inside one, then to its target.
+                // once its middle is inside one, then to its target. Not a script route
+                // (`Unit.IssueRoute`, one unit each, re-issued): a wave moves as one body, so
+                // its leg is done when the body is there, stragglers and all.
                 let path = &self.plan.ai.waves[wave.line as usize].path;
                 let mut advanced = false;
                 let waypoint = loop {
@@ -158,7 +160,7 @@ impl Play<'_, '_> {
                         break None;
                     };
                     let reach = (radius * f64::from(Milli::CELL)) as i64;
-                    if crate::ai::campaign::distance2(centre, at) <= reach * reach {
+                    if crate::abilities::actor::distance2(centre, at) <= reach * reach {
                         wave.leg += 1;
                         advanced = true;
                         continue;
@@ -218,7 +220,7 @@ impl Play<'_, '_> {
             .filter_map(|&id| self.ctx.state.entities.get(id))
             .filter(|e| {
                 e.owner == self.me
-                    && living(e)
+                    && e.alive()
                     && catalog.get(e.definition).is_hero()
                     && e.unit.as_ref().is_some_and(|u| u.contained.is_none())
                     && !busy.contains(&e.id)

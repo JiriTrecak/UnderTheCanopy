@@ -888,10 +888,10 @@ fn occupancy(map: &UtcMap, content: &Content, terrain: &Terrain) -> Result<(), S
     for unit in &units {
         // Static footprints meet the square navigation body; units meet as circles.
         if !unit.air {
-            let y0 = ((unit.y - unit.radius + 0.5).floor() as i64).max(0);
-            let y1 = ((unit.y + unit.radius + 0.5).floor() as i64).min(last);
-            let x0 = ((unit.x - unit.radius + 0.5).floor() as i64).max(0);
-            let x1 = ((unit.x + unit.radius + 0.5).floor() as i64).min(last);
+            let y0 = (crate::math::add_half_floor(unit.y - unit.radius) as i64).max(0);
+            let y1 = (crate::math::add_half_floor(unit.y + unit.radius) as i64).min(last);
+            let x0 = (crate::math::add_half_floor(unit.x - unit.radius) as i64).max(0);
+            let x1 = (crate::math::add_half_floor(unit.x + unit.radius) as i64).min(last);
             for cy in y0..=y1 {
                 for cx in x0..=x1 {
                     let cell = Bounds {
@@ -1001,10 +1001,10 @@ pub fn untangle(
         occupied.extend(bounds.cells());
     }
     let clear_of_statics = |x: f64, y: f64, radius: f64| {
-        let y0 = ((y - radius + 0.5).floor() as i64).max(0);
-        let y1 = ((y + radius + 0.5).floor() as i64).min(last);
-        let x0 = ((x - radius + 0.5).floor() as i64).max(0);
-        let x1 = ((x + radius + 0.5).floor() as i64).min(last);
+        let y0 = (crate::math::add_half_floor(y - radius) as i64).max(0);
+        let y1 = (crate::math::add_half_floor(y + radius) as i64).min(last);
+        let x0 = (crate::math::add_half_floor(x - radius) as i64).max(0);
+        let x1 = (crate::math::add_half_floor(x + radius) as i64).min(last);
         (y0..=y1).all(|cy| {
             (x0..=x1).all(|cx| {
                 !occupied.contains(&(cx, cy))

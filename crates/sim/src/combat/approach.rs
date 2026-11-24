@@ -313,9 +313,7 @@ fn ring(
         .filter(|o| {
             (o.id == actor
                 || (o.owner == e.owner
-                    && o.hp.is_none_or(|hp| hp > 0)
-                    && o.ready_tick <= tick
-                    && crate::spatial::present(o)
+                    && o.active(tick)
                     && o.unit.as_ref().is_some_and(|u| u.target == Some(target))))
                 && spatial.body_of(o).air == body.air
                 && senses.weapon(o).is_some_and(|w| !w.ranged())
@@ -495,9 +493,7 @@ fn route_to_spot(
     let ally = |o: &&crate::entity::Entity| {
         o.id != actor
             && o.owner == e.owner
-            && o.hp.is_none_or(|hp| hp > 0)
-            && o.ready_tick <= tick
-            && crate::spatial::present(o)
+            && o.active(tick)
             && spatial.body_of(o).air == body.air
             && o.unit
                 .as_ref()

@@ -577,10 +577,7 @@ pub(super) fn apply(
             entity.owner = *owner;
             // A fresh unit: orders and transient state end; position is kept.
             entity.unit = Some(Box::<Unit>::default());
-            // Item statuses end with the old body; spell statuses carry over (old game).
-            if let Some(equipment) = &mut entity.equipment {
-                equipment.statuses.clear();
-            }
+            // Statuses carry over to the new body (old game).
             crate::items::tidy(entity);
             join_camp(entity, camp.as_deref());
             let after = systems.max_hp(catalog, entity);

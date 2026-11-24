@@ -190,7 +190,7 @@ fn measure(s: &Scenario, limit: u32) -> Metrics {
     let mut m = Metrics::default();
     for &i in &ordered {
         let (p, g) = (pos(&world, i), goal[&i]);
-        m.straight += ((p.0 - g.0).powi(2) + (p.1 - g.1).powi(2)).sqrt();
+        m.straight += (canopy_sim::math::sq(p.0 - g.0) + canopy_sim::math::sq(p.1 - g.1)).sqrt();
     }
     let mut last: BTreeMap<u32, (f64, f64)> = all.iter().map(|&i| (i, pos(&world, i))).collect();
     let mut heading: BTreeMap<u32, (f64, f64)> = BTreeMap::new();
@@ -240,7 +240,8 @@ fn measure(s: &Scenario, limit: u32) -> Metrics {
         for (a, &(ia, pa)) in ps.iter().enumerate() {
             for &(ib, pb) in &ps[a + 1..] {
                 let r = radii[&ia] + radii[&ib];
-                let d = ((pa.0 - pb.0).powi(2) + (pa.1 - pb.1).powi(2)).sqrt();
+                let d =
+                    (canopy_sim::math::sq(pa.0 - pb.0) + canopy_sim::math::sq(pa.1 - pb.1)).sqrt();
                 if d < r {
                     m.max_overlap = m.max_overlap.max((r - d) / r);
                 }
@@ -282,7 +283,7 @@ fn measure(s: &Scenario, limit: u32) -> Metrics {
     }
     for (k, &i) in idle.iter().enumerate() {
         let (p, q) = (pos(&world, i), idle_start[k]);
-        m.pushed += ((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2)).sqrt();
+        m.pushed += (canopy_sim::math::sq(p.0 - q.0) + canopy_sim::math::sq(p.1 - q.1)).sqrt();
     }
     m
 }

@@ -139,8 +139,15 @@ impl<'b, 'f, 'a> Planner<'b, 'f, 'a> {
     fn build(&mut self, def: Def, reason: &str, origin: Pt) -> bool {
         let f = self.b.f;
         let d = f.definition(def);
-        let nosite = format!("economy:nosite:{}", d.id);
-        if self.b.s.inspected.get(&nosite).is_some_and(|&t| t > f.tick) {
+        let nosite = d.id.as_str().to_string();
+        if self
+            .b
+            .s
+            .timers
+            .no_site
+            .get(&nosite)
+            .is_some_and(|&t| t > f.tick)
+        {
             return false;
         }
         let Some(worker) = self.builder(d) else {
@@ -222,15 +229,25 @@ impl<'b, 'f, 'a> Planner<'b, 'f, 'a> {
             }
             // A building that still finds no site after the network grew for it waits a
             // while instead of laying den after den.
-            let key = format!("economy:extend:{}", d.id);
-            let extended = self.b.s.inspected.get(&key).is_none_or(|&t| t <= f.tick)
+            let extended = self
+                .b
+                .s
+                .timers
+                .extended
+                .get(&nosite)
+                .is_none_or(|&t| t <= f.tick)
                 && self.extend_network(None);
             if extended {
-                self.b.s.inspected.insert(key, f.tick + EXTEND_RETRY_TICKS);
+                self.b
+                    .s
+                    .timers
+                    .extended
+                    .insert(nosite, f.tick + EXTEND_RETRY_TICKS);
             } else {
                 self.b
                     .s
-                    .inspected
+                    .timers
+                    .no_site
                     .insert(nosite, f.tick + NO_SITE_RETRY_TICKS);
             }
             return extended;
@@ -239,7 +256,8 @@ impl<'b, 'f, 'a> Planner<'b, 'f, 'a> {
         // with goods to spare does not search the same full base every beat.
         self.b
             .s
-            .inspected
+            .timers
+            .no_site
             .insert(nosite, f.tick + NO_SITE_RETRY_TICKS);
         false
     }
@@ -428,9 +446,6 @@ const EXTEND_RETRY_TICKS: u32 = 2400;
 /// How long a building that found no site waits before it searches again.
 const NO_SITE_RETRY_TICKS: u32 = 400;
 
-/// The memory key of a colony that has owned a well.
-const HAD_WELL: &str = "economy:had-well";
-
 /// Most production buildings a colony adds for goods that pile up.
 const MAX_PRODUCERS: usize = 6;
 
@@ -586,13 +601,7 @@ fn wells(p: &mut Planner, defs: &[Def], army: usize) -> bool {
         );
     }
     // Out of sight: walk a worker there first (it builds on arrival, next beat).
-    if dist(at, site.point) < 6.0
-        || p.b
-            .s
-            .inspected
-            .get("economy:well")
-            .is_some_and(|&t| t > f.tick)
-    {
+    if dist(at, site.point) < 6.0 || p.b.s.timers.well > f.tick {
         return false;
     }
     let index = f.index_of(worker).expect("known");
@@ -606,7 +615,7 @@ fn wells(p: &mut Planner, defs: &[Def], army: usize) -> bool {
         },
         format!("Send a worker to claim a deposit with {}", d.name),
     ) {
-        p.b.s.inspected.insert("economy:well".into(), f.tick + 1200);
+        p.b.s.timers.well = f.tick + 1200;
         return true;
     }
     false
@@ -854,12 +863,7 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
             .any(|&(dx, dy)| unexplored(Pt::new(s.x + dx, s.y + dy)))
     });
     if !f.visible(e.point) || unseen_spot.is_some() {
-        if p.b
-            .s
-            .inspected
-            .get("economy:expansion")
-            .is_some_and(|&t| t > f.tick)
-        {
+        if p.b.s.timers.expansion > f.tick {
             return false;
         }
         let Some(index) = f.index_of(worker) else {
@@ -885,9 +889,7 @@ fn expand(p: &mut Planner, e: Expansion) -> bool {
             },
             "Send a worker to see the next field",
         ) {
-            p.b.s
-                .inspected
-                .insert("economy:expansion".into(), f.tick + 1600);
+            p.b.s.timers.expansion = f.tick + 1600;
             return true;
         }
         return false;
@@ -1675,7 +1677,6 @@ fn first_producer(p: &mut Planner, cx: &Colony, promised: &Bill) -> bool {
 fn restore_well(p: &mut Planner, cx: &Colony, threatened: bool) -> bool {
     let Colony {
         f,
-        tick,
         ref workers,
         ref army,
         ref buildings,
@@ -1685,8 +1686,8 @@ fn restore_well(p: &mut Planner, cx: &Colony, threatened: bool) -> bool {
     } = *cx;
     let has_well = buildings.iter().any(|b| f.def(b).placement_on.is_some());
     if has_well {
-        p.b.s.inspected.insert(HAD_WELL.into(), tick);
-    } else if p.b.s.inspected.contains_key(HAD_WELL)
+        p.b.s.timers.had_well = true;
+    } else if p.b.s.timers.had_well
         && workers.len() as u32 >= w.minimum
         && !threatened
         && wells(p, defs, army.len())
@@ -2505,13 +2506,7 @@ fn harvesting(p: &mut Planner, workers: &[&Known]) {
         // empty-handed gatherer from a much better staffed source, keeping at least two
         // there. Hysteresis and a review interval prevent oscillation.
         let mut rebalanced = false;
-        if worker.is_none()
-            && p.b
-                .s
-                .inspected
-                .get("economy:rebalance")
-                .is_none_or(|&t| t <= tick)
-        {
+        if worker.is_none() && p.b.s.timers.rebalance <= tick {
             let donor = harvests.iter().rev().copied().find(|&other| {
                 if other == item || demand(other) <= demand(item) * 2.0 {
                     return false;
@@ -2565,9 +2560,7 @@ fn harvesting(p: &mut Planner, workers: &[&Known]) {
                 reason,
             ) {
                 if rebalanced {
-                    p.b.s
-                        .inspected
-                        .insert("economy:rebalance".into(), tick + 200);
+                    p.b.s.timers.rebalance = tick + 200;
                 }
                 return;
             }

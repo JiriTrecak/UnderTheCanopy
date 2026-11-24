@@ -6,14 +6,13 @@
   "stackLimit": 1,
   "behaviors": {},
   "itemEffect": {
-    "type": "equipment",
-    "damage": 0,
-    "armor": 0,
-    "maxHp": 120,
-    "rescue": {
-      "healMaxPermille": 350,
-      "invulnerableTicks": 60,
-      "charges": 1
-    }
+    "type": "consumable",
+    "charges": 1,
+    "modifiers": {
+      "maxHp": 120
+    },
+    "abilities": [
+      "ability.items.phoenix-chrysalis-rescue"
+    ]
   }
 }

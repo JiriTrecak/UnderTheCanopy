@@ -12,17 +12,9 @@
     "modifiers": {
       "spellLifestealPermille": 100
     },
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "lifestealPermille": 150,
-        "spellLifestealPermille": 150,
-        "damagePermille": 150,
-        "manaRegenPerSecond": 1.75,
-        "armor": 3
-      }
-    }
+    "abilities": [
+      "ability.lanes.item-bloodsip-altar-aura"
+    ]
   },
   "recipe": [
     "item.lanes.bloodsip-totem",

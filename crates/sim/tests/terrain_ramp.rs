@@ -208,7 +208,7 @@ fn a_ramp_on_a_round_plateau_walks_up() {
         let p = entity(&world, name).position;
         let (x, z) = (f64::from(p.x) / 1000.0, f64::from(p.y) / 1000.0);
         assert!(
-            (x - 130.0).powi(2) + (z - 70.0).powi(2) < 22.0 * 22.0,
+            canopy_sim::math::sq(x - 130.0) + canopy_sim::math::sq(z - 70.0) < 22.0 * 22.0,
             "{name} reached the plateau: ({x}, {z})"
         );
     }

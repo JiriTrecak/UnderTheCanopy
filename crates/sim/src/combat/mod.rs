@@ -241,7 +241,6 @@ pub fn speed_factors(
 pub struct Runtime {
     pub rules: Rules,
     pub camps: crate::camps::Camps,
-    pub limits: crate::heroes::Limits,
     pub scratch: plan::Scratch,
 }
 
@@ -253,8 +252,6 @@ impl Runtime {
         Ok(Self {
             rules: Rules::new(catalog)?,
             camps: crate::camps::Camps::new(map),
-            // A campaign's cap is set once the state is known (`World`).
-            limits: crate::heroes::Limits::default(),
             scratch: plan::Scratch::default(),
         })
     }

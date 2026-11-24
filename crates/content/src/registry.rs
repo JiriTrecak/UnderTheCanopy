@@ -620,42 +620,16 @@ fn tech_rules(check: &mut Checker, d: &Definition) {
 /// Items: tiers, hero item effects, stacks, currencies, colour.
 fn item_rules(check: &mut Checker, d: &Definition) {
     let at = d.id.as_str();
-    let rules = &check.content.rules;
     if d.item_tier.is_some_and(|t| t != 0) && (d.item_effect.is_none() || d.kind != Kind::Item) {
         check.fail(at, "item tier requires a hero item");
     }
-    if let Some(effect) = &d.item_effect {
-        let hits = [
-            effect.active().and_then(|a| a.damage_type.as_deref()),
-            effect.on_hit().map(|h| h.damage_type.as_str()),
-        ];
-        for damage_type in hits.into_iter().flatten() {
-            if !damage_type.is_empty() && !rules.damage_types.contains_key(damage_type) {
-                check.fail(at, "unknown item damage type");
-            }
-        }
-        if let Some(active) = effect.active() {
-            use crate::items::ActiveTarget;
-            if active.damage.is_some_and(|v| v != 0)
-                && active.damage_type.as_deref().is_none_or(str::is_empty)
-            {
-                check.fail(at, "item damage requires damageType");
-            }
-            if active.target == ActiveTarget::Caster && active.radius != 0 {
-                check.fail(at, "self item radius must be zero");
-            }
-            if active.target != ActiveTarget::Caster && active.radius == 0 {
-                check.fail(at, "area item requires radius");
-            }
-        }
-        if let crate::items::ItemEffect::Consumable {
-            on_pickup: Some(true),
-            permanent: None,
-            ..
-        } = effect
-        {
-            check.fail(at, "pickup consumables require permanent bonuses");
-        }
+    if let Some(crate::items::ItemEffect::Consumable {
+        on_pickup: Some(true),
+        permanent: None,
+        ..
+    }) = &d.item_effect
+    {
+        check.fail(at, "pickup consumables require permanent bonuses");
     }
     if d.item_effect.is_some() && (d.kind != Kind::Item || d.stack_limit != Some(1)) {
         check.fail(at, "hero items require item kind and stackLimit 1");

@@ -88,9 +88,7 @@ fn hero_of(ctx: &Ctx, state: &State, e: &Entity) -> Option<EntityId> {
             h.owner == e.owner
                 && h.id != e.id
                 && h.progression.is_some()
-                && h.alive()
-                && h.unit.is_some()
-                && crate::spatial::present(h)
+                && h.present()
                 && actor::illusion(h).is_none()
                 && catalog.get(h.definition).behaviors.inventory.is_some()
         })

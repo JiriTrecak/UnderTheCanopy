@@ -21,6 +21,7 @@ pub mod barriers;
 pub mod bound;
 pub mod cast;
 pub mod corpses;
+pub mod decide;
 pub mod deliveries;
 pub mod events;
 pub mod forms;
@@ -62,7 +63,6 @@ pub struct Ctx<'a> {
     pub spatial: &'a mut Spatial,
     pub events: &'a mut Events,
     pub economy: &'a mut crate::economy::Economy,
-    pub limits: crate::heroes::Limits,
     /// Trigger programs running: the hits they cause start no hit or damage reactions.
     pub suppress: u32,
 }
@@ -74,14 +74,12 @@ impl<'a> Ctx<'a> {
         spatial: &'a mut Spatial,
         events: &'a mut Events,
         economy: &'a mut crate::economy::Economy,
-        limits: crate::heroes::Limits,
     ) -> Self {
         Self {
             senses,
             spatial,
             events,
             economy,
-            limits,
             suppress: 0,
         }
     }

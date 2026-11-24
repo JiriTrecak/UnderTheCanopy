@@ -298,7 +298,7 @@ impl Debug {
                                     ui.label(format!(
                                         "P{} · {} · workers {} army {} · hero {} · {}",
                                         s.player + 1,
-                                        s.mission,
+                                        s.operation,
                                         s.plan.workers,
                                         s.plan.army,
                                         s.plan.hero_level,

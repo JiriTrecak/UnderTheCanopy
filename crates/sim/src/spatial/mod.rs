@@ -70,32 +70,10 @@ pub enum Obstruction {
     Reservation,
 }
 
-/// Whether a unit ghosts through other bodies (old `GameContext` `ignoresUnits`): workers
-/// delivering goods, or on harvest traffic to a source that does not opt back into
-/// collision, and archers in lookouts.
+/// Whether a unit ghosts through other bodies (old `GameContext` `ignoresUnits`): archers
+/// in lookouts, and workers on the economy's traffic ([`crate::economy::ghosts`]).
 pub fn ignores_units(state: &State, profiles: &Profiles, e: &Entity) -> bool {
-    if crate::garrisons::ghost(e) {
-        return true;
-    }
-    let Some(u) = e.unit.as_ref() else {
-        return false;
-    };
-    if !profiles.get(e.definition).work {
-        return false;
-    }
-    let job = u.work.job.and_then(|id| state.economy.job(id));
-    if job.is_some_and(|j| j.kind == crate::economy::JobKind::Deliver) {
-        return true;
-    }
-    let source = match (job, &u.order) {
-        (Some(j), _) if j.kind == crate::economy::JobKind::Harvest => j.source,
-        (Some(_), _) => None,
-        (None, Some(crate::orders::Order::Gather { target })) => Some(*target),
-        (None, _) => None,
-    };
-    source
-        .and_then(|id| state.entities.get(id))
-        .is_some_and(|s| !profiles.get(s.definition).gathering_collision)
+    crate::garrisons::ghost(e) || crate::economy::ghosts(state, profiles, e)
 }
 
 /// Whether cell (`cx`, `cy`)'s middle lies inside the ellipse a round footprint of `extent`
@@ -110,14 +88,6 @@ fn inside_disc(
         (cy as f64 - y) / (extent.depth / 2.0),
     );
     dx * dx + dy * dy <= 1.0
-}
-
-/// Whether a unit is alive and physically present on the map.
-pub fn present(e: &Entity) -> bool {
-    e.alive()
-        && e.unit
-            .as_ref()
-            .is_some_and(|u| u.contained.is_none() && u.release.is_none())
 }
 
 struct Ground<'a> {
@@ -875,7 +845,7 @@ impl Spatial {
             },
             air: crate::abilities::forms::air(profile.body.air, e),
             ignores,
-            active: present(e),
+            active: e.present(),
             ready_tick: e.ready_tick,
             has_route: !u.route.is_empty(),
             goal: u.goal,

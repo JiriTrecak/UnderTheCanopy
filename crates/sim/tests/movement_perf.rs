@@ -219,11 +219,12 @@ fn four_hundred_units_cross_the_largest_shipped_map() {
                 attack_move: None,
                 append: None,
             };
+            let seq = world.pending().len() as u32;
             world
                 .enqueue(Queued {
                     tick: 0,
                     player: player as u8,
-                    seq: 0,
+                    seq,
                     action,
                 })
                 .unwrap();

@@ -13,19 +13,13 @@
       "maxMana": 150,
       "moveSpeedPermille": 150
     },
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "manaRegenPerSecond": 1.0
-      }
-    },
     "ai": {
       "preference": "wounded-ally",
       "intervalTicks": 20
     },
     "abilities": [
-      "ability.lanes.item-wellspring-boots"
+      "ability.lanes.item-wellspring-boots",
+      "ability.lanes.item-wellspring-boots-aura"
     ]
   },
   "recipe": [
