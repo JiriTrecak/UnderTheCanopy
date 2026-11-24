@@ -441,7 +441,7 @@ fn main() {
     for &(i, _) in &ids {
         let persistent = args.status.contains(&old.effects[i].id);
         let s = span(&old, i, persistent);
-        let moments = vec![(s * 0.12).max(0.1), s * 0.4, s * 0.8];
+        let moments = vec![(s * 0.12).max(0.05), s * 0.4, s * 0.8];
         let a = cues(&old, i, 12345, persistent, &model_of);
         let b = cues(&old, i, 777, persistent, &model_of);
         old_pictures.push(shooter.play(&old, i, a, &moments));
