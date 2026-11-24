@@ -447,28 +447,20 @@ impl DressingGpu {
     }
 
     /// The cliffs (opaque); returns the draw count.
-    pub fn draw_cliffs<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_cliffs(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         self.draw_cliffs_with(pass, frame, &self.cliff_pipeline)
     }
 
     /// The cliffs into the occlusion prepass.
-    pub fn draw_occlusion<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_occlusion(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         self.draw_cliffs_with(pass, frame, &self.cliff_occlusion)
     }
 
-    fn draw_cliffs_with<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-        pipeline: &'a wgpu::RenderPipeline,
+    fn draw_cliffs_with(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &wgpu::BindGroup,
+        pipeline: &wgpu::RenderPipeline,
     ) -> u32 {
         if self.cliffs.is_empty() {
             return 0;
@@ -485,11 +477,7 @@ impl DressingGpu {
     }
 
     /// The cliffs whose shadow can reach the view ([`Self::prepare`]), into the shadow map.
-    pub fn draw_shadow<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let mut draws = 0;
         for c in self.cliffs.iter().filter(|c| !c.shadow.is_empty()) {
             if draws == 0 {

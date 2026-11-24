@@ -50,8 +50,8 @@ pub mod world_ui;
 
 pub use camera::{CameraView, RtsCamera};
 pub use device::{DeviceOptions, Gpu, GpuFeatures};
+pub use portrait::{PortraitFraming, PortraitSubject};
 pub use quality::{Preset, Quality};
 pub use renderer::{
-    EffectsLoader, Environment, FrameReport, PortraitFraming, PortraitSubject, Renderer, Triangles,
-    World, WorldUpload, WorldUploader,
+    EffectsLoader, Environment, FrameReport, Renderer, Triangles, World, WorldUpload, WorldUploader,
 };

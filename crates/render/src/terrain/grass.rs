@@ -726,7 +726,7 @@ impl GrassGpu {
     }
 
     /// Draws them (forward pass).
-    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, frame: &'a wgpu::BindGroup) -> u32 {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         if self.shown == 0 {
             return 0;
         }

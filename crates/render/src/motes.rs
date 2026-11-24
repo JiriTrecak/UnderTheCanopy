@@ -166,11 +166,7 @@ impl MotesGpu {
 
     /// The map's snow and rain (blended over the scene) and fireflies (additive); returns
     /// the draw count.
-    pub fn draw_weather<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_weather(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let mut draws = 0;
         for (count, pipeline) in [
             (self.config.snow, &self.snow),

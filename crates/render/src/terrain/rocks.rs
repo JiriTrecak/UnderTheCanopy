@@ -1085,28 +1085,24 @@ impl RocksGpu {
     }
 
     /// The rock in the camera's view; `terrain` is the terrain's bind group. The draw count.
-    pub fn draw_forward<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        terrain: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_forward(&self, pass: &mut wgpu::RenderPass<'_>, terrain: &wgpu::BindGroup) -> u32 {
         self.draw_main(pass, terrain, &self.forward)
     }
 
     /// The same rock into the occlusion prepass.
-    pub fn draw_occlusion<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        terrain: &'a wgpu::BindGroup,
+    pub fn draw_occlusion(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        terrain: &wgpu::BindGroup,
     ) -> u32 {
         self.draw_main(pass, terrain, &self.occlusion)
     }
 
-    fn draw_main<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        terrain: &'a wgpu::BindGroup,
-        pipeline: &'a wgpu::RenderPipeline,
+    fn draw_main(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        terrain: &wgpu::BindGroup,
+        pipeline: &wgpu::RenderPipeline,
     ) -> u32 {
         let mut draws = 0;
         for kit in &self.kits {
@@ -1132,7 +1128,7 @@ impl RocksGpu {
     }
 
     /// The rock whose shadow can reach the view, into the sun's map.
-    pub fn draw_shadow<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) -> u32 {
+    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         let mut draws = 0;
         for kit in &self.kits {
             if kit.shadow.iter().all(Vec::is_empty) {

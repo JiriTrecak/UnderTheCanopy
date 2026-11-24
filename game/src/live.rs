@@ -269,7 +269,7 @@ impl LiveScene {
         table: Arc<canopy_assets::EffectTable>,
     ) {
         let evaluator = EffectEvaluator::new(table);
-        renderer.load_effect_textures(gpu, pack, evaluator.textures());
+        renderer.load_effect_textures(pack, evaluator.textures());
         renderer.load_effect_curves(gpu, evaluator.curves());
         renderer.load_effect_programs(&evaluator.graph_programs());
         self.effects = Some(evaluator);

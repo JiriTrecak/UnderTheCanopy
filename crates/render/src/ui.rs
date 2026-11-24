@@ -175,7 +175,7 @@ impl UiLayer {
     ) -> u32 {
         let pending = std::mem::take(&mut self.pending);
         let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some(crate::graph::passes::UI),
+            label: Some(crate::graph::PassId::Ui.name()),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view,
                 depth_slice: None,

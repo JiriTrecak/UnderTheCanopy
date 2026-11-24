@@ -1308,7 +1308,7 @@ impl InMatch {
         }
         // Passes are timed only for the debug overlay.
         host.renderer
-            .set_pass_timing(gpu, self.debug.as_ref().is_some_and(|d| d.open));
+            .set_pass_timing(self.debug.as_ref().is_some_and(|d| d.open));
         // While the overlay shows, sample the frame's GPU time twice a second (whole-frame
         // timestamps; per-pass ones are only hints on Apple GPUs, D34).
         if self.debug.as_ref().is_some_and(|d| d.open)

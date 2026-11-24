@@ -282,7 +282,7 @@ impl Stage {
         let mut renderer = Renderer::new(gpu, FORMAT, size, environment.clone());
         // A map's light bake after an edit follows over frames, the light it had shown
         // meanwhile (D186).
-        renderer.sliced_bake = true;
+        renderer.set_sliced_bake(true);
         let (target, view, shown) = target(gpu, size);
         Ok(Self {
             renderer,
@@ -703,7 +703,7 @@ impl Stage {
         {
             let evaluator = EffectEvaluator::new(shot.effects.clone());
             self.renderer
-                .load_effect_textures(gpu, &self.pack, evaluator.textures());
+                .load_effect_textures(&self.pack, evaluator.textures());
             self.renderer.load_effect_curves(gpu, evaluator.curves());
             self.renderer
                 .load_effect_programs(&evaluator.graph_programs());

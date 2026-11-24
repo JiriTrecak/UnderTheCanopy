@@ -1641,11 +1641,7 @@ impl TerrainGpu {
 
     /// Into the occlusion prepass: the ground and the cliff kit's rock (as `draw_forward`
     /// shades them).
-    pub fn draw_occlusion<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_occlusion(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         pass.set_pipeline(&self.occlusion);
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.bind_group, &[]);
@@ -1673,11 +1669,7 @@ impl TerrainGpu {
         draws
     }
 
-    pub fn draw_forward<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_forward(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         pass.set_pipeline(&self.forward);
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.bind_group, &[]);
@@ -1712,11 +1704,7 @@ impl TerrainGpu {
         draws
     }
 
-    pub fn draw_shadow<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let mut draws = 0;
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.bind_group, &[]);

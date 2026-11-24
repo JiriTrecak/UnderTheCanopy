@@ -391,7 +391,7 @@ impl DetailsGpu {
 
     /// The details in view ([`Self::prepare`]), blended over the opaque ground; the draw
     /// count.
-    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, frame: &'a wgpu::BindGroup) -> u32 {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let mut draws = 0;
         for batch in self.batches.iter().filter(|b| !b.drawn.is_empty()) {
             if draws == 0 {

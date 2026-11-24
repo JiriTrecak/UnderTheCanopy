@@ -471,6 +471,24 @@ pub fn sphere_visible(planes: &[Vec4; 6], sphere: Vec4) -> bool {
         .all(|p| p.truncate().dot(sphere.truncate()) + p.w >= -sphere.w)
 }
 
+/// What the placed models are culled for in a frame ([`StaticsGpu::prepare`]).
+pub struct CullView<'a> {
+    /// The camera's and the sun's (far cascade's) view-projections, and the near cascade's
+    /// when it is drawn.
+    pub camera: Mat4,
+    pub sun: Mat4,
+    pub near_cascade: Option<Mat4>,
+    /// Which casters can shade the view.
+    pub casters: &'a CasterCull,
+    /// The scenery cutaway when some unit opens it, and whether its mask changed.
+    pub cutaway: Option<&'a crate::cutaway::CutawayMask>,
+    pub cutaway_changed: bool,
+    /// The eye, and a sphere's radius over its distance per share of the view's height it
+    /// covers (the level of detail's scale; huge: full detail).
+    pub eye: Vec3,
+    pub lod_scale: f32,
+}
+
 impl StaticsGpu {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -1669,18 +1687,17 @@ impl StaticsGpu {
     /// Sets the culling planes of the camera and the sun, and the cutaway's units (`None`
     /// while the cutaway is shut; `changed`: the mask changed since the last frame).
     #[allow(clippy::too_many_arguments)]
-    pub fn prepare(
-        &mut self,
-        queue: &impl crate::upload::Writes,
-        camera: Mat4,
-        sun: Mat4,
-        casters: &CasterCull,
-        cutaway: Option<&crate::cutaway::CutawayMask>,
-        changed: bool,
-        eye: Vec3,
-        lod_scale: f32,
-        near_cascade: Option<Mat4>,
-    ) {
+    pub fn prepare(&mut self, queue: &impl crate::upload::Writes, view: &CullView<'_>) {
+        let &CullView {
+            camera,
+            sun,
+            near_cascade,
+            casters,
+            cutaway,
+            cutaway_changed: changed,
+            eye,
+            lod_scale,
+        } = view;
         let streams = self.stream_regions.len();
         let models = &self.models;
         let levels = |m: usize| {

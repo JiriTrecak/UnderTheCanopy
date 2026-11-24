@@ -9,12 +9,113 @@
 //! the same buffers, skinning and materials, lit by the one lighting model.
 
 use crate::{
+    actors::{ActorInstance, ActorsGpu},
     camera::CameraView,
     environment::{Light, Lighting},
     frame::{FrameParams, FrameUniform},
     targets,
 };
 use glam::{Mat4, Vec3};
+
+/// The share of a model's size a close portrait frames, from its top.
+const CLOSE_PORTRAIT: f32 = 0.42;
+/// A humanoid's close portrait, in lengths of its head (neck to head top): how far it
+/// reaches below the neck (the shoulders) and above the head (a crown, hair).
+const PORTRAIT_SHOULDERS: f32 = 1.3;
+const PORTRAIT_CROWN: f32 = 0.45;
+
+/// The model the selection portrait shows: a posed live model (its transform's scale
+/// and pose are kept; the portrait places and frames it) and whether it is a building
+/// (framed from higher up).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PortraitSubject {
+    pub instance: ActorInstance,
+    pub building: bool,
+    /// Head and shoulders: the upper half of the model fills the frame (a speaker's
+    /// transmission), not all of it.
+    pub close: bool,
+    /// The model's own close framing (asset.json `display.portrait`), used over the
+    /// automatic one when `close`.
+    pub framing: Option<PortraitFraming>,
+}
+
+/// What a close portrait frames, in model space: a cube of side `size` round `focus`,
+/// the model turned `turn` radians about its vertical axis (default [`PORTRAIT_TURN`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PortraitFraming {
+    pub focus: Vec3,
+    pub size: f32,
+    pub turn: Option<f32>,
+}
+
+/// How far a portrait turns its model from facing the viewer, radians.
+pub const PORTRAIT_TURN: f32 = -0.32;
+
+/// Where the portrait shows `subject`: its instance turned to face the viewer and the
+/// camera framing it (the whole model, its head and shoulders when close: the model's own
+/// framing, else round a humanoid's head, else the top of the model). `None` for a model
+/// `actors` has not loaded.
+pub fn framing(
+    subject: &PortraitSubject,
+    actors: &ActorsGpu,
+) -> Option<(ActorInstance, CameraView)> {
+    let s = subject;
+    let (min, max) = actors.rest_bounds(s.instance.model)?;
+    let framing = s.framing.filter(|_| s.close);
+    let turn = framing.and_then(|f| f.turn).unwrap_or(PORTRAIT_TURN);
+    let transform = Mat4::from_rotation_y(turn) * s.instance.transform;
+    let corners = (0..8).map(|i| {
+        transform.transform_point3(Vec3::new(
+            if i & 1 == 0 { min.x } else { max.x },
+            if i & 2 == 0 { min.y } else { max.y },
+            if i & 4 == 0 { min.z } else { max.z },
+        ))
+    });
+    let (mut lo, mut hi) = corners.fold(
+        (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+        |(lo, hi), c| (lo.min(c), hi.max(c)),
+    );
+    let head = actors.head(s.instance.model).filter(|_| s.close);
+    if let Some(f) = framing {
+        // The model says what its portrait shows.
+        let centre = transform.transform_point3(f.focus);
+        let half = Vec3::splat(f.size * s.instance.transform.x_axis.length() * 0.5);
+        lo = centre - half;
+        hi = centre + half;
+    } else if let Some((neck, top)) = head {
+        // A humanoid: head and shoulders round its head, whatever its staff, wings or
+        // train span.
+        let (neck, top) = (
+            transform.transform_point3(neck),
+            transform.transform_point3(top),
+        );
+        // The head's length, not its rise: an ant's head juts forward.
+        let head = (top - neck).length();
+        let (x, z) = ((neck.x + top.x) * 0.5, (neck.z + top.z) * 0.5);
+        let (bottom, roof) = (
+            neck.y - head * PORTRAIT_SHOULDERS,
+            top.y + head * PORTRAIT_CROWN,
+        );
+        let half = (roof - bottom) * 0.5;
+        lo = Vec3::new(x - half, bottom, z - head * 0.5);
+        hi = Vec3::new(x + half, roof, z + head * 0.5);
+    } else if s.close {
+        // The top of the model, narrowed round its middle.
+        let middle = (lo + hi) * 0.5;
+        lo = middle + (lo - middle) * CLOSE_PORTRAIT;
+        hi = middle + (hi - middle) * CLOSE_PORTRAIT;
+        let height = hi.y - lo.y;
+        hi.y = middle.y + (hi.y - middle.y) / CLOSE_PORTRAIT;
+        lo.y = hi.y - height;
+    }
+    Some((
+        ActorInstance {
+            transform,
+            ..s.instance
+        },
+        frame(lo, hi, s.building, 1.0),
+    ))
+}
 
 /// The portrait's sun: the old key light's warm colour (`#ffe2b3`) from the upper left
 /// front, in lux as the world's sun.

@@ -221,8 +221,8 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         .fold(0, |bits, term| bits | term.apply(&mut environment));
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
     renderer.shadows = options.shadows;
-    renderer.without = without;
-    renderer.set_pass_timing(&gpu, true);
+    renderer.set_without(&gpu, without);
+    renderer.set_pass_timing(true);
     renderer.set_quality(&gpu, options.quality);
     let started = std::time::Instant::now();
     renderer.load_world(&gpu, &loaded.pack, &loaded.scene.world)?;
