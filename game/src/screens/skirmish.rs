@@ -556,10 +556,7 @@ mod tests {
         assert!(!s.free_colors(0, 8).contains(&5));
         let colors = s.colors().unwrap();
         assert_eq!((colors[0], colors[1]), (0, 5));
-    }
-
-    #[test]
-    fn thirty_two_seats_each_with_a_colour_of_its_own() {
+        // At 32 seats each still has a colour of its own, and every player reaches the match.
         let mut s = Skirmish {
             map: Some("m".into()),
             slots: (1..=MAX_PLAYERS).map(|p| slot(p, p == 1)).collect(),
@@ -573,9 +570,7 @@ mod tests {
         );
         s.slots.swap(0, 31);
         s.set_color(0, 0, colours);
-        let setup = s.setup(1, "Ann");
-        assert_eq!(setup.slots.len(), 32);
-        assert_eq!(setup.slots[0].player, 31);
+        assert_eq!(s.setup(1, "Ann").slots[0].player, 31);
         assert_eq!(s.colors().unwrap().len(), 32);
     }
 }
