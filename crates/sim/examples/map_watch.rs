@@ -264,7 +264,7 @@ fn main() -> Result<(), String> {
             .state()
             .mission
             .as_ref()
-            .and_then(|m| m.dialogue.as_ref())
+            .and_then(|m| m.dialogue.last())
             && d.id != last_line
         {
             last_line = d.id;

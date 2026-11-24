@@ -583,7 +583,7 @@ fn dialogue_lines() {
         r#"Talk.Show("Marshal", "unit.marshal", "First.", {seconds = 1})
            Talk.Show("Guard", "unit.warrior", "Second.", {seconds = 1.5, cinematic = false, actor = guard})"#,
     );
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert_eq!(line.id, 2);
     assert_eq!(mission(&world).next_dialogue, 3);
     assert_eq!(
@@ -635,7 +635,7 @@ fn dialogue_lines() {
     );
     assert_eq!(
         fails(r#"Talk.Show("M", "unit.marshal", "x", {duration = 1})"#),
-        "Talk.Show: Unknown option duration (known: seconds, cinematic, actor)"
+        "Talk.Show: Unknown option duration (known: seconds, cinematic, actor, players)"
     );
     assert_eq!(
         fails(r#"Talk.Show("M", "unit.marshal", "x", 1)"#),
@@ -656,12 +656,15 @@ fn objectives() {
     assert_eq!(states["reach"], ObjectiveState::Completed);
     assert_eq!(states["hold"], ObjectiveState::Active);
     assert_eq!(states["loot"], ObjectiveState::Failed);
-    assert_eq!(mission(&world).objective, "Hold the gate");
+    assert_eq!(mission(&world).objective_lines[0].text, "Hold the gate");
     assert_eq!(variable(&world, "hold"), string("Active"));
     assert_eq!(variable(&world, "reach"), boolean(true));
     assert_eq!(variable(&world, "unstarted"), boolean(true));
     let world = on_start(r#"Objective.Begin("reach") Objective.SetText("Custom text")"#);
-    assert_eq!(mission(&world).objective, "Custom text");
+    assert_eq!(
+        mission(&world).objective_lines.last().unwrap().text,
+        "Custom text"
+    );
 
     assert_eq!(
         fails(r#"Objective.Begin("reach") Objective.Begin("hold")"#),
@@ -691,7 +694,7 @@ fn objectives() {
 
 #[test]
 fn win_and_lose_return_nothing() {
-    let world = on_start(r##"Store.Set("n", select("#", Match.Win()))"##);
+    let world = on_start(r##"Store.Set("n", select("#", Match.Win(P1)))"##);
     assert_eq!(variable(&world, "n"), int(0));
     assert_eq!(effects(&world), [MissionEffect::Win(Owner::Player(0))]);
     let world = on_start("Match.Lose(P2)");
@@ -700,6 +703,7 @@ fn win_and_lose_return_nothing() {
         fails("Match.Win(1)"),
         "Match.Win: who must be a Player or a Team"
     );
+    assert_eq!(fails("Match.Lose()"), "Match.Lose: who is missing");
 }
 
 /// Systems with a two-slot hero inventory, as M2.6 will provide.

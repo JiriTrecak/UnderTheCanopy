@@ -124,14 +124,19 @@ mod tests {
     use canopy_render::camera::FlatGround;
     use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 
-    fn humans() -> MatchSetup {
+    /// One person playing (a cinematic line needs that) against a computer.
+    fn one_human() -> MatchSetup {
         MatchSetup {
             seed: 5,
             slots: (0..2)
                 .map(|player| Slot {
                     difficulty: Default::default(),
                     player,
-                    kind: SlotKind::Human,
+                    kind: if player == 0 {
+                        SlotKind::Human
+                    } else {
+                        SlotKind::Ai
+                    },
                     name: None,
                     team: None,
                     hero: None,
@@ -150,7 +155,7 @@ mod tests {
     fn a_scripted_scene_frames_its_units() {
         let content = ai_fixture::content();
         let map = scene_map(&content, &ai_fixture::skirmish(vec![], vec![])).unwrap();
-        let mut world = World::new(content, &map, humans()).unwrap();
+        let mut world = World::new(content, &map, one_human()).unwrap();
         for _ in 0..3 {
             world.step();
         }

@@ -1738,6 +1738,7 @@ fn a_maps_interface_builds_beside_the_games_and_answers_presses() {
         objectives: Default::default(),
         dialogue: None,
         paused: false,
+        clicks: false,
         started: true,
         cinema: Default::default(),
         animations: Vec::new(),

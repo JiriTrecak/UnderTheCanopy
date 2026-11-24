@@ -898,6 +898,7 @@ mod tests {
                 .collect::<BTreeMap<_, _>>(),
             dialogue: None,
             paused: false,
+            clicks: false,
             started: true,
             cinema: Default::default(),
             animations: Vec::new(),
@@ -967,6 +968,7 @@ mod tests {
         let mut m = mission(&[]);
         m.dialogue = Some(Dialogue {
             id: 1,
+            audience: Default::default(),
             actor: None,
             speaker: "Marshal".into(),
             portrait: canopy_content::Id::new("unit.test.hero").unwrap(),

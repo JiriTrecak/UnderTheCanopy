@@ -14,8 +14,8 @@ The match itself: its clock, its end, how it is played.
 |---|---|---|
 | `Match.GetTime()` | number | Seconds of game time since the match began. *(reads)* |
 | `Match.GetTick()` | integer | The game tick (40 a second). *(reads)* |
-| `Match.Win(who?: Player\|Team)` | — | The player's (or team's) side wins; player 1's when absent. |
-| `Match.Lose(who?: Player\|Team)` | — | The player's (or team's) side loses; player 1's when absent. |
+| `Match.Win(who: Player\|Team)` | — | The player's (or team's) side wins. |
+| `Match.Lose(who: Player\|Team)` | — | The player's (or team's) side loses. |
 | `Match.SetRewardRates(gold: number(0..1000), experience: number(0..1000))` | — | Percent of the authored kill bounties and experience paid from now on (100 each by default). |
 | `Match.GetOption(id: string(64))` | string? | The choice the lobby made for one of the map's options (its default when none); nil for an option the map does not declare. *(reads)* |
 | `Match.IsCampaign()` | boolean | Whether this is a campaign mission. *(reads)* |
@@ -127,8 +127,8 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.IsTurning(unit?: Unit)` | boolean | Whether the unit (any unit when absent) still turns toward a scripted facing. *(reads)* |
 | `Unit.IssueFace(unit: Unit, x: cell, y: cell)` | — | Turns it toward a point. |
 | `Unit.PlayAnimation(unit: Unit, animation: name(32), loop?: boolean)` | — | Plays a clip of its model (held with loop); idle ends it. Presentation only. |
-| `Unit.Say(unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80)})` | — | The unit says a line. |
-| `Unit.GetClicks(unit: Unit)` | integer | How often player 1 clicked it. *(reads)* |
+| `Unit.SetAsleep(unit: Unit, asleep: boolean)` | — | Asleep with no order and its health whole, it picks no fight of its own (Warcraft III's sleeping creeps) until an order wakes it. |
+| `Unit.Say(unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80), players?: Audience})` | — | The unit says a line to an audience (everyone when absent). |
 
 ## Item
 
@@ -237,11 +237,11 @@ The map's objectives.
 
 | Function | Returns | |
 |---|---|---|
-| `Objective.Begin(id: string)` | — | Starts an objective of the map. |
+| `Objective.Begin(id: string, players?: Audience)` | — | Starts an objective of the map, shown to an audience (everyone when absent). |
 | `Objective.Complete(id: string)` | — | Completes an active objective. |
 | `Objective.Fail(id: string)` | — | Fails an active objective. |
 | `Objective.GetState(id: string)` | Enum.Objective | Active, Completed, Failed, or nil before it begins. *(reads)* |
-| `Objective.SetText(line: key(500))` | — | The objective line the screen shows. |
+| `Objective.SetText(line: key(500), players?: Audience)` | — | The objective line an audience's screens show (everyone's when absent). |
 
 ## Talk
 
@@ -249,8 +249,8 @@ Lines with portraits.
 
 | Function | Returns | |
 |---|---|---|
-| `Talk.Show(speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit})` | — | A line with a portrait; a cinematic one holds the game until it ends. |
-| `Talk.IsBusy()` | boolean | Whether a line is still showing. *(reads)* |
+| `Talk.Show(speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit, players?: Audience})` | — | A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing. |
+| `Talk.IsBusy(players?: Audience)` | boolean | Whether a line still shows (to anyone of those players). *(reads)* |
 
 ## Scene
 
@@ -258,7 +258,7 @@ Scenes (`Scenes.<name>`), cinematic mode and the waits.
 
 | Function | Returns | |
 |---|---|---|
-| `Scene.Play(name: name(64), options?: {skippable?: boolean})` | — | Starts Scenes[name]. |
+| `Scene.Play(name: name(64), options?: {skippable?: boolean, players?: Audience})` | — | Starts Scenes[name]; Escape skips it for its players (everyone when absent) unless it is not skippable. |
 | `Scene.GetPlaying()` | string | The scene in play, or nil. *(reads)* |
 | `Scene.SetCinematic(on: boolean)` | — | Cinematic mode: letterbox, the interface hidden, commands refused. |
 | `Scene.Wait(seconds: number(0..600))` | — | A scene waits. |
@@ -370,7 +370,7 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 
 | Enum | Values |
 |---|---|
-| `Enum.Event` | MatchStart, Tick, Timer, UnitDied, UnitCreated, UnitEnteredRegion, UnitLeftRegion, ItemSold, ItemPickedUp, HeroLeveled, PlayerDefeated, UIAction, ObjectiveChanged, MatchEnded, ChatMessage, UnitDamaged, AbilityCast, ResearchCompleted, UnitTrained, ConstructionFinished, Custom |
+| `Enum.Event` | MatchStart, Tick, Timer, UnitDied, UnitCreated, UnitEnteredRegion, UnitLeftRegion, ItemSold, ItemPickedUp, HeroLeveled, PlayerDefeated, UIAction, ObjectiveChanged, MatchEnded, ChatMessage, UnitDamaged, AbilityCast, ResearchCompleted, UnitTrained, ConstructionFinished, UnitClicked, Custom |
 | `Enum.Objective` | Active, Completed, Failed |
 | `Enum.Behaviour` | Passive, Base, Waves, Skirmish |
 | `Enum.Target` | Base, Nearest |
@@ -406,4 +406,5 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 | `ResearchCompleted` | player: Player, research: id, building: Unit |
 | `UnitTrained` | unit: Unit, owner: Player, definition: id, building: Unit |
 | `ConstructionFinished` | unit: Unit, owner: Player, definition: id |
+| `UnitClicked` | unit: Unit, player: Player |
 | `Custom` | name: string, data: any |

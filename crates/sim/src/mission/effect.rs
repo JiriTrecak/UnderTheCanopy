@@ -212,9 +212,6 @@ pub enum StockChange {
     Set(u32),
 }
 
-/// The campaign player.
-pub const CAMPAIGN_PLAYER: Owner = Owner::Player(0);
-
 pub(super) fn apply(
     effect: &MissionEffect,
     state: &mut State,

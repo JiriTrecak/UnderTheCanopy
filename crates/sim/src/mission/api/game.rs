@@ -24,23 +24,17 @@ pub fn lose(api: &mut Api, a: &Args) -> Reply {
     api.effect(MissionEffect::Lose(owner))
 }
 
-/// The player whose side `Match.Win`/`Lose` names: a player, the first player of a team,
-/// or player 1.
+/// The player whose side `Match.Win`/`Lose` names: a player, or the first player of a
+/// team.
 fn side(api: &Api, a: &Args) -> Result<Owner, String> {
     let who = a.get(0);
-    let owner = match who.opt() {
-        None => Owner::Player(0),
-        Some(team) if team.team().is_ok() => {
-            let team = team.team()?;
-            api.script
-                .teams
-                .owners()
-                .iter()
-                .copied()
-                .find(|&o| api.script.teams.team_of(o) == Some(team.saturating_sub(1)))
-                .ok_or("That team has no player in this match")?
-        }
-        Some(player) => player.player()?,
+    let owner = match who.team() {
+        Ok(team) => api
+            .team(team)
+            .first()
+            .copied()
+            .ok_or("That team has no player in this match")?,
+        Err(_) => who.player()?,
     };
     if owner == Owner::Nobody {
         return Err("Nobody wins or loses".into());

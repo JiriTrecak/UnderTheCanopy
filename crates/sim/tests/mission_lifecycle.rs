@@ -59,7 +59,7 @@ Event.On(Enum.Event.MatchStart, function()
   ambusher:Activate()
   guard:SetOwner(Player.None())
   Timer.After(1, "later")
-  Match.Win()
+  Match.Win(Player.Get(1))
   guard:IssueAttack(Unit.Get("missing"))
 end)
 Event.On(Enum.Event.Tick, function() Store.Set("ran", true) end)"#;
@@ -200,7 +200,7 @@ fn limits_stop_the_script() {
             "A string of the script is longer than 64 KiB".to_string(),
         ),
         (
-            "Match.Win()".to_string(),
+            "Match.Win(Player.Get(1))".to_string(),
             format!("{at}Match.Win changes the match: call it from a handler or a scene, not the script's top level"),
         ),
         (
@@ -317,7 +317,7 @@ end)
 Event.On(Enum.Event.Tick, function(e) Store.Set("busy", Talk.IsBusy()) Store.Set("at", e.tick) end)"#;
     let mut world = world(script);
     world.step();
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert_eq!(
         (line.duration_ticks, line.remaining, line.until),
         (80, 80, 80)
@@ -331,7 +331,7 @@ Event.On(Enum.Event.Tick, function(e) Store.Set("busy", Talk.IsBusy()) Store.Set
         assert_eq!(world.tick(), 1 + paused, "the clock runs on");
     }
     assert_eq!(refusals(&world), 80);
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert_eq!((line.remaining, line.until), (0, 1));
     assert_eq!(mission(&world).paused_ticks, 80);
     ping(&mut world);
@@ -352,7 +352,7 @@ Event.On(Enum.Event.Tick, function()
 end)"#;
     let mut world = world(script);
     world.step();
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert!(!line.cinematic);
     assert_eq!(
         (line.duration_ticks, line.remaining, line.until),
@@ -369,7 +369,7 @@ fn winning_ends_the_script() {
     let script = r#"
 Event.On(Enum.Event.Tick, function(e)
   Store.Set("ran", e.tick)
-  if e.tick == 8 then Match.Win() end
+  if e.tick == 8 then Match.Win(Player.Get(1)) end
 end)"#;
     let mut world = world(script);
     steps(&mut world, 20);
@@ -464,7 +464,8 @@ fn saves_belong_to_their_map() {
 
 #[test]
 fn the_runtime_reports_its_latest_effects() {
-    let mut world = world("Event.On(Enum.Event.MatchStart, function() Match.Win() end)");
+    let mut world =
+        world("Event.On(Enum.Event.MatchStart, function() Match.Win(Player.Get(1)) end)");
     world.step();
     assert_eq!(
         world.mission().unwrap().effects(),

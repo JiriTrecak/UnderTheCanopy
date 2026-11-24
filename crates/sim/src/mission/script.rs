@@ -22,6 +22,8 @@ pub struct Script {
     pub size: u32,
     /// The match's teams (`team`, `players`).
     pub teams: crate::teams::Teams,
+    /// The zero-based players people play.
+    humans: Vec<u8>,
     /// Scenery objects scripts may hide (`Doodad`, D204) by id: asset and cell.
     pub doodads: std::collections::BTreeMap<String, Doodad>,
     /// The mission's regions by id: their index in its list.
@@ -67,6 +69,12 @@ impl Script {
                 .collect(),
             size: map.size,
             teams: crate::teams::Teams::new(setup),
+            humans: setup
+                .slots
+                .iter()
+                .filter(|s| s.kind == crate::setup::SlotKind::Human)
+                .map(|s| s.player)
+                .collect(),
             doodads: Default::default(),
             regions: mission
                 .regions
@@ -136,6 +144,11 @@ impl Script {
 
     pub fn objective(&self, id: &str) -> Option<&Objective> {
         self.objectives().iter().find(|o| o.id == id)
+    }
+
+    /// The zero-based players people play.
+    pub fn humans(&self) -> &[u8] {
+        &self.humans
     }
 
     /// Nobody, or a player in the match (a start, a computer player of the mission or a

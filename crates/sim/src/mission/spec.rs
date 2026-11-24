@@ -105,17 +105,17 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Match.Win",
         C,
-        "who?: Player|Team",
+        "who: Player|Team",
         "",
-        "The player's (or team's) side wins; player 1's when absent.",
+        "The player's (or team's) side wins.",
         game::win,
     ),
     f(
         "Match.Lose",
         C,
-        "who?: Player|Team",
+        "who: Player|Team",
         "",
-        "The player's (or team's) side loses; player 1's when absent.",
+        "The player's (or team's) side loses.",
         game::lose,
     ),
     f(
@@ -842,20 +842,20 @@ pub static FUNCTIONS: &[Function] = &[
         units::play_animation,
     ),
     f(
-        "Unit.Say",
-        L,
-        "unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80)}",
+        "Unit.SetAsleep",
+        C,
+        "unit: Unit, asleep: boolean",
         "",
-        "The unit says a line.",
-        story::unit_say,
+        "Asleep with no order and its health whole, it picks no fight of its own (Warcraft III's sleeping creeps) until an order wakes it.",
+        units::set_asleep,
     ),
     f(
-        "Unit.GetClicks",
-        R,
-        "unit: Unit",
-        "integer",
-        "How often player 1 clicked it.",
-        units::get_clicks,
+        "Unit.Say",
+        L,
+        "unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80), players?: Audience}",
+        "",
+        "The unit says a line to an audience (everyone when absent).",
+        story::unit_say,
     ),
     // Item.
     f(
@@ -1127,9 +1127,9 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Objective.Begin",
         C,
-        "id: string",
+        "id: string, players?: Audience",
         "",
-        "Starts an objective of the map.",
+        "Starts an objective of the map, shown to an audience (everyone when absent).",
         story::objective_begin,
     ),
     f(
@@ -1159,35 +1159,35 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Objective.SetText",
         C,
-        "line: key(500)",
+        "line: key(500), players?: Audience",
         "",
-        "The objective line the screen shows.",
+        "The objective line an audience's screens show (everyone's when absent).",
         story::objective_set_text,
     ),
     // Talk.
     f(
         "Talk.Show",
         P,
-        "speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit}",
+        "speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit, players?: Audience}",
         "",
-        "A line with a portrait; a cinematic one holds the game until it ends.",
+        "A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing.",
         story::talk_show,
     ),
     f(
         "Talk.IsBusy",
         R,
-        "",
+        "players?: Audience",
         "boolean",
-        "Whether a line is still showing.",
+        "Whether a line still shows (to anyone of those players).",
         story::talk_is_busy,
     ),
     // Scene.
     f(
         "Scene.Play",
         C,
-        "name: name(64), options?: {skippable?: boolean}",
+        "name: name(64), options?: {skippable?: boolean, players?: Audience}",
         "",
-        "Starts Scenes[name].",
+        "Starts Scenes[name]; Escape skips it for its players (everyone when absent) unless it is not skippable.",
         scene::play,
     ),
     f(
@@ -1551,11 +1551,12 @@ pub enum Event {
     ResearchCompleted,
     UnitTrained,
     ConstructionFinished,
+    UnitClicked,
     Custom,
 }
 
 impl Event {
-    pub const ALL: [Event; 21] = [
+    pub const ALL: [Event; 22] = [
         Event::MatchStart,
         Event::Tick,
         Event::Timer,
@@ -1576,6 +1577,7 @@ impl Event {
         Event::ResearchCompleted,
         Event::UnitTrained,
         Event::ConstructionFinished,
+        Event::UnitClicked,
         Event::Custom,
     ];
 
@@ -1602,6 +1604,7 @@ impl Event {
             Event::ResearchCompleted => "ResearchCompleted",
             Event::UnitTrained => "UnitTrained",
             Event::ConstructionFinished => "ConstructionFinished",
+            Event::UnitClicked => "UnitClicked",
             Event::Custom => "Custom",
         }
     }
@@ -1636,6 +1639,7 @@ impl Event {
             Event::ResearchCompleted => "player: Player, research: id, building: Unit",
             Event::UnitTrained => "unit: Unit, owner: Player, definition: id, building: Unit",
             Event::ConstructionFinished => "unit: Unit, owner: Player, definition: id",
+            Event::UnitClicked => "unit: Unit, player: Player",
             Event::Custom => "name: string, data: any",
         }
     }

@@ -59,15 +59,31 @@ fn intro() -> Mission {
 }
 
 fn command(world: &mut World, action: Action) {
+    command_from(world, 0, action);
+}
+
+fn command_from(world: &mut World, player: u8, action: Action) {
     let tick = world.tick();
     world
         .enqueue(Queued {
             tick,
-            player: 0,
+            player,
             seq: 0,
             action,
         })
         .unwrap();
+}
+
+/// The standard cast with a second person playing, player 2, from the map's start.
+fn two_players(script: &str) -> World {
+    let mut setup = setup();
+    let mut second = setup.slots[0].clone();
+    second.player = 1;
+    setup.slots.push(second);
+    let mut map = Mission::new(script).map();
+    map.player_starts[0].x = 141.5;
+    map.player_starts[0].z = 141.5;
+    World::new(content(), &map, setup).unwrap()
 }
 
 fn refusals(world: &World) -> usize {
@@ -122,9 +138,9 @@ fn a_scene_plays_its_statements_and_waits_in_order() {
 
     // A turn, then the line, which holds the scene for its second.
     until(&mut world, 400, |w| {
-        w.state().mission.as_ref().unwrap().dialogue.is_some()
+        !w.state().mission.as_ref().unwrap().dialogue.is_empty()
     });
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert_eq!(line.text, "Open the gate.");
     assert_eq!(line.speaker, "unit.marshal.name", "the unit's name, by key");
     assert_eq!(line.actor, Some(entity(&world, "hero").unwrap().id));
@@ -192,7 +208,7 @@ fn a_skip_leaves_the_world_as_the_scene_would() {
     assert!(!cinema.on);
     assert_eq!(cinema.skipped, Some(30));
     assert!(cinema.animations.is_empty(), "the salute was skipped");
-    assert_eq!(mission(&world).dialogue, None, "the line was dropped");
+    assert!(mission(&world).dialogue.is_empty(), "the line was dropped");
     assert_eq!(variable(&world, "ended"), boolean(true));
     assert!(variable(&world, "arrived").is_some());
     // The walk ended at the gate, facing the guard; the camera cut back.
@@ -436,38 +452,97 @@ fn a_wait_ends_the_run_without_failing_it() {
 }
 
 #[test]
-fn clicks_on_placed_units_reach_the_script() {
+fn clicks_reach_a_script_that_listens() {
     let script = r#"
 local VOLUNTEER = Unit.Get("volunteer")
-Event.On(Enum.Event.Tick, function()
-  local n = VOLUNTEER:GetClicks()
-  Store.Set("clicks", n)
-  if n >= 3 and not Store.Get("said") then
-    Store.Set("said", true)
-    Talk.Show("Volunteer", "unit.settler", "Stop poking me!", {seconds = 2})
-  end
-end)"#;
-    let fixture = Mission::new(script);
-    let mut world = fixture.world();
+Event.On(Enum.Event.UnitClicked, function(e)
+  Store.Set("clicks", (Store.Get("clicks") or 0) + 1)
+  Store.Set("by", e.player:GetNumber())
+end, {units = {VOLUNTEER}})"#;
+    let mut world = started(script);
+    assert!(
+        world.observer_view().mission.unwrap().clicks,
+        "the game is told to report them"
+    );
     let volunteer = entity(&world, "volunteer").unwrap().id.0;
-    world.step();
     for _ in 0..3 {
         command(&mut world, Action::Clicked { actor: volunteer });
         world.step();
     }
     steps(&mut world, 4);
     assert_eq!(variable(&world, "clicks"), int(3));
-    assert_eq!(variable(&world, "said"), boolean(true));
-    assert_eq!(mission(&world).clicks.get("volunteer"), Some(&3));
-    // Saved with the mission; clicks during a cinematic do not count.
-    let again = reload(&world, &fixture);
-    assert_eq!(mission(&again).clicks.get("volunteer"), Some(&3));
+    assert_eq!(variable(&world, "by"), int(1));
+    // Not while cinematic mode holds the game, nor for a script that does not listen.
     let mut world =
         started("Event.On(Enum.Event.MatchStart, function() Scene.SetCinematic(true) end)");
-    let volunteer = entity(&world, "volunteer").unwrap().id.0;
+    assert!(!world.observer_view().mission.unwrap().clicks);
     command(&mut world, Action::Clicked { actor: volunteer });
     world.step();
-    assert!(mission(&world).clicks.is_empty());
+    assert!(mission(&world).events.is_empty());
+}
+
+/// Who may skip a scene is its audience: player 2's Escape passes over a scene for player 1.
+#[test]
+fn only_the_scenes_players_skip_it() {
+    let script = r#"
+Event.On(Enum.Event.MatchStart, function() Scene.Play("long", {players = Player.Get(1)}) end)
+function Scenes.long()
+  Scene.Wait(30)
+end"#;
+    let mut world = two_players(script);
+    world.step();
+    command_from(&mut world, 1, Action::SkipScene);
+    world.step();
+    assert!(!mission(&world).cinema.scene.as_ref().unwrap().skipping);
+    command_from(&mut world, 0, Action::SkipScene);
+    steps(&mut world, 2);
+    assert_eq!(mission(&world).cinema.scene, None);
+}
+
+/// A cinematic line holds the whole game: refused while two people play.
+#[test]
+fn a_cinematic_line_needs_one_person_playing() {
+    let mut world = two_players(
+        r#"Event.On(Enum.Event.MatchStart, function() Talk.Show("M", "unit.marshal", "Hold.", {cinematic = true}) end)"#,
+    );
+    world.step();
+    let error = error(&world).unwrap_or_default();
+    assert!(
+        error.ends_with("Talk.Show: A cinematic line holds the game: only while one person plays"),
+        "{error}"
+    );
+}
+
+/// Lines and objectives reach their audience: player 2 sees neither player 1's line nor
+/// its objective, an observer only what everyone sees.
+#[test]
+fn lines_and_objectives_reach_their_audience() {
+    let world = started(
+        r#"Event.On(Enum.Event.MatchStart, function()
+  local P1, P2 = Player.Get(1), Player.Get(2)
+  Objective.Begin("reach", P1)
+  Objective.Begin("hold", P2)
+  Objective.SetText("Everyone's")
+  Talk.Show("M", "unit.marshal", "To you all.", {seconds = 5})
+  Talk.Show("M", "unit.marshal", "To one.", {seconds = 5, players = P1})
+  Store.Set("busy", Talk.IsBusy(P2))
+end)"#,
+    );
+    let view = |owner| {
+        world
+            .view(canopy_content::placement::Owner::Player(owner))
+            .mission
+            .unwrap()
+    };
+    let (one, two, observer) = (view(0), view(1), world.observer_view().mission.unwrap());
+    assert_eq!(one.dialogue.unwrap().text, "To one.");
+    assert_eq!(two.dialogue.unwrap().text, "To you all.");
+    assert_eq!(observer.dialogue.unwrap().text, "To you all.");
+    assert!(one.objectives.contains_key("reach") && !one.objectives.contains_key("hold"));
+    assert!(two.objectives.contains_key("hold") && !two.objectives.contains_key("reach"));
+    assert!(observer.objectives.is_empty());
+    assert_eq!(one.objective, "Everyone's");
+    assert_eq!(variable(&world, "busy"), boolean(true));
 }
 
 /// A bandit beats the hero at the gate; at tick 120 a scene turns cinematic mode on for

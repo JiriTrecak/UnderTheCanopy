@@ -67,11 +67,20 @@ pub const TREE_GROUND_SLACK: f32 = 0.5;
 pub trait Sink {
     /// Queues a command; false when it cannot be sent (observer, stopped session).
     fn send(&mut self, action: Action) -> bool;
+
+    /// Whether a command can reach the match (online, only what the protocol carries).
+    fn carries(&self, _action: &Action) -> bool {
+        true
+    }
 }
 
 impl Sink for canopy_net::Commands {
     fn send(&mut self, action: Action) -> bool {
         canopy_net::Commands::send(self, action)
+    }
+
+    fn carries(&self, action: &Action) -> bool {
+        canopy_net::Commands::carries(self, action)
     }
 }
 
@@ -408,10 +417,11 @@ impl Play {
             })
     }
 
-    /// A scene plays that Escape may skip (and no skip is under way).
+    /// A scene plays that Escape may skip (and no skip is under way); online none may.
     pub fn skippable(&self) -> bool {
         let v = &self.know.view;
-        v.outcome.is_none()
+        self.sink.carries(&Action::SkipScene)
+            && v.outcome.is_none()
             && v.mission.as_ref().is_some_and(|m| {
                 m.error.is_none()
                     && m.cinema
@@ -1102,9 +1112,13 @@ impl Play {
             }
             return;
         };
-        // Missions count the player's clicks on placed units (`mission.clicks`).
-        if !self.observer() && self.know.view.mission.is_some() {
-            self.send(vec![(Action::Clicked { actor: t.id }, None)]);
+        // A script that listens hears its player's clicks (`UnitClicked`), offline only.
+        let clicked = Action::Clicked { actor: t.id };
+        if !self.observer()
+            && self.know.view.mission.as_ref().is_some_and(|m| m.clicks)
+            && self.sink.carries(&clicked)
+        {
+            self.send(vec![(clicked, None)]);
         }
         // Own units and own buildings gather into a selection; anything else is
         // selected alone.

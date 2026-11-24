@@ -298,7 +298,7 @@ function Scenes.closing()
   Camera.FadeOut(3, "#2b1450")
   Scene.Wait(3)
   Objective.Complete("condenser")
-  Match.Win()
+  Match.Win(P1)
 end
 
 -- The caravans -------------------------------------------------------------------------
@@ -421,7 +421,7 @@ end
 -- seconds, timer `snore`); three clicks wake him.
 local function engineer()
   if Store.Get("woken") or not ENGINEER:IsAlive() then return end
-  if ENGINEER:GetClicks() >= 3 then
+  if (Store.Get("engineer.clicks") or 0) >= 3 then
     if start_talk("woken") then
       Store.Set("woken", true)
       local given = false
@@ -431,6 +431,7 @@ local function engineer()
       end
       local qx, qz = QUEEN:GetPosition()
       ENGINEER:PlayAnimation("idle")
+      ENGINEER:SetAsleep(false)
       if qx ~= nil then ENGINEER:IssueFace(qx, qz) end
     end
     return
@@ -471,20 +472,26 @@ end
 
 -- Events -------------------------------------------------------------------------------
 
+-- Clicks on the engineer (the easter egg counts them).
+Event.On(Enum.Event.UnitClicked, function()
+  Store.Set("engineer.clicks", (Store.Get("engineer.clicks") or 0) + 1)
+end, { units = { ENGINEER } })
+
 Event.On(Enum.Event.MatchStart, function()
   Store.Set("phase", "opening")
   for _, id in ipairs(SPEAKERS) do Store.Set("live_" .. id, true) end
   ENGINEER:PlayAnimation("sleep", true) -- until three clicks wake him
+  ENGINEER:SetAsleep(true)
   Camera.FadeOut(0)
   Scene.Play("opening")
 end)
 
 -- Lose: the camp's Nest falls, or the Queen falls with no Royal Chamber to revive her (she
 -- falls, or the last chamber does while she is down).
-Event.On(Enum.Event.UnitDied, function() Match.Lose() end, { units = { NEST } })
+Event.On(Enum.Event.UnitDied, function() Match.Lose(P1) end, { units = { NEST } })
 
 local function queen_lost()
-  if not QUEEN:IsAlive() and P1:GetUnitCount(ROYAL_CHAMBER) == 0 then Match.Lose() end
+  if not QUEEN:IsAlive() and P1:GetUnitCount(ROYAL_CHAMBER) == 0 then Match.Lose(P1) end
 end
 Event.On(Enum.Event.UnitDied, queen_lost, { units = { QUEEN } })
 Event.On(Enum.Event.UnitDied, queen_lost, { owners = { P1 }, definitions = { ROYAL_CHAMBER } })

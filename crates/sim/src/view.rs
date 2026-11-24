@@ -160,14 +160,18 @@ impl FogView {
     }
 }
 
-/// Campaign presentation from the mission state.
+/// The mission's presentation for one viewer: what reaches them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MissionView {
+    /// The objective line.
     pub objective: String,
     pub objectives: BTreeMap<String, ObjectiveState>,
+    /// The newest line showing to the viewer.
     pub dialogue: Option<Dialogue>,
     /// A cinematic line holds the game still.
     pub paused: bool,
+    /// The script listens for `UnitClicked`: the viewer's game reports its clicks.
+    pub clicks: bool,
     /// The script stopped with this error.
     pub error: Option<String>,
     /// The script's first run (`MatchStart`) is done (the picture stays black until then).
@@ -681,13 +685,33 @@ fn mission(
         ui,
         bound,
         hidden_doodads: state.hidden_doodads.iter().cloned().collect(),
-        objective: m.objective.clone(),
-        objectives: m.objective_states.clone(),
-        dialogue: m.dialogue.clone(),
-        paused: m
+        objective: m
+            .objective_lines
+            .iter()
+            .rev()
+            .find(|l| l.audience.reaches(player))
+            .map_or_else(String::new, |l| l.text.clone()),
+        objectives: m
+            .objective_states
+            .iter()
+            .filter(|(id, _)| {
+                m.objective_audiences
+                    .get(*id)
+                    .is_none_or(|a| a.reaches(player))
+            })
+            .map(|(id, state)| (id.clone(), *state))
+            .collect(),
+        dialogue: m
             .dialogue
-            .as_ref()
-            .is_some_and(|d| d.cinematic && d.remaining > 0),
+            .iter()
+            .rev()
+            .find(|d| d.audience.reaches(player))
+            .cloned(),
+        paused: m.dialogue.iter().any(|d| d.cinematic && d.remaining > 0),
+        clicks: m
+            .listening
+            .iter()
+            .any(|l| l == crate::mission::spec::Event::UnitClicked.name()),
         error: m.error.clone(),
     }
 }

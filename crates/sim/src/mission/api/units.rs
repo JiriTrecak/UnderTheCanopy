@@ -24,6 +24,8 @@ use canopy_content::{
 
 /// Regions a route walks through at most.
 const MOST_WAYPOINTS: usize = 16;
+/// Units asleep at once.
+const MAX_ASLEEP: usize = 64;
 
 pub fn get(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).text()?;
@@ -726,11 +728,21 @@ pub fn play_animation(api: &mut Api, a: &Args) -> Reply {
     none()
 }
 
-pub fn get_clicks(api: &mut Api, a: &Args) -> Reply {
+/// Asleep, a unit picks no fight of its own until an order wakes it ([`crate::mission::asleep`]).
+pub fn set_asleep(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).unit()?;
-    api.named(name)?;
-    let count = api.draft.clicks.get(name).copied().unwrap_or(0);
-    one(Scalar::Integer(i64::from(count)))
+    if api.named(name)?.definition.kind != DefKind::Unit {
+        return Err("Only units sleep".into());
+    }
+    let asleep = &mut api.draft.asleep;
+    asleep.retain(|n| n != name);
+    if a.get(1).flag()? {
+        if asleep.len() >= MAX_ASLEEP {
+            return Err(format!("At most {MAX_ASLEEP} units sleep at once"));
+        }
+        asleep.push(name.to_string());
+    }
+    none()
 }
 
 /// What a search filter (`UnitFilter`) narrows to.
@@ -863,9 +875,11 @@ impl Api<'_> {
         ))
     }
 
-    /// An order ends the pose a scene held the unit in (`Unit.PlayAnimation`): it walks or fights
-    /// from here. An animation started after the order in the same run stays.
+    /// An order ends the pose a scene held the unit in (`Unit.PlayAnimation`) and its
+    /// sleep: it walks or fights from here. An animation started after the order in the
+    /// same run stays.
     fn release(&mut self, name: &str) {
         self.draft.cinema.animations.retain(|x| x.placement != name);
+        self.draft.asleep.retain(|x| x != name);
     }
 }

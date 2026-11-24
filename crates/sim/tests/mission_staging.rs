@@ -332,9 +332,10 @@ fn a_death_nobody_caused_pays_no_bounty() {
     assert_eq!(amber(&world), start);
 }
 
-/// A unit asleep in a scene pose (`unit:PlayAnimation("sleep", true)`) picks no fight of its
-/// own, so an easter egg dozing in its flower stays there when enemies pass; awake, the
-/// same unit goes for the enemy in its aggro range, and an order or a wound wakes it.
+/// A unit asleep (`unit:SetAsleep(true)`) picks no fight of its own, so an easter egg
+/// dozing in its flower stays there when enemies pass; awake, or only posed asleep (the
+/// animation is presentation), the same unit goes for the enemy in its aggro range, and
+/// an order or a wound wakes it.
 #[test]
 fn a_sleeping_unit_picks_no_fight_until_woken() {
     let mission = |pose: &str| {
@@ -347,16 +348,21 @@ fn a_sleeping_unit_picks_no_fight_until_woken() {
             .camp(json!({"id": "camp.bandit", "members": ["bandit"], "home": {"x": 67, "y": 70}, "aggroRange": 1, "leash": 4, "aggression": "players"}))
     };
     let x = |world: &World| entity(world, "sentry").expect("the sentry").position.x;
-    let mut awake = mission("").world();
-    steps(&mut awake, 200);
-    assert!(
-        x(&awake) > 64_000,
-        "awake, it goes for the enemy: {}",
-        x(&awake)
-    );
+    for pose in ["", r#"Unit.Get("sentry"):PlayAnimation("sleep", true)"#] {
+        let mut awake = mission(pose).world();
+        steps(&mut awake, 200);
+        assert!(
+            x(&awake) > 64_000,
+            "awake, it goes for the enemy: {}",
+            x(&awake)
+        );
+    }
 
     let asleep = || {
-        let mut world = mission(r#"Unit.Get("sentry"):PlayAnimation("sleep", true)"#).world();
+        let mut world = mission(
+            r#"Unit.Get("sentry"):PlayAnimation("sleep", true) Unit.Get("sentry"):SetAsleep(true)"#,
+        )
+        .world();
         steps(&mut world, 200);
         assert_eq!(error(&world), None);
         assert_eq!(x(&world), 63_000, "asleep, it stays");

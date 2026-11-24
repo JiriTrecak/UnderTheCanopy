@@ -131,7 +131,7 @@ fn standing(
 
 /// The scripts' verdicts since the last step, settled (D198). Under a mission's rules the
 /// first decides the match: a win for its player, a loss with its player defeated (as
-/// `Match.Win()` and `Match.Lose()` always did for player 1). Under a skirmish's, a
+/// a campaign's `Match.Win(P1)` and `Match.Lose(P1)` do). Under a skirmish's, a
 /// win ends the match for the player's team and a loss puts the team's players out.
 /// Returns whether anything changed.
 pub fn settle(state: &mut State, rules: Rules, teams: &Teams) -> bool {

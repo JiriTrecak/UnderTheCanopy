@@ -225,7 +225,9 @@ impl Api<'_> {
                 target: facing.target,
             });
         }
-        self.draft.dialogue = None;
+        self.draft
+            .dialogue
+            .retain(|d| !d.audience.overlaps(&play.audience));
         self.draft.cinema.animations.retain(|a| a.looping);
         self.draft.cinema.skipped = Some(tick);
     }
@@ -308,13 +310,14 @@ impl Api<'_> {
 
 pub fn play(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).text()?.to_string();
-    let skippable = a
-        .get(1)
+    let options = a.get(1);
+    let skippable = options
         .field("skippable")
         .opt()
         .map(Arg::flag)
         .transpose()?
         .unwrap_or(true);
+    let audience = api.audience(options.field("players"))?;
     if api.draft.cinema.scene.is_some() {
         return Err("A scene is already playing".into());
     }
@@ -323,6 +326,7 @@ pub fn play(api: &mut Api, a: &Args) -> Reply {
         done: 0,
         since: api.state.tick,
         skippable,
+        audience,
         skipping: false,
         moves: Vec::new(),
     });

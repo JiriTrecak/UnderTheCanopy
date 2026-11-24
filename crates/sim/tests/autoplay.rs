@@ -22,8 +22,11 @@ Event.On(Enum.Event.Tick, function()
     Store.Set("reached", true)
     Objective.Complete("reach")
   end
-  if Store.Get("reached") and not BANDIT:IsAlive() then Match.Win() end
-end)"#;
+  if Store.Get("reached") and not BANDIT:IsAlive() then Match.Win(Player.Get(1)) end
+end)
+Event.On(Enum.Event.UnitClicked, function()
+  Store.Set("clicks", (Store.Get("clicks") or 0) + 1)
+end, {units = {Unit.Get("statue")}})"#;
 
 const PLAN: &str = r#"
 Say("off to the far gate")
@@ -88,7 +91,7 @@ fn a_plan_wins_with_a_players_commands_and_replays_from_them() {
     assert_eq!(outcome.winner, Some(Owner::Player(0)), "{lines}");
     assert!(lines.contains("off to the far gate"), "{lines}");
     assert!(lines.contains("go 100,58"), "{lines}");
-    assert_eq!(mission(&world).clicks.get("statue"), Some(&2));
+    assert_eq!(variable(&world, "clicks"), int(2));
     // Nothing but the commands: the same match without the plan ends the same.
     let mut again = fixture.world();
     for command in sent {

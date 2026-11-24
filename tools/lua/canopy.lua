@@ -2,7 +2,7 @@
 -- Under the Canopy's map script API, generated from crates/sim/src/mission/spec.rs
 -- by `just script-docs`; do not edit.
 
----@alias Enum.Event "MatchStart"|"Tick"|"Timer"|"UnitDied"|"UnitCreated"|"UnitEnteredRegion"|"UnitLeftRegion"|"ItemSold"|"ItemPickedUp"|"HeroLeveled"|"PlayerDefeated"|"UIAction"|"ObjectiveChanged"|"MatchEnded"|"ChatMessage"|"UnitDamaged"|"AbilityCast"|"ResearchCompleted"|"UnitTrained"|"ConstructionFinished"|"Custom"
+---@alias Enum.Event "MatchStart"|"Tick"|"Timer"|"UnitDied"|"UnitCreated"|"UnitEnteredRegion"|"UnitLeftRegion"|"ItemSold"|"ItemPickedUp"|"HeroLeveled"|"PlayerDefeated"|"UIAction"|"ObjectiveChanged"|"MatchEnded"|"ChatMessage"|"UnitDamaged"|"AbilityCast"|"ResearchCompleted"|"UnitTrained"|"ConstructionFinished"|"UnitClicked"|"Custom"
 
 ---@alias Enum.Objective "Active"|"Completed"|"Failed"
 
@@ -42,6 +42,7 @@ Enum = {
     ResearchCompleted = "ResearchCompleted", ---@type Enum.Event
     UnitTrained = "UnitTrained", ---@type Enum.Event
     ConstructionFinished = "ConstructionFinished", ---@type Enum.Event
+    UnitClicked = "UnitClicked", ---@type Enum.Event
     Custom = "Custom", ---@type Enum.Event
   },
   Objective = {
@@ -222,6 +223,10 @@ Enum = {
 ---@field owner Player
 ---@field definition string
 
+---@class UnitClickedEvent
+---@field unit Unit
+---@field player Player
+
 ---@class CustomEvent
 ---@field name string
 ---@field data any
@@ -237,12 +242,12 @@ function Match.GetTime() end
 ---@return integer
 function Match.GetTick() end
 
---- The player's (or team's) side wins; player 1's when absent.
----@param who? Player|Team
+--- The player's (or team's) side wins.
+---@param who Player|Team
 function Match.Win(who) end
 
---- The player's (or team's) side loses; player 1's when absent.
----@param who? Player|Team
+--- The player's (or team's) side loses.
+---@param who Player|Team
 function Match.Lose(who) end
 
 --- Percent of the authored kill bounties and experience paid from now on (100 each by default).
@@ -750,16 +755,16 @@ function Unit.IssueFace(self, x, y) end
 ---@param loop? boolean
 function Unit.PlayAnimation(self, animation, loop) end
 
---- The unit says a line.
+--- Asleep with no order and its health whole, it picks no fight of its own (Warcraft III's sleeping creeps) until an order wakes it.
+---@param self Unit
+---@param asleep boolean
+function Unit.SetAsleep(self, asleep) end
+
+--- The unit says a line to an audience (everyone when absent).
 ---@param self Unit
 ---@param line string
----@param options? {seconds?: number, speaker?: string}
+---@param options? {seconds?: number, speaker?: string, players?: Enum.Audience|Player|Team|Player[]}
 function Unit.Say(self, line, options) end
-
---- How often player 1 clicked it.
----@param self Unit
----@return integer
-function Unit.GetClicks(self) end
 
 -- Items on the ground.
 Item = {}
@@ -968,9 +973,10 @@ function Rng.Pick(list) end
 -- The map's objectives.
 Objective = {}
 
---- Starts an objective of the map.
+--- Starts an objective of the map, shown to an audience (everyone when absent).
 ---@param id string
-function Objective.Begin(id) end
+---@param players? Enum.Audience|Player|Team|Player[]
+function Objective.Begin(id, players) end
 
 --- Completes an active objective.
 ---@param id string
@@ -985,30 +991,32 @@ function Objective.Fail(id) end
 ---@return Enum.Objective
 function Objective.GetState(id) end
 
---- The objective line the screen shows.
+--- The objective line an audience's screens show (everyone's when absent).
 ---@param line string
-function Objective.SetText(line) end
+---@param players? Enum.Audience|Player|Team|Player[]
+function Objective.SetText(line, players) end
 
 -- Lines with portraits.
 Talk = {}
 
---- A line with a portrait; a cinematic one holds the game until it ends.
+--- A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing.
 ---@param speaker string
 ---@param portrait string
 ---@param line string
----@param options? {seconds?: number, cinematic?: boolean, actor?: Unit}
+---@param options? {seconds?: number, cinematic?: boolean, actor?: Unit, players?: Enum.Audience|Player|Team|Player[]}
 function Talk.Show(speaker, portrait, line, options) end
 
---- Whether a line is still showing.
+--- Whether a line still shows (to anyone of those players).
+---@param players? Enum.Audience|Player|Team|Player[]
 ---@return boolean
-function Talk.IsBusy() end
+function Talk.IsBusy(players) end
 
 -- Scenes (`Scenes.<name>`), cinematic mode and the waits.
 Scene = {}
 
---- Starts Scenes[name].
+--- Starts Scenes[name]; Escape skips it for its players (everyone when absent) unless it is not skippable.
 ---@param name string
----@param options? {skippable?: boolean}
+---@param options? {skippable?: boolean, players?: Enum.Audience|Player|Team|Player[]}
 function Scene.Play(name, options) end
 
 --- The scene in play, or nil.
@@ -1257,6 +1265,7 @@ function Campaign.Forbid(id) end
 ---@overload fun(event: "ResearchCompleted", handler: fun(e: ResearchCompletedEvent), filter?: table)
 ---@overload fun(event: "UnitTrained", handler: fun(e: UnitTrainedEvent), filter?: table)
 ---@overload fun(event: "ConstructionFinished", handler: fun(e: ConstructionFinishedEvent), filter?: table)
+---@overload fun(event: "UnitClicked", handler: fun(e: UnitClickedEvent), filter?: table)
 ---@overload fun(event: "Custom", handler: fun(e: CustomEvent), filter?: table)
 ---@param event Enum.Event
 ---@param handler fun(e: table)

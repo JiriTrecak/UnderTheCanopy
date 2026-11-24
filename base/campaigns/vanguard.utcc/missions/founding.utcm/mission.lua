@@ -146,9 +146,15 @@ local function ready(e, quiet)
   return true
 end
 
+-- Clicks on the alate (the easter egg counts them).
+Event.On(Enum.Event.UnitClicked, function()
+  Store.Set("alate.clicks", (Store.Get("alate.clicks") or 0) + 1)
+end, { units = { ALATE } })
+
 Event.On(Enum.Event.MatchStart, function()
   Camera.FadeOut(0)
   ALATE:PlayAnimation("sleep", true) -- until the sneeze wakes it
+  ALATE:SetAsleep(true)
   for _, stray in ipairs(STRAYS) do
     stray:PlayAnimation("kneel", true) -- resting, until the Queen finds them
   end
@@ -165,7 +171,7 @@ Event.On(Enum.Event.UnitDied, function()
   end
   Store.Set("over", true)
   Objective.SetText("line.founding.the-nest-has-fallen")
-  Match.Lose()
+  Match.Lose(P1)
 end, {units = {NEST_HALL}})
 
 -- The stragglers are offered a little after the colony is founded.
@@ -349,7 +355,7 @@ function Scenes.victory()
   Scene.Wait(4)
   Camera.FadeOut(2)
   Scene.Wait(2)
-  Match.Win()
+  Match.Win(P1)
 end
 
 -- The first time the Queen (or Oleander) comes near a place, it speaks.
@@ -420,11 +426,12 @@ end
 
 -- The sleeping Alate in its flower: click it, and it sneezes pollen over everyone near it.
 local function alate()
-  if Store.Get("sneezed") or ALATE:GetClicks() < 3 then
+  if Store.Get("sneezed") or (Store.Get("alate.clicks") or 0) < 3 then
     return
   end
   Store.Set("sneezed", true)
   ALATE:PlayAnimation("attack")
+  ALATE:SetAsleep(false)
   local x, y = ALATE:GetPosition()
   Effect.Play("sneeze", fx.alate_sneeze, x, y)
   Talk.Show("speaker.sleeping-alate", "unit.ants.winglancer", "line.founding.hhh-hhhh-haa-choo",
@@ -447,7 +454,7 @@ Event.On(Enum.Event.Tick, function()
   if not QUEEN:IsAlive() and P1:GetUnitCount("building.ants.sanctuary") == 0 then
     Store.Set("over", true)
     Objective.SetText("line.founding.aurelith-has-fallen-and-no")
-    Match.Lose()
+    Match.Lose(P1)
     return
   end
   if Scene.GetPlaying() then

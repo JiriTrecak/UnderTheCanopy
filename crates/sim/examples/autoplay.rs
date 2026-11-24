@@ -310,7 +310,7 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
         }
         if let Some(m) = &state.mission {
             if args.talk
-                && let Some(line) = m.dialogue.as_ref().filter(|d| d.id != said)
+                && let Some(line) = m.dialogue.last().filter(|d| d.id != said)
             {
                 said = line.id;
                 let say = |s: &str| content.text.say(s);

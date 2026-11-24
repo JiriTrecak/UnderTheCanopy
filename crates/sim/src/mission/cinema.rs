@@ -352,6 +352,9 @@ pub struct ScenePlay {
     pub since: u32,
     /// Escape skips it.
     pub skippable: bool,
+    /// Who may skip it.
+    #[serde(default, skip_serializing_if = "Audience::is_everyone")]
+    pub audience: Audience,
     /// The player asked to skip: the next run plays the rest at once.
     pub skipping: bool,
     /// Units the scene sent walking, with where to: a skip puts those still on their

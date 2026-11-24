@@ -144,6 +144,11 @@ local function column(p)
   end
 end
 
+-- Clicks on the frog (the easter egg counts them).
+Event.On(Enum.Event.UnitClicked, function()
+  Store.Set("frog.clicks", (Store.Get("frog.clicks") or 0) + 1)
+end, { units = { FROG } })
+
 Event.On(Enum.Event.MatchStart, function()
   Camera.FadeOut(0)
   play("opening")
@@ -152,7 +157,7 @@ end)
 
 -- The column falls with its Queen.
 Event.On(Enum.Event.UnitDied, function()
-  Match.Lose()
+  Match.Lose(P1)
 end, { units = { QUEEN } })
 
 -- A Reaver Queen starves without prey (Ravenous); the deep pool feeds Ashka until the
@@ -285,7 +290,7 @@ Event.On(Enum.Event.Tick, function()
   end
 
   -- 10. The easter egg: the frog on the lily pool, clicked ten times.
-  if not Store.Get("frog") and FROG:IsAlive() and FROG:GetClicks() >= 10 then
+  if not Store.Get("frog") and FROG:IsAlive() and (Store.Get("frog.clicks") or 0) >= 10 then
     Store.Set("frog", true)
     play("frog")
   end
@@ -526,7 +531,7 @@ function Scenes.closing()
   if Store.Get("found") then
     Objective.Complete("ashka")
   end
-  Match.Win()
+  Match.Win(P1)
 end
 
 -- The tree frog, clicked ten times: it croaks, hops away and leaves a Heartseed.

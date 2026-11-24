@@ -225,7 +225,7 @@ function Scenes.closing()
   Scene.SetCinematic(true)
   Effect.Play("gate-glow", "effect.glow", 60, 60)
   Scene.SetCinematic(false)
-  Match.Win()
+  Match.Win(Player.Get(1))
 end
 
 -- Spawns a cast member already standing, ends an objective another scene began, and
