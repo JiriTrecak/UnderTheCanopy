@@ -177,8 +177,42 @@ pub(crate) fn cook_cached(
     Ok(Ok(key))
 }
 
+/// An image cooked: its metadata without the level offsets, and each level's encoded
+/// bytes, top first.
+pub struct Encoded {
+    pub format: TextureFormat,
+    pub alpha: TextureAlpha,
+    pub width: u32,
+    pub height: u32,
+    pub levels: Vec<Vec<u8>>,
+}
+
 /// Cooks an image into a texture blob.
 pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
+    let encoded = encode(image, params);
+    let mut builder = BlobBuilder::new();
+    let mips = encoded
+        .levels
+        .iter()
+        .map(|level| builder.push_bytes(level))
+        .collect();
+    let meta = TextureMeta {
+        format: encoded.format,
+        dimension: TextureDimension::D2,
+        width: encoded.width,
+        height: encoded.height,
+        depth: 1,
+        source_width: image.width,
+        source_height: image.height,
+        alpha: encoded.alpha,
+        mips,
+    };
+    builder.finish(EntryKind::Texture, &meta)
+}
+
+/// The levels [`cook`] stores, encoded: for callers that upload them themselves (the
+/// editor's outside ground tiles), so what they show is what the pack holds.
+pub fn encode(image: &Image, params: TextureParams) -> Encoded {
     let alpha = match params.alpha {
         AlphaPolicy::Auto if image.has_alpha() => TextureAlpha::Blend,
         AlphaPolicy::Auto | AlphaPolicy::Opaque => TextureAlpha::Opaque,
@@ -205,8 +239,7 @@ pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
         TextureAlpha::Cutout(cutoff) => Some((cutoff, coverage(&work, cutoff, 1.0))),
         _ => None,
     };
-    let mut builder = BlobBuilder::new();
-    let mut mips = Vec::new();
+    let mut levels = Vec::new();
     // The top level is the source itself unless it was resampled.
     let mut top = (!resampled).then(|| {
         let mut pixels = image.pixels.clone();
@@ -227,7 +260,7 @@ pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
                 encode_bc7(&bytes, level.width, level.height, alpha, params.normal_map)
             }
         };
-        mips.push(builder.push_bytes(&encoded));
+        levels.push(encoded);
         if level.width == 1 && level.height == 1 {
             break;
         }
@@ -239,18 +272,13 @@ pub fn cook(image: &Image, params: TextureParams) -> Vec<u8> {
             preserve_coverage(&mut level, cutoff, target);
         }
     }
-    let meta = TextureMeta {
+    Encoded {
         format,
-        dimension: TextureDimension::D2,
+        alpha,
         width,
         height,
-        depth: 1,
-        source_width: image.width,
-        source_height: image.height,
-        alpha,
-        mips,
-    };
-    builder.finish(EntryKind::Texture, &meta)
+        levels,
+    }
 }
 
 /// The nearest positive multiple of `block`.

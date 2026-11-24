@@ -363,7 +363,7 @@ fn thumbnail(ctx: &egui::Context, rgba: &[u8], size: u32) -> egui::TextureHandle
     )
 }
 
-/// The formats and size of the terrain's tiles, read from the pack's tiles of `asset`
+/// The size and mip count of the terrain's tiles, read from the pack's tiles of `asset`
 /// (a ground texture the biome uses); the cooker's defaults when it has none.
 pub fn target_of(pack: &canopy_assets::Pack, albedo: &str, normal: &str) -> outside::Target {
     let meta = |asset: &str| {
@@ -374,8 +374,6 @@ pub fn target_of(pack: &canopy_assets::Pack, albedo: &str, normal: &str) -> outs
     match (meta(albedo), meta(normal)) {
         (Some(a), Some(n)) if a.width == a.height && a.mips.len() == n.mips.len() => {
             outside::Target {
-                albedo: a.format,
-                normal: n.format,
                 size: a.width,
                 mips: a.mips.len(),
             }

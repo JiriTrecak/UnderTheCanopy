@@ -23,6 +23,15 @@ pub fn srgb_to_linear(c: f64) -> f64 {
     }
 }
 
+/// Linear light (0–1) as an sRGB-encoded value.
+pub fn linear_to_srgb(c: f64) -> f64 {
+    if c <= 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * libm::pow(c, 1.0 / 2.4) - 0.055
+    }
+}
+
 /// An sRGB byte as linear light.
 pub fn srgb8_to_linear(c: u8) -> f32 {
     srgb_to_linear(f64::from(c) / 255.0) as f32
