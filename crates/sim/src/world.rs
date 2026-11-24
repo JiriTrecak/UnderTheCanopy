@@ -1419,7 +1419,6 @@ impl World {
             ));
         }
         let mut state = save.state;
-        crate::economy::lane::order_legacy(&mut state);
         let campaign = ai::campaign::Campaign::new(map);
         campaign.check(&state.campaign_ai).map_err(SetupError)?;
         let sight = SpellSight {
@@ -1512,7 +1511,6 @@ impl World {
             .check(&save.state.campaign_ai)
             .map_err(SetupError)?;
         let mut state = save.state;
-        crate::economy::lane::order_legacy(&mut state);
         let vision = Vision::restore(
             &mut state,
             &self.catalog,

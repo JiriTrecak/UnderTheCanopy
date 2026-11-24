@@ -1,6 +1,6 @@
 //! One queue per building (D73): a building that trains and researches works on one item
 //! at a time, in the order the player queued them; cancelling lets the next go on; saves
-//! keep the order, and saves from before it load with research after the training.
+//! keep the order.
 
 mod economy_fixture;
 
@@ -169,46 +169,3 @@ fn a_restored_save_keeps_the_order_and_plays_on_identically() {
     assert!(learned(&restored));
 }
 
-#[test]
-fn a_save_from_before_the_one_queue_loads_with_research_after_training() {
-    let (map, mut world, shop) = workshop();
-    // Research queued first; the old save did not record the order.
-    command(&mut world, research(shop));
-    world.step();
-    command(&mut world, train(shop));
-    run(&mut world, 2);
-    let mut save = serde_json::to_value(world.save()).unwrap();
-    let entities = save["state"]["entities"].as_array_mut().unwrap();
-    let mut stripped = 0;
-    for e in entities.iter_mut() {
-        if let Some(queue) = e
-            .pointer_mut("/research/queue")
-            .and_then(Value::as_array_mut)
-        {
-            for entry in queue {
-                stripped += usize::from(entry.as_object_mut().unwrap().remove("order").is_some());
-            }
-        }
-    }
-    assert_eq!(stripped, 1, "the save holds the order where expected");
-    let mut old = World::restore(content(), &map, serde_json::from_value(save).unwrap())
-        .unwrap_or_else(|e| panic!("{e}"));
-    // Items queued after loading go after the old ones.
-    assert_eq!(try_command(&mut old, train(shop)), None);
-    let order: Vec<Lane> = lane::of(get(&old, shop)).iter().map(|i| i.lane()).collect();
-    assert_eq!(order, [Lane::Production, Lane::Research, Lane::Production]);
-    let held = researching(&old, shop);
-    run_until(&mut old, 100, |w| !all_of(w, P1, SOLDIER).is_empty());
-    assert_eq!(
-        researching(&old, shop),
-        held.map(|p| p + 1),
-        "research waited for the old unit, and went on the tick it stepped out"
-    );
-    run_until(&mut old, 100, learned);
-    assert_eq!(
-        all_of(&old, P1, SOLDIER).len(),
-        1,
-        "the new unit waited too"
-    );
-    run_until(&mut old, 100, |w| all_of(w, P1, SOLDIER).len() == 2);
-}

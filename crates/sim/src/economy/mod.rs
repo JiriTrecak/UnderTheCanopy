@@ -250,9 +250,7 @@ pub struct ResearchEntry {
     pub id: Id,
     pub progress: u32,
     /// Its place in the building's queue among training and revivals (D72), from the
-    /// same counter as their ids. Saves from before D72 have none (0): loading numbers
-    /// them after everything else queued ([`lane::order_legacy`]).
-    #[serde(default)]
+    /// same counter as their ids.
     pub order: u32,
 }
 
