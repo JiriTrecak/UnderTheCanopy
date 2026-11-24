@@ -5,10 +5,10 @@
 use super::{Ctx, alive, construction, harvest, production, research, revival, upgrade, work};
 use crate::{
     action::{Action, CellPoint, FoundationPoint},
+    combat::Senses,
     entity::{EntityId, Place},
     orders::{Order, busy, can_issue, issue},
     spatial::Spot,
-    vision::Sight,
 };
 use canopy_content::{game::Kind, placement::Owner};
 
@@ -30,24 +30,6 @@ pub fn handles(action: &Action) -> bool {
             | Action::Revive { .. }
             | Action::CancelRevival { .. }
     )
-}
-
-/// The sight a command consults, borrowed beside the economy context.
-#[derive(Clone, Copy)]
-pub struct Senses<'a> {
-    pub vision: &'a crate::vision::Vision,
-    pub terrain: &'a crate::terrain::Terrain,
-}
-
-impl<'a> Senses<'a> {
-    pub fn sight<'s>(&'s self, ctx: &'s Ctx) -> Sight<'s> {
-        Sight {
-            vision: self.vision,
-            state: ctx.state,
-            catalog: ctx.catalog,
-            terrain: self.terrain,
-        }
-    }
 }
 
 fn valid_cell(ctx: &Ctx, p: &CellPoint) -> bool {
@@ -85,7 +67,7 @@ fn valid_foundation(ctx: &Ctx, p: &FoundationPoint) -> bool {
 /// old rejection messages.
 pub fn apply(
     ctx: &mut Ctx,
-    senses: Senses,
+    senses: &Senses,
     owner: Owner,
     action: &Action,
 ) -> Result<Vec<EntityId>, String> {
@@ -175,7 +157,7 @@ pub fn apply(
                 append: append.unwrap_or(false),
             };
             let builder = {
-                let sight = senses.sight(ctx);
+                let sight = senses.sight(ctx.state);
                 construction::check_build(ctx, &sight, owner, &eligible, &request)?
             };
             construction::place_site(ctx, owner, builder, &request);
@@ -222,7 +204,7 @@ fn construct(
 
 fn gather(
     ctx: &mut Ctx,
-    senses: Senses,
+    senses: &Senses,
     owner: Owner,
     eligible: &[EntityId],
     target: EntityId,
@@ -232,7 +214,7 @@ fn gather(
     // resource under it.
     let target = harvest::gather_target(ctx, target);
     let visible = ctx.state.entities.get(target).is_some_and(|t| {
-        t.resource.as_ref().is_some_and(|r| r.amount > 0) && senses.sight(ctx).seen(owner, t)
+        t.resource.as_ref().is_some_and(|r| r.amount > 0) && senses.sight(ctx.state).seen(owner, t)
     });
     if !visible {
         return Err("message.resource-is-not-visible".into());
@@ -274,7 +256,7 @@ fn gather(
 /// production.
 fn workplace(
     ctx: &mut Ctx,
-    senses: Senses,
+    senses: &Senses,
     owner: Owner,
     actor: EntityId,
     action: &Action,
@@ -330,7 +312,7 @@ fn workplace(
             }
             let rally = match target {
                 Some(target) => {
-                    let sight = senses.sight(ctx);
+                    let sight = senses.sight(ctx.state);
                     let t = ctx.state.entities.get(EntityId(*target)).filter(|t| {
                         alive(t)
                             && sight.seen(owner, t)

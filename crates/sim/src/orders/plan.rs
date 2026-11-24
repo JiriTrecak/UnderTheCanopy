@@ -10,7 +10,6 @@ use crate::{
     action::{Action, CellPoint},
     combat::Senses,
     entity::{EntityId, Place},
-    movement::Motion,
     spatial::Spot,
     state::{FactKind, State},
 };
@@ -19,23 +18,15 @@ fn at(e: &crate::entity::Entity, spot: Spot, deck: Option<crate::terrain::DeckId
     deck == spot.deck && e.position.x == spot.x * 1000 && e.position.y == spot.y * 1000
 }
 
-/// What replaying queued work orders needs: the economy and the sight its commands check.
-pub struct Work<'a> {
-    pub economy: &'a mut crate::economy::Economy,
-    pub catalog: &'a crate::catalog::Catalog,
-    pub senses: crate::economy::command::Senses<'a>,
-    /// Ability events, for queued casts and pickups.
-    pub events: &'a mut crate::abilities::Events,
-    pub limits: crate::heroes::Limits,
-    /// Owners whose slots an AI plays (their casts use AI control).
-    pub ai: &'a [canopy_content::placement::Owner],
-}
-
 /// Step 4 (old `UnitOrders.advance`): idle units start their next queued order, replayed
 /// through the command rules; a rejected one is dropped with its error fact. Workers
 /// finish their job, and deliver what they carry, first (a builder keeps its goods when no
 /// store could take them).
-pub fn advance(motion: &mut Motion, state: &mut State, senses: &Senses, work: Work) {
+pub fn advance(
+    ctx: &mut crate::abilities::Ctx,
+    state: &mut State,
+    ai: &[canopy_content::placement::Owner],
+) {
     let _span = tracing::trace_span!("orders advance").entered();
     let tick = state.tick;
     let units: Vec<EntityId> = state
@@ -57,7 +48,7 @@ pub fn advance(motion: &mut Motion, state: &mut State, senses: &Senses, work: Wo
         let e = state.entities.get(id).expect("unit");
         if u.taunt.is_some()
             || e.caster.as_ref().is_some_and(|c| c.pending.is_some())
-            || crate::abilities::statuses::stunned(work.catalog, e)
+            || crate::abilities::statuses::stunned(ctx.catalog(), e)
             || crate::mission::held(state, e)
         {
             continue;
@@ -65,7 +56,7 @@ pub fn advance(motion: &mut Motion, state: &mut State, senses: &Senses, work: Wo
         if u.work.cargo.is_some() {
             let construct_next = matches!(u.order_queue.first(), Some(Order::Construct { .. }));
             let blocked = !construct_next || {
-                let ctx = work.economy.ctx(state, work.catalog, &mut motion.spatial);
+                let ctx = ctx.economy.ctx(state, ctx.senses.catalog, ctx.spatial);
                 crate::economy::construction::cargo_blocks_construction(&ctx, id)
             };
             if blocked {
@@ -164,7 +155,7 @@ pub fn advance(motion: &mut Motion, state: &mut State, senses: &Senses, work: Wo
                 }
                 Order::Construct { target } => {
                     // Activated directly while the site still takes this builder.
-                    let valid = construct_target(state, work.catalog, id, *target);
+                    let valid = construct_target(state, ctx.catalog(), id, *target);
                     let accepted = valid && super::issue(state, id, order.clone(), false);
                     if let Some(u) = state.entities.get_mut(id).and_then(|e| e.unit.as_mut()) {
                         u.order_queue = remaining;
@@ -178,32 +169,22 @@ pub fn advance(motion: &mut Motion, state: &mut State, senses: &Senses, work: Wo
             let accepted = if crate::abilities::orders::handles(&action)
                 || crate::items::inventory::handles(&action)
             {
-                let mut ctx = crate::abilities::Ctx {
-                    senses: *senses,
-                    spatial: &mut motion.spatial,
-                    events: &mut *work.events,
-                    economy: &mut *work.economy,
-                    limits: work.limits,
-                    suppress: 0,
-                };
                 if crate::items::inventory::handles(&action) {
-                    crate::items::inventory::apply(&mut ctx, state, owner, &action)
-                        .map(|_| Vec::new())
+                    crate::items::inventory::apply(ctx, state, owner, &action).map(|_| Vec::new())
                 } else {
-                    let control = if work.ai.contains(&owner) {
+                    let control = if ai.contains(&owner) {
                         canopy_content::abilities::Control::Ai
                     } else {
                         canopy_content::abilities::Control::Player
                     };
-                    crate::abilities::orders::apply(&mut ctx, state, owner, &action, control)
+                    crate::abilities::orders::apply(ctx, state, owner, &action, control)
                         .map(|_| Vec::new())
                 }
             } else if crate::economy::command::handles(&action) {
-                let economy_senses = work.senses;
-                let mut ctx = work.economy.ctx(state, work.catalog, &mut motion.spatial);
-                crate::economy::command::apply(&mut ctx, economy_senses, owner, &action)
+                let mut economy = ctx.economy.ctx(state, ctx.senses.catalog, ctx.spatial);
+                crate::economy::command::apply(&mut economy, &ctx.senses, owner, &action)
             } else {
-                super::command::apply(state, &mut motion.spatial, senses, owner, &action)
+                super::command::apply(state, ctx.spatial, &ctx.senses, owner, &action)
             };
             if let Err(reason) = &accepted {
                 state.fact(owner, FactKind::Error, reason.clone());

@@ -24,6 +24,36 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+/// Combat's senses over the world's parts. Macros rather than methods: a method would
+/// borrow the whole world, and the systems also need the state, the spatial model and the
+/// economy mutably beside these.
+macro_rules! senses {
+    ($world:expr) => {
+        combat::Senses {
+            catalog: &$world.catalog,
+            terrain: &$world.terrain,
+            vision: &$world.vision,
+            combat: &$world.combat.rules,
+            camps: &$world.combat.camps,
+            teams: &$world.combat.teams,
+            cache: None,
+        }
+    };
+}
+
+/// The abilities' context over the world's parts (see `senses!`).
+macro_rules! ctx {
+    ($world:expr) => {
+        abilities::Ctx::new(
+            senses!($world),
+            &mut $world.motion.spatial,
+            &mut $world.events,
+            &mut $world.economy,
+            $world.combat.limits,
+        )
+    };
+}
+
 /// A command scheduled for a tick by a player. Sequence numbers order a player's commands
 /// within one tick.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -272,22 +302,7 @@ impl World {
         }
         self.economy.index(&self.state, &self.catalog);
         let tick = mission::clock(&self.state);
-        let spells = abilities::Ctx {
-            senses: combat::Senses {
-                catalog: &self.catalog,
-                terrain: &self.terrain,
-                vision: &self.vision,
-                combat: &self.combat.rules,
-                camps: &self.combat.camps,
-                teams: &self.combat.teams,
-                cache: None,
-            },
-            spatial: &mut self.motion.spatial,
-            events: &mut self.events,
-            economy: &mut self.economy,
-            limits: self.combat.limits,
-            suppress: 0,
-        };
+        let spells = ctx!(self);
         let input = ai::frame::Input {
             state: &self.state,
             catalog: &self.catalog,
@@ -308,22 +323,7 @@ impl World {
         let idle = self.campaign.idle_brains(&self.state.campaign_ai);
         let mut memories = std::mem::take(&mut self.state.ai);
         let commands = {
-            let spells = abilities::Ctx {
-                senses: combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                },
-                spatial: &mut self.motion.spatial,
-                events: &mut self.events,
-                economy: &mut self.economy,
-                limits: self.combat.limits,
-                suppress: 0,
-            };
+            let spells = ctx!(self);
             let input = ai::frame::Input {
                 state: &self.state,
                 catalog: &self.catalog,
@@ -400,22 +400,7 @@ impl World {
         );
         self.economy.index(&self.state, &self.catalog);
         let tick = mission::clock(&self.state);
-        let spells = abilities::Ctx {
-            senses: combat::Senses {
-                catalog: &self.catalog,
-                terrain: &self.terrain,
-                vision: &self.vision,
-                combat: &self.combat.rules,
-                camps: &self.combat.camps,
-                teams: &self.combat.teams,
-                cache: None,
-            },
-            spatial: &mut self.motion.spatial,
-            events: &mut self.events,
-            economy: &mut self.economy,
-            limits: self.combat.limits,
-            suppress: 0,
-        };
+        let spells = ctx!(self);
         let input = ai::frame::Input {
             state: &self.state,
             catalog: &self.catalog,
@@ -434,22 +419,7 @@ impl World {
         }
         self.economy.index(&self.state, &self.catalog);
         let tick_now = self.tick();
-        let spells = abilities::Ctx {
-            senses: combat::Senses {
-                catalog: &self.catalog,
-                terrain: &self.terrain,
-                vision: &self.vision,
-                combat: &self.combat.rules,
-                camps: &self.combat.camps,
-                teams: &self.combat.teams,
-                cache: None,
-            },
-            spatial: &mut self.motion.spatial,
-            events: &mut self.events,
-            economy: &mut self.economy,
-            limits: self.combat.limits,
-            suppress: 0,
-        };
+        let spells = ctx!(self);
         let input = ai::frame::Input {
             state: &self.state,
             catalog: &self.catalog,
@@ -630,31 +600,6 @@ impl World {
             self.observe();
             return;
         }
-        macro_rules! senses {
-            () => {
-                combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                }
-            };
-        }
-        macro_rules! ctx {
-            () => {
-                abilities::Ctx {
-                    senses: senses!(),
-                    spatial: &mut self.motion.spatial,
-                    events: &mut self.events,
-                    economy: &mut self.economy,
-                    limits: self.combat.limits,
-                    suppress: 0,
-                }
-            };
-        }
         // A decided match stands still; its script hears the end once (`MatchEnded`).
         if let Some(outcome) = &self.state.outcome {
             if let Some(mission) = &mut self.mission
@@ -683,34 +628,19 @@ impl World {
         let s = step!("abilities");
         self.motion.spatial.sync_static(&self.state);
         self.motion.spatial.sync_bodies(&self.state);
-        abilities::step::begin(&mut ctx!(), &mut self.state);
+        abilities::step::begin(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 3: item effects and regeneration.
         let s = step!("items");
-        crate::items::effects::tick(&mut ctx!(), &mut self.state);
-        crate::items::regeneration::tick(&mut ctx!(), &mut self.state);
+        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
+        crate::items::regeneration::tick(&mut ctx!(self), &mut self.state);
         crate::neutrals::tick(&self.catalog, &mut self.state);
         drop(s);
         // Step 4: order advance, then work assignment.
         let s = step!("orders");
         self.motion.spatial.sync_static(&self.state);
         let ai = self.ai_owners();
-        orders::plan::advance(
-            &mut self.motion,
-            &mut self.state,
-            &senses!(),
-            orders::plan::Work {
-                economy: &mut self.economy,
-                catalog: &self.catalog,
-                senses: economy::command::Senses {
-                    vision: &self.vision,
-                    terrain: &self.terrain,
-                },
-                events: &mut self.events,
-                limits: self.combat.limits,
-                ai: &ai,
-            },
-        );
+        orders::plan::advance(&mut ctx!(self), &mut self.state, &ai);
         drop(s);
         {
             let _s = step!("economy assign");
@@ -724,13 +654,13 @@ impl World {
         let s = step!("garrisons");
         crate::garrisons::tick(&mut self.state, &self.catalog, &mut self.motion.spatial);
         crate::tunnels::tick(&mut self.state, &self.catalog, &mut self.motion.spatial);
-        crate::garrisons::staff(&mut ctx!(), &mut self.state);
-        crate::items::inventory::plan(&mut ctx!(), &mut self.state);
-        crate::items::courier::plan(&mut ctx!(), &mut self.state);
+        crate::garrisons::staff(&mut ctx!(self), &mut self.state);
+        crate::items::inventory::plan(&mut ctx!(self), &mut self.state);
+        crate::items::courier::plan(&mut ctx!(self), &mut self.state);
         drop(s);
         let s = step!("combat plan");
         combat::plan::plan(
-            &senses!(),
+            &senses!(self),
             &mut self.motion.spatial,
             &mut self.state,
             &mut self.combat.scratch,
@@ -748,36 +678,36 @@ impl World {
         drop(s);
         // Step 6: casters that arrived in range; item effects after movement.
         let s = step!("cast approach");
-        abilities::step::after_movement(&mut ctx!(), &mut self.state);
-        crate::items::effects::tick(&mut ctx!(), &mut self.state);
+        abilities::step::after_movement(&mut ctx!(self), &mut self.state);
+        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 7: combat resolution on current sight, then deaths.
         let s = step!("combat resolve");
         self.vision.sync(&self.state, &self.catalog, &self.terrain);
-        let outcome = combat::resolve::resolve(&mut ctx!(), &mut self.state);
+        let outcome = combat::resolve::resolve(&mut ctx!(self), &mut self.state);
         if !outcome.dead.is_empty() {
             // The dead no longer see.
             self.vision.sync(&self.state, &self.catalog, &self.terrain);
-            combat::deaths::process(&mut ctx!(), &mut self.state, &outcome.dead);
+            combat::deaths::process(&mut ctx!(self), &mut self.state, &outcome.dead);
         }
         drop(s);
         // Step 8: reactions, persistent effects, deliveries and releases, then taunts.
         let s = step!("ability resolve");
         self.vision.sync(&self.state, &self.catalog, &self.terrain);
-        abilities::step::resolve(&mut ctx!(), &mut self.state);
+        abilities::step::resolve(&mut ctx!(self), &mut self.state);
         drop(s);
         // Step 9: hero returns, revival, jobs, training, regrowth, upgrades, research,
         // and items taken in reach.
         let s = step!("economy advance");
-        abilities::world_ops::tick_returns(&mut ctx!(), &mut self.state);
+        abilities::world_ops::tick_returns(&mut ctx!(self), &mut self.state);
         {
             let mut ctx =
                 self.economy
                     .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
             economy::advance(&mut ctx);
         }
-        crate::items::inventory::advance(&mut ctx!(), &mut self.state);
-        crate::items::courier::advance(&mut ctx!(), &mut self.state);
+        crate::items::inventory::advance(&mut ctx!(self), &mut self.state);
+        crate::items::courier::advance(&mut ctx!(self), &mut self.state);
         crate::items::inventory::combine(&self.catalog, &mut self.state);
         drop(s);
         // Step 10: the mission script.
@@ -812,7 +742,7 @@ impl World {
                         ticks,
                     } => {
                         abilities::program::script_status(
-                            &mut ctx!(),
+                            &mut ctx!(self),
                             &mut self.state,
                             *source,
                             *target,
@@ -827,7 +757,7 @@ impl World {
                         ability,
                         status,
                     } => abilities::program::script_unstatus(
-                        &mut ctx!(),
+                        &mut ctx!(self),
                         &mut self.state,
                         *target,
                         *ability,
@@ -1069,15 +999,7 @@ impl World {
             }
             _ if orders::command::handles(action) => {
                 self.motion.spatial.sync_static(&self.state);
-                let senses = combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                };
+                let senses = senses!(self);
                 let applied = orders::command::apply(
                     &mut self.state,
                     &mut self.motion.spatial,
@@ -1096,14 +1018,13 @@ impl World {
                     _ => false,
                 };
                 if !append && !matches!(action, Action::Unload { .. }) {
-                    let mut ctx = abilities::Ctx {
+                    let mut ctx = abilities::Ctx::new(
                         senses,
-                        spatial: &mut self.motion.spatial,
-                        events: &mut self.events,
-                        economy: &mut self.economy,
-                        limits: self.combat.limits,
-                        suppress: 0,
-                    };
+                        &mut self.motion.spatial,
+                        &mut self.events,
+                        &mut self.economy,
+                        self.combat.limits,
+                    );
                     for id in applied {
                         abilities::cast::cancel(&mut ctx, &mut self.state, id, "Interrupted");
                     }
@@ -1118,23 +1039,14 @@ impl World {
                 } else {
                     canopy_content::abilities::Control::Player
                 };
-                let senses = combat::Senses {
-                    catalog: &self.catalog,
-                    terrain: &self.terrain,
-                    vision: &self.vision,
-                    combat: &self.combat.rules,
-                    camps: &self.combat.camps,
-                    teams: &self.combat.teams,
-                    cache: None,
-                };
-                let mut ctx = abilities::Ctx {
+                let senses = senses!(self);
+                let mut ctx = abilities::Ctx::new(
                     senses,
-                    spatial: &mut self.motion.spatial,
-                    events: &mut self.events,
-                    economy: &mut self.economy,
-                    limits: self.combat.limits,
-                    suppress: 0,
-                };
+                    &mut self.motion.spatial,
+                    &mut self.events,
+                    &mut self.economy,
+                    self.combat.limits,
+                );
                 // Commands act between ticks: like the old game, they see the last completed
                 // tick (casts accepted now release on the same tick as there).
                 let tick = self.state.tick;
@@ -1150,22 +1062,7 @@ impl World {
             _ if crate::neutrals::buys(&self.state, action) => {
                 self.motion.spatial.sync_static(&self.state);
                 self.motion.spatial.sync_bodies(&self.state);
-                let mut ctx = abilities::Ctx {
-                    senses: combat::Senses {
-                        catalog: &self.catalog,
-                        terrain: &self.terrain,
-                        vision: &self.vision,
-                        combat: &self.combat.rules,
-                        camps: &self.combat.camps,
-                        teams: &self.combat.teams,
-                        cache: None,
-                    },
-                    spatial: &mut self.motion.spatial,
-                    events: &mut self.events,
-                    economy: &mut self.economy,
-                    limits: self.combat.limits,
-                    suppress: 0,
-                };
+                let mut ctx = ctx!(self);
                 let Action::Produce { actor, definition } = action else {
                     unreachable!("a purchase is a produce");
                 };
@@ -1180,14 +1077,11 @@ impl World {
             _ if economy::command::handles(action) => {
                 self.motion.spatial.sync_static(&self.state);
                 self.motion.spatial.sync_bodies(&self.state);
-                let senses = economy::command::Senses {
-                    vision: &self.vision,
-                    terrain: &self.terrain,
-                };
+                let senses = senses!(self);
                 let mut ctx =
                     self.economy
                         .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-                economy::command::apply(&mut ctx, senses, owner, action).map(|_| ())
+                economy::command::apply(&mut ctx, &senses, owner, action).map(|_| ())
             }
             _ => Err("not available yet".into()),
         }
@@ -1217,14 +1111,11 @@ impl World {
         rotation: i32,
     ) -> Option<String> {
         self.motion.spatial.sync_static(&self.state);
-        let senses = economy::command::Senses {
-            vision: &self.vision,
-            terrain: &self.terrain,
-        };
+        let senses = senses!(self);
         let ctx = self
             .economy
             .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-        let sight = senses.sight(&ctx);
+        let sight = senses.sight(ctx.state);
         economy::construction::can_build(&ctx, &sight, owner, definition, point, builder, rotation)
     }
 
@@ -1356,15 +1247,7 @@ impl World {
 
     /// Combat's perception and allegiance answers.
     pub fn senses(&self) -> combat::Senses<'_> {
-        combat::Senses {
-            catalog: &self.catalog,
-            terrain: &self.terrain,
-            vision: &self.vision,
-            combat: &self.combat.rules,
-            camps: &self.combat.camps,
-            teams: &self.combat.teams,
-            cache: None,
-        }
+        senses!(self)
     }
 
     /// Sight questions (what an owner sees, knows or detects) without building a view:

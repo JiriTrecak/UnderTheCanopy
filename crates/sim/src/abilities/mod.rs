@@ -68,6 +68,24 @@ pub struct Ctx<'a> {
 }
 
 impl<'a> Ctx<'a> {
+    /// A pass's context, with no trigger program running.
+    pub fn new(
+        senses: Senses<'a>,
+        spatial: &'a mut Spatial,
+        events: &'a mut Events,
+        economy: &'a mut crate::economy::Economy,
+        limits: crate::heroes::Limits,
+    ) -> Self {
+        Self {
+            senses,
+            spatial,
+            events,
+            economy,
+            limits,
+            suppress: 0,
+        }
+    }
+
     pub fn catalog(&self) -> &'a Catalog {
         self.senses.catalog
     }
