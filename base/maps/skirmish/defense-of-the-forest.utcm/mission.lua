@@ -64,7 +64,7 @@ local NOBODY = Player.None()
 local ALL = Enum.Audience.All
 local RIVER_QUEEN = "unit.lanes.river-queen"
 
--- Each player's number and side, asked once a run (a run has 256 API calls).
+-- Each player's number and side, asked once a run (a run has 4,096 API calls).
 local NUMBER, SIDE = {}, {}
 
 local function number_of(p)
