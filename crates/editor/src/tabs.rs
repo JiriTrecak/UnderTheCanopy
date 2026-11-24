@@ -617,6 +617,7 @@ impl TabViewer for Viewer<'_> {
                     .map_or(&[][..], |(_, uses)| uses);
                 let mut overview = crate::overview::Overview::new(&tab.document, self.index, uses);
                 overview.root = self.root.as_deref();
+                overview.content = self.content.as_deref();
                 ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| overview.show(ui, &value));
