@@ -151,7 +151,7 @@ fn build_map() -> UtcMap {
         "size": SIZE,
         "heights": grid(0.0), "waterHeights": grid(-1.0),
         "waterFlow": base64(&flow),
-        "grass": grid(0.0), "rock": grid(0.0), "paint": [],
+        "paint": [],
     });
     let document = json!({
         "size": SIZE, "name": "Lockstep fixture",

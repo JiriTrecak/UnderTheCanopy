@@ -20,9 +20,9 @@
 //! ```
 //!
 //! In memory a map is one [`UtcMap`]; [`load`] assembles it from the package and checks
-//! it, [`write`] splits one into a package. A map's ground (paint layers, grass, rock,
-//! shade) is not stored: its biome generates it from the blocks at load
-//! (`canopy_scene::generate`), so in memory those layers start empty.
+//! it, [`write`] splits one into a package. A map's painted ground layers are not stored:
+//! its biome generates them from the blocks at load (`canopy_scene::generate`), so in
+//! memory they start empty.
 
 use super::{
     TerrainData, UtcMap, check,
@@ -236,7 +236,7 @@ fn map_document(package: &Package, scene: [Value; 3]) -> Result<Map<String, Valu
             "patches": patches,
             "terrain": {
                 "size": size, "heights": "", "waterHeights": "", "waterFlow": "",
-                "grass": "", "rock": "", "paint": [],
+                "paint": [],
             },
         }),
     );
@@ -371,10 +371,6 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     map.expand_bases();
     let terrain = &mut map.authoring.terrain;
     read_terrain(package, terrain, &mut errors);
-    // No painted ground until the biome generates it.
-    let zeros = Grid(vec![0; terrain.vertex_count() * 4]);
-    terrain.grass = zeros.clone();
-    terrain.rock = zeros;
     if !errors.is_empty() {
         return Err(Errors(errors));
     }

@@ -5012,7 +5012,7 @@ mod tests {
             "camps": [],
             "authoring": {"objects": [], "terrain": {
                 "size": 128, "heights": "", "waterHeights": "", "waterFlow": "",
-                "grass": "", "rock": "", "paint": []
+                "paint": []
             }}
         }))
         .expect("a test map");

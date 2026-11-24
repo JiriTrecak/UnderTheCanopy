@@ -1241,9 +1241,6 @@ fn ground(terrain: &mut canopy_content::map::TerrainData, cells: &Cells) {
         }
         terrain.heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
     }
-    terrain.grass = floats(std::iter::repeat_n(0.0, side * side));
-    terrain.rock = floats(std::iter::repeat_n(0.0, side * side));
-    terrain.shade = None;
 }
 
 /// How steeply a soft bank falls at its curve at the most, metres per metre, and how far

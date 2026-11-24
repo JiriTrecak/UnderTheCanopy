@@ -374,12 +374,8 @@ pub fn sandbox(entities: Vec<Placement>, camps: Vec<Camp>) -> UtcMap {
                         .flatten()
                         .collect(),
                 ),
-                grass: floats(1.0, vertices),
-                rock: floats(0.0, vertices),
                 paint: Vec::new(),
-                shade: None,
                 blocked: None,
-                overlay: None,
                 blocks: None,
                 weights: None,
                 walls: None,

@@ -31,26 +31,27 @@ Everything is a package: a folder for authoring and git, or (with map transfer, 
 
 ## Load order and layering
 
-- Packages load in order: base, then mods in the player's order, then the campaign, then the map, always last. A package always loads after the packages it depends on.
+- Packages load in order: base, then the campaign, then the map, always last; mods are not loaded yet. A package always loads after the packages it depends on. One function decides a match's load order (`canopy_content::kinds::match_packages`): the base, then the map's campaign and the map, each only when it holds a document kind, text or script libraries; the game, the editor's check, the tools and tests all use it.
 - **The same id in a later package overrides** the earlier one; there are no namespaces (RimWorld's model). New ids that two packages happen to share resolve the same way, later wins. The editor warns when an element shadows an id from another package.
 - **An override merges**: the later file holds only the fields it changes. Objects merge field by field; **lists always replace** whole; `null` removes a field.
 - **`{ "id": "…", "removed": true }`** removes a definition entirely (a map that bans a unit).
 - **`"base": "<id>"`** makes a new definition start as a copy of another (as Warcraft III's custom units and StarCraft II's `parent`). Chains are allowed; cycles are errors.
-- The loader resolves all layers into the one `Content` the simulation already uses; the simulation does not know about packages. Errors name the package and file responsible. The loader keeps which layer set each field, for the editor (overridden fields highlighted, reset to base).
+- The loader resolves all layers into the one `Content` the simulation already uses; the simulation does not know about packages. Errors name the package and file responsible. The loader keeps each package's document for every element (its contributions), for the editor.
 - The ordered list of packages (id and hash each) plus the simulation ABI is the content identity of a match, a save and a replay.
 
 ## Elements, folders and ids
 
 - **One element per file**, or one folder with a manifest for elements made of several files: assets (a folder containing `asset.json`), maps (`.utcm`), campaigns (`.utcc`).
 - **The top-level folder gives the type** (`units/`, `abilities/`, …). Everything beneath it is free organisation, loaded recursively, with no meaning to the game: `abilities/heroes/marshal/rally.json`. The editor's tree is the directory tree; saving writes an element back where it came from, moving it in the editor moves the file. An empty folder keeps a `.folder` marker so git retains it.
-- **The id is inside the file**, never derived from the path, so moving or renaming files breaks nothing. File names follow the id by convention and the editor keeps them in step. Two elements with one id in the same package is an error.
+- **The id is inside the file**, never derived from the path, so moving or renaming files breaks nothing. File names follow the id by convention and the editor keeps them in step. Two elements with one id in the same package is an error. The exceptions are named by their files: biomes, detail sets and edge kits (`landscape/biomes/<id>.json`, …) and script libraries (`scripts/lanes/waves.lua` is `lanes.waves`).
+- **One table lists every kind of document** (`canopy_content::kinds::KINDS`: its folder, how it stores elements, its schema). A new collection is a row there and its reader in the loader.
 - Ids keep their current form (`unit.ants.settler`) except for assets (see Assets).
 
 ## Schemas, validation, versions
 
-- The Rust types are the only definition of every format (strict: unknown fields are errors, and every error names its file). JSON Schemas generated from them for the editor's forms, MCP tools and agents, and the authoring limits (ranges, D12) as schema annotations the loader enforces, are **not done yet**: they need the `schemars` crate and come with the editor shell (M1), where forms and MCP tools consume them.
-- Until then the agent skills (below) are the format reference; a test parses their examples against the Rust types.
-- Each package records its format version. Old packages are upgraded by migrations in Rust, so players' maps survive our format changes.
+- The Rust types are the only definition of every format (strict: unknown fields are errors, and every error names its file). JSON Schemas are generated from them (`canopy_content::schema`, schemars) for the editor's forms and MCP tools. Biomes, detail sets and edge kits have no schema yet: their types live in the renderer.
+- The agent skills (below) describe the formats; a test parses their examples against the Rust types.
+- Each package records its format version, and the game refuses a package newer than it reads. There is no backward compatibility: an old format is not read, and there are no migrations. Dependency version requirements are recorded but not compared yet.
 
 ## The base package tree
 
@@ -74,8 +75,12 @@ base/
 ├─ effects/
 ├─ scenery/                placeable scenery: category, model, blocker, what it yields
 ├─ landscape/
-│  ├─ biomes/
+│  ├─ biomes/              what a map's world is made of (D118); named by file
+│  ├─ atmospheres/         how a place is lit (D118, D124)
 │  ├─ details/             ground detail sets: stones, stains, cracks, leaves as decals (D133)
+│  ├─ kits/                edge kit manifests (D193)
+│  ├─ scatter/             the Scatter brush's sets (D164)
+│  ├─ patches/             the Patch tool's recipes (D169)
 │  └─ water/
 ├─ assets/                 one folder per asset (see Assets)
 ├─ text/en/                every player-facing string, keyed (D96; skill canopy-packages)

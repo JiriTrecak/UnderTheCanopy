@@ -162,8 +162,6 @@ fn heights(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
     let scale = scale.max(1);
     let mut out = image::RgbImage::new(size * scale, size * scale);
     let soil = [140.0, 110.0, 74.0];
-    let grass = [92.0, 138.0, 58.0];
-    let rock = [128.0, 124.0, 116.0];
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| {
         let t = t.clamp(0.0, 1.0);
         [
@@ -175,8 +173,7 @@ fn heights(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
     for z in 0..size as usize {
         for x in 0..size as usize {
             let h = at(&terrain.heights, x, z);
-            let mut c = mix(soil, grass, at(&terrain.grass, x, z));
-            c = mix(c, rock, at(&terrain.rock, x, z));
+            let mut c = soil;
             for (layer, colour) in terrain.paint.iter().zip(&colours) {
                 c = mix(c, *colour, at(&layer.weights, x, z));
             }

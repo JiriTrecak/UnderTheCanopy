@@ -46,8 +46,6 @@ pub fn terrain(size: u32) -> Value {
         "heights": zero,
         "waterHeights": floats(std::iter::repeat_n(-1.0, n)),
         "waterFlow": base64(&flow),
-        "grass": zero,
-        "rock": zero,
         "paint": [],
     })
 }

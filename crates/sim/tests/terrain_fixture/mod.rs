@@ -184,12 +184,11 @@ fn grid(f: impl Fn(i32, i32) -> f32) -> String {
 pub fn terrain(ground: impl Fn(i32, i32) -> f32, water: impl Fn(i32, i32) -> f32) -> Value {
     let span = (SIZE + 2 * HALO as u32) as usize;
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
-    let zero = grid(|_, _| 0.0);
     json!({
         "size": SIZE,
         "heights": grid(ground), "waterHeights": grid(water),
         "waterFlow": base64(&flow),
-        "grass": zero, "rock": zero, "paint": [],
+        "paint": [],
     })
 }
 

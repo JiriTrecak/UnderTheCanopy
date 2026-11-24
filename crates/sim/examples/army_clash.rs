@@ -51,7 +51,7 @@ fn field(entities: Vec<Value>) -> UtcMap {
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(0.0);
     let terrain = json!({"size": SIZE, "heights": zero.clone(), "waterHeights": grid(-1.0),
-        "waterFlow": base64(&flow), "grass": zero.clone(), "rock": zero, "paint": []});
+        "waterFlow": base64(&flow), "paint": []});
     let document = json!({
         "size": SIZE, "name": "Army clash", "sandbox": true,
         "playerStarts": [], "entities": entities, "camps": [],

@@ -56,7 +56,6 @@ fn terrain_decodes_to_typed_buffers() {
     let decoded = terrain.decode().unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(decoded.heights, heights);
     assert_eq!(decoded.water_heights, vec![-1.0; n]);
-    assert_eq!(decoded.grass.len(), n);
     assert_eq!(decoded.water_flow.len(), span * span);
     assert_eq!(
         decoded.water_flow[1],

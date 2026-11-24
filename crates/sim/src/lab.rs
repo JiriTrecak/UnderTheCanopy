@@ -96,12 +96,8 @@ pub fn map(lab: &Lab) -> UtcMap {
                         .flatten()
                         .collect(),
                 ),
-                grass: floats(1.0, vertices),
-                rock: floats(0.0, vertices),
                 paint: Vec::new(),
-                shade: None,
                 blocked: Some(Grid(blocked)),
-                overlay: None,
                 blocks: None,
                 weights: None,
                 walls: None,

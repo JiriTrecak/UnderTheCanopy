@@ -457,7 +457,7 @@ pub fn convert(
         "authoring": {"objects": [], "terrain": {
             "size": size,
             "heights": "", "waterHeights": "", "waterFlow": "",
-            "grass": "", "rock": "", "paint": []
+            "paint": []
         }}
     }))
     .map_err(|e| format!("the converted map: {e}"))?;

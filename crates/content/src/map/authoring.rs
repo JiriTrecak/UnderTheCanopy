@@ -4,7 +4,7 @@
 //!
 //! | grid | element | count |
 //! |---|---|---|
-//! | `heights`, `waterHeights`, `grass`, `rock`, `shade` | `f32` | `vertices²` |
+//! | `heights`, `waterHeights` | `f32` | `vertices²` |
 //! | `paint[].weights` | `f32` | paint samples ([`super::paint::side`]²) |
 //! | `waterFlow` | `[u8; 4]` (flow x, flow z, foam, reserved) | `span²` |
 //!
@@ -171,20 +171,6 @@ pub struct PaintLayer {
     pub weights: Grid,
 }
 
-/// A map's painted ground: one image laid over the terrain's ground layers in a world
-/// rectangle (cells), composited by its alpha. It carries a map's unique, hand-made
-/// (or generated) look where tiled materials cannot, such as its non-playable frame.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct TerrainOverlay {
-    /// The image asset (`kind: texture`, one `image` resource).
-    pub asset: String,
-    pub x: f64,
-    pub z: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
 /// Committed terrain samples, as stored.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -198,25 +184,11 @@ pub struct TerrainData {
     pub water_heights: Grid,
     /// [`WaterFlow`] per cell.
     pub water_flow: Grid,
-    /// `f32` grass coverage per vertex, 0 to 1.
-    pub grass: Grid,
-    /// `f32` rock coverage per vertex, 0 to 1.
-    pub rock: Grid,
     pub paint: Vec<PaintLayer>,
-    /// `f32` frame shade per vertex, 0 (lit as authored) to 1 (black): the painted darkening
-    /// that keeps a map's non-playable frame below its playable ground. Optional
-    /// (`terrain/shade.grid`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shade: Option<Grid>,
     /// `u8` per cell (halo included), nonzero where the ground is closed: nothing walks or
-    /// builds there. How a map makes its painted frame as solid as it looks: the tool that
-    /// paints the dark frame writes this from the same mask. Optional
-    /// (`terrain/blocked.grid`).
+    /// builds there. Optional (`terrain/blocked.grid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocked: Option<Grid>,
-    /// The map's painted ground, when it has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub overlay: Option<TerrainOverlay>,
     /// The blockout the heights, water and closed cells were made from (D80, D190), 4 bytes
     /// per cell, halo included ([`super::blocks`]). Optional (`terrain/blocks.grid`); the
     /// simulation never reads it.
@@ -323,14 +295,9 @@ pub struct DecodedTerrain {
     pub heights: Vec<f32>,
     pub water_heights: Vec<f32>,
     pub water_flow: Vec<WaterFlow>,
-    pub grass: Vec<f32>,
-    pub rock: Vec<f32>,
     pub paint: Vec<DecodedPaint>,
-    /// The frame shade per vertex, when the map has one.
-    pub shade: Option<Vec<f32>>,
     /// Closed cells (halo included), when the map has them.
     pub blocked: Option<Vec<bool>>,
-    pub overlay: Option<TerrainOverlay>,
 }
 
 impl TerrainData {
@@ -359,23 +326,6 @@ impl TerrainData {
     pub fn water_heights(&self) -> Result<Vec<f32>, GridError> {
         decode_floats(&self.water_heights, self.vertex_count())
             .map_err(|m| grid_error("waterHeights", m))
-    }
-
-    pub fn grass(&self) -> Result<Vec<f32>, GridError> {
-        decode_floats(&self.grass, self.vertex_count()).map_err(|m| grid_error("grass", m))
-    }
-
-    pub fn rock(&self) -> Result<Vec<f32>, GridError> {
-        decode_floats(&self.rock, self.vertex_count()).map_err(|m| grid_error("rock", m))
-    }
-
-    pub fn shade(&self) -> Result<Option<Vec<f32>>, GridError> {
-        self.shade
-            .as_ref()
-            .map(|grid| {
-                decode_floats(grid, self.vertex_count()).map_err(|m| grid_error("shade", m))
-            })
-            .transpose()
     }
 
     /// Whether each cell (halo included, row by row) is closed, when the map says.
@@ -427,14 +377,10 @@ impl TerrainData {
             heights: self.heights()?,
             water_heights: self.water_heights()?,
             water_flow: self.water_flow()?,
-            grass: self.grass()?,
-            rock: self.rock()?,
             paint: (0..self.paint.len())
                 .map(|i| self.paint(i))
                 .collect::<Result<_, _>>()?,
-            shade: self.shade()?,
             blocked: self.blocked()?,
-            overlay: self.overlay.clone(),
         })
     }
 
@@ -455,11 +401,6 @@ impl TerrainData {
             DRY_WATER_HEIGHT,
             HEIGHT_MAX,
         );
-        floats("grass".into(), &self.grass, 0.0, 1.0);
-        floats("rock".into(), &self.rock, 0.0, 1.0);
-        if let Some(shade) = &self.shade {
-            floats("shade".into(), shade, 0.0, 1.0);
-        }
         let samples = super::paint::side(self.size).pow(2);
         for (i, layer) in self.paint.iter().enumerate() {
             if let Err(message) = check_floats(&layer.weights, samples, 0.0, 1.0) {

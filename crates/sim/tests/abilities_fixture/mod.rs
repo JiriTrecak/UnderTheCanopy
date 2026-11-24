@@ -372,7 +372,7 @@ fn terrain() -> Value {
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let zero = grid(|_, _| 0.0);
     json!({"size": SIZE, "heights": zero.clone(), "waterHeights": grid(|_, _| -1.0),
-        "waterFlow": base64(&flow), "grass": zero.clone(), "rock": zero, "paint": []})
+        "waterFlow": base64(&flow), "paint": []})
 }
 
 /// A placement (player 1-based; 0 for neutral).

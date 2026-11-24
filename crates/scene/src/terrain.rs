@@ -441,14 +441,10 @@ pub fn build(
         heights: decoded.heights,
         water: decoded.water_heights,
         layers,
-        shade: decoded.shade,
-        overlay: decoded
-            .overlay
-            .as_ref()
-            .map(|o| canopy_render::terrain::TerrainOverlay {
-                texture: format!("{}/image.png", o.asset),
-                rect: [o.x as f32, o.z as f32, o.width as f32, o.height as f32],
-            }),
+        // No map carries a frame shade or an overlay any more; the renderer's plumbing
+        // for them goes with its own clean-up.
+        shade: None,
+        overlay: None,
     };
     Ok((terrain, water))
 }
