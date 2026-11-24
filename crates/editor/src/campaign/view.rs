@@ -911,75 +911,38 @@ fn row(
     (full, response)
 }
 
-/// Adds a step of `kind` at `at`; a mission gets a new map in the campaign's missions/.
+/// Adds a step of `kind` at `at`; a mission gets a new map in the campaign's missions/
+/// (a draft none).
 fn add_step(ctx: &mut Ctx, campaign: &Value, kind: StepKind, at: usize, state: &mut State) {
-    let missions = steps(campaign)
-        .iter()
-        .filter(|s| StepKind::of(s) == Some(StepKind::Mission))
-        .count();
-    let title = match kind {
-        StepKind::Chapter => "New chapter".to_string(),
-        StepKind::Story => "New story".to_string(),
-        StepKind::Mission => format!("Mission {}", missions + 1),
-        StepKind::Cinematic => "New cinematic".to_string(),
-        StepKind::EarlyAccess => "early access".to_string(),
+    let line = ctx.line().map(|(root, _)| root);
+    let text = ctx.library();
+    let root = ctx.campaign_root().to_string();
+    let maps = ctx.maps.clone();
+    let source = ctx.content.map(|content| super::ops::MapSource {
+        content,
+        version: ctx.version.as_str(),
+    });
+    let new = super::ops::NewStep {
+        kind,
+        id: None,
+        title: None,
+        at,
+        map: None,
+        draft: state.drafts,
     };
-    let id = super::unique_step_id(campaign, &title);
-    if kind == StepKind::EarlyAccess {
-        let step = super::new_step(kind, &id, "", None);
-        let commands = vec![super::insert_step(ctx.document, campaign, at, step)];
-        ctx.step("Add the early access line", commands);
-        state.selected = Some(at.min(steps(campaign).len()));
-        return;
-    }
-    let mut commands = Vec::new();
-    let mut map = None;
-    if kind == StepKind::Mission && !state.drafts {
-        let Some(content) = ctx.content else { return };
-        let mut map_id = id.clone();
-        let mut n = 2;
-        while ctx.maps.contains(&map_id) {
-            map_id = format!("{id}-{n}");
-            n += 1;
+    let op = super::ops::Campaign {
+        root: &root,
+        value: campaign,
+        text: text.as_ref(),
+        maps: &maps,
+    };
+    match super::ops::add_step(&op, new, line.as_deref(), source) {
+        Ok(added) => {
+            ctx.step(&added.label, added.commands);
+            state.selected = Some(added.index);
         }
-        let root = super::map_root(ctx.campaign_root(), &map_id);
-        match crate::map::new_map_at(
-            content,
-            &ctx.version,
-            &root,
-            &map_id,
-            &title,
-            512,
-            &content.rules.default_biome,
-        ) {
-            Ok(map_commands) => commands.extend(map_commands),
-            Err(error) => {
-                tracing::warn!(%error, "editor: new mission map");
-                return;
-            }
-        }
-        map = Some(map_id);
+        Err(error) => tracing::warn!(%error, "editor: add a step"),
     }
-    let mut step = super::new_step(kind, &id, &title, map.as_deref());
-    if state.drafts {
-        step["draft"] = json!(true);
-        if kind == StepKind::Mission {
-            step.as_object_mut().expect("a step").remove("map");
-        }
-    }
-    let mut entries = Vec::new();
-    let key = ctx.key(&step, "title");
-    entries.push((key.clone(), title.clone()));
-    step["title"] = json!(key);
-    if let Some(page) = step.pointer_mut("/pages/0/text") {
-        let key = ctx.key(&json!({ "id": id }), "page-1");
-        entries.push((key.clone(), page.as_str().unwrap_or_default().to_string()));
-        *page = json!(key);
-    }
-    commands.extend(ctx.put_text(entries));
-    commands.push(super::insert_step(ctx.document, campaign, at, step));
-    ctx.step(&format!("Add {}", kind.label().to_lowercase()), commands);
-    state.selected = Some(at.min(steps(campaign).len()));
 }
 
 /// Gives the mission at step `i` its own new map of flat blocks in the campaign's
@@ -988,38 +951,24 @@ pub(super) fn make_map(ctx: &mut Ctx, step: &Value, i: usize) {
     let Some(content) = ctx.content else {
         return;
     };
-    let id = text(step, "id").to_string();
     let title = ctx.say(text(step, "title"));
-    let mut map_id = if id.is_empty() {
-        "mission".to_string()
-    } else {
-        id
+    let Some(value) = ctx.store.value(ctx.document) else {
+        return;
     };
-    let base = map_id.clone();
-    let mut n = 2;
-    while ctx.maps.contains(&map_id) {
-        map_id = format!("{base}-{n}");
-        n += 1;
-    }
-    let root = super::map_root(ctx.campaign_root(), &map_id);
-    match crate::map::new_map_at(
+    let text = ctx.library();
+    let root = ctx.campaign_root().to_string();
+    let op = super::ops::Campaign {
+        root: &root,
+        value: &value,
+        text: text.as_ref(),
+        maps: &ctx.maps,
+    };
+    let source = super::ops::MapSource {
         content,
-        &ctx.version,
-        &root,
-        &map_id,
-        &title,
-        512,
-        &content.rules.default_biome,
-    ) {
-        Ok(mut commands) => {
-            commands.push(Command::Set {
-                document: ctx.document.to_string(),
-                pointer: format!("/steps/{i}/map"),
-                value: json!(map_id),
-                at: None,
-            });
-            ctx.step(&format!("Make the map of {title}"), commands);
-        }
+        version: &ctx.version,
+    };
+    match super::ops::make_mission_map(&op, i, &title, &source) {
+        Ok((label, commands)) => ctx.step(&label, commands),
         Err(error) => tracing::warn!(%error, "editor: new mission map"),
     }
 }

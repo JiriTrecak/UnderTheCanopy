@@ -866,43 +866,8 @@ fn write(
     players: Value,
     drag: bool,
 ) -> Edit {
-    let document = session.path("map.json");
-    let command = if docs.map.get("mission").is_some_and(Value::is_object) {
-        crate::document::Command::Set {
-            document,
-            pointer: "/mission/players".into(),
-            value: players,
-            at: None,
-        }
-    } else if let Some(link) = link {
-        let step = link.step.and_then(|s| super::steps(&link.value).get(s));
-        let title = step.map_or("", |s| link.title(s));
-        let order = link
-            .step
-            .and_then(|s| {
-                super::mission_numbers(&link.value)
-                    .get(s)
-                    .copied()
-                    .flatten()
-            })
-            .unwrap_or(1);
-        let mut section = super::new_mission_section(super::id_of(&link.campaign), title, order);
-        section["players"] = players;
-        crate::document::Command::Set {
-            document,
-            pointer: "/mission".into(),
-            value: section,
-            at: None,
-        }
-    } else {
-        // A map of its own: its section plays by skirmish rules, with no script yet.
-        crate::document::Command::Set {
-            document,
-            pointer: "/mission".into(),
-            value: json!({"victory": "skirmish", "regions": [], "players": players}),
-            at: None,
-        }
-    };
+    let document = session.path(canopy_content::map::package::MAP_FILE);
+    let command = super::ops::set_players(&document, &docs.map, link, players);
     let mut edit = step(session, "Map players", vec![command]);
     if drag {
         edit.merge = Some(format!("{}/mission/players", session.root));

@@ -9,6 +9,7 @@
 
 pub mod art;
 pub mod check;
+pub mod ops;
 pub mod outline;
 pub mod players;
 pub mod readthrough;
@@ -453,9 +454,19 @@ pub fn new_campaign(
                 "dependencies": {"base": format!(">={base_version}")},
             }),
         },
+        // Its first chapter's title is in its text library, as every step's is (D96).
+        Command::Create {
+            document: text_file(&root),
+            value: json!({ (format!("campaign.{id}.chapter-one.title")): "Chapter One" }),
+        },
         Command::Create {
             document: document(&root),
-            value: json!({"race": race, "steps": [new_step(StepKind::Chapter, "chapter-one", "Chapter One", None)]}),
+            value: json!({"race": race, "steps": [new_step(
+                StepKind::Chapter,
+                "chapter-one",
+                &format!("campaign.{id}.chapter-one.title"),
+                None,
+            )]}),
         },
     ])
 }
@@ -585,6 +596,21 @@ pub struct MissionLink {
 }
 
 impl MissionLink {
+    /// The link of the map at `root` when it is a campaign's mission, as the store holds
+    /// its campaign.
+    pub fn of(store: &mut crate::document::Store, root: &str) -> Option<Self> {
+        let (campaign, map) = mission_of(root)?;
+        let value = store.value(&document(campaign))?;
+        let library = store.value(&text_file(campaign)).unwrap_or_default();
+        Some(MissionLink {
+            campaign: campaign.to_string(),
+            step: step_of_map(&value, map),
+            map: map.to_string(),
+            value,
+            library,
+        })
+    }
+
     pub fn document(&self) -> String {
         document(&self.campaign)
     }

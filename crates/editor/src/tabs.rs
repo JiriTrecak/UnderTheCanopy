@@ -388,28 +388,7 @@ impl TabViewer for Viewer<'_> {
                 };
                 // A campaign's mission: its campaign and step, for the Tech view and the
                 // Players section.
-                let mission = crate::campaign::mission_of(&root).and_then(|(campaign, map)| {
-                    let value = self
-                        .store
-                        .get(&crate::campaign::document(campaign))
-                        .ok()
-                        .flatten()?
-                        .clone();
-                    let library = self
-                        .store
-                        .get(&crate::campaign::text_file(campaign))
-                        .ok()
-                        .flatten()
-                        .cloned()
-                        .unwrap_or_default();
-                    Some(crate::campaign::MissionLink {
-                        campaign: campaign.to_string(),
-                        step: crate::campaign::step_of_map(&value, map),
-                        map: map.to_string(),
-                        value,
-                        library,
-                    })
-                });
+                let mission = crate::campaign::MissionLink::of(self.store, &root);
                 let session = self
                     .maps
                     .entry(root.clone())

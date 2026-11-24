@@ -295,26 +295,7 @@ impl Shell {
 
     /// The campaign an agent named by id or folder.
     pub(super) fn campaign_root(&self, name: &str) -> Result<String, String> {
-        let name = name
-            .trim_end_matches('/')
-            .trim_end_matches(&format!("/{}", campaign::FILE));
-        let workspace = self
-            .workspaces
-            .get(&Kind::Campaigns)
-            .ok_or("No campaigns library")?;
-        let mut elements = Vec::new();
-        workspace
-            .library
-            .nodes
-            .iter()
-            .for_each(|n| n.elements(&mut elements));
-        elements
-            .iter()
-            .find(|e| e.id == name || e.path == name)
-            .map(|e| e.path.clone())
-            .ok_or_else(|| {
-                format!("No campaign {name}; list_elements with editor campaigns lists them")
-            })
+        self.resolve(Kind::Campaigns, name, campaign::FILE)
     }
 
     pub(super) fn campaign_value(&mut self, root: &str) -> Result<Value, String> {
@@ -741,95 +722,46 @@ impl Shell {
                 let value = self.campaign_value(&root)?;
                 let kind = StepKind::parse(&args.kind)
                     .ok_or("kind is chapter, story, mission, cinematic or earlyAccess")?;
-                let draft = args.draft.unwrap_or(false);
-                if kind == StepKind::EarlyAccess {
-                    let roots = self.campaign_list();
-                    for other in roots {
-                        if let Ok(v) = self.campaign_value(&other)
-                            && campaign::early_access(&v).is_some()
-                        {
-                            return Err(format!(
-                                "The early access line stands in {other} already: the game has one (move it instead)"
-                            ));
-                        }
-                    }
-                    if draft {
-                        return Err("The early access line is never a draft".into());
-                    }
-                }
-                let missions = campaign::steps(&value)
-                    .iter()
-                    .filter(|s| StepKind::of(s) == Some(StepKind::Mission))
-                    .count();
-                let title = args.title.unwrap_or_else(|| match kind {
-                    StepKind::Mission => format!("Mission {}", missions + 1),
-                    k => format!("New {}", k.name()),
+                let line = self.campaign_list().into_iter().find(|other| {
+                    self.campaign_value(other)
+                        .is_ok_and(|v| campaign::early_access(&v).is_some())
                 });
-                let id = match args.id {
-                    Some(id) => {
-                        if campaign::steps(&value)
-                            .iter()
-                            .any(|s| campaign::text(s, "id") == id)
-                        {
-                            return Err(format!("A step has the id {id} already"));
-                        }
-                        id
-                    }
-                    None => campaign::unique_step_id(&value, &title),
+                let text = self
+                    .store
+                    .as_mut()
+                    .and_then(|s| s.value(&campaign::text_file(&root)));
+                let maps = self.campaign_maps().remove(&root).unwrap_or_default();
+                let content = self.checked_content();
+                let version = self
+                    .package
+                    .as_ref()
+                    .map(|p| p.manifest.version.to_string())
+                    .map_err(Clone::clone)?;
+                let new = campaign::ops::NewStep {
+                    kind,
+                    id: args.id,
+                    title: args.title,
+                    at: args.at.unwrap_or(usize::MAX),
+                    map: args.map,
+                    draft: args.draft.unwrap_or(false),
                 };
-                let at = args.at.unwrap_or(usize::MAX);
-                let mut commands = Vec::new();
-                let mut map = args.map.clone();
-                if kind == StepKind::Mission && map.is_none() && !draft {
-                    let content = self
-                        .checker
-                        .as_ref()
-                        .and_then(|c| c.content().cloned())
-                        .ok_or("The package has not passed a check yet; see problems")?;
-                    let maps = self.campaign_maps().remove(&root).unwrap_or_default();
-                    let mut map_id = id.clone();
-                    let mut n = 2;
-                    while maps.contains(&map_id) {
-                        map_id = format!("{id}-{n}");
-                        n += 1;
-                    }
-                    let version = self
-                        .package
-                        .as_ref()
-                        .map(|p| p.manifest.version.to_string())
-                        .map_err(Clone::clone)?;
-                    commands.extend(crate::map::new_map_at(
-                        &content,
-                        &version,
-                        &campaign::map_root(&root, &map_id),
-                        &map_id,
-                        &title,
-                        512,
-                        &content.rules.default_biome,
-                    )?);
-                    map = Some(map_id);
-                }
-                let mut step = campaign::new_step(kind, &id, &title, map.as_deref());
-                if draft {
-                    step["draft"] = json!(true);
-                    if map.is_none()
-                        && let Some(fields) = step.as_object_mut()
-                    {
-                        fields.remove("map");
-                    }
-                }
-                let document = campaign::document(&root);
-                let index = at.min(campaign::steps(&value).len());
-                commands.push(campaign::insert_step(
-                    &document,
-                    &value,
-                    index,
-                    step.clone(),
-                ));
-                self.run_campaign(&root, &format!("Add {} {title}", kind.name()), commands)?;
-                Ok(
-                    json!({ "added": step, "index": index, "map": map.map(|m| campaign::map_root(&root, &m)) }),
-                )
+                let op = campaign::ops::Campaign {
+                    root: &root,
+                    value: &value,
+                    text: text.as_ref(),
+                    maps: &maps,
+                };
+                let source = content.as_deref().map(|content| campaign::ops::MapSource {
+                    content,
+                    version: &version,
+                });
+                let added = campaign::ops::add_step(&op, new, line.as_deref(), source)?;
+                self.run_campaign(&root, &added.label, added.commands)?;
+                Ok(json!({
+                    "added": added.step,
+                    "index": added.index,
+                    "map": added.step.get("map").and_then(Value::as_str).map(|m| campaign::map_root(&root, m)),
+                }))
             }
             Call::Move(args) => {
                 let root = self.campaign_root(&args.campaign)?;
@@ -1073,10 +1005,7 @@ impl Shell {
                     }
                     _ => return Err("Name the mission: map, or campaign and step".into()),
                 };
-                let root = self.map_root_of(&map)?;
-                let (campaign_root, _) =
-                    campaign::mission_of(&root).ok_or("Not a campaign's mission map")?;
-                let campaign_root = campaign_root.to_string();
+                let root = self.map_root(&map)?;
                 let mut problems = Vec::new();
                 for (i, p) in args.players.iter().enumerate() {
                     if let Err(e) =
@@ -1085,53 +1014,25 @@ impl Shell {
                         problems.push(format!("players[{i}]: {e}"));
                     }
                 }
-                let document = format!("{root}/map.json");
-                let map = self
-                    .store
-                    .as_mut()
-                    .and_then(|s| s.get(&document).ok().flatten().cloned())
+                let document = format!("{root}/{}", canopy_content::map::package::MAP_FILE);
+                let store = self.store.as_mut().ok_or("No package")?;
+                let map = store
+                    .value(&document)
                     .ok_or_else(|| format!("{document} does not read"))?;
-                let players = Value::Array(args.players);
-                let command = if map.get("mission").is_some_and(Value::is_object) {
-                    Command::Set {
-                        document: document.clone(),
-                        pointer: "/mission/players".into(),
-                        value: players,
-                        at: None,
-                    }
-                } else {
-                    let value = self.campaign_value(&campaign_root)?;
-                    let map_id = campaign::mission_of(&root)
-                        .map(|(_, m)| m.to_string())
-                        .unwrap_or_default();
-                    let step = campaign::step_of_map(&value, &map_id);
-                    let title = step
-                        .and_then(|s| campaign::steps(&value).get(s))
-                        .map_or("", |s| campaign::text(s, "title"));
-                    let order = step
-                        .and_then(|s| campaign::mission_numbers(&value)[s])
-                        .unwrap_or(1);
-                    let mut section = campaign::new_mission_section(
-                        campaign::id_of(&campaign_root),
-                        title,
-                        order,
-                    );
-                    section["players"] = players;
-                    Command::Set {
-                        document: document.clone(),
-                        pointer: "/mission".into(),
-                        value: section,
-                        at: None,
-                    }
-                };
+                let link = campaign::MissionLink::of(store, &root);
+                let command = campaign::ops::set_players(
+                    &document,
+                    &map,
+                    link.as_ref(),
+                    Value::Array(args.players),
+                );
                 let context = Context {
                     editor: Kind::Maps,
                     document,
                     pointer: Some("/mission/players".into()),
                 };
-                let store = self.store.as_mut().ok_or("No package")?;
                 store
-                    .run("Mission players", context, vec![command])
+                    .run("Map players", context, vec![command])
                     .map_err(|e| e.to_string())?;
                 Ok(json!({ "set": root, "formatProblems": problems }))
             }
@@ -1160,28 +1061,6 @@ impl Shell {
             .into_iter()
             .map(|(id, why)| json!({"id": id, "why": why}))
             .collect()
-    }
-
-    /// The package path of a map an agent named by id or path (missions included).
-    fn map_root_of(&self, name: &str) -> Result<String, String> {
-        let name = name.trim_end_matches('/').trim_end_matches("/map.json");
-        let workspace = self.workspaces.get(&Kind::Maps).ok_or("No maps library")?;
-        let mut elements = Vec::new();
-        workspace
-            .library
-            .nodes
-            .iter()
-            .for_each(|n| n.elements(&mut elements));
-        elements
-            .iter()
-            .find(|e| e.path == name)
-            .or_else(|| {
-                elements
-                    .iter()
-                    .find(|e| e.id == name && campaign::is_mission_document(&e.document))
-            })
-            .map(|e| e.path.clone())
-            .ok_or_else(|| format!("No map {name}"))
     }
 
     /// Selects step `index` of campaign `document` in its view (none: its settings).

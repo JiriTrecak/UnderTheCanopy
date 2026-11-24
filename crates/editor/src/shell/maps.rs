@@ -195,20 +195,9 @@ impl Shell {
     }
 
     /// The package path of the map an agent named by id or path.
-    fn map_root(&self, name: &str) -> Result<String, String> {
-        let name = name.trim_end_matches('/').trim_end_matches("/map.json");
-        let workspace = self.workspaces.get(&Kind::Maps).ok_or("No maps library")?;
-        let mut elements = Vec::new();
-        workspace
-            .library
-            .nodes
-            .iter()
-            .for_each(|n| n.elements(&mut elements));
-        elements
-            .iter()
-            .find(|e| e.id == name || e.path == name)
-            .map(|e| e.path.clone())
-            .ok_or_else(|| format!("No map {name}; list_elements with editor maps lists them"))
+    /// The map an answer names: its id or its package path (`resolve`).
+    pub(super) fn map_root(&self, name: &str) -> Result<String, String> {
+        self.resolve(Kind::Maps, name, canopy_content::map::package::MAP_FILE)
     }
 
     /// The map at `root`, loaded into its session.

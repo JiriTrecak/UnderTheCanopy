@@ -201,6 +201,28 @@ impl Shell {
         uses
     }
 
+    /// The element of `kind` a tool's argument names, as its package path: the path
+    /// itself (with or without its `/file`), else the element whose id it is.
+    pub(super) fn resolve(&self, kind: Kind, name: &str, file: &str) -> Result<String, String> {
+        let name = name
+            .trim_end_matches('/')
+            .trim_end_matches(&format!("/{file}"));
+        let editor = kind.label().to_lowercase();
+        let elements = self
+            .workspaces
+            .get(&kind)
+            .map(|w| w.library.elements())
+            .unwrap_or_default();
+        elements
+            .iter()
+            .find(|e| e.path == name)
+            .or_else(|| elements.iter().find(|e| e.id == name))
+            .map(|e| e.path.clone())
+            .ok_or_else(|| {
+                format!("{name}: not in {editor}; list_elements with editor {editor} lists them")
+            })
+    }
+
     /// The store, for an answer: none when the package did not open.
     fn tool_store(&mut self) -> Result<&mut Store, String> {
         self.store
