@@ -13,6 +13,7 @@
 
 pub mod card;
 pub mod cinematic;
+pub mod cues;
 pub mod debug;
 pub mod hud;
 pub mod input;

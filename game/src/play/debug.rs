@@ -4,7 +4,10 @@
 //! fog perspective; single player only). F9 (or Ctrl+F3, the old binding) toggles it.
 
 use canopy_render::{FrameReport, Quality};
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use winit::{event::WindowEvent, window::Window};
 
 /// What the overlay shows this frame.
@@ -33,6 +36,54 @@ pub struct Stats {
     pub networked: bool,
     /// The match's players (slot, name) for the fog perspective.
     pub players: Vec<(u8, String)>,
+}
+
+/// Frame times between the overlay's samples (twice a second).
+pub struct FrameMeter {
+    frames: u32,
+    sum: f32,
+    max: f32,
+    since: Instant,
+    /// Late frames counted at the last sample.
+    late_before: u32,
+}
+
+impl FrameMeter {
+    pub fn new(now: Instant) -> Self {
+        Self {
+            frames: 0,
+            sum: 0.0,
+            max: 0.0,
+            since: now,
+            late_before: 0,
+        }
+    }
+
+    /// Counts a frame of `dt_ms`; twice a second it writes the rate, the mean and the
+    /// longest frame into `stats` and logs them with the frames shown late (`late`, a
+    /// running count).
+    pub fn frame(&mut self, stats: &mut Stats, dt_ms: f32, now: Instant, late: u32) {
+        self.frames += 1;
+        self.sum += dt_ms;
+        self.max = self.max.max(dt_ms);
+        if now - self.since < Duration::from_millis(500) {
+            return;
+        }
+        let frames = self.frames.max(1) as f32;
+        stats.fps = 1000.0 * frames / self.sum.max(1.0);
+        stats.frame_ms = self.sum / frames;
+        stats.frame_max_ms = self.max;
+        tracing::debug!(
+            fps = stats.fps.round(),
+            frame_max_ms = self.max.round(),
+            late = late - self.late_before,
+            "frame"
+        );
+        *self = Self {
+            late_before: late,
+            ..Self::new(now)
+        };
+    }
 }
 
 /// The old performance window's match tools: speed, reveal map, fog perspective.
