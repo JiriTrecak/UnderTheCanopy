@@ -326,8 +326,8 @@ PLACED = []   # (x, z, radius)
 drng = random.Random(19)
 
 
-def put(asset, x, z, yaw=None, scale=1.0, **extra):
-    o = {'id': f'dress.{len(SCENERY)}', 'asset': 'scenery.ancient.' + asset, 'x': round(x, 2), 'z': round(z, 2),
+def put(asset, x, z, yaw=None, scale=1.0, set='ancient', **extra):
+    o = {'id': f'dress.{len(SCENERY)}', 'asset': f'scenery.{set}.' + asset, 'x': round(x, 2), 'z': round(z, 2),
          'yaw': round(drng.uniform(0, TAU) if yaw is None else yaw, 3), 'scale': round(scale, 3)}
     o.update(extra)
     SCENERY.append(o)
@@ -706,13 +706,46 @@ def lake_banks():
 
 
 def giants():
-    """A few trees as old as the forest, far bigger than the rest: trunks standing just
-    outside the playable edge, crowns over the border."""
-    # So tall their crowns stand over the camera: the trunks and roots are what players see.
-    for x, z, kind, s, yaw in ((132, 14, 'tree-03', 10.0, 0.4), (14, 136, 'tree-02', 11.0, 1.9),
-                               (226, 12, 'tree-02', 11.0, 3.1), (18, 18, 'tree-03', 11.0, 2.4)):
+    """The oldest trees of the forest (megapieces, D227): trunks rising out of the frame past
+    the camera, their mossy buttress roots spreading towards the playable edge."""
+    for x, z, s, yaw in ((16, 18, 1.05, 2.4), (122, 8, 0.95, 0.4), (8, 148, 1.0, 1.9)):
         for q, turn in zip(four([x, z]), (0, 1.3, 2.6, 3.9)):
-            put(kind, q[0], q[1], yaw=yaw + turn, scale=s)
+            put('ancient-trunk', q[0], q[1], yaw=yaw + turn, scale=s, set='mega')
+
+
+# A megapiece arrangement (D227) by each main, on the border and its cliff: an ancient
+# trunk, glowing mushrooms at its foot, an acorn and its cup on the rim, a fallen leaf with
+# dew on it. Mirrored to every corner. (piece, x, z, yaw, scale, clearing radius, elevation)
+MEGA_CORNER = [
+    ('ancient-trunk', 20, 84, 0.3, 1.0, 24, 0),
+    ('glow-toadstool', 28, 106, 0.4, 1.0, 8, 0),
+    ('glow-mushroom-bent', 21, 118, 2.2, 1.0, 5, 0),
+    ('glow-mushrooms', 36, 96, 1.0, 1.0, 5, 0),
+    ('acorn', 46, 111, 0.5, 1.0, 5, 0),
+    ('acorn-cup', 52, 117, 1.8, 1.0, 4, 0),
+    ('oak-leaf', 30, 140, 0.6, 1.0, 13, 0),
+    ('dew-drop', 33, 138, 0.0, 1.0, 0, 0.9),
+    ('dew-bead', 29, 142, 0.0, 1.0, 0, 0.7),
+    ('dew-bead', 36, 136, 0.0, 0.8, 0, 0.8),
+    ('dew-drop', 27, 136, 0.0, 0.7, 0, 0.8),
+    ('dew-bead', 44, 116, 0.0, 1.0, 0, 0),
+    ('dew-drop', 49, 121, 0.0, 1.1, 0, 0),
+]
+# The grove's trees keep this far from the arrangement's trunk and mushrooms, so their crowns
+# leave them in view.
+MEGA_TREE_ROOM = 34
+
+
+def mega_corners():
+    """The arrangement's pieces in every corner, and the circles they clear."""
+    pieces, clear = [], []
+    for name, x, z, yaw, s, r, elevation in MEGA_CORNER:
+        for q, turn in zip(four([x, z]), (0, 1.3, 2.6, 3.9)):
+            extra = {'elevation': elevation} if elevation else {}
+            pieces.append((name, q[0], q[1], yaw + turn, s, extra))
+            if r:
+                clear.append((q[0], q[1], r, name in ('ancient-trunk', 'glow-toadstool')))
+    return pieces, clear
 
 
 def dress(c):
@@ -754,6 +787,9 @@ def dress(c):
                  mode='foot', reach=6, seed=seed + 120)
             call('map_scatter', op='scatter', set='scatter.ancient-rubble', points=run, radius=8, density=0.35,
                  mode='foot', reach=5, seed=seed + 140)
+            # Megapieces on the rims: acorns, their cups, glowing mushrooms, dew.
+            call('map_scatter', op='scatter', set='scatter.mega-rim', points=run, radius=7, density=0.25,
+                 mode='rim', reach=3, seed=seed + 160)
     # The mains' backs: trees and ferns along the rims facing the forest, away from the middle.
     for q in four_lines(MAIN_PLATEAU):
         back = [p for p in q if math.hypot(p[0] - C, p[1] - C) > 215]
@@ -786,6 +822,9 @@ def dress(c):
          density=0.25, mode='bank', reach=3, seed=seed + 1)
     call('map_scatter', op='scatter', set='scatter.ancient-flowers', points=SHALLOWS + [SHALLOWS[0]], radius=10,
          density=0.2, mode='bank', reach=7, seed=seed + 3)
+    # Drops, a leaf and glowing mushrooms on the lake's banks (megapieces).
+    call('map_scatter', op='scatter', set='scatter.mega-bank', points=SHALLOWS + [SHALLOWS[0]], radius=9,
+         density=0.2, mode='bank', reach=5, seed=seed + 4)
     for river in (RIVER, [mz(p) for p in RIVER]):
         seed += 2
         call('map_scatter', op='scatter', set='scatter.ancient-ferns', points=river, radius=18, density=0.8,
@@ -796,6 +835,8 @@ def dress(c):
              mode='bank', reach=3, seed=seed + 1)
         call('map_scatter', op='scatter', set='scatter.ancient-roots', points=river, radius=18, density=0.08,
              mode='bank', reach=6, seed=seed + 9)
+        call('map_scatter', op='scatter', set='scatter.mega-bank', points=river, radius=12, density=0.2,
+             mode='bank', reach=5, seed=seed + 11)
     # Meadows of flowers where nobody fights: along the forest's edge behind the bases.
     for at in ([118, 52], [56, 128]):
         for q in four([at[0], at[1]]):
@@ -897,7 +938,21 @@ def dress(c):
                                  'stone-05-v2', 'stone-01-v13']),
                     q[0] + d * math.cos(a), q[1] + d * math.sin(a), scale=drng.uniform(3.5, 7.5))
 
-    objects = c.call('read_document', document=SC)['value']['objects']
+    # --- Megapieces by each main (D227): what the grove and the scatter laid under them goes,
+    # and the grove's trees stand back from the trunk and the mushrooms.
+    pieces, clear = mega_corners()
+    for name, x, z, yaw, s, extra in pieces:
+        put(name, x, z, yaw=yaw, scale=s, set='mega', **extra)
+
+    def cleared(o):
+        for x, z, r, room in clear:
+            d = math.hypot(o['x'] - x, o['z'] - z)
+            if d < r or (room and d < MEGA_TREE_ROOM and o['asset'].startswith('scenery.ancient.tree-')):
+                return True
+        return False
+
+    objects = [o for o in c.call('read_document', document=SC)['value']['objects'] if not cleared(o)]
+    SCENERY[:] = [o for o in SCENERY if o['asset'].startswith('scenery.mega.') or not cleared(o)]
     print(len(objects), 'scattered and patched,', len(SCENERY), 'placed')
     weather(objects + SCENERY)
     c.call('edit', label='Silver Lake: giants, ruins, gates and magic', commands=[

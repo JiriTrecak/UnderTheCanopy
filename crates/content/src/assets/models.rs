@@ -165,6 +165,9 @@ pub enum MaterialBlend {
     Additive,
     /// Multiplies the scene by its colour (faded to white by alpha), unlit: stains, shade.
     Modulate,
+    /// A water drop (D227): the scene behind it seen through it as through a lens, the sky
+    /// reflected at its rim; its colour tints what shows through, its emission glows.
+    Drop,
 }
 
 /// One material's overrides, by its glTF material name. Unset fields keep the glTF's.

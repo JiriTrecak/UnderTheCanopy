@@ -1,0 +1,16 @@
+{
+  "id": "scenery.mega.oak-leaf",
+  "name": "Fallen oak leaf",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.mega.oak-leaf",
+  "blockers": [
+    {
+      "width": 18.2,
+      "depth": 12.18,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": 0.0
+    }
+  ]
+}

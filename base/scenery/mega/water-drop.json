@@ -1,0 +1,12 @@
+{
+  "id": "scenery.mega.water-drop",
+  "name": "Great water drop",
+  "category": "water",
+  "type": "ground",
+  "model": "asset.models.mega.water-drop",
+  "blocker": {
+    "width": 7.2,
+    "depth": 7.2,
+    "shape": "ellipse"
+  }
+}

@@ -44,7 +44,9 @@
       "Map editor: a Skirt switch per outline stretch takes the rocks off its wall.",
       "Enchanted Forest: an ancient forest of giant trees, ferns, glowing mushrooms and old stone ruins is the game's look.",
       "Skirmish map: Silver Lake, four players round a moonlit lake in an ancient forest, with two rivers and four fords.",
-      "The editor imports Poly Haven ground textures straight from their 2K zip, with a preview of every map."
+      "The editor imports Poly Haven ground textures straight from their 2K zip, with a preview of every map.",
+      "Giant forest-floor pieces on Silver Lake: ancient trunks, glowing toadstools, acorns and fallen leaves.",
+      "Water drops that bend the forest seen through them."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",

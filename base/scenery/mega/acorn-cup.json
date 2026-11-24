@@ -1,0 +1,16 @@
+{
+  "id": "scenery.mega.acorn-cup",
+  "name": "Acorn cup",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.mega.acorn-cup",
+  "blockers": [
+    {
+      "width": 5.52,
+      "depth": 5.52,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": 0.0
+    }
+  ]
+}

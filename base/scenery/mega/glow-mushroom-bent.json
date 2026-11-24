@@ -1,0 +1,29 @@
+{
+  "id": "scenery.mega.glow-mushroom-bent",
+  "name": "Bent glowing mushroom",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.mega.glow-mushroom-bent",
+  "blockers": [
+    {
+      "width": 8.04,
+      "depth": 7.69,
+      "shape": "ellipse",
+      "x": -0.6,
+      "z": 0.07
+    }
+  ],
+  "light": {
+    "x": 0,
+    "y": 6,
+    "z": 0,
+    "color": "#5fd8ff",
+    "intensity": 1.2,
+    "range": 14,
+    "falloff": "linear",
+    "flicker": {
+      "amount": 0.12,
+      "rate": 0.45
+    }
+  }
+}
