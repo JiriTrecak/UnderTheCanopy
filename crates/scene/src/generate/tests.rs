@@ -565,46 +565,55 @@ fn a_void_sinks_under_its_ledges_and_their_faces_end_in_the_abyss() {
     );
 }
 
-/// A plateau beside a slope sculpted down a level's floor (D122): the walls stand where
-/// the levels drop and nowhere on the slope, and their tops follow the sculpted lip.
-#[test]
-fn sculpted_slopes_make_no_walls_and_cliffs_keep_their_place() {
-    use canopy_content::map::blocks::Block;
-    let mut blocks = kit::tests::coarse();
-    for z in 0..blocks.side as i32 {
-        for x in 20..blocks.side as i32 {
-            blocks.set(x, z, Block::ground(2));
-        }
+/// The walls of `blocks` (each at its middle, with its top at its first end), found where
+/// the levels drop and standing on the sculpted surface (D122), as [`shape`] finds them.
+fn wall_middles(blocks: &Blocks) -> Vec<(Vec2, f32)> {
+    let terrain = blocks.terrain(128);
+    let side = terrain.vertices() as usize;
+    let levels = terrain.heights().unwrap();
+    let mut sculpted = levels.clone();
+    for (h, cm) in sculpted
+        .iter_mut()
+        .zip(blocks.surface_offsets().iter().flatten())
+    {
+        *h += f32::from(*cm) / 100.0;
     }
-    let mut blocks = blocks.refined(4);
-    let walls = |blocks: &Blocks| {
-        let terrain = blocks.terrain(128);
-        let side = terrain.vertices() as usize;
-        let levels = terrain.heights().unwrap();
-        let base = Heights {
+    let cells = classify(blocks, terrain.span() as usize);
+    let (base, surface) = (
+        Heights {
             values: &levels,
             side,
-        };
-        let cells = classify(blocks, terrain.span() as usize);
-        let mut sculpted = levels.clone();
-        for (h, cm) in sculpted
-            .iter_mut()
-            .zip(blocks.surface_offsets().iter().flatten())
-        {
-            *h += f32::from(*cm) / 100.0;
-        }
-        let surface = Heights {
+        },
+        Heights {
             values: &sculpted,
             side,
-        };
-        contours(&surface, &base, &cells, side, &|_| false)
-            .into_iter()
-            .map(|s| ((s.a + s.b) * 0.5, s.top[0]))
-            .collect::<Vec<_>>()
-    };
-    let flat = walls(&blocks);
-    // The lower level falls 4 m over 32 cells towards the cliff (its lip at corner 80,
-    // shared by top and foot), and the upper one rises back from its lip.
+        },
+    );
+    contours(&surface, &base, &cells, side, &|_| false)
+        .into_iter()
+        .map(|s| ((s.a + s.b) * 0.5, s.top[0]))
+        .collect()
+}
+
+/// Slopes make no walls, and the cliff beside them stays where the levels drop: a level
+/// sculpted down towards a plateau's cliff (D122) keeps the cliff in its place, its top
+/// following the sculpted lip; a slope region (D128) where the cliff was has no wall on
+/// its cells but where the cliff stands on above its flanks at its ends (D158), and the
+/// cliff beyond its ends stays.
+#[test]
+fn slopes_make_no_walls_and_the_cliff_beside_them_stays() {
+    use canopy_content::map::blocks::{Block, BlockKind};
+    let mut coarse = kit::tests::coarse();
+    let side = coarse.side as i32;
+    for z in 0..side {
+        for x in 20..side {
+            coarse.set(x, z, Block::ground(2));
+        }
+    }
+    // Sculpted: the lower level falls 4 m over 32 cells towards the cliff (its lip at
+    // corner 80, shared by top and foot), and the upper one rises back from its lip.
+    let mut blocks = coarse.refined(4);
+    let flat = wall_middles(&blocks);
     let n = blocks.corners();
     blocks.shape = Some(
         (0..n * n)
@@ -618,48 +627,19 @@ fn sculpted_slopes_make_no_walls_and_cliffs_keep_their_place() {
             })
             .collect(),
     );
-    let shaped = walls(&blocks);
-    assert_eq!(shaped.len(), flat.len(), "no wall on the slope");
+    let shaped = wall_middles(&blocks);
+    assert_eq!(shaped.len(), flat.len(), "no wall on the sculpted slope");
     for ((a, _), (b, top)) in flat.iter().zip(&shaped) {
         assert_eq!(a, b, "the cliff stays where the levels drop");
         // The lip lies 4 m under its level's 6 m: the wall's top too.
         assert!((top - 2.0).abs() < 0.6, "the wall's top at {top}");
     }
-}
-
-/// A slope region (D128) where a plateau's cliff was: no wall on its cells but where
-/// the cliff stands on above its flanks at its ends (D158), the cliff beyond its ends
-/// where it was.
-#[test]
-fn a_slope_region_makes_no_walls_and_the_cliff_beside_it_stays() {
-    use canopy_content::map::blocks::{Block, BlockKind};
-    let mut blocks = kit::tests::coarse();
-    let side = blocks.side as i32;
-    for z in 0..side {
-        for x in 20..side {
-            blocks.set(x, z, Block::ground(2));
-        }
-    }
-    let walls = |blocks: &Blocks| {
-        let blocks = &blocks.refined(4);
-        let terrain = blocks.terrain(128);
-        let side = terrain.vertices() as usize;
-        let values = terrain.heights().unwrap();
-        let heights = Heights {
-            values: &values,
-            side,
-        };
-        let cells = classify(blocks, terrain.span() as usize);
-        contours(&heights, &heights, &cells, side, &|_| false)
-            .into_iter()
-            .map(|s| (s.a + s.b) * 0.5)
-            .collect::<Vec<_>>()
-    };
-    let cliff = walls(&blocks);
-    // The bank's last two columns rise into the plateau between rows 10 and 20.
+    // A slope region: the bank's last two columns rise into the plateau between rows 10
+    // and 20.
+    let cliff: Vec<Vec2> = flat.iter().map(|w| w.0).collect();
     for z in 10..20 {
         for x in 18..20 {
-            blocks.set(
+            coarse.set(
                 x,
                 z,
                 Block {
@@ -669,7 +649,10 @@ fn a_slope_region_makes_no_walls_and_the_cliff_beside_it_stays() {
             );
         }
     }
-    let sloped = walls(&blocks);
+    let sloped: Vec<Vec2> = wall_middles(&coarse.refined(4))
+        .into_iter()
+        .map(|w| w.0)
+        .collect();
     let halo = MAP_HALO as f32;
     let within = |p: &Vec2| (10.0 * 4.0 - halo..20.0 * 4.0 - halo).contains(&p.y);
     assert!(cliff.iter().any(within), "a cliff stood there");
