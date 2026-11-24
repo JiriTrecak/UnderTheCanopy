@@ -15,7 +15,7 @@ use canopy_assets::{
     Primitive, cook_graph,
 };
 use canopy_content::{
-    assets::Manifest,
+    assets::{FileRole, package::AssetIndex},
     effects::{self as fx, Blend, Orientation, Shape, VisualEffect, VisualLayer},
     game::AUTHORED_TICK_MS,
 };
@@ -45,24 +45,6 @@ pub fn linear(hex: &str) -> [f32; 3] {
             libm::pow((c + 0.055) / 1.055, 2.4)
         }) as f32
     })
-}
-
-/// The output of `asset` with `role` and 1-based `index` (`<role>[_<index>].<ext>`).
-pub fn output(manifest: &Manifest, asset: &str, role: &str, index: u32) -> Option<String> {
-    let record = manifest.records.iter().find(|r| r.id.as_str() == asset)?;
-    record
-        .outputs
-        .iter()
-        .map(|o| o.path.as_str())
-        .find(|path| {
-            let file = path.rsplit('/').next().unwrap_or(path);
-            let stem = file.split('.').next().unwrap_or(file);
-            match index {
-                1 => stem == role || stem == format!("{role}_1"),
-                n => stem == format!("{role}_{n}"),
-            }
-        })
-        .map(str::to_owned)
 }
 
 fn curve(keys: &Option<Vec<fx::CurveKey>>) -> Option<Curve> {
@@ -135,14 +117,14 @@ pub fn classify(layer: &VisualLayer) -> (Primitive, Motion) {
 fn layer(
     effect: &VisualEffect,
     l: &VisualLayer,
-    manifest: &Manifest,
+    assets: &AssetIndex,
     images: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) -> EffectLayer {
     let at = format!("{}/{}", effect.id.as_str(), l.id);
     let (primitive, motion) = classify(l);
     let texture = l.texture.as_ref().and_then(|t| {
-        let found = output(manifest, t.asset.as_str(), "image", t.index);
+        let found = assets.file(t.asset.as_str(), FileRole::Image, t.index);
         if found.is_none() {
             warnings.push(format!(
                 "{at}: no published image {}/image:{} (drawn untextured)",
@@ -158,7 +140,7 @@ fn layer(
         images.push(t.clone());
     }
     let model = l.model.as_ref().and_then(|m| {
-        let found = output(manifest, m.asset.as_str(), "geometry", m.index);
+        let found = assets.file(m.asset.as_str(), FileRole::Geometry, m.index);
         if found.is_none() {
             warnings.push(format!(
                 "{at}: no published model {}/geometry:{}",
@@ -367,13 +349,13 @@ fn rain(l: &VisualLayer) -> CookedRain {
 fn graph(
     effect: &VisualEffect,
     g: &fx::GraphLayer,
-    manifest: &Manifest,
+    assets: &AssetIndex,
     images: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) -> Vec<CookedGraph> {
     canopy_fx::flow::parts(&g.id, &g.graph)
         .into_iter()
-        .filter_map(|(id, part)| graph_part(effect, g, id, &part, manifest, images, warnings))
+        .filter_map(|(id, part)| graph_part(effect, g, id, &part, assets, images, warnings))
         .collect()
 }
 
@@ -382,7 +364,7 @@ fn graph_part(
     g: &fx::GraphLayer,
     id: String,
     part: &canopy_fx::Graph,
-    manifest: &Manifest,
+    assets: &AssetIndex,
     images: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) -> Option<CookedGraph> {
@@ -398,7 +380,7 @@ fn graph_part(
     };
     let duration = seconds(effect.duration_ticks.max(1));
     match cook_graph(placement, part, duration, |asset| {
-        output(manifest, asset, "image", 1)
+        assets.file(asset, FileRole::Image, 1)
     }) {
         Ok((cooked, missing)) => {
             for asset in missing {
@@ -424,7 +406,7 @@ fn graph_part(
 }
 
 /// Converts every effect (enabled layers only), sorted by id.
-pub fn convert(effects: &[VisualEffect], manifest: &Manifest) -> Converted {
+pub fn convert(effects: &[VisualEffect], assets: &AssetIndex) -> Converted {
     let mut images = Vec::new();
     let mut warnings = Vec::new();
     let mut out: Vec<CookedEffect> = effects
@@ -434,13 +416,13 @@ pub fn convert(effects: &[VisualEffect], manifest: &Manifest) -> Converted {
                 .layers
                 .iter()
                 .filter(|l| l.enabled)
-                .map(|l| layer(effect, l, manifest, &mut images, &mut warnings))
+                .map(|l| layer(effect, l, assets, &mut images, &mut warnings))
                 .collect();
             let mut graphs: Vec<CookedGraph> = effect
                 .graphs
                 .iter()
                 .filter(|g| g.enabled)
-                .flat_map(|g| graph(effect, g, manifest, &mut images, &mut warnings))
+                .flat_map(|g| graph(effect, g, assets, &mut images, &mut warnings))
                 .collect();
             for warning in canopy_assets::link_events(&mut graphs) {
                 warnings.push(format!("{}/graphs/{warning}", effect.id));
@@ -537,9 +519,7 @@ mod tests {
         off["id"] = json!("off");
         off["enabled"] = json!(false);
         let layers = json!([base("ring"), base("burst"), ground, emitter, rain, off]);
-        let manifest: Manifest =
-            serde_json::from_value(json!({"version": 1, "records": []})).unwrap();
-        let converted = convert(&[effect(layers)], &manifest);
+        let converted = convert(&[effect(layers)], &AssetIndex::default());
         let e = &converted.table.effects[0];
         assert!(e.looping && (e.duration - 1.0).abs() < 1e-6);
         // Disabled layers are left out.

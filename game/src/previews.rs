@@ -127,7 +127,9 @@ pub fn run(paths: &Paths, kinds: &[String], missing: bool) -> Result<()> {
     let exists = |key: &str| out.join(format!("{key}.jpg")).is_file();
     let mut whats: Vec<(String, What)> = Vec::new();
     if wanted("scenery") {
-        for s in canopy_content::assets::scenery(&content.manifest)
+        for s in content
+            .scenery
+            .iter()
             .filter(|s| s.editor_hidden != Some(true) && s.deck.is_none())
         {
             whats.push((
@@ -350,7 +352,9 @@ fn scenery_sizes(content: &Content, pack: &canopy_assets::Pack) -> Vec<(String, 
     let Ok(table) = pack.scenery() else {
         return Vec::new();
     };
-    canopy_content::assets::scenery(&content.manifest)
+    content
+        .scenery
+        .iter()
         .filter_map(|s| {
             let prototype = table.prototypes.iter().find(|p| p.id == s.id.as_str())?;
             let model = pack.model(&prototype.model).ok()?;

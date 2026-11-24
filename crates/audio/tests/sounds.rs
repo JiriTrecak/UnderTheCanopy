@@ -5,19 +5,8 @@
 mod abilities_fixture;
 
 use abilities_fixture::*;
-use canopy_content::testing::{DataFolder, output, record};
+use canopy_content::testing::{DataFolder, audio_clip};
 use serde_json::{Value, json};
-
-fn clip(id: &str) -> Value {
-    let mut clip = record(
-        id,
-        vec![output("data", &format!("{id}/audio.wav"))],
-        json!([]),
-        json!([]),
-    );
-    clip["kind"] = json!("audio");
-    clip
-}
 
 fn sounds() -> Value {
     json!([
@@ -49,7 +38,10 @@ fn folder(edit: impl FnOnce(&mut Value, &mut Value)) -> DataFolder {
     let mut sounds = sounds();
     edit(&mut game, &mut sounds);
     let mut records = records();
-    records.extend([clip("asset.test.knock"), clip("asset.test.knock-2")]);
+    records.extend([
+        audio_clip("asset.test.knock"),
+        audio_clip("asset.test.knock-2"),
+    ]);
     let mut folder = DataFolder::new(game, records);
     folder.sounds = sounds;
     folder

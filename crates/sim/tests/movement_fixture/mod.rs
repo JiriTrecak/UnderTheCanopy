@@ -118,7 +118,7 @@ pub fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
     CONTENT
         .get_or_init(|| {
-            let records = vec![
+            let mut records = vec![
                 image("asset.icon"),
                 model("asset.model"),
                 scenery_model("asset.tree"),
@@ -129,11 +129,13 @@ pub fn content() -> Arc<Content> {
                         "connections": {"start": 0, "end": 0}}}),
                 ),
             ];
-            let mut folder = DataFolder::new(game(), records);
-            folder.landscape = json!([
-                {"id": "asset.bridge", "name": "bridge", "kind": "bridge", "scenery": "asset.bridge-prop", "scale": 1, "clearance": 0},
-            ]);
-            Arc::new(folder.load("sim-movement").unwrap_or_else(|errors| panic!("{errors}")))
+            records[3]["asset"]["kind"] = json!("bridge");
+            let folder = DataFolder::new(game(), records);
+            Arc::new(
+                folder
+                    .load("sim-movement")
+                    .unwrap_or_else(|errors| panic!("{errors}")),
+            )
         })
         .clone()
 }

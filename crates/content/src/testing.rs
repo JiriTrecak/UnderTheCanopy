@@ -15,29 +15,25 @@ pub struct DataFolder {
     pub effects: Value,
     /// Sound events (one file each).
     pub sounds: Value,
-    /// Asset records in the old registry shape (`outputs`, `render`, `scenery`), written as
-    /// asset folders with one-byte files, scenery definitions and definition presentation.
-    pub records: Vec<Value>,
-    /// Landscape catalogue entries in the old shape: kinds, harvesting, water.
-    pub landscape: Value,
+    /// Assets as [`asset`] makes them: each an `asset.json` with the scenery of its model,
+    /// written as an asset folder with one-byte files and scenery files.
+    pub assets: Vec<Value>,
 }
 
 impl DataFolder {
-    pub fn new(game: Value, records: Vec<Value>) -> Self {
+    pub fn new(game: Value, assets: Vec<Value>) -> Self {
         Self {
             game,
             abilities: json!({"schemaVersion": 1, "abilities": [], "presentations": []}),
             effects: json!([]),
             sounds: json!([]),
-            records,
-            landscape: json!([]),
+            assets,
         }
     }
 
     /// Writes the folder to a fresh directory named after `name` (unique per process) and
-    /// returns its path: the game document and the asset records split into a base
-    /// package (one file per element, one folder per asset, as docs/packages.md lays it
-    /// out).
+    /// returns its path: the game document and the assets split into a base package (one
+    /// file per element, one folder per asset, as docs/packages.md lays it out).
     pub fn write(&self, name: &str) -> PathBuf {
         // A folder per call: tests of one process may load the same name at once.
         static WRITES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -57,7 +53,7 @@ impl DataFolder {
             "package.json",
             &json!({"format": 1, "id": "base", "kind": "base", "name": "Test", "version": "1.0.0"}),
         );
-        let assets = Assets::new(&self.records, &self.landscape);
+        let assets = Assets::new(&self.assets);
         assets.write(&base, &write);
         let mut game = self.game.clone();
         assets.rename_rules(&mut game);
@@ -297,99 +293,76 @@ pub fn extract_text(package: &std::path::Path) {
     }
 }
 
-/// A published asset record.
-pub fn record(id: &str, outputs: Vec<Value>, render: Value, scenery: Value) -> Value {
-    json!({
-        "id": id, "name": id, "kind": "model", "tags": [], "revision": 1, "profile": "test",
-        "outputs": outputs, "render": render, "scenery": scenery,
-    })
+/// An asset of `kind` with one-byte `files` (`geometry.glb`, `image_2.png`), its
+/// `asset.json` under `"asset"` and the scenery of its model under `"scenery"`. A model is
+/// cooked as authored (identity transform).
+pub fn asset(id: &str, kind: &str, files: &[&str]) -> Value {
+    let resources: Vec<Value> = files
+        .iter()
+        .map(|file| {
+            let (stem, format) = file.rsplit_once('.').expect("<role>[_<index>].<format>");
+            let (role, index) = match stem.rsplit_once('_') {
+                Some((role, index)) if index.parse::<u32>().is_ok() => {
+                    (role, index.parse::<u32>().unwrap())
+                }
+                _ => (stem, 1),
+            };
+            json!({"role": role, "index": index, "format": format})
+        })
+        .collect();
+    let mut asset = json!({"id": id, "name": id, "kind": kind, "resources": resources});
+    if files.iter().any(|f| f.ends_with(".glb")) {
+        asset["transform"] = json!({"scale": 1, "pivot": [0, 0, 0], "up": "Y", "forward": "+Z"});
+    }
+    json!({"asset": asset, "scenery": []})
 }
 
-pub fn output(role: &str, path: &str) -> Value {
-    json!({"role": role, "path": path, "sha256": "0".repeat(64), "bytes": 1})
-}
-
-/// An image asset whose render id equals its record id.
+/// An icon.
 pub fn image(id: &str) -> Value {
-    let path = format!("assets/library/{id}/image.png");
-    record(
-        id,
-        vec![output("image", &path)],
-        json!([{"id": id, "image": path}]),
-        json!([]),
-    )
+    asset(id, "icon", &["image.png"])
 }
 
-/// A model asset whose render id equals its record id.
+/// A model.
 pub fn model(id: &str) -> Value {
-    let path = format!("assets/library/{id}/geometry.glb");
-    record(
-        id,
-        vec![output("model", &path)],
-        json!([{"id": id, "file": path}]),
-        json!([]),
-    )
+    asset(id, "prop", &["geometry.glb"])
 }
 
-/// A model that is also placeable scenery (as resources require).
+/// An audio clip.
+pub fn audio_clip(id: &str) -> Value {
+    asset(id, "audio", &["audio.wav"])
+}
+
+/// A model that is also placeable scenery `scenery.<id>-prop` (as resources require);
+/// definitions that name the model show the scenery.
 pub fn scenery_model(id: &str) -> Value {
-    let path = format!("assets/library/{id}/geometry.glb");
-    let scenery = format!("{id}-prop");
-    record(
-        id,
-        vec![output("model", &path)],
-        json!([{"id": id, "file": path, "sceneryAsset": scenery}]),
-        json!([{"id": scenery, "name": "Prop", "category": "resource", "type": "prop",
-            "file": format!("library/{id}/geometry.glb")}]),
-    )
+    let mut model = model(id);
+    model["scenery"] = json!([{"id": format!("scenery.{id}-prop"), "name": "Prop",
+        "category": "resource", "type": "prop"}]);
+    model
 }
 
-/// Old-shape asset records converted as `tools/packages/migrate.py` converts shipped data:
-/// render ids become asset (or scenery) ids, render presentation moves to the definitions.
+/// The assets a [`DataFolder`] writes, and the ids definitions name them by: a model with
+/// scenery is shown as its first piece.
 struct Assets<'a> {
-    records: &'a [Value],
-    landscape: Vec<Value>,
-    /// Render id → (new id, render entry, the model's display entry).
-    renders: std::collections::BTreeMap<String, (String, Value, Value)>,
+    assets: &'a [Value],
+    shown: std::collections::BTreeMap<String, String>,
 }
 
 impl<'a> Assets<'a> {
-    fn new(records: &'a [Value], landscape: &Value) -> Self {
-        let mut renders = std::collections::BTreeMap::new();
-        for record in records {
-            let id = record["id"].as_str().unwrap();
-            let has_glb = outputs(record).any(|(_, f)| f.ends_with(".glb"));
-            let entries: Vec<&Value> = record["render"].as_array().into_iter().flatten().collect();
-            let display = entries
-                .iter()
-                .find(|e| e.get("file").is_some() && e.get("sceneryAsset").is_none())
-                .or_else(|| entries.iter().find(|e| e.get("file").is_some()))
-                .map(|e| (*e).clone())
-                .unwrap_or(Value::Null);
-            for e in &entries {
-                let new = if let Some(prop) = e["sceneryAsset"].as_str() {
-                    format!("scenery.{prop}")
-                } else if e.get("image").is_some() && has_glb {
-                    format!("{id}.portrait")
-                } else {
-                    id.to_string()
-                };
-                renders.insert(
-                    e["id"].as_str().unwrap().to_string(),
-                    (new, (*e).clone(), display.clone()),
-                );
-            }
-        }
-        Self {
-            records,
-            landscape: landscape.as_array().cloned().unwrap_or_default(),
-            renders,
-        }
+    fn new(assets: &'a [Value]) -> Self {
+        let shown = assets
+            .iter()
+            .filter_map(|a| {
+                let scenery = a["scenery"].get(0)?["id"].as_str()?;
+                Some((a["asset"]["id"].as_str()?.to_string(), scenery.to_string()))
+            })
+            .collect();
+        Self { assets, shown }
     }
 
     fn id(&self, old: &Value) -> Value {
-        match old.as_str().and_then(|o| self.renders.get(o)) {
-            Some((new, _, _)) => Value::String(new.clone()),
+        match old.as_str().and_then(|o| self.shown.get(o)) {
+            Some(new) => Value::String(new.clone()),
             None => old.clone(),
         }
     }
@@ -401,30 +374,6 @@ impl<'a> Assets<'a> {
         d.insert("model".into(), self.id(&old));
         if let Some(icon) = d.get("icon").cloned() {
             d.insert("icon".into(), self.id(&icon));
-        }
-        if let Some((_, entry, display)) = old.as_str().and_then(|o| self.renders.get(o)) {
-            let mut presentation = serde_json::Map::new();
-            for key in [
-                "projectile",
-                "projectileSocket",
-                "impactEffect",
-                "castContact",
-            ] {
-                if let Some(v) = entry.get(key) {
-                    presentation.insert(key.into(), v.clone());
-                }
-            }
-            for key in ["healthHeight", "character"] {
-                if let Some(v) = entry.get(key)
-                    && entry.get("sceneryAsset").is_none()
-                    && display.get(key) != Some(v)
-                {
-                    presentation.insert(key.into(), v.clone());
-                }
-            }
-            if !presentation.is_empty() {
-                d.insert("presentation".into(), Value::Object(presentation));
-            }
         }
         if let Some(visuals) = d.get_mut("resourceVisuals") {
             if let Some(variants) = visuals["variants"].as_array_mut() {
@@ -439,7 +388,6 @@ impl<'a> Assets<'a> {
             }
         }
     }
-
     /// Icons and scaffolds the rules name.
     fn rename_rules(&self, game: &mut Value) {
         let rules = &mut game["rules"];
@@ -484,110 +432,22 @@ impl<'a> Assets<'a> {
     }
 
     fn write(&self, base: &dyn Fn(&str, &Value), write: &dyn Fn(&str, &[u8])) {
-        let landscape = |id: &str| self.landscape.iter().find(|l| l["id"] == id);
-        for record in self.records {
-            let id = record["id"].as_str().unwrap();
-            let files: Vec<(String, String)> = outputs(record).collect();
-            let has_glb = files.iter().any(|(_, f)| f.ends_with(".glb"));
-            let portrait = record["render"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|e| e.get("image").is_some())
-                && has_glb;
-            let mut resources = Vec::new();
-            for (_, file) in &files {
-                let (stem, format) = file.rsplit_once('.').unwrap();
-                let (role, index) = match stem.rsplit_once('_') {
-                    Some((r, i)) if i.parse::<u32>().is_ok() => {
-                        (r.to_string(), i.parse::<u32>().unwrap())
-                    }
-                    _ => (stem.to_string(), 1),
-                };
-                if portrait && role == "image" {
-                    write(
-                        &format!("{}/assets/{id}.portrait/{file}", crate::BASE_DIR),
-                        &[0],
-                    );
-                    base(
-                        &format!("assets/{id}.portrait/asset.json"),
-                        &json!({"id": format!("{id}.portrait"), "name": id, "kind": "icon",
-                            "resources": [{"role": "image", "index": 1, "format": format}]}),
-                    );
-                    continue;
-                }
-                write(&format!("{}/assets/{id}/{file}", crate::BASE_DIR), &[0]);
-                resources.push(json!({"role": role, "index": index, "format": format}));
+        for bundle in self.assets {
+            let asset = &bundle["asset"];
+            let id = asset["id"].as_str().expect("an asset id");
+            for file in asset["resources"].as_array().into_iter().flatten() {
+                let file: crate::assets::package::AssetFile =
+                    serde_json::from_value(file.clone()).expect("an asset file");
+                let name = file.name();
+                write(&format!("{}/assets/{id}/{name}", crate::BASE_DIR), &[0]);
             }
-            let entry = landscape(id);
-            let kind =
-                entry
-                    .and_then(|e| e["kind"].as_str())
-                    .unwrap_or(match record["kind"].as_str() {
-                        Some("audio") => "audio",
-                        _ if has_glb => "prop",
-                        _ if files.iter().any(|(_, f)| f.starts_with("image")) => "icon",
-                        _ => "texture",
-                    });
-            let mut asset =
-                json!({"id": id, "name": record["name"], "kind": kind, "resources": resources});
-            if has_glb {
-                asset["transform"] =
-                    json!({"scale": 1, "pivot": [0, 0, 0], "up": "Y", "forward": "+Z"});
-            }
-            if let Some((_, _, display)) = record["render"]
-                .as_array()
-                .and_then(|r| r.first())
-                .and_then(|e| self.renders.get(e["id"].as_str().unwrap()))
-            {
-                let mut d = serde_json::Map::new();
-                for key in ["scale", "character", "healthHeight"] {
-                    if let Some(v) = display.get(key) {
-                        d.insert(key.into(), v.clone());
-                    }
-                }
-                if !d.is_empty() && has_glb {
-                    asset["display"] = Value::Object(d);
-                }
-            }
-            if let Some(terrain) = entry.and_then(|e| e.get("terrain")) {
-                asset["terrain"] = terrain.clone();
-            }
-            base(&format!("assets/{id}/asset.json"), &asset);
-            for scenery in record["scenery"].as_array().into_iter().flatten() {
-                let prop = scenery["id"].as_str().unwrap();
-                let mut s = scenery.as_object().unwrap().clone();
-                s.remove("file");
-                s.insert("id".into(), json!(format!("scenery.{prop}")));
-                s.insert("model".into(), json!(id));
-                if let Some(h) = entry
-                    .filter(|e| e["scenery"] == prop)
-                    .and_then(|e| e.get("harvesting"))
-                {
-                    s.insert("harvesting".into(), json!({"definition": h["definition"]}));
-                }
-                base(&format!("scenery/{prop}.json"), &Value::Object(s));
-            }
-        }
-        for entry in &self.landscape {
-            let id = entry["id"].as_str().unwrap();
-            if let Some(water) = entry.get("water") {
-                base(
-                    &format!("landscape/water/{id}.json"),
-                    &json!({"id": id, "name": entry["name"], "water": water}),
-                );
+            base(&format!("assets/{id}/asset.json"), asset);
+            for scenery in bundle["scenery"].as_array().into_iter().flatten() {
+                let mut s = scenery.clone();
+                s["model"] = json!(id);
+                let name = s["id"].as_str().expect("a scenery id").to_string();
+                base(&format!("scenery/{name}.json"), &s);
             }
         }
     }
-}
-
-/// (role, file name) of each output of an old-shape record.
-fn outputs(record: &Value) -> impl Iterator<Item = (String, String)> + '_ {
-    record["outputs"].as_array().into_iter().flatten().map(|o| {
-        let path = o["path"].as_str().unwrap();
-        (
-            o["role"].as_str().unwrap_or_default().to_string(),
-            path.rsplit('/').next().unwrap().to_string(),
-        )
-    })
 }

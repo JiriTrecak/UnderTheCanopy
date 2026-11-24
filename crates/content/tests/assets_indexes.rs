@@ -3,24 +3,11 @@
 use canopy_content::{
     Error,
     assets::{
-        Manifest,
         models::{self, PublishedModel},
+        package::AssetIndex,
     },
 };
 use serde_json::{Value, json};
-use std::path::PathBuf;
-
-/// A fresh data folder holding `files`.
-fn folder(name: &str, files: &[(&str, String)]) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("canopy-indexes-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    for (path, text) in files {
-        let file = root.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    }
-    root
-}
 
 fn model() -> Value {
     json!({
@@ -39,27 +26,35 @@ fn model() -> Value {
         },
         "groundContact": "terrain",
         "canopy": true,
-        "geometry": ["assets/library/model.test/geometry.glb"],
+        "geometry": ["model.test/geometry.glb"],
         "scenery": ["test-prop"],
     })
 }
 
-fn manifest() -> Manifest {
-    serde_json::from_value(json!({"version": 1, "records": [{
-        "id": "model.test", "name": "Test", "kind": "model", "tags": [], "revision": 1,
-        "profile": "prop", "render": [],
-        "outputs": [{"role": "model", "path": "assets/library/model.test/geometry.glb",
-            "sha256": "0".repeat(64), "bytes": 1}],
-        "scenery": [{"id": "test-prop", "name": "Test", "category": "other", "type": "prop",
-            "file": "library/model.test/geometry.glb"}],
-    }]}))
-    .unwrap()
+/// The model's index: its asset and its scenery.
+fn index(model: PublishedModel) -> AssetIndex {
+    AssetIndex {
+        assets: vec![
+            serde_json::from_value(json!({"id": "model.test", "name": "Test", "kind": "prop",
+                "resources": [{"role": "geometry", "index": 1, "format": "glb"}]}))
+            .unwrap(),
+        ],
+        scenery: vec![
+            serde_json::from_value(
+                json!({"id": "test-prop", "name": "Test", "category": "other",
+                "type": "prop", "model": "model.test"}),
+            )
+            .unwrap(),
+        ],
+        models: vec![model],
+        ..AssetIndex::default()
+    }
 }
 
 fn check(raw: Value) -> Vec<Error> {
     let model: PublishedModel = serde_json::from_value(raw).unwrap();
     let mut errors = Vec::new();
-    models::validate(&[model], &manifest(), &mut errors);
+    models::validate(&index(model), &mut errors);
     errors
 }
 
@@ -98,12 +93,12 @@ fn models_are_strict() {
 }
 
 #[test]
-fn model_index_matches_the_manifest() {
+fn model_index_matches_the_asset_folders() {
     let mut copy = model();
     copy["groundContact"] = json!("pivot");
     assert!(check(copy)[0].message.contains("groundContact"));
     let mut stray = model();
-    stray["geometry"] = json!(["assets/library/model.test/other.glb"]);
+    stray["geometry"] = json!(["model.test/other.glb"]);
     stray["scenery"] = json!(["other-prop"]);
     assert_eq!(check(stray).len(), 2);
     let mut unpublished = model();

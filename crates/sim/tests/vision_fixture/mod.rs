@@ -118,29 +118,20 @@ fn game() -> Value {
     })
 }
 
-fn landscape() -> Value {
-    let asset = |id: &str, kind: &str| json!({"id": id, "name": id, "kind": kind, "scenery": format!("{id}-prop"), "scale": 1, "clearance": 0});
-    let mut tree = asset("asset.tree", "tree");
-    tree["harvesting"] = json!({"definition": "resource.tree", "asset": "asset.tree"});
-    json!([tree, asset("asset.bridge", "bridge")])
-}
-
 pub fn content() -> Arc<Content> {
     static CONTENT: OnceLock<Arc<Content>> = OnceLock::new();
     CONTENT
         .get_or_init(|| {
+            let mut tree = scenery_model("asset.tree");
+            tree["asset"]["kind"] = json!("tree");
+            tree["scenery"][0]["harvesting"] = json!({"definition": "resource.tree"});
             let mut bridge = scenery_model("asset.bridge");
+            bridge["asset"]["kind"] = json!("bridge");
             bridge["scenery"][0]["type"] = json!("span");
             bridge["scenery"][0]["deck"] = json!({"width": 4, "depth": 12, "height": 0.4,
                 "arch": 0, "thickness": 0.4, "level": 1, "connections": {"start": 0, "end": 0}});
-            let records = vec![
-                image("asset.icon"),
-                model("asset.model"),
-                scenery_model("asset.tree"),
-                bridge,
-            ];
-            let mut folder = DataFolder::new(game(), records);
-            folder.landscape = landscape();
+            let records = vec![image("asset.icon"), model("asset.model"), tree, bridge];
+            let folder = DataFolder::new(game(), records);
             Arc::new(
                 folder
                     .load("sim-vision")

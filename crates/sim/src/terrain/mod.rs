@@ -34,7 +34,7 @@ pub use tactical::{
 
 use canopy_content::{
     Content,
-    assets::{self, Blocker, SceneryEntry},
+    assets::{Blocker, package::SceneryDefinition},
     conditions::Locomotion,
     game::Kind,
     map::{GridError, MAP_HALO, UtcMap, shape::MAX_SHAPE_RELIEF_CM},
@@ -390,7 +390,7 @@ fn terrain_point(p: SurfacePoint) -> TerrainPoint {
 
 /// Decks and blockers of the published scenery, by scenery id.
 struct Collision<'a> {
-    decks: BTreeMap<&'a str, &'a SceneryEntry>,
+    decks: BTreeMap<&'a str, &'a SceneryDefinition>,
     blockers: BTreeMap<&'a str, Vec<Blocker>>,
 }
 
@@ -398,7 +398,7 @@ impl<'a> Collision<'a> {
     fn new(content: &'a Content) -> Self {
         let mut decks = BTreeMap::new();
         let mut blockers = BTreeMap::new();
-        for entry in assets::scenery(&content.manifest) {
+        for entry in &content.scenery {
             if entry.deck.is_some() {
                 decks.insert(entry.id.as_str(), entry);
             }

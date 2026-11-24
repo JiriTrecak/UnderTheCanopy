@@ -15,9 +15,10 @@
 use crate::texture::{AlphaPolicy, ColorSpace, Encoding, TextureParams};
 use canopy_assets::{Blocker, BlockerShape, PointLight, SceneryPrototype, SceneryTable};
 use canopy_content::assets::{
-    self, Manifest, Record,
+    self, FileRole, IMAGE_FORMATS,
     landscape::LandscapeAsset,
-    models::{self, PublishedModel},
+    models::PublishedModel,
+    package::{AssetDefinition, AssetIndex},
 };
 use serde::Serialize;
 use std::{
@@ -123,9 +124,8 @@ impl Locator {
 /// The data the cooker reads.
 pub struct Inputs {
     pub locator: Locator,
-    pub manifest: Manifest,
-    pub models: Vec<PublishedModel>,
-    pub catalogue: Vec<LandscapeAsset>,
+    /// The asset folders of every package that cooks, and what derives from them.
+    pub assets: AssetIndex,
     /// Pack entries of the map packages' preview images.
     pub previews: Vec<String>,
     pub effects: Vec<canopy_content::effects::VisualEffect>,
@@ -177,27 +177,21 @@ impl Inputs {
             }
             Err(e) => errors.extend(e.0),
         }
-        if errors.is_empty() {
-            let mut model_errors = Vec::new();
-            models::validate(&index.models, &index.manifest, &mut model_errors);
-            if model_errors.is_empty() {
-                let effects =
-                    canopy_content::effects::load_packages(&packages).map_err(|e| e.to_string())?;
-                return Ok(Self {
-                    locator: Locator {
-                        data: data.to_path_buf(),
-                        sources: index.sources,
-                    },
-                    manifest: index.manifest,
-                    models: index.models,
-                    catalogue: index.catalogue,
-                    previews,
-                    effects,
-                });
-            }
-            errors = model_errors;
+        if !errors.is_empty() {
+            return Err(canopy_content::Errors(errors).to_string());
         }
-        Err(canopy_content::Errors(errors).to_string())
+        let effects =
+            canopy_content::effects::load_packages(&packages).map_err(|e| e.to_string())?;
+        let sources = std::mem::take(&mut index.sources);
+        Ok(Self {
+            locator: Locator {
+                data: data.to_path_buf(),
+                sources,
+            },
+            assets: index,
+            previews,
+            effects,
+        })
     }
 }
 
@@ -212,29 +206,25 @@ pub fn plan(inputs: &Inputs) -> Plan {
     let mut jobs = Vec::new();
     let mut skipped = Vec::new();
     let mut unknown = Vec::new();
-    let render_images: BTreeSet<&str> = inputs
-        .manifest
-        .records
+    let index = &inputs.assets;
+    let render_images: BTreeSet<&str> = index
+        .render
         .iter()
-        .flat_map(|r| &r.render)
         .filter_map(|a| a.image.as_deref())
         .collect();
-    let catalogue: BTreeMap<&str, &LandscapeAsset> = inputs
-        .catalogue
-        .iter()
-        .map(|a| (a.id.as_str(), a))
-        .collect();
+    let catalogue: BTreeMap<&str, &LandscapeAsset> =
+        index.catalogue.iter().map(|a| (a.id.as_str(), a)).collect();
     // Hand-made levels of detail cook into their model's job.
-    let lods: BTreeSet<&str> = inputs
+    let lods: BTreeSet<&str> = index
         .models
         .iter()
         .flat_map(|m| &m.lods)
         .map(|l| l.geometry.as_str())
         .collect();
     let mut cooked = BTreeSet::new();
-    for record in &inputs.manifest.records {
-        let is_model = record.outputs.iter().any(|o| extension(&o.path) == "glb");
-        let entry = catalogue.get(record.id.as_str());
+    for asset in &index.assets {
+        let is_model = asset.runtime_files().any(|f| f.format == "glb");
+        let entry = catalogue.get(asset.id.as_str());
         let packed_tiles = entry
             .and_then(|a| a.terrain.as_ref())
             .and_then(|t| t.runtime.as_ref());
@@ -243,42 +233,46 @@ pub fn plan(inputs: &Inputs) -> Plan {
                 (Some(_), Some(images)) => images.paths().map(String::as_str).collect(),
                 _ => BTreeSet::new(),
             };
-        for output in &record.outputs {
-            let path = output.path.clone();
+        let profile = asset.profile();
+        for file in asset.runtime_files() {
+            let path = asset.entry(file);
             if !cooked.insert(path.clone()) {
                 continue;
             }
-            match extension(&path).as_str() {
+            let format = file.format.to_ascii_lowercase();
+            match format.as_str() {
                 "glb" if lods.contains(path.as_str()) => {
                     skipped.push((path, "level of detail, cooked into its model"));
                 }
                 "glb" => jobs.push(Job::Model {
-                    asset: record.id.to_string(),
-                    profile: record.profile.clone(),
-                    faction: record.faction.is_some(),
-                    published: published_model(&inputs.models, &path).map(Box::new),
+                    asset: asset.id.to_string(),
+                    profile: profile.clone(),
+                    faction: asset.race.is_some(),
+                    published: published_model(&index.models, &path).map(Box::new),
                     path,
                 }),
-                "png" | "jpg" | "jpeg" | "webp" => {
+                image if IMAGE_FORMATS.contains(&image) => {
                     if is_model && !render_images.contains(path.as_str()) {
                         skipped.push((path, "copy of a texture the model's glb embeds"));
                     } else if previews_of_tiles.contains(path.as_str()) {
                         skipped.push((path, "editor preview of packed terrain tiles"));
                     } else {
-                        let params = image_params(&path);
+                        let params = image_params(file.role);
                         jobs.push(Job::Image { path, params });
                     }
                 }
-                "bin" if record.profile == "terrain-material" => {
-                    let params = tile_params(record, entry.copied(), &path);
+                "bin" if profile == "terrain-material" => {
+                    let params = tile_params(asset, entry.copied(), file.index);
                     jobs.push(Job::Tile { path, params });
                 }
                 "bin" => jobs.push(Job::Data { path }),
-                "wav" => jobs.push(Job::Sound { path }),
-                // Music and voice stay compressed and stream (D97).
-                "mp3" | "ogg" => jobs.push(Job::Data { path }),
                 "json" => skipped.push((path, "data the game reads from the catalogue")),
-                _ => unknown.push(path),
+                sound => match assets::audio_format(sound) {
+                    // Music and voice stay compressed and stream (D97).
+                    Some(f) if f.streamed => jobs.push(Job::Data { path }),
+                    Some(_) => jobs.push(Job::Sound { path }),
+                    None => unknown.push(path),
+                },
             }
         }
     }
@@ -291,9 +285,9 @@ pub fn plan(inputs: &Inputs) -> Plan {
         }
     }
     jobs.push(Job::Scenery {
-        table: scenery(&inputs.manifest),
+        table: scenery(index),
     });
-    let effects = crate::effects::convert(&inputs.effects, &inputs.manifest);
+    let effects = crate::effects::convert(&inputs.effects, index);
     jobs.push(Job::Effects {
         table: effects.table,
         images: effects.images,
@@ -327,37 +321,17 @@ fn published_model(models: &[PublishedModel], path: &str) -> Option<PublishedMod
     })
 }
 
-fn extension(path: &str) -> String {
-    path.rsplit_once('.')
-        .map(|(_, e)| e.to_ascii_lowercase())
-        .unwrap_or_default()
-}
-
-/// The role and 1-based index of an output from its file name (`<role>[_<index>].<ext>`).
-fn role_index(path: &str) -> (&str, u32) {
-    let file = path.rsplit('/').next().unwrap_or(path);
-    let stem = file.split('.').next().unwrap_or(file);
-    match stem.rsplit_once('_') {
-        Some((role, index)) if !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit()) => {
-            (role, index.parse().unwrap_or(1))
-        }
-        _ => (stem, 1),
-    }
-}
-
-fn role(path: &str) -> &str {
-    role_index(path).0
-}
-
 /// Colour roles are sRGB; normal maps renormalise; team masks stay lossless.
-fn image_params(path: &str) -> TextureParams {
-    match role(path) {
-        "albedo" | "image" | "emissive" | "preview" => TextureParams::color(ColorSpace::Srgb),
-        "normal" => TextureParams {
+fn image_params(role: FileRole) -> TextureParams {
+    match role {
+        FileRole::Albedo | FileRole::Image | FileRole::Emissive | FileRole::Preview => {
+            TextureParams::color(ColorSpace::Srgb)
+        }
+        FileRole::Normal => TextureParams {
             normal_map: true,
             ..TextureParams::color(ColorSpace::Linear)
         },
-        "team_mask" => TextureParams {
+        FileRole::TeamMask => TextureParams {
             color: ColorSpace::Linear,
             alpha: AlphaPolicy::Opaque,
             normal_map: false,
@@ -369,9 +343,12 @@ fn image_params(path: &str) -> TextureParams {
 
 /// Packed tiles carry data in alpha (roughness, height or metalness). The catalogue says
 /// which tile is albedo, normal or occlusion; materials outside it publish an albedo image
-/// next to their albedo tile.
-fn tile_params(record: &Record, entry: Option<&LandscapeAsset>, path: &str) -> TextureParams {
-    let index = role_index(path).1;
+/// next to their albedo tile. `index` is the tile's (`data_<index>.bin`).
+fn tile_params(
+    asset: &AssetDefinition,
+    entry: Option<&LandscapeAsset>,
+    index: u32,
+) -> TextureParams {
     let data = |color, normal_map| TextureParams {
         color,
         alpha: AlphaPolicy::Data,
@@ -390,7 +367,7 @@ fn tile_params(record: &Record, entry: Option<&LandscapeAsset>, path: &str) -> T
         }
         return data(ColorSpace::Linear, false);
     }
-    let has_albedo = record.outputs.iter().any(|o| role(&o.path) == "albedo");
+    let has_albedo = asset.runtime_files().any(|f| f.role == FileRole::Albedo);
     data(
         if has_albedo {
             ColorSpace::Srgb
@@ -401,7 +378,8 @@ fn tile_params(record: &Record, entry: Option<&LandscapeAsset>, path: &str) -> T
     )
 }
 
-fn scenery(manifest: &Manifest) -> SceneryTable {
+/// Every placeable prototype, grouped by model, drawn as its model's first geometry.
+fn scenery(index: &AssetIndex) -> SceneryTable {
     let blocker = |b: &assets::Blocker| Blocker {
         shape: match b.shape {
             Some(assets::BlockerShape::Ellipse) => BlockerShape::Ellipse,
@@ -413,10 +391,20 @@ fn scenery(manifest: &Manifest) -> SceneryTable {
         z: b.z.unwrap_or(0.0) as f32,
         yaw: b.yaw.unwrap_or(0.0) as f32,
     };
-    let prototypes = assets::scenery(manifest)
+    let geometry = |model: &str| {
+        index
+            .models
+            .iter()
+            .find(|m| m.id.as_str() == model)
+            .and_then(|m| m.geometry.first().cloned())
+            .unwrap_or_default()
+    };
+    let prototypes = index
+        .scenery
+        .iter()
         .map(|s| SceneryPrototype {
             id: s.id.to_string(),
-            model: s.file.clone(),
+            model: geometry(s.model.as_str()),
             light: s.light.as_ref().map(|l| PointLight {
                 position: [l.x as f32, l.y as f32, l.z as f32],
                 color: hex_color(&l.color),
@@ -457,14 +445,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn roles_come_from_file_names() {
-        assert_eq!(role("assets/library/a/albedo.png"), "albedo");
-        assert_eq!(role("assets/library/a/albedo_2.png"), "albedo");
-        assert_eq!(role("assets/library/a/team_mask.png"), "team_mask");
-        assert_eq!(role_index("assets/library/a/data_3.bin"), ("data", 3));
-        assert_eq!(image_params("x/team_mask.png").encoding, Encoding::R8);
-        assert_eq!(image_params("x/image.webp").color, ColorSpace::Srgb);
-        assert!(image_params("x/normal.png").normal_map);
+    fn texture_params_follow_file_roles() {
+        assert_eq!(image_params(FileRole::TeamMask).encoding, Encoding::R8);
+        assert_eq!(image_params(FileRole::Image).color, ColorSpace::Srgb);
+        assert!(image_params(FileRole::Normal).normal_map);
     }
 
     #[test]

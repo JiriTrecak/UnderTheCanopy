@@ -1242,7 +1242,9 @@ impl Rules {
     }
 }
 
-/// A render asset declared by a published asset record (`assets/manifest.json` → `render`).
+/// How an asset or a piece of scenery is drawn: derived from its folder
+/// ([`crate::assets::package::index`]), and for a definition with its presentation applied
+/// ([`crate::Content::look`]).
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

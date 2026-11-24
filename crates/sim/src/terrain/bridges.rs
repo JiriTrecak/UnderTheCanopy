@@ -5,7 +5,7 @@
 
 use crate::math;
 use canopy_content::{
-    assets::{Deck, SceneryEntry},
+    assets::{Deck, package::SceneryDefinition},
     map::Stamp,
 };
 use std::f64::consts::PI;
@@ -98,7 +98,7 @@ impl BridgeSurface {
 /// `ground` samples the terrain for decks placed relative to it.
 pub fn bridge_surfaces<'a>(
     stamps: &[Stamp],
-    deck: impl Fn(&str) -> Option<&'a SceneryEntry>,
+    deck: impl Fn(&str) -> Option<&'a SceneryDefinition>,
     ground: impl Fn(f64, f64) -> f64,
 ) -> Vec<BridgeSurface> {
     stamps
@@ -257,10 +257,10 @@ fn mesh_surface(stamp: &Stamp) -> BridgeSurface {
 mod tests {
     use super::*;
 
-    fn deck_entry() -> SceneryEntry {
+    fn deck_entry() -> SceneryDefinition {
         serde_json::from_value(serde_json::json!({
             "id": "bridge", "name": "Bridge", "category": "landmark", "type": "span",
-            "file": "library/bridge.glb",
+            "model": "asset.bridge",
             "deck": {"width": 4, "depth": 10, "height": 0.5, "arch": 1, "rise": 2, "level": 1,
                 "connections": {"start": 0, "end": 0}},
         }))

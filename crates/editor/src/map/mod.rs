@@ -301,10 +301,8 @@ pub fn build_world(
     };
     // The scenery's lights light the generated world as in the game (D118).
     let mut point_lights = Vec::new();
-    let entries: BTreeMap<&str, &canopy_content::assets::SceneryEntry> =
-        canopy_content::assets::scenery(&content.manifest)
-            .map(|e| (e.id.as_str(), e))
-            .collect();
+    let entries: BTreeMap<&str, &canopy_content::assets::package::SceneryDefinition> =
+        content.scenery.iter().map(|e| (e.id.as_str(), e)).collect();
     let mut sockets = canopy_scene::socket_finder(pack);
     let lookup = crate::world::lights::Lookup::new(content);
     let light_sockets = crate::world::lights::sockets(
