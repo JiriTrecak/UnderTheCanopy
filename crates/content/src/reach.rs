@@ -226,16 +226,9 @@ pub fn of_match<W: Serialize + ?Sized>(
     let objects = map.authoring.objects.iter().filter(|o| o.visible);
     let placed: BTreeSet<&str> = objects
         .clone()
-        .map(|o| {
-            content
-                .landscape
-                .iter()
-                .find(|a| a.id.as_str() == o.asset)
-                .and_then(|a| a.scenery.as_ref())
-                .map_or(o.asset.as_str(), |s| s.as_str())
-        })
+        .map(|o| content.scenery_id(&o.asset))
         .collect();
-    for entry in crate::assets::scenery(&content.manifest) {
+    for entry in &content.scenery {
         if entry.effects.is_some() && placed.contains(entry.id.as_str()) {
             walk.value(&entry.effects);
         }

@@ -495,13 +495,9 @@ fn campaign_images(
             canopy_content::assets::Files::Skip,
             &mut errors,
         );
-        for record in &index.manifest.records {
-            if let Some(output) = record
-                .outputs
-                .iter()
-                .find(|o| o.role == canopy_content::assets::OutputRole::Image)
-            {
-                images.insert(record.id.to_string(), output.path.clone());
+        for asset in &index.assets {
+            if let Some(image) = asset.image() {
+                images.insert(asset.id.to_string(), image);
             }
         }
     }

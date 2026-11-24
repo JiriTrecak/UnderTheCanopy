@@ -79,20 +79,21 @@ fn asset_folders_build_the_registries() {
     let mut errors = Vec::new();
     let built = index(&[base], Files::Check, &mut errors);
     assert!(errors.is_empty(), "{errors:?}");
-    let record = &built.manifest.records[0];
     // Runtime files are named by asset id; working sources are not cooked.
-    assert_eq!(record.outputs.len(), 1);
-    assert_eq!(record.outputs[0].path, "asset.pine/geometry.glb");
+    let asset = &built.assets[0];
+    let runtime: Vec<String> = asset.runtime_files().map(|f| asset.entry(f)).collect();
+    assert_eq!(runtime, ["asset.pine/geometry.glb"]);
     assert!(built.sources["asset.pine/geometry.glb"].ends_with("assets/forest/pine/geometry.glb"));
-    let ids: Vec<&str> = record.render.iter().map(|r| r.id.as_str()).collect();
+    assert!(!built.sources.contains_key("asset.pine/source.blend"));
+    let ids: Vec<&str> = built.render.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(ids, ["asset.pine", "scenery.pine"]);
-    assert_eq!(record.render[0].scale, Some(2.0));
+    assert_eq!(built.render[0].scale, Some(2.0));
     assert_eq!(
-        record.render[1].scenery_asset.as_deref(),
+        built.render[1].scenery_asset.as_deref(),
         Some("scenery.pine")
     );
-    assert_eq!(record.scenery[0].file, "asset.pine/geometry.glb");
     assert_eq!(built.models[0].geometry, ["asset.pine/geometry.glb"]);
+    assert_eq!(built.models[0].scenery[0].as_str(), "scenery.pine");
     let entry = |id: &str| {
         built
             .catalogue
@@ -292,5 +293,5 @@ fn a_later_package_replaces_the_files_it_has() {
     assert!(
         built.sources["asset.pine/geometry.glb"].ends_with("isle/assets/trees/pine/geometry.glb")
     );
-    assert_eq!(built.manifest.records[0].render[0].scale, Some(3.0));
+    assert_eq!(built.render[0].scale, Some(3.0));
 }

@@ -508,11 +508,7 @@ pub fn validate(campaign: &CampaignPackage, content: &Content) -> Vec<Error> {
     let own_assets = campaign.asset_ids();
     let asset_exists = |id: &Id| {
         own_assets.contains(id.as_str())
-            || content
-                .manifest
-                .records
-                .iter()
-                .any(|r| r.id.as_str() == id.as_str())
+            || content.asset_definition(id.as_str()).is_some()
             || content.asset(id.as_str()).is_some()
     };
     let check_asset = |fail: &mut dyn FnMut(String, String), at: String, id: &Option<Id>| {

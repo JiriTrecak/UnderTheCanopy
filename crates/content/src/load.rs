@@ -7,7 +7,11 @@
 
 use crate::{
     abilities::{self, AbilityLibrary},
-    assets::{self, Manifest, landscape::LandscapeAsset},
+    assets::{
+        self, FileRole,
+        landscape::LandscapeAsset,
+        package::{AssetDefinition, SceneryDefinition},
+    },
     effects::{self, VisualEffect},
     error::{Error, Errors, parse},
     game::{Actions, Definition, Kind, RenderAsset, Rules},
@@ -73,19 +77,19 @@ pub struct Content {
     pub definitions: Vec<Definition>,
     pub rules: Rules,
     pub actions: Actions,
-    /// How every asset and piece of scenery is drawn, sorted by id.
+    /// Every asset as its folder authors it ([`assets::package`]), sorted by id.
+    pub assets: Vec<AssetDefinition>,
+    /// Every piece of placeable scenery as authored, sorted by model, then id.
+    pub scenery: Vec<SceneryDefinition>,
+    /// How every asset and piece of scenery is drawn, sorted by id; derived from `assets`
+    /// and `scenery`.
     pub render_assets: Vec<RenderAsset>,
     /// How each definition is drawn: its model's render asset with the definition's
     /// presentation applied, by definition index.
     pub looks: Vec<RenderAsset>,
-    /// The asset records, built from the asset folders ([`assets::package`]).
-    pub manifest: Manifest,
-    /// Landscape catalogue: scenery, ground textures and water profiles the map
-    /// scene is compiled from.
+    /// Landscape catalogue, sorted by id: scenery, ground textures and water profiles the
+    /// map scene is compiled from; derived from `assets`, `scenery` and the water files.
     pub landscape: Vec<LandscapeAsset>,
-    /// Every asset and piece of scenery as authored.
-    pub assets: Vec<assets::package::AssetDefinition>,
-    pub scenery: Vec<assets::package::SceneryDefinition>,
     /// Sorted by id.
     pub abilities: AbilityLibrary,
     /// Sorted by id.
@@ -112,7 +116,13 @@ pub struct Content {
     /// name (`lanes.waves`), the latest package's file winning; map scripts `require` them.
     pub scripts: BTreeMap<String, String>,
     definition_index: BTreeMap<String, usize>,
+    /// Render asset index by id.
     asset_index: BTreeMap<String, usize>,
+    /// Indexes into `scenery` and `landscape` by id.
+    scenery_index: BTreeMap<String, usize>,
+    landscape_index: BTreeMap<String, usize>,
+    /// Each asset's first runtime image ([`AssetDefinition::image`]) by asset id.
+    images: BTreeMap<String, String>,
 }
 
 /// Where biomes live in a package.
@@ -728,8 +738,7 @@ impl Content {
             .collect();
         let (index, index_errors) = assets_index;
         errors.extend(index_errors);
-        let manifest = index.manifest;
-        let mut render_assets: Vec<RenderAsset> = assets::render_assets(&manifest);
+        let mut render_assets = index.render;
         render_assets.sort_by(|a, b| a.id.cmp(&b.id));
         for pair in render_assets.windows(2) {
             if pair[0].id == pair[1].id {
@@ -766,13 +775,26 @@ impl Content {
         let scatter = crate::scatter::read(packages, &index.scenery, &mut files, errors);
         let patches = crate::patch::read(packages, &index.scenery, &scatter, &mut files, errors);
         let scripts = scripts(packages, errors);
+        let by_id = |ids: Vec<&str>| {
+            let mut out = BTreeMap::new();
+            for (i, id) in ids.into_iter().enumerate() {
+                out.entry(id.to_string()).or_insert(i);
+            }
+            out
+        };
+        let scenery_index = by_id(index.scenery.iter().map(|s| s.id.as_str()).collect());
+        let landscape_index = by_id(index.catalogue.iter().map(|a| a.id.as_str()).collect());
+        let images = index
+            .assets
+            .iter()
+            .filter_map(|a| Some((a.id.to_string(), a.image()?)))
+            .collect();
         Some(Self {
             definitions,
             rules: rules?,
             actions: actions?,
             looks,
             render_assets,
-            manifest,
             landscape: index.catalogue,
             assets: index.assets,
             scenery: index.scenery,
@@ -788,15 +810,50 @@ impl Content {
             scripts,
             definition_index,
             asset_index,
+            scenery_index,
+            landscape_index,
+            images,
         })
     }
 
+    /// Definition `id`.
     pub fn definition(&self, id: &str) -> Option<&Definition> {
         self.definition_index.get(id).map(|&i| &self.definitions[i])
     }
 
+    /// How asset or piece of scenery `id` is drawn.
     pub fn asset(&self, id: &str) -> Option<&RenderAsset> {
         self.asset_index.get(id).map(|&i| &self.render_assets[i])
+    }
+
+    /// Asset `id` as its folder authors it.
+    pub fn asset_definition(&self, id: &str) -> Option<&AssetDefinition> {
+        assets::package::find(&self.assets, id)
+    }
+
+    /// Piece of scenery `id`.
+    pub fn scenery_definition(&self, id: &str) -> Option<&SceneryDefinition> {
+        self.scenery_index.get(id).map(|&i| &self.scenery[i])
+    }
+
+    /// The landscape catalogue's entry `id`: an asset, a piece of scenery, a ground texture
+    /// or a water profile.
+    pub fn landscape_entry(&self, id: &str) -> Option<&LandscapeAsset> {
+        self.landscape_index.get(id).map(|&i| &self.landscape[i])
+    }
+
+    /// The piece of scenery a placement of `asset` shows: `asset` itself, or the scenery
+    /// of the model asset it names.
+    pub fn scenery_id<'a>(&'a self, asset: &'a str) -> &'a str {
+        self.landscape_entry(asset)
+            .and_then(|a| a.scenery.as_ref())
+            .map_or(asset, |s| s.as_str())
+    }
+
+    /// The pack entry of asset `id`'s runtime file `role` number `index` (1-based), as
+    /// effect layers and sound layers name files.
+    pub fn asset_file(&self, id: &str, role: FileRole, index: u32) -> Option<String> {
+        self.asset_definition(id)?.entry_of(role, index)
     }
 
     /// How long the voice of text line `key` speaks (its sound event `sound.<key>`, D97):
@@ -806,22 +863,16 @@ impl Content {
         event
             .clips
             .iter()
-            .filter_map(|clip| self.assets.iter().find(|a| a.id == *clip.as_str())?.seconds)
+            .filter_map(|clip| self.asset_definition(clip.as_str())?.seconds)
             .reduce(f64::max)
     }
 
-    /// A published image, including interface assets without a world render binding.
+    /// The pack entry of asset `id`'s image: an icon's, or any asset's first runtime image
+    /// (interface art without a render binding).
     pub fn image_path(&self, id: &str) -> Option<&str> {
-        self.asset(id).and_then(|a| a.image.as_deref()).or_else(|| {
-            self.manifest
-                .records
-                .iter()
-                .find(|r| r.id.as_str() == id)?
-                .outputs
-                .iter()
-                .find(|o| o.role == assets::OutputRole::Image)
-                .map(|o| o.path.as_str())
-        })
+        self.asset(id)
+            .and_then(|a| a.image.as_deref())
+            .or_else(|| self.images.get(id).map(String::as_str))
     }
 
     /// How definition `id` is drawn: its model with its presentation applied.

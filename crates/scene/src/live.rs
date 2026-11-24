@@ -878,21 +878,7 @@ pub fn construction_pose(progress: f64, c: &ConstructionPresentation) -> (f64, b
 
 /// The model file of an effect layer's model reference (`<asset>/geometry[_n].glb`).
 fn layer_model_path(content: &Content, asset: &str, index: u32) -> Option<String> {
-    let record = content
-        .manifest
-        .records
-        .iter()
-        .find(|r| r.id.as_str() == asset)?;
-    let stem = match index {
-        1 => "geometry.".to_owned(),
-        n => format!("geometry_{n}."),
-    };
-    record
-        .outputs
-        .iter()
-        .map(|o| o.path.as_str())
-        .find(|p| p.rsplit('/').next().is_some_and(|f| f.starts_with(&stem)))
-        .map(str::to_owned)
+    content.asset_file(asset, canopy_content::assets::FileRole::Geometry, index)
 }
 
 impl Presenter {

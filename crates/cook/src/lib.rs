@@ -631,33 +631,6 @@ fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<Jo
             Ok(blob) => entries.push(store(path.clone(), EntryKind::Sound, blob)?),
             Err(e) => diags.error(format!("unreadable WAV: {e}")),
         },
-        Job::Grades { path } => {
-            let mut errors = Vec::new();
-            let grades = canopy_content::assets::textures::load_daytime_grades(
-                Path::new("/"),
-                &data.path(path).to_string_lossy(),
-                &mut errors,
-            )
-            .context("colour grades no longer load")?;
-            for (phase, volume) in [
-                ("day", &grades.day),
-                ("day_to_night", &grades.day_to_night),
-                ("night", &grades.night),
-                ("night_to_day", &grades.night_to_day),
-                ("winter_day", &grades.winter_day),
-            ] {
-                match base64(&volume.rgba) {
-                    Some(rgba) if rgba.len() == (volume.size as usize).pow(3) * 4 => {
-                        entries.push(store(
-                            format!("{path}#{phase}"),
-                            EntryKind::Texture,
-                            texture::cook_volume(volume.size, &rgba),
-                        )?)
-                    }
-                    _ => diags.error(format!("grade {phase} is not {}³ RGBA texels", volume.size)),
-                }
-            }
-        }
         Job::Scenery { table } => {
             let blob = BlobBuilder::new().finish(EntryKind::Scenery, table);
             entries.push(store(
@@ -733,36 +706,6 @@ fn gunzip(bytes: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Standard padded base64.
-fn base64(text: &str) -> Option<Vec<u8>> {
-    fn value(c: u8) -> Option<u32> {
-        Some(match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        } as u32)
-    }
-    let bytes = text.as_bytes();
-    if !bytes.len().is_multiple_of(4) {
-        return None;
-    }
-    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
-    for chunk in bytes.chunks_exact(4) {
-        let padding = chunk.iter().rev().take_while(|&&c| c == b'=').count();
-        let mut n = 0u32;
-        for &c in &chunk[..4 - padding] {
-            n = (n << 6) | value(c)?;
-        }
-        n <<= 6 * padding as u32;
-        let decoded = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
-        out.extend_from_slice(&decoded[..3 - padding]);
-    }
-    Some(out)
-}
-
 /// The data folder: `start` or the nearest ancestor holding the base package.
 pub fn find_data(start: &Path) -> Option<PathBuf> {
     start
@@ -773,17 +716,4 @@ pub fn find_data(start: &Path) -> Option<PathBuf> {
                 .is_file()
         })
         .map(Path::to_path_buf)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn base64_decodes_padding() {
-        assert_eq!(base64("aGVsbG8=").as_deref(), Some(&b"hello"[..]));
-        assert_eq!(base64("aGk=").as_deref(), Some(&b"hi"[..]));
-        assert_eq!(base64("aGV5").as_deref(), Some(&b"hey"[..]));
-        assert_eq!(base64("a*=="), None);
-    }
 }

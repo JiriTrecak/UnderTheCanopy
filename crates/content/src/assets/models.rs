@@ -1,13 +1,14 @@
 //! The model index the cooker reads, built from asset folders ([`super::package`]): each
 //! model's transform, capabilities and geometry.
 
-use super::{AuthoringId, Manifest, ResourceRef, True, output_paths};
+use super::{AuthoringId, ResourceRef, package::AssetIndex};
+use crate::abilities::literal::True;
 use crate::{error::Error, game::Dimensions};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use std::collections::BTreeSet;
 
-/// A published asset with geometry.
+/// An asset with geometry, as the cooker reads it.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -362,17 +363,21 @@ impl MaterialOverride {
     }
 }
 
-/// Model rules against the published records: every model is a record with at least one
-/// geometry output, and its scenery ids are published scenery entries.
-pub fn validate(models: &[PublishedModel], manifest: &Manifest, errors: &mut Vec<Error>) {
-    let records: BTreeSet<&str> = manifest.records.iter().map(|r| r.id.as_str()).collect();
-    let scenery: BTreeSet<&str> = super::scenery(manifest).map(|s| s.id.as_str()).collect();
-    let outputs = output_paths(manifest);
-    for model in models {
+/// Model rules against the asset folders: every model is an asset with at least one geometry
+/// file, its files are runtime files of assets, and its scenery ids are pieces of scenery.
+pub fn validate(index: &AssetIndex, errors: &mut Vec<Error>) {
+    let assets: BTreeSet<&str> = index.assets.iter().map(|a| a.id.as_str()).collect();
+    let scenery: BTreeSet<&str> = index.scenery.iter().map(|s| s.id.as_str()).collect();
+    let outputs: BTreeSet<String> = index
+        .assets
+        .iter()
+        .flat_map(|a| a.runtime_files().map(|f| a.entry(f)))
+        .collect();
+    for model in &index.models {
         let location = model.id.to_string();
         let mut fail = |message: String| errors.push(Error::new("models", &location, message));
-        if !records.contains(model.id.as_str()) {
-            fail("not a published asset record".into());
+        if !assets.contains(model.id.as_str()) {
+            fail("not an asset".into());
         }
         if model.geometry.is_empty() {
             fail("needs geometry".into());
@@ -383,12 +388,12 @@ pub fn validate(models: &[PublishedModel], manifest: &Manifest, errors: &mut Vec
             .chain(model.lods.iter().map(|l| &l.geometry))
         {
             if !outputs.contains(path.as_str()) {
-                fail(format!("geometry {path} is not a published output"));
+                fail(format!("geometry {path} is not a runtime file of an asset"));
             }
         }
         for (_, path) in model.textures.iter().flat_map(|t| t.slots.iter()) {
             if !outputs.contains(path.as_str()) {
-                fail(format!("texture {path} is not a published output"));
+                fail(format!("texture {path} is not a runtime file of an asset"));
             }
         }
         for id in &model.scenery {

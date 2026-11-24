@@ -170,13 +170,7 @@ fn scenery_looks(v: &mut Validator<'_>) {
             continue;
         }
         let at = format!("authoring.objects[{i}]");
-        let scenery_id = content
-            .landscape
-            .iter()
-            .find(|a| a.id.as_str() == o.asset)
-            .and_then(|a| a.scenery.as_ref())
-            .map_or(o.asset.as_str(), |s| s.as_str());
-        let entry = crate::assets::scenery(&content.manifest).find(|s| s.id.as_str() == scenery_id);
+        let entry = content.scenery_definition(content.scenery_id(&o.asset));
         let base = entry.and_then(|e| e.light.as_ref());
         let mut found = Vec::new();
         if o.light.is_some() {

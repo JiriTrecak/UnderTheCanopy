@@ -1,15 +1,15 @@
 //! Assets as packages store them (docs/packages.md, D53): one folder per asset holding
-//! `asset.json` and its files (`assets/`), placeable scenery (`scenery/`), and landscape
-//! water profiles and biomes (`landscape/`).
+//! `asset.json` and its files (`assets/`), placeable scenery (`scenery/`) and water
+//! profiles (`landscape/water/`).
 //!
-//! From these the loader builds the registries the game reads — the asset records
-//! ([`Manifest`]), the model index ([`PublishedModel`]) and the landscape catalogue
-//! ([`LandscapeAsset`]) — and names every runtime file by its pack entry,
-//! `<asset id>/<file>`, wherever the asset's folder sits.
+//! These documents are the truth. From them [`index`] derives what the game and the cooker
+//! read — the render assets ([`RenderAsset`]), the model index ([`PublishedModel`]) and the
+//! landscape catalogue ([`LandscapeAsset`]) — and names every runtime file by its pack
+//! entry, `<asset id>/<file>`, wherever the asset's folder sits.
 
 use super::{
-    AuthoringId, Blocker, Deck, FileRole, Files, Light, Manifest, Output, OutputRole, Record,
-    RecordKind, SceneryCategory, SceneryEffect, SceneryEntry, SceneryType, VersionOne,
+    AuthoringId, Blocker, Deck, FileRole, Files, IMAGE_FORMATS, Light, SceneryCategory,
+    SceneryEffect, SceneryType,
     landscape::{
         AssetKind, GroundTexture, Harvesting, LandscapeAsset, TerrainImages, WaterProfile,
     },
@@ -75,6 +75,40 @@ pub struct AssetDefinition {
     /// at least this long (D97).
     pub seconds: Option<f64>,
     pub license: Option<String>,
+}
+
+impl AssetDefinition {
+    /// The files the game reads, in listed order: every file but the working sources.
+    pub fn runtime_files(&self) -> impl Iterator<Item = &AssetFile> {
+        self.resources.iter().filter(|f| !f.is_source())
+    }
+
+    /// The pack entry of one of its files: `<asset id>/<file name>`.
+    pub fn entry(&self, file: &AssetFile) -> String {
+        format!("{}/{}", self.id, file.name())
+    }
+
+    /// The pack entry of its runtime file `role` number `index` (1-based).
+    pub fn entry_of(&self, role: FileRole, index: u32) -> Option<String> {
+        self.runtime_files()
+            .find(|f| f.role == role && f.index == index)
+            .map(|f| self.entry(f))
+    }
+
+    /// The pack entry of its first runtime image, whatever its role.
+    pub fn image(&self) -> Option<String> {
+        self.runtime_files()
+            .find(|f| f.is_image())
+            .map(|f| self.entry(f))
+    }
+
+    /// How the cooker treats its models: `building` for building shading, else its kind.
+    pub fn profile(&self) -> String {
+        match (self.shading, self.kind) {
+            (Some(AssetShading::Building), _) => "building".to_string(),
+            (_, kind) => kind_name(kind),
+        }
+    }
 }
 
 /// Textures of a model's material from another asset: each slot names an image of
@@ -143,14 +177,16 @@ pub struct AssetFile {
 impl AssetFile {
     /// The file name: `<role>.<format>`, or `<role>_<index>.<format>` after the first.
     pub fn name(&self) -> String {
-        let role = serde_json::to_value(self.role)
-            .ok()
-            .and_then(|v| v.as_str().map(str::to_string))
-            .unwrap_or_default();
+        let role = self.role.name();
         match self.index {
             1 => format!("{role}.{}", self.format),
             index => format!("{role}_{index}.{}", self.format),
         }
+    }
+
+    /// Whether it is an image (by its format).
+    pub fn is_image(&self) -> bool {
+        IMAGE_FORMATS.contains(&self.format.as_str())
     }
 
     /// Working sources and authoring records: kept with the asset, never cooked or shipped.
@@ -230,33 +266,35 @@ pub struct WaterFile {
 /// Everything the game reads about assets, built from the packages.
 #[derive(Debug, Clone, Default)]
 pub struct AssetIndex {
+    /// Sorted by id.
     pub assets: Vec<AssetDefinition>,
+    /// Sorted by model, then id: the pieces of one model sit together.
     pub scenery: Vec<SceneryDefinition>,
-    pub manifest: Manifest,
+    /// How each asset and piece of scenery is drawn, in asset order.
+    pub render: Vec<RenderAsset>,
     pub models: Vec<PublishedModel>,
     pub catalogue: Vec<LandscapeAsset>,
     /// Pack entry → the file on disk.
     pub sources: BTreeMap<String, std::path::PathBuf>,
 }
 
-impl Default for Manifest {
-    fn default() -> Self {
-        Self {
-            version: VersionOne,
-            records: Vec::new(),
-        }
-    }
+/// Asset `id` of `assets`, which are sorted by id.
+pub fn find<'a>(assets: &'a [AssetDefinition], id: &str) -> Option<&'a AssetDefinition> {
+    assets
+        .binary_search_by(|a| a.id.as_str().cmp(id))
+        .ok()
+        .map(|i| &assets[i])
 }
 
-fn record_kind(kind: AssetKind) -> RecordKind {
-    match kind {
-        AssetKind::Icon => RecordKind::Icon,
-        AssetKind::Interface => RecordKind::Interface,
-        AssetKind::Texture => RecordKind::Texture,
-        AssetKind::Audio => RecordKind::Audio,
-        AssetKind::TerrainMaterial | AssetKind::WaterProfile | AssetKind::Data => RecordKind::Data,
-        AssetKind::Map => RecordKind::Map,
-        _ => RecordKind::Model,
+impl AssetIndex {
+    /// Asset `id`.
+    pub fn asset(&self, id: &str) -> Option<&AssetDefinition> {
+        find(&self.assets, id)
+    }
+
+    /// The pack entry of asset `id`'s runtime file `role` number `index` (1-based).
+    pub fn file(&self, id: &str, role: FileRole, index: u32) -> Option<String> {
+        self.asset(id)?.entry_of(role, index)
     }
 }
 
@@ -300,13 +338,14 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
             out.scenery.push(scenery);
         }
     }
+    out.scenery
+        .sort_by(|a, b| a.model.cmp(&b.model).then(a.id.cmp(&b.id)));
     let water: Vec<WaterFile> = elements(&WATER, packages, &mut paths, errors)
         .into_iter()
         .filter_map(|e| e.parse(errors))
         .collect();
     let assets: BTreeMap<&str, &AssetDefinition> =
         out.assets.iter().map(|a| (a.id.as_str(), a)).collect();
-    let entry = |id: &str, file: &AssetFile| format!("{id}/{}", file.name());
     for asset in &out.assets {
         let id = asset.id.as_str();
         let label = paths.get(id).cloned().unwrap_or_default();
@@ -330,7 +369,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
             match found {
                 Some(path) => {
                     if !file.is_source() {
-                        out.sources.insert(entry(id, file), path);
+                        out.sources.insert(asset.entry(file), path);
                     }
                 }
                 None if files == Files::Check => {
@@ -347,7 +386,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
         a.resources
             .iter()
             .filter(|f| f.format == "glb" && !f.is_source() && lod_of(a, f).is_none())
-            .map(|f| entry(a.id.as_str(), f))
+            .map(|f| a.entry(f))
             .collect::<Vec<_>>()
     };
     let mut scenery_of: BTreeMap<&str, Vec<&SceneryDefinition>> = BTreeMap::new();
@@ -366,12 +405,11 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
 
     for asset in &out.assets {
         let id = asset.id.as_str();
-        let runtime: Vec<&AssetFile> = asset.resources.iter().filter(|f| !f.is_source()).collect();
         let geometry = geometry(asset);
-        let image = runtime
-            .iter()
+        let image = asset
+            .runtime_files()
             .find(|f| f.role == FileRole::Image)
-            .map(|f| entry(id, f));
+            .map(|f| asset.entry(f));
         let display = asset.display.clone().unwrap_or_default();
         let bound = scenery_of.get(id).cloned().unwrap_or_default();
         let mut render = Vec::new();
@@ -405,53 +443,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                 ..RenderAsset::empty()
             });
         }
-        let profile = match (asset.shading, asset.kind) {
-            (Some(AssetShading::Building), _) => "building".to_string(),
-            (_, kind) => kind_name(kind),
-        };
-        out.manifest.records.push(Record {
-            id: asset.id.clone(),
-            name: asset.name.clone(),
-            kind: record_kind(asset.kind),
-            faction: asset.race.clone(),
-            tags: asset.tags.clone(),
-            revision: 1,
-            profile,
-            outputs: runtime
-                .iter()
-                .map(|f| Output {
-                    role: match f.format.as_str() {
-                        "glb" => OutputRole::Model,
-                        "png" | "jpg" | "jpeg" | "webp" => OutputRole::Image,
-                        _ => OutputRole::Data,
-                    },
-                    path: entry(id, f),
-                    sha256: String::new(),
-                    bytes: 0,
-                    width: None,
-                    height: None,
-                    triangles: None,
-                    primitives: None,
-                })
-                .collect(),
-            render,
-            scenery: bound
-                .iter()
-                .map(|s| SceneryEntry {
-                    id: s.id.clone(),
-                    name: s.name.clone(),
-                    category: s.category,
-                    kind: s.kind,
-                    file: geometry.first().cloned().unwrap_or_default(),
-                    editor_hidden: s.editor_hidden,
-                    deck: s.deck.clone(),
-                    light: s.light.clone(),
-                    effects: s.effects.clone(),
-                    blocker: s.blocker.clone(),
-                    blockers: s.blockers.clone(),
-                })
-                .collect(),
-        });
+        out.render.extend(render);
         if !geometry.is_empty() {
             let capabilities = asset.capabilities.clone();
             out.models.push(PublishedModel {
@@ -478,7 +470,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                                 && f.format == "glb"
                         })?;
                         Some(PublishedLod {
-                            geometry: entry(id, file),
+                            geometry: asset.entry(file),
                             screen_size: lod.screen_size,
                         })
                     })
@@ -490,9 +482,9 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                         let kit = assets.get(binding.asset.as_str())?;
                         Some(PublishedTextures {
                             material: binding.material.clone(),
-                            slots: binding.slots().map(|stem| {
-                                image_file(kit, stem).map(|f| entry(kit.id.as_str(), f))
-                            }),
+                            slots: binding
+                                .slots()
+                                .map(|stem| image_file(kit, stem).map(|f| kit.entry(f))),
                         })
                     })
                     .collect(),
@@ -530,12 +522,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
             }
         }
         if let Some(terrain) = &asset.terrain {
-            let image = |role: FileRole| {
-                runtime
-                    .iter()
-                    .find(|f| f.role == role && f.index == 1)
-                    .map(|f| entry(id, f))
-            };
+            let image = |role: FileRole| asset.entry_of(role, 1);
             out.catalogue.push(LandscapeAsset {
                 terrain: Some(terrain.clone()),
                 terrain_images: Some(TerrainImages {
@@ -582,6 +569,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
         });
     }
     out.catalogue.sort_by(|a, b| a.id.cmp(&b.id));
+    super::models::validate(&out, errors);
     out
 }
 
@@ -592,15 +580,11 @@ fn lod_of<'a>(asset: &'a AssetDefinition, file: &AssetFile) -> Option<&'a Author
         .flatten()
 }
 
-const IMAGE_FORMATS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
-
 /// The runtime image of `asset` whose file stem is `stem` (`albedo_2`).
 fn image_file<'a>(asset: &'a AssetDefinition, stem: &str) -> Option<&'a AssetFile> {
-    asset.resources.iter().find(|f| {
-        !f.is_source()
-            && IMAGE_FORMATS.contains(&f.format.as_str())
-            && f.name().rsplit_once('.').is_some_and(|(s, _)| s == stem)
-    })
+    asset
+        .runtime_files()
+        .find(|f| f.is_image() && f.name().rsplit_once('.').is_some_and(|(s, _)| s == stem))
 }
 
 /// A model's texture bindings name images of texture assets, at most one binding per

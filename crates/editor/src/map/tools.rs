@@ -182,7 +182,9 @@ fn next_id(prefix: &str, taken: impl Iterator<Item = String>) -> u64 {
 /// are no resource in the base game) foliage tree models whose trunks close the ground.
 pub fn tree_kinds(content: &Content) -> Vec<String> {
     use canopy_content::assets::{SceneryCategory, landscape::AssetKind};
-    canopy_content::assets::scenery(&content.manifest)
+    content
+        .scenery
+        .iter()
         .filter(|s| {
             content.landscape.iter().any(|a| {
                 a.scenery
@@ -202,7 +204,9 @@ pub fn tree_kinds(content: &Content) -> Vec<String> {
 /// not retired, and blocks nothing.
 pub fn prop_kinds(content: &Content) -> Vec<String> {
     let trees = tree_kinds(content);
-    canopy_content::assets::scenery(&content.manifest)
+    content
+        .scenery
+        .iter()
         .filter(|s| {
             s.deck.is_none()
                 && s.blocker.is_none()

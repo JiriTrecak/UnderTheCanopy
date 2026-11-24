@@ -256,7 +256,9 @@ impl Catalog {
         };
         let mut plants: Vec<Group> = Vec::new();
         let mut scenery: Vec<Group> = Vec::new();
-        for item in canopy_content::assets::scenery(&content.manifest)
+        for item in content
+            .scenery
+            .iter()
             .filter(|s| s.editor_hidden != Some(true) && s.deck.is_none())
         {
             let (list, group) = match item.category {
