@@ -145,8 +145,9 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("gather"), actors, target: actor, append: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("construct"), actors, target: actor, append: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("pickup"), actor, target: actor, append: z.boolean().optional() }).strict(),
-  // Protocol 4: an item carried to a cell, to a unit (given, or sold to a shop) or to
-  // another slot (none: dropped at the hero's feet); the game refuses more than one.
+  // An item carried to a cell, to a unit (given, or sold to a shop) or to another slot
+  // (none: dropped at the hero's feet); the game refuses more than one. The destinations
+  // were added under protocol 3 (docs/server.md, Item drops and 32 seats).
   z.object({
     type: z.literal("dropItem"),
     actor,

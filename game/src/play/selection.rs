@@ -335,19 +335,12 @@ mod tests {
     }
 
     #[test]
-    fn control_groups_assign_add_recall_and_focus_on_a_double_press() {
+    fn control_groups_keep_each_member_once_and_lose_the_gone() {
         let mut g = ControlGroups::default();
-        let ms = Duration::from_millis;
-        assert_eq!(g.recall(0, ms(0)), None);
         g.assign(0, &[3, 1, 3]);
         assert_eq!(g.get(0), [3, 1]);
         g.add(0, &[1, 7]);
         assert_eq!(g.get(0), [3, 1, 7]);
-        assert_eq!(g.recall(0, ms(1000)), Some(Recall::Select(vec![3, 1, 7])));
-        assert_eq!(g.recall(0, ms(1300)), Some(Recall::Focus(vec![3, 1, 7])));
-        assert_eq!(g.recall(0, ms(2000)), Some(Recall::Select(vec![3, 1, 7])));
-        g.assign(1, &[5]);
-        assert_eq!(g.recall(0, ms(2100)), Some(Recall::Select(vec![3, 1, 7])));
         g.prune(|id| id != 1);
         assert_eq!(g.get(0), [3, 7]);
     }

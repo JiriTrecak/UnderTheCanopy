@@ -49,7 +49,7 @@ impl Api<'_> {
     }
 
     /// The hero carrying `item` and the slot it is in.
-    fn carried(&mut self, a: &Args) -> Result<(EntityId, usize), String> {
+    pub(super) fn carried(&mut self, a: &Args) -> Result<(EntityId, usize), String> {
         let item = a.get(1).text()?;
         let entity = self
             .inventory(a.get(0).unit()?)?
@@ -253,7 +253,22 @@ pub fn set_ability_rank(api: &mut Api, a: &Args) -> Reply {
 pub fn issue_cast(api: &mut Api, a: &Args) -> Reply {
     use crate::action::{CastTarget, PlainPoint};
     use canopy_content::abilities::Control;
-    let (e, _, decl) = binding(api, a)?;
+    let (e, decl) = match crate::abilities::bound::item_slot(a.get(1).text()?) {
+        None => {
+            let (e, _, decl) = binding(api, a)?;
+            (e, decl)
+        }
+        // A carried item's use.
+        Some(slot) => {
+            let e = api.living(a.get(0).unit()?)?;
+            let decl = crate::abilities::bound::all(api.catalog, e)
+                .into_iter()
+                .find(|b| b.slot.is_some_and(|s| usize::from(s) == slot))
+                .map(|b| b.decl)
+                .ok_or("The unit carries no item with a use there")?;
+            (e, decl)
+        }
+    };
     let aim = match a.get(2).opt() {
         None => CastTarget::Unit { entity: e.id.0 },
         Some(unit) if unit.unit().is_ok() => CastTarget::Unit {
@@ -423,4 +438,182 @@ pub fn add_status(api: &mut Api, a: &Args) -> Reply {
         rank,
         ticks,
     })
+}
+
+/// A price as the script reads it: a list of {item, amount}, one for each currency.
+pub(super) fn price_table(price: &[canopy_content::game::Cost]) -> Scalar {
+    Scalar::List(
+        price
+            .iter()
+            .map(|c| {
+                Scalar::table(vec![
+                    ("item".into(), Scalar::String(c.item.to_string())),
+                    ("amount".into(), Scalar::Integer(i64::from(c.amount))),
+                ])
+            })
+            .collect(),
+    )
+}
+
+/// What a shop sells: each listed ware, its stock and its price; to a buyer, the price it
+/// pays (an item with a recipe bought whole takes the parts the buyer carries, D208) and
+/// how many of the buyer's slots those parts free.
+pub fn get_wares(api: &mut Api, a: &Args) -> Reply {
+    let e = api.living(a.get(0).unit()?)?;
+    let shop = e.shop.as_ref().ok_or("The unit is not a shop")?;
+    let slots: Option<Vec<Option<crate::catalog::Def>>> = match a.get(1).opt() {
+        None => None,
+        Some(buyer) => {
+            let buyer = api.living(buyer.unit()?)?;
+            Some(
+                buyer
+                    .equipment
+                    .as_ref()
+                    .map(|q| q.slots.clone())
+                    .unwrap_or_default(),
+            )
+        }
+    };
+    let catalog = api.catalog;
+    let price_of = |d: crate::catalog::Def| {
+        let id = catalog.id(d);
+        shop.stalls
+            .iter()
+            .find(|s| &s.ware.item == id)
+            .map(|s| s.ware.price.clone())
+    };
+    let rows = shop
+        .stalls
+        .iter()
+        .filter(|s| !s.ware.hidden)
+        .map(|s| {
+            let whole = slots.as_ref().and_then(|slots| {
+                let def = catalog.find(s.ware.item.as_str())?;
+                crate::items::shop::whole(catalog, slots, def, &price_of)
+            });
+            let (price, parts) = match &whole {
+                Some(w) => (price_table(&w.price), w.used.len()),
+                None => (price_table(&s.ware.price), 0),
+            };
+            Scalar::table(vec![
+                ("item".into(), Scalar::String(s.ware.item.to_string())),
+                ("stock".into(), Scalar::Integer(i64::from(s.stock))),
+                ("price".into(), price),
+                ("parts".into(), Scalar::Integer(parts as i64)),
+            ])
+        })
+        .collect();
+    one(Scalar::List(rows))
+}
+
+/// Seconds until a carried item's use is ready again (0: ready).
+pub fn get_item_cooldown(api: &mut Api, a: &Args) -> Reply {
+    let (entity, slot) = api.carried(a)?;
+    // An item's use cools down as its ability does.
+    let ready = api.state.entities.get(entity).map_or(0, |e| {
+        let cooldowns = e.caster.as_ref().map(|c| &c.cooldowns);
+        crate::abilities::bound::all(api.catalog, e)
+            .into_iter()
+            .filter(|b| b.slot.is_some_and(|s| usize::from(s) == slot))
+            .filter_map(|b| cooldowns?.get(&b.decl.ability).copied())
+            .max()
+            .unwrap_or(0)
+    });
+    one(seconds_until(ready, api.state.tick))
+}
+
+/// What an item is: its kind, list price and tier, its stats, the abilities it gives (its
+/// use among them), its recipe's parts and the recipes it is a part of.
+pub fn item_get_info(api: &mut Api, a: &Args) -> Reply {
+    use canopy_content::items::{ItemEffect, ModifierKey};
+    let catalog = api.catalog;
+    let id = a.get(0).text()?;
+    let def = catalog.find(id).ok_or_else(|| format!("No item {id}"))?;
+    let d = catalog.get(def);
+    if d.kind != DefKind::Item {
+        return Err(format!("{id} is no item"));
+    }
+    let mut fields = Vec::new();
+    if let Some(price) = crate::items::shop::list_price(catalog, None, def) {
+        fields.push(("price".into(), price_table(&price)));
+    }
+    if let Some(tier) = d.item_tier {
+        fields.push(("tier".into(), Scalar::Integer(i64::from(tier))));
+    }
+    let ids = |list: &[crate::catalog::Def]| {
+        Scalar::List(
+            list.iter()
+                .map(|&p| Scalar::String(catalog.id(p).to_string()))
+                .collect(),
+        )
+    };
+    if let Some((_, parts)) = catalog.items.recipes.iter().find(|(r, _)| *r == def) {
+        fields.push(("parts".into(), ids(parts)));
+    }
+    let used_in: Vec<crate::catalog::Def> = catalog
+        .items
+        .recipes
+        .iter()
+        .filter(|(_, parts)| parts.contains(&def))
+        .map(|(r, _)| *r)
+        .collect();
+    fields.push(("usedIn".into(), ids(&used_in)));
+    if let Some(effect) = &d.item_effect {
+        let (kind, modifiers) = match effect {
+            ItemEffect::Equipment {
+                damage,
+                armor,
+                max_hp,
+                modifiers,
+                ..
+            } => {
+                fields.push(("damage".into(), Scalar::Integer(i64::from(*damage))));
+                fields.push(("armour".into(), Scalar::Integer(i64::from(*armor))));
+                fields.push(("maxHealth".into(), Scalar::Integer(i64::from(*max_hp))));
+                ("Equipment", modifiers)
+            }
+            ItemEffect::Consumable {
+                modifiers,
+                on_pickup,
+                ..
+            } => {
+                fields.push((
+                    "onPickup".into(),
+                    Scalar::Boolean(on_pickup.unwrap_or(false)),
+                ));
+                ("Consumable", modifiers)
+            }
+        };
+        fields.push(("kind".into(), Scalar::String(kind.into())));
+        if let Some(m) = modifiers {
+            let stats = ModifierKey::ALL
+                .iter()
+                .filter_map(|&k| Some((k.name().to_string(), Scalar::number(m.value(k)?))))
+                .collect();
+            fields.push(("modifiers".into(), Scalar::table(stats)));
+        }
+        let abilities = effect
+            .abilities()
+            .iter()
+            .map(|a| Scalar::String(a.to_string()))
+            .collect();
+        fields.push(("abilities".into(), Scalar::List(abilities)));
+    }
+    one(Scalar::table(fields))
+}
+
+/// The items waiting in a player's stash (D214), in order.
+pub fn player_get_stash(api: &mut Api, a: &Args) -> Reply {
+    let owner = a.get(0).player()?;
+    let items = api
+        .state
+        .stashes
+        .get(&owner)
+        .map(|s| {
+            s.iter()
+                .map(|x| Scalar::String(api.catalog.id(x.item).to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    one(Scalar::List(items))
 }

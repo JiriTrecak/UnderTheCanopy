@@ -102,6 +102,20 @@ pub enum Victory {
     Skirmish,
 }
 
+/// Who plays a map's computer seats: the lobby's seats a computer takes.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum Computers {
+    /// The engine's skirmish AI.
+    #[default]
+    Skirmish,
+    /// The map's script: it orders the seats' units itself, and the engine's AI leaves them
+    /// alone (Defense of the Forest's hero bots are its Lua).
+    Script,
+}
+
 /// A mission: objectives, regions and the Lua scenario script. Its campaign, its place
 /// in it, its presentation, the player's race and the hero level cap are the campaign's
 /// (`campaign.json`, docs/campaign.md); a mission map plays on its own too.
@@ -140,4 +154,6 @@ pub struct Mission {
     /// Stats of the map's own, shown for selected units (D206).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stats: Vec<MapStat>,
+    /// Who plays the lobby's computer seats (`skirmish` when absent).
+    pub computers: Option<Computers>,
 }

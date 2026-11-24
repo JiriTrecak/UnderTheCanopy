@@ -1,13 +1,15 @@
 //! What the script API reads of other systems' state (orders, hero items, containment,
-//! fallen heroes, health), behind one trait so the API's tests can stand in for a system;
-//! and the turning maths of scripted facing.
+//! fallen heroes, health, perception and the casts a unit could make), behind one trait so
+//! the API's tests can stand in for a system; and the turning maths of scripted facing.
 
 use crate::{
     catalog::Catalog,
+    combat::Senses,
     entity::{Entity, Milli},
     math,
+    state::State,
 };
-use canopy_content::Id;
+use canopy_content::{Id, placement::Owner};
 
 pub trait Systems {
     /// The unit is carrying out an order.
@@ -20,6 +22,28 @@ pub trait Systems {
     fn fallen(&self, entity: &Entity) -> bool;
     /// Maximum health with levels, bonuses and upgrades applied.
     fn max_hp(&self, catalog: &Catalog, entity: &Entity) -> u32;
+    /// The world's perception and combat rules; `None` where a run has no world beside it
+    /// (tools, tests): then every owner sees everything and no weapon's damage is known.
+    fn senses(&self) -> Option<Senses<'_>> {
+        None
+    }
+    /// The cast a computer would make with `caster` now ([`crate::abilities::decide`]);
+    /// none without a world beside the run.
+    fn cast(
+        &self,
+        _state: &State,
+        _caster: &Entity,
+        _hero_play: Option<crate::abilities::decide::HeroPlay>,
+    ) -> Option<crate::abilities::decide::Choice> {
+        None
+    }
+}
+
+/// Whether `owner` sees `entity` now (an owner's own always), as its view shows it.
+pub fn sees(systems: &dyn Systems, state: &State, owner: Owner, entity: &Entity) -> bool {
+    systems
+        .senses()
+        .is_none_or(|s| s.sight(state).seen(owner, entity))
 }
 
 /// The systems read from the state alone: every one but hero items, which need the
@@ -51,12 +75,14 @@ impl Systems for Current {
     }
 }
 
-/// The systems of the full simulation: hero item slots come from `items`.
-pub struct Live<'a> {
-    pub catalog: &'a Catalog,
+/// The systems of the full simulation: hero item slots come from `items`; perception and
+/// the ability scorer from the abilities' context, when the run has one.
+pub struct Live<'s, 'w> {
+    pub catalog: &'s Catalog,
+    pub spells: Option<&'s crate::abilities::Ctx<'w>>,
 }
 
-impl Systems for Live<'_> {
+impl Systems for Live<'_, '_> {
     fn has_order(&self, entity: &Entity) -> bool {
         Current.has_order(entity)
     }
@@ -81,6 +107,20 @@ impl Systems for Live<'_> {
 
     fn max_hp(&self, catalog: &Catalog, entity: &Entity) -> u32 {
         Current.max_hp(catalog, entity)
+    }
+
+    fn senses(&self) -> Option<Senses<'_>> {
+        self.spells.map(|c| c.senses)
+    }
+
+    fn cast(
+        &self,
+        state: &State,
+        caster: &Entity,
+        hero_play: Option<crate::abilities::decide::HeroPlay>,
+    ) -> Option<crate::abilities::decide::Choice> {
+        self.spells
+            .and_then(|ctx| super::api::casts::of(ctx, state, caster, hero_play))
     }
 }
 

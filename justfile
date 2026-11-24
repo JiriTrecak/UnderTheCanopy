@@ -25,15 +25,19 @@ replay *args: cook
 
 # The map panel's pictures (D176): everything it places or paints rendered on a zinc stage into base/previews; `just previews patch scatter` for some kinds, `--missing` for only what has none
 previews *args: cook
-    cargo run -q --release -p canopy -- previews --data "{{justfile_directory()}}" {{args}}
+    cargo run -q --release -p canopy --features dev-tools -- previews --data "{{justfile_directory()}}" {{args}}
 
 # Render one view offscreen to a PNG: `just shot --map <id> --camera <x,z,zoom[,yaw]> --out <png>` (see docs/renderer.md, "Reference captures")
 shot *args: cook
-    cargo run -q --release -p canopy -- shot --data "{{justfile_directory()}}" {{args}}
+    cargo run -q --release -p canopy --features dev-tools -- shot --data "{{justfile_directory()}}" {{args}}
 
 # GPU benchmark over fixed scenes at 1080p and 2560×1600 (per-pass submit-to-idle, draws, triangles, CPU): `just bench-render [--label before] [--scenes crowd] [--preset medium]` (docs/renderer.md §9)
 bench-render *args: cook
-    cargo run -q --release -p canopy -- bench-render --data "{{justfile_directory()}}" {{args}}
+    cargo run -q --release -p canopy --features dev-tools -- bench-render --data "{{justfile_directory()}}" {{args}}
+
+# Capture the game's screens offscreen into a folder, or run one group: the editor's end-to-end harness (`--only editor-ui`), a benchmark (`--only editor-bench`), … (docs/ui.md, Captures)
+capture-screens *args: cook
+    cargo run -q --release -p canopy --features dev-tools -- capture-screens --data "{{justfile_directory()}}" {{args}}
 
 # Run an optimised build with Tracy profiling (connect the Tracy app)
 profile *args: cook
@@ -66,12 +70,13 @@ cook *args:
 # The gate before every commit (no CI, D50): formatting, lints, tests, the match server
 check: tidy
     cargo fmt --all --check
-    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets --features canopy/dev-tools -- -D warnings
+    cargo clippy -p canopy --all-targets -- -D warnings
     if [ -d server/node_modules ]; then cd server && npm run -s check && npm test --silent; fi
-    cargo test --workspace
+    cargo test --workspace --features canopy/dev-tools
 
 test *args:
-    cargo test --workspace {{args}}
+    cargo test --workspace --features canopy/dev-tools {{args}}
 
 # Per-agent cook folders, scratch targets and the compiler's incremental caches always go;
 # a whole profile once it passes 40 GB of stale builds. Everything regenerates on the next

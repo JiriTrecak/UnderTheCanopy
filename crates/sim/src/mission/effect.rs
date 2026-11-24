@@ -119,6 +119,13 @@ pub enum MissionEffect {
         aim: crate::action::CastTarget,
         control: canopy_content::abilities::Control,
     },
+    /// A player's command the script gives for its unit (`Unit.IssueBuy` and its kin),
+    /// checked by the command's own rules once the run settles.
+    Command {
+        owner: Owner,
+        control: canopy_content::abilities::Control,
+        action: crate::action::Action,
+    },
     /// A unit's ability is ready again, or all of them (`Unit.ResetCooldown`).
     Cooldown {
         target: EntityId,
@@ -548,7 +555,8 @@ pub(super) fn apply(
         MissionEffect::Status { .. }
         | MissionEffect::Unstatus { .. }
         | MissionEffect::Kill { .. }
-        | MissionEffect::Remove { .. } => {}
+        | MissionEffect::Remove { .. }
+        | MissionEffect::Command { .. } => {}
         MissionEffect::Stop { placement } => {
             if let Some(id) = living_unit(state, placement) {
                 crate::economy::interrupt(state, id, None);
@@ -769,6 +777,21 @@ pub(super) fn settle(
                     lethal: None,
                 };
                 crate::combat::deaths::process(ctx, state, &[dead]);
+            }
+            // A refused command does nothing, as a player's would.
+            MissionEffect::Command {
+                owner,
+                control,
+                action,
+            } => {
+                let _ = crate::dispatch::apply(
+                    ctx,
+                    state,
+                    *owner,
+                    *control,
+                    action,
+                    crate::dispatch::Origin::Queue,
+                );
             }
             _ => {}
         }

@@ -2,11 +2,9 @@
 //! (`settings::keys`): camera, menu, control groups, heroes, selection, placement,
 //! inventory and health bar holds, and the content's command hotkeys (the command card,
 //! `command.*` entries, defaulting to the authored keys), matched after the engine's.
-//!
-//! Key names: the match's input names keys the way the content writes hotkeys (`"A"`,
-//! `"1"`, `"F1"`), the catalogue like `KeyboardEvent.code` (`"KeyA"`, `"Digit1"`,
-//! `"F1"`); [`code_of`] converts.
+//! Keys are named by the catalogue's codes (`"KeyA"`, `"Digit1"`, `"F1"`) throughout.
 
+use super::card::CommandId;
 use crate::settings::{
     Chord, KeyBindings,
     keys::{self, Entry},
@@ -103,16 +101,6 @@ impl Shortcut {
     }
 }
 
-/// The catalogue's code of a key the match names (`"A"` → `"KeyA"`, `"1"` → `"Digit1"`).
-pub fn code_of(name: &str) -> String {
-    let mut chars = name.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) if c.is_ascii_uppercase() => format!("Key{c}"),
-        (Some(c), None) if c.is_ascii_digit() => format!("Digit{c}"),
-        _ => name.to_owned(),
-    }
-}
-
 /// The player's chords of the engine shortcuts.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Keymap {
@@ -157,7 +145,7 @@ impl Keymap {
 
     /// The chord of a command card entry: the player's binding of `command.<id>`, else
     /// the authored hotkey.
-    pub fn command(&self, id: &str, authored: Option<&str>) -> Option<Chord> {
+    pub fn command(&self, id: &CommandId, authored: Option<&str>) -> Option<Chord> {
         match self.commands.get(&keys::command_id(id)) {
             Some(chord) => chord.clone(),
             None => authored.and_then(keys::authored),
@@ -251,8 +239,5 @@ mod tests {
         assert!(map.pressed(&chord("F10")).is_empty());
         assert!(map.holds(Shortcut::PanLeft, "KeyJ"));
         assert!(!map.holds(Shortcut::PanLeft, "ArrowLeft"));
-        assert_eq!(code_of("J"), "KeyJ");
-        assert_eq!(code_of("0"), "Digit0");
-        assert_eq!(code_of("F10"), "F10");
     }
 }

@@ -115,6 +115,7 @@ pub fn lookup(key: &str) -> Option<String> {
 
 /// Resolves `config`'s text library keys from the game's text, reading the base package's
 /// text from `data` first if none is installed yet (captures and tests).
+#[cfg(any(test, feature = "dev-tools"))]
 pub fn localize(config: &mut canopy_ui::UiConfig, data: &Path) {
     if get().is_empty() {
         install(load(data, SOURCE_LANGUAGE));

@@ -47,6 +47,7 @@ fn main() {
         },
     )
     .expect("ui");
+    sample::add_gallery(&mut ui);
     let mut renderer = UiRenderer::new(&device, &queue, wgpu::TextureFormat::Rgba8Unorm);
 
     // Theme images, icons and two stand-ins for render targets.

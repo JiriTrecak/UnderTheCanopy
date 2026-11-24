@@ -39,6 +39,7 @@ fn mission(script: &str) -> canopy_content::map::UtcMap {
         interface: Default::default(),
         options: Vec::new(),
         stats: Vec::new(),
+        computers: None,
         victory: None,
     });
     map

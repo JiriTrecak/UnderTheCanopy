@@ -1,11 +1,12 @@
-//! The wire format of the match server: the old game's protocol (docs/decisions.md D10),
-//! reopened once as protocol 2 (D107, docs/server.md "Protocol 2").
+//! The wire format of the match server (`server/src/protocol.ts`, docs/server.md): the old
+//! game's protocol (docs/decisions.md D10), reopened as protocol 2 (D107) and protocol 3
+//! (D204).
 //!
-//! Every type mirrors the old game's `src/shared/net/wire.ts` and `src/shared/match/match.ts`.
-//! Client messages serialize to exactly the JSON the TypeScript client sends, key order
-//! included (`JSON.stringify` writes keys in insertion order, which serde reproduces with
-//! the field order below). Server messages are read leniently: unknown fields are ignored,
-//! because the server spreads content records into some of them (`heroes.offset`).
+//! Every type mirrors one in `protocol.ts`. Client messages serialize to the exact JSON the
+//! old TypeScript client sent, key order included (serde writes fields in the order below).
+//! Server messages are read leniently: unknown fields are ignored, so a server may add
+//! fields this game does not know. `tests/wire/` holds the messages, action cases and numbers
+//! both sides' tests check (docs/server.md, "Changing the protocol").
 //!
 //! Quirks of the frozen protocol, kept as they are:
 //! - The effective input delay is `delay + 1` beats: confirmations run `delay` beats ahead
@@ -26,6 +27,7 @@ use canopy_sim::{Action, Slot};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 /// The protocol this client speaks (D107, D204: custom maps online); the server refuses
 /// rooms to older games.
@@ -36,6 +38,10 @@ pub const SPECTATOR_PLACES: u32 = 4;
 pub const OBSERVER_DELAYS: [u32; 4] = [0, 60, 120, 180];
 /// Pauses each player has in a match.
 pub const PAUSES: u32 = 3;
+/// How long the beats wait for a seat before the others may drop it (`DROP_AFTER_MS`).
+pub const DROP_AFTER: Duration = Duration::from_secs(30);
+/// How long after a pause anyone but the pauser may resume (`RESUME_BY_OTHERS_AFTER_MS`).
+pub const RESUME_BY_OTHERS_AFTER: Duration = Duration::from_secs(30);
 
 /// Milliseconds per lockstep beat (`TICK_MS`); the simulation's 40 Hz tick (D3).
 pub const TICK_MS: u32 = 25;
@@ -246,9 +252,6 @@ pub struct MatchConfig {
     /// servers with lobby seats. Outside `Slot`, which 0.3.1 and earlier read strictly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colors: Option<Vec<u8>>,
-    /// Campaign carry-over of the old game; never set by the match server.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub company: Option<Box<Value>>,
     /// Beats spectators stay behind the players.
     #[serde(default)]
     pub observer_delay: u32,
@@ -442,7 +445,7 @@ pub enum ClientMsg {
     Pause {},
     /// Resumes a paused match.
     Resume {},
-    /// Drops a seat the match has waited 30 s for.
+    /// Drops a seat the match has waited [`DROP_AFTER`] for.
     DropPlayer {
         player: u8,
     },
@@ -457,10 +460,6 @@ pub enum ClientMsg {
         store: Option<Value>,
     },
     StartMatch,
-    /// Declared by the protocol; the server ignores it and the old client never sends it.
-    Hello {
-        token: String,
-    },
     Ready {
         content: ContentIdentity,
         build: String,
@@ -478,10 +477,6 @@ pub enum ClientMsg {
         tick: u32,
         checksum: u32,
     },
-    LoadSave {
-        save: Value,
-    },
-    Restart,
 }
 
 /// Server → client (`ServerMsg`).
@@ -591,39 +586,6 @@ pub fn encode_uri_component(text: &str) -> String {
         }
     }
     out
-}
-
-/// The server's chat cleanup (`chatText`): control characters become spaces, then the text
-/// is trimmed and cut to 300 UTF-16 units; empty text is not sent. Applied by the server;
-/// exposed so the UI can preview what others will see.
-pub fn chat_text(text: &str) -> Option<String> {
-    let replaced: String = text
-        .chars()
-        .map(|c| {
-            if (c as u32) < 0x20 || c as u32 == 0x7f {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect();
-    let trimmed = js_trim(&replaced);
-    let mut units = 0;
-    let mut out = String::new();
-    for c in trimmed.chars() {
-        units += c.len_utf16();
-        if units > 300 {
-            break;
-        }
-        out.push(c);
-    }
-    (!out.is_empty()).then_some(out)
-}
-
-/// JavaScript's `trim` (whitespace and line terminators, which Rust's `trim` also covers
-/// apart from U+FEFF).
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
 /// Whether the match server's protocol carries an action a client sends. A mission's scene
@@ -768,184 +730,6 @@ mod tests {
     /// The exact text the TypeScript client sends for each client message (written from
     /// the object literals in the old `ws.ts`, `lockstep.ts`, `runtime.ts`, `session.ts`
     /// and `GameApp.ts`, serialized by `JSON.stringify`).
-    #[test]
-    fn client_messages_match_the_typescript_text() {
-        let move_action: Action = serde_json::from_value(
-            json!({"type": "move", "actors": [3], "destination": {"x": 10, "y": 20}}),
-        )
-        .unwrap();
-        let cases = [
-            (
-                ClientMsg::LatencyReply { id: "n-1".into() },
-                r#"{"type":"latencyReply","id":"n-1"}"#,
-            ),
-            (
-                ClientMsg::Chat { text: "gg".into() },
-                r#"{"type":"chat","text":"gg"}"#,
-            ),
-            (
-                ClientMsg::SelectHero {
-                    hero: "unit.h".into(),
-                    player: None,
-                },
-                r#"{"type":"selectHero","hero":"unit.h"}"#,
-            ),
-            (
-                ClientMsg::SelectRace {
-                    race: "race.r".into(),
-                    player: None,
-                },
-                r#"{"type":"selectRace","race":"race.r"}"#,
-            ),
-            (
-                ClientMsg::SelectRace {
-                    race: "race.r".into(),
-                    player: Some(2),
-                },
-                r#"{"type":"selectRace","race":"race.r","player":2}"#,
-            ),
-            (
-                ClientMsg::SelectTeam {
-                    team: 2,
-                    player: None,
-                },
-                r#"{"type":"selectTeam","team":2}"#,
-            ),
-            (
-                ClientMsg::SelectColor {
-                    color: 5,
-                    player: Some(3),
-                },
-                r#"{"type":"selectColor","color":5,"player":3}"#,
-            ),
-            (
-                ClientMsg::SetSeat {
-                    player: 1,
-                    seat: SeatKind::Ai,
-                    difficulty: canopy_sim::Difficulty::Normal,
-                },
-                r#"{"type":"setSeat","player":1,"seat":"ai"}"#,
-            ),
-            (
-                ClientMsg::SetSeat {
-                    player: 2,
-                    seat: SeatKind::Ai,
-                    difficulty: canopy_sim::Difficulty::Hard,
-                },
-                r#"{"type":"setSeat","player":2,"seat":"ai","difficulty":"hard"}"#,
-            ),
-            (
-                ClientMsg::SetSpectatorPlaces { count: 3 },
-                r#"{"type":"setSpectatorPlaces","count":3}"#,
-            ),
-            (
-                ClientMsg::SetObserverDelay { seconds: 120 },
-                r#"{"type":"setObserverDelay","seconds":120}"#,
-            ),
-            (
-                ClientMsg::Kick {
-                    player: Some(1),
-                    observer: None,
-                },
-                r#"{"type":"kick","player":1}"#,
-            ),
-            (
-                ClientMsg::Kick {
-                    player: None,
-                    observer: Some("o2".into()),
-                },
-                r#"{"type":"kick","observer":"o2"}"#,
-            ),
-            (
-                ClientMsg::TakeSeat { player: 2 },
-                r#"{"type":"takeSeat","player":2}"#,
-            ),
-            (ClientMsg::Spectate {}, r#"{"type":"spectate"}"#),
-            (ClientMsg::Pause {}, r#"{"type":"pause"}"#),
-            (ClientMsg::Resume {}, r#"{"type":"resume"}"#),
-            (
-                ClientMsg::DropPlayer { player: 1 },
-                r#"{"type":"dropPlayer","player":1}"#,
-            ),
-            (ClientMsg::StartMatch, r#"{"type":"startMatch"}"#),
-            (
-                ClientMsg::Hello { token: "t".into() },
-                r#"{"type":"hello","token":"t"}"#,
-            ),
-            (
-                ClientMsg::Ready {
-                    content: ContentIdentity {
-                        abi: "abi-1".into(),
-                        sha256: "ab".repeat(32),
-                    },
-                    build: "build-1".into(),
-                },
-                &format!(
-                    r#"{{"type":"ready","content":{{"abi":"abi-1","sha256":"{}"}},"build":"build-1"}}"#,
-                    "ab".repeat(32)
-                ),
-            ),
-            (
-                ClientMsg::Turn {
-                    through: 12,
-                    bundles: vec![],
-                },
-                r#"{"type":"turn","through":12,"bundles":[]}"#,
-            ),
-            (
-                ClientMsg::Turn {
-                    through: 13,
-                    bundles: vec![Bundle {
-                        tick: 13,
-                        actions: vec![move_action],
-                    }],
-                },
-                r#"{"type":"turn","through":13,"bundles":[{"tick":13,"actions":[{"type":"move","actors":[3],"destination":{"x":10,"y":20}}]}]}"#,
-            ),
-            (
-                ClientMsg::Hash {
-                    tick: 16,
-                    checksum: 4_000_000_000,
-                },
-                r#"{"type":"hash","tick":16,"checksum":4000000000}"#,
-            ),
-            (
-                ClientMsg::Ended {
-                    outcome: WireOutcome {
-                        winner: Some(1),
-                        defeated: vec![0],
-                    },
-                    tick: 900,
-                    checksum: 7,
-                },
-                r#"{"type":"ended","outcome":{"winner":1,"defeated":[0]},"tick":900,"checksum":7}"#,
-            ),
-            (
-                ClientMsg::Ended {
-                    outcome: WireOutcome {
-                        winner: None,
-                        defeated: vec![],
-                    },
-                    tick: 1,
-                    checksum: 0,
-                },
-                r#"{"type":"ended","outcome":{"winner":null,"defeated":[]},"tick":1,"checksum":0}"#,
-            ),
-            (
-                ClientMsg::LoadSave {
-                    save: json!({"v": 1}),
-                },
-                r#"{"type":"loadSave","save":{"v":1}}"#,
-            ),
-            (ClientMsg::Restart, r#"{"type":"restart"}"#),
-        ];
-        for (message, text) in cases {
-            assert_eq!(message.to_json(), text);
-            let back: ClientMsg = serde_json::from_str(text).unwrap();
-            assert_eq!(back, message);
-        }
-    }
-
     fn room_json() -> Value {
         // As `HostedMatch.view()` writes it.
         json!({
@@ -975,57 +759,6 @@ mod tests {
             ],
             "observerDelay": 4800,
         })
-    }
-
-    /// Every server message as `host.ts`, `room.ts` and `server/index.ts` write it.
-    #[test]
-    fn server_messages_read_the_typescript_shapes() {
-        let player = json!({"role": "player", "player": 1, "name": "Bo"});
-        let spectator = json!({"role": "spectator", "name": "Cy"});
-        let cases = [
-            json!({"type": "latencyProbe", "id": "8f0c"}),
-            json!({"type": "chat", "message": {"name": "Ann", "player": 0, "text": "hi"}}),
-            json!({"type": "chat", "message": {"name": "Cy", "player": null, "text": "hi"}}),
-            json!({"type": "welcome", "you": player, "room": room_json()}),
-            json!({"type": "room", "room": room_json()}),
-            json!({"type": "start", "config": config_json(), "you": player}),
-            json!({"type": "start", "config": config_json(), "you": spectator, "save": {"v": 9}}),
-            json!({"type": "restart", "config": config_json(), "you": player}),
-            json!({"type": "go", "tick": 1}),
-            json!({"type": "commit", "tick": 5, "slots": [
-                {"player": 0, "actions": [{"type": "stop", "actors": [4]}, {"type": "ping"}]},
-                {"player": 1, "actions": []},
-            ]}),
-            json!({"type": "hashOk", "tick": 8}),
-            json!({"type": "desync", "tick": 16, "hashes": [{"player": 0, "checksum": 1}, {"player": 1, "checksum": -2}]}),
-            json!({"type": "ended", "outcome": {"winner": null, "defeated": []}, "replayId": "r"}),
-            json!({"type": "load", "save": {"v": 9}, "you": player}),
-            json!({"type": "error", "code": "CONTENT_MISMATCH", "message": "Players have different engine or published ability content."}),
-            json!({"type": "error", "code": "bad_json", "message": "bad json"}),
-            json!({"type": "history", "through": 40, "commits": [
-                {"tick": 12, "slots": [{"player": 0, "actions": [{"type": "noop"}]}, {"player": 1, "actions": []}]},
-                {"tick": 30, "slots": [{"player": 0, "actions": []}, {"player": 1, "actions": [{"type": "away"}]}]},
-            ]}),
-            json!({"type": "waiting", "players": [1], "seconds": 7}),
-            json!({"type": "paused", "player": 0, "name": "Ann", "pausesLeft": 2}),
-            json!({"type": "paused", "player": null, "name": "Referee", "pausesLeft": 0}),
-            json!({"type": "resuming", "seconds": 3}),
-            json!({"type": "resumed"}),
-            json!({"type": "kicked"}),
-            json!({"type": "dropped"}),
-        ];
-        for case in cases {
-            let message: ServerMsg =
-                serde_json::from_value(case.clone()).unwrap_or_else(|e| panic!("{case}: {e}"));
-            let mut expected = case.clone();
-            // Unknown record fields are dropped; everything else survives a round trip.
-            for path in ["/room/races/race.a/heroes", "/room/heroes"] {
-                if let Some(heroes) = expected.pointer_mut(path) {
-                    heroes.as_object_mut().unwrap().remove("offset");
-                }
-            }
-            assert_eq!(serde_json::to_value(&message).unwrap(), expected);
-        }
     }
 
     #[test]
@@ -1103,13 +836,5 @@ mod tests {
     fn uri_components_encode_like_javascript() {
         assert_eq!(encode_uri_component("a b/c?d=é"), "a%20b%2Fc%3Fd%3D%C3%A9");
         assert_eq!(encode_uri_component("A-z_0.!~*'()"), "A-z_0.!~*'()");
-    }
-
-    #[test]
-    fn chat_text_matches_the_server_cleanup() {
-        assert_eq!(chat_text("  hi\tthere\n "), Some("hi there".into()));
-        assert_eq!(chat_text("\u{7}"), None);
-        assert_eq!(chat_text(&"x".repeat(400)).unwrap().len(), 300);
-        assert_eq!(chat_text(&"😀".repeat(200)).unwrap().chars().count(), 150);
     }
 }

@@ -104,6 +104,7 @@
   "hud.building-percent": "Building {percent}%",
   "hud.unit-card-tip": "{hp} / {max}",
   "hud.unknown": "unknown",
+  "hud.upgrade-named": "{name} upgrade",
   "hud.upgrading-to": "Upgrading to {name}",
   "hud.shop-to-stash": "Bought from afar, it waits in your stash.",
   "hud.shop-stash": "In your stash: {items}",

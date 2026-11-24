@@ -5,13 +5,28 @@
 //! `mission-view` of `loading.json`).
 //!
 //! Only the steps reached show: the campaign screen never names a step beyond the next.
+//!
+//! The campaign run ([`Run`]) lives here too: which step plays, running a story's card or
+//! a mission, carrying a won mission's heroes on and moving the campaign to its next step.
+//! What a campaign's progress is and how it is kept is `crate::campaign`'s.
 
-use super::{ui_host::UiHost, widgets};
+use super::{
+    Game, Input,
+    dialog::{Ask, Dialog},
+    flow::{Intent, Origin, Screen},
+    in_match::MatchKind,
+    loading::{Rerun, seed},
+    ui_host::UiHost,
+    widgets,
+};
 use crate::campaign::Progress;
 use crate::data::GameData;
+use crate::saves::SaveBody;
 use canopy_content::campaign::{CampaignPackage, Step, paragraphs};
 use canopy_render::Gpu;
+use canopy_ui::text::escape;
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 /// Seconds a chapter card stays before the campaign moves on.
 pub const CHAPTER_SECONDS: f32 = 4.5;
@@ -26,11 +41,6 @@ pub const TURN_SECONDS: f32 = 1.4;
 const TEXT_OUT: f32 = 0.6;
 /// Seconds a page waits after its voice ends before it turns by itself.
 pub const VOICE_PAUSE: f32 = 1.0;
-
-/// Escapes markup in authored text.
-fn plain(text: &str) -> String {
-    text.replace('[', "[[")
-}
 
 /// The image pack entry of asset `id`, bound for the UI.
 fn image(
@@ -73,7 +83,7 @@ fn kind_label(step: &Step) -> (String, String) {
 pub fn step_title(step: &Step) -> String {
     match step {
         Step::EarlyAccess(_) => tr!("campaign.early-access.title"),
-        _ => plain(step.title()),
+        _ => escape(step.title()),
     }
 }
 
@@ -122,7 +132,7 @@ pub fn show_cards(
             &format!("{base}/chapter"),
             &tr!("campaign.the-race", race = &race_name(data, &c.race)),
         );
-        widgets::text(ui, &format!("{base}/name"), &plain(campaign.name()));
+        widgets::text(ui, &format!("{base}/name"), &escape(campaign.name()));
         let saved = progress.get(campaign.id()).cloned().unwrap_or_default();
         let status = if saved.complete {
             tr!("campaign.complete")
@@ -243,7 +253,7 @@ pub fn show_steps(
         "campaign-steps/kicker",
         &tr!("campaign.race-campaign", race = &race_name(data, &c.race)),
     );
-    widgets::text(ui, "campaign-steps/title", &plain(campaign.name()));
+    widgets::text(ui, "campaign-steps/title", &escape(campaign.name()));
     let levels: Vec<String> = canopy_sim::Difficulty::ALL
         .iter()
         .map(|d| {
@@ -298,7 +308,7 @@ pub fn show_steps(
                     &tr!("campaign.next-kind", kind = &kind),
                 );
                 widgets::text(ui, &format!("{base}/next/title"), &title);
-                widgets::text(ui, &format!("{base}/next/line"), &plain(&next_line(step)));
+                widgets::text(ui, &format!("{base}/next/line"), &escape(&next_line(step)));
                 widgets::text(ui, &format!("{base}/next/act"), &act);
                 let art = arts.next().flatten();
                 if let Some(node) = widgets::find(ui, &format!("{base}/next/art")) {
@@ -467,13 +477,13 @@ pub fn show_card(host: &mut UiHost, gpu: &Gpu, data: &GameData, card: &Card) {
             let leaving = card.from.filter(|_| card.time < TEXT_OUT);
             let page = s.pages.get(leaving.unwrap_or(card.page));
             let texts = page.map(|p| paragraphs(&p.text)).unwrap_or_default();
-            widgets::text(ui, "card/story/panel/kicker", &plain(&s.title));
+            widgets::text(ui, "card/story/panel/kicker", &escape(&s.title));
             if let Some(list) = widgets::find(ui, "card/story/panel/text") {
                 ui.set_count(list, texts.len());
             }
             for (i, text) in texts.iter().enumerate() {
                 let path = format!("card/story/panel/text/{i}");
-                widgets::text(ui, &path, &plain(text));
+                widgets::text(ui, &path, &escape(text));
                 if let Some(node) = widgets::find(ui, &path) {
                     if leaving.is_some() {
                         ui.set_opacity(node, 1.0 - card.time / TEXT_OUT);
@@ -496,21 +506,21 @@ pub fn show_card(host: &mut UiHost, gpu: &Gpu, data: &GameData, card: &Card) {
             );
         }
         Step::Chapter(s) => {
-            widgets::text(ui, "card/title/kicker", &plain(campaign.name()));
-            widgets::text(ui, "card/title/name", &plain(&s.title));
+            widgets::text(ui, "card/title/kicker", &escape(campaign.name()));
+            widgets::text(ui, "card/title/name", &escape(&s.title));
             widgets::text(ui, "card/title/note", "");
         }
         Step::Cinematic(s) => {
             widgets::text(ui, "card/title/kicker", &tr!("campaign.cinematic"));
-            widgets::text(ui, "card/title/name", &plain(&s.title));
+            widgets::text(ui, "card/title/name", &escape(&s.title));
             let note = match &s.note {
-                Some(note) => tr!("campaign.coming-later-note", note = &plain(note)),
+                Some(note) => tr!("campaign.coming-later-note", note = &escape(note)),
                 None => tr!("campaign.coming-later"),
             };
             widgets::text(ui, "card/title/note", &note);
         }
         Step::EarlyAccess(_) => {
-            widgets::text(ui, "card/title/kicker", &plain(campaign.name()));
+            widgets::text(ui, "card/title/kicker", &escape(campaign.name()));
             widgets::text(ui, "card/title/name", &tr!("campaign.early-access.title"));
             widgets::text(ui, "card/title/note", &tr!("campaign.early-access.note"));
         }
@@ -564,15 +574,15 @@ pub fn show_loading(
     widgets::text(
         ui,
         &format!("{base}/chapter"),
-        &plain(m.chapter_line.as_deref().unwrap_or_default()),
+        &escape(m.chapter_line.as_deref().unwrap_or_default()),
     );
-    widgets::text(ui, &format!("{base}/title"), &plain(&m.title));
+    widgets::text(ui, &format!("{base}/title"), &escape(&m.title));
     let story = m.story.as_deref().map(paragraphs).unwrap_or_default();
     if let Some(list) = widgets::find(ui, &format!("{base}/story")) {
         ui.set_count(list, story.len());
     }
     for (i, text) in story.iter().enumerate() {
-        widgets::text(ui, &format!("{base}/story/{i}"), &plain(text));
+        widgets::text(ui, &format!("{base}/story/{i}"), &escape(text));
     }
     let failed = state.error.is_some();
     widgets::visible(ui, &format!("{base}/progress"), !state.ready && !failed);
@@ -590,8 +600,554 @@ pub fn show_loading(
         widgets::text(
             ui,
             &format!("{base}/error"),
-            &format!("The mission could not be loaded: {}", plain(error)),
+            &format!("The mission could not be loaded: {}", escape(error)),
         );
+    }
+}
+
+// --- The campaign run ----------------------------------------------------------------
+
+/// Seconds a won campaign mission shows its outcome before the campaign moves on.
+const VICTORY_SECONDS: f32 = 2.5;
+/// Seconds a page's voice fades when the story is left.
+const NARRATION_FADE: f32 = 0.8;
+
+/// The campaign being played: each campaign's progress as last read, the step playing,
+/// the card on screen and the campaign screen's list.
+#[derive(Default)]
+pub struct Run {
+    /// The player's progress through each campaign, by campaign id.
+    pub progress: BTreeMap<String, Progress>,
+    /// The campaign step being played (a card or a mission), if any.
+    pub play: Option<crate::campaign::Playing>,
+    /// Steps run from now on play with their missions' autoplay plans (Play with AI);
+    /// until the campaign screen shows again.
+    pub autoplay: bool,
+    /// The story, chapter or cinematic card on screen.
+    pub card: Option<Card>,
+    /// The campaign screen's list, which its buttons index.
+    pub entries: Vec<Entry>,
+    /// Frames the campaign screen keeps its list scrolled to the newest step.
+    pub scroll_steps: u32,
+    /// A won campaign mission moves on at this moment.
+    pub advance_at: Option<Instant>,
+}
+
+impl Run {
+    /// The campaign's progress as last read.
+    pub fn progress_of(&self, campaign: &str) -> Progress {
+        self.progress.get(campaign).cloned().unwrap_or_default()
+    }
+}
+
+/// The campaign screens' actions (`campaign.*`, `steps.*`, `card.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    /// A campaign's card: its screen.
+    Play,
+    Back,
+    /// The next step, straight through.
+    Continue,
+    Difficulty,
+    Reset,
+    /// A reached step, played again (or the next one).
+    Step,
+    /// A step played by its mission's autoplay plan.
+    Autoplay,
+    /// A card: the rest of the page, the next page or the next step.
+    Next,
+    Skip,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "campaign.play" => Self::Play,
+            "campaign.back" | "steps.back" => Self::Back,
+            "steps.continue" => Self::Continue,
+            "steps.difficulty" => Self::Difficulty,
+            "steps.reset" => Self::Reset,
+            "steps.act" => Self::Step,
+            "steps.autoplay" => Self::Autoplay,
+            "card.next" => Self::Next,
+            "card.skip" => Self::Skip,
+            _ => return None,
+        })
+    }
+}
+
+impl Game {
+    pub(super) fn campaign_act(&mut self, act: Act, input: &Input<'_>, data: &GameData) {
+        if !input.clicked && act != Act::Difficulty {
+            return;
+        }
+        let open = match self.flow.screen() {
+            Screen::Campaign { campaign } => Some(campaign.clone()),
+            _ => None,
+        };
+        match act {
+            Act::Play => {
+                if let Some(id) = input.index.and_then(|i| card_id(data, i)) {
+                    self.navigate(Intent::Open(Screen::Campaign { campaign: id }));
+                }
+            }
+            Act::Back => self.navigate(Intent::Back),
+            Act::Continue => {
+                if let Some(campaign) = open {
+                    self.continue_campaign(&campaign);
+                }
+            }
+            Act::Difficulty => {
+                if let (Some(campaign), Some(&difficulty)) = (
+                    open,
+                    input
+                        .selected
+                        .and_then(|o| canopy_sim::Difficulty::ALL.get(o)),
+                ) {
+                    let mut progress = self.campaign.progress_of(&campaign);
+                    if progress.difficulty != difficulty {
+                        progress.difficulty = difficulty;
+                        self.store_progress(&campaign, progress);
+                    }
+                }
+            }
+            Act::Reset => {
+                if let Some(campaign) = open {
+                    self.ask_reset(&campaign);
+                }
+            }
+            Act::Step | Act::Autoplay => {
+                if let (Some(campaign), Some(step)) = (
+                    open,
+                    input
+                        .index
+                        .and_then(|i| self.campaign.entries.get(i))
+                        .and_then(Entry::step),
+                ) && let Some(c) = data.campaign(&campaign)
+                {
+                    let next = self.campaign.progress_of(&campaign).next(&c.campaign);
+                    if act == Act::Autoplay {
+                        self.campaign.autoplay = true;
+                    }
+                    self.run_step(&campaign, step, step == next);
+                }
+            }
+            Act::Next => self.card_next(),
+            Act::Skip => self.finish_step(),
+        }
+    }
+
+    /// A campaign screen came up: the campaigns' progress is read again; a campaign's
+    /// screen ends any step and its voice and music; a step's card starts with its music.
+    pub(super) fn enter_campaign(&mut self, data: &GameData, screen: &Screen) {
+        match screen {
+            Screen::Campaigns => {
+                for c in &data.campaigns {
+                    self.campaign
+                        .progress
+                        .insert(c.id().to_string(), Progress::load(&self.paths, c.id()));
+                }
+            }
+            Screen::Campaign { campaign } => {
+                let progress = Progress::load(&self.paths, campaign);
+                self.campaign.progress.insert(campaign.clone(), progress);
+                self.campaign.play = None;
+                self.campaign.autoplay = false;
+                self.campaign.card = None;
+                self.audio
+                    .hush(canopy_audio::Category::Dialogue, NARRATION_FADE);
+                self.campaign.scroll_steps = 20;
+                self.audio.stop_music(1.5);
+            }
+            Screen::Step { campaign, step } => {
+                self.campaign.card = Some(Card::new(campaign, *step));
+                if let Some(c) = data.campaign(campaign)
+                    && let Some(s) = c.campaign.steps.get(*step)
+                {
+                    self.play_step_music(data, s);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The campaigns' cards, a campaign's screen or a step's card.
+    pub(super) fn show_campaign(&mut self, gpu: &Gpu, screen: &Screen) {
+        let Some(data) = self.data.clone() else {
+            return;
+        };
+        match screen {
+            Screen::Campaigns => show_cards(&mut self.host, gpu, &data, &self.campaign.progress),
+            Screen::Campaign { campaign } => {
+                let Some(c) = data.campaign(campaign) else {
+                    return;
+                };
+                let progress = self.campaign.progress_of(campaign);
+                self.campaign.entries = show_steps(&mut self.host, gpu, &data, c, &progress);
+                // The newest step is at the bottom: keep it in view as the list settles.
+                if self.campaign.scroll_steps > 0 {
+                    self.campaign.scroll_steps -= 1;
+                    if let Some(list) = self.host.ui.find("campaign-steps/steps") {
+                        self.host.ui.scroll_to_end(list);
+                    }
+                }
+            }
+            Screen::Step { .. } => {
+                if let Some(card) = &self.campaign.card {
+                    show_card(&mut self.host, gpu, &data, card);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Continue on the campaign screen: the next step, straight through.
+    pub(super) fn continue_campaign(&mut self, campaign: &str) {
+        let Some(data) = self.data.clone() else {
+            return;
+        };
+        let Some(c) = data.campaign(campaign) else {
+            return;
+        };
+        let next = self.campaign.progress_of(campaign).next(&c.campaign);
+        if next < c.campaign.steps.len() {
+            self.run_step(campaign, next, true);
+        }
+    }
+
+    /// Plays step `step`: a mission loads, a story, chapter or cinematic shows its card.
+    /// `straight`: it is the next step, and finishing it moves the campaign on.
+    pub(super) fn run_step(&mut self, campaign: &str, step: usize, straight: bool) {
+        let Some(data) = self.data.clone() else {
+            return;
+        };
+        let Some(c) = data.campaign(campaign).cloned() else {
+            return;
+        };
+        let Some(kind) = c.campaign.steps.get(step) else {
+            return;
+        };
+        self.campaign.play = Some(crate::campaign::Playing {
+            campaign: campaign.to_string(),
+            step,
+            straight,
+            autoplay: self.campaign.autoplay,
+        });
+        let screen = Screen::Step {
+            campaign: campaign.to_string(),
+            step,
+        };
+        match kind {
+            Step::Mission(_) => self.begin_mission(&data, &c, step),
+            _ if matches!(self.flow.screen(), Screen::Campaign { .. }) => {
+                self.navigate(Intent::Open(screen));
+            }
+            _ => {
+                self.navigate(Intent::Proceed(screen));
+            }
+        }
+    }
+
+    /// The step being played is done: progress moves on (straight through), then the next
+    /// step runs, or the campaign screen comes back.
+    pub(super) fn finish_step(&mut self) {
+        self.audio
+            .hush(canopy_audio::Category::Dialogue, NARRATION_FADE);
+        let Some(data) = self.data.clone() else {
+            return;
+        };
+        let Some(play) = self.campaign.play.clone() else {
+            // A card without a play (should not happen): back to the campaign.
+            self.navigate(Intent::Back);
+            return;
+        };
+        let Some(c) = data.campaign(&play.campaign).cloned() else {
+            return;
+        };
+        if play.straight {
+            let mut progress = self.campaign.progress_of(&play.campaign);
+            progress.finish(&c.campaign, play.step);
+            self.store_progress(&play.campaign, progress);
+        }
+        self.after_step(&c, &play);
+    }
+
+    /// Where the campaign goes after `play`'s step.
+    pub(super) fn after_step(&mut self, c: &CampaignPackage, play: &crate::campaign::Playing) {
+        match crate::campaign::after(&c.campaign, play.step, play.straight) {
+            crate::campaign::After::Step(next) => self.run_step(&play.campaign, next, true),
+            crate::campaign::After::Screen => {
+                self.campaign.play = None;
+                self.audio.stop_music(1.5);
+                self.navigate(Intent::Proceed(Screen::Campaign {
+                    campaign: play.campaign.clone(),
+                }));
+            }
+        }
+    }
+
+    pub(super) fn store_progress(&mut self, campaign: &str, progress: Progress) {
+        if let Err(error) = progress.save(&self.paths, campaign) {
+            tracing::warn!(%error, "cannot save campaign progress");
+        }
+        self.campaign
+            .progress
+            .insert(campaign.to_string(), progress);
+    }
+
+    /// Continue on a card: the rest of the page, the next page, or the next step.
+    pub(super) fn card_next(&mut self) {
+        let Some(data) = self.data.clone() else {
+            return;
+        };
+        let Some(card) = &mut self.campaign.card else {
+            return;
+        };
+        let Some(step) = data
+            .campaign(&card.campaign)
+            .and_then(|c| c.campaign.steps.get(card.step))
+        else {
+            return;
+        };
+        let page = card.page;
+        if card.advance(step) {
+            self.finish_step();
+        } else if card.page != page {
+            // Turned by hand: the old page's voice gives way.
+            self.audio.hush(canopy_audio::Category::Dialogue, 0.5);
+        }
+    }
+
+    /// Loads the mission at `step` of campaign `c`: player 1 plays the campaign's race,
+    /// computer players of the campaign's difficulty take the other starts, and the
+    /// campaign hands it its tech, carried heroes, level cap, variables and difficulty.
+    pub(super) fn begin_mission(&mut self, data: &GameData, c: &CampaignPackage, step: usize) {
+        let Some(mission) = c.campaign.steps.get(step).and_then(|s| s.mission()) else {
+            return;
+        };
+        let Some(map) = mission.map_id().and_then(|m| data.map(m)) else {
+            return;
+        };
+        let start = self
+            .campaign
+            .progress_of(c.id())
+            .start(&c.campaign, &data.content, step);
+        let mut slots = vec![canopy_sim::Slot {
+            difficulty: Default::default(),
+            player: 0,
+            kind: canopy_sim::SlotKind::Human,
+            name: Some(self.settings.display_name()),
+            team: None,
+            hero: None,
+            race: Some(c.campaign.race.clone()),
+        }];
+        // Players with a start are computer players (`mission.players` refines this).
+        for &player in map.starts.iter().filter(|&&p| p > 1) {
+            slots.push(canopy_sim::Slot {
+                difficulty: start.difficulty,
+                player: player - 1,
+                kind: canopy_sim::SlotKind::Ai,
+                name: None,
+                team: None,
+                hero: None,
+                race: None,
+            });
+        }
+        let setup = canopy_sim::MatchSetup {
+            seed: seed(),
+            slots,
+            ..Default::default()
+        };
+        self.play_step_music(data, &c.campaign.steps[step]);
+        self.start_rerun(Rerun {
+            map: mission.map_id().unwrap_or_default().to_string(),
+            setup,
+            me: Some(0),
+            kind: MatchKind::Campaign,
+            origin: Origin::Campaign {
+                campaign: c.id().to_string(),
+            },
+            colors: None,
+            campaign: Some(start),
+            autoplay: self.campaign.play.as_ref().is_some_and(|p| p.autoplay),
+        });
+    }
+
+    /// The campaign step a save on `map` belongs to (the furthest step reached that plays
+    /// it), and what it starts with.
+    pub(super) fn campaign_of_save(
+        &mut self,
+        data: &GameData,
+        map: &str,
+    ) -> Option<(
+        crate::campaign::Playing,
+        canopy_sim::campaign::CampaignStart,
+    )> {
+        let c = data.campaign(data.map(map)?.campaign.as_deref()?)?.clone();
+        let progress = Progress::load(&self.paths, c.id());
+        let next = progress.next(&c.campaign);
+        let step = (0..c.campaign.steps.len())
+            .rev()
+            .filter(|&i| i <= next)
+            .find(|&i| {
+                c.campaign.steps[i]
+                    .mission()
+                    .is_some_and(|m| m.map_id() == Some(map))
+            })?;
+        let start = progress.start(&c.campaign, &data.content, step);
+        self.campaign.progress.insert(c.id().to_string(), progress);
+        Some((
+            crate::campaign::Playing {
+                campaign: c.id().to_string(),
+                step,
+                straight: step == next,
+                autoplay: false,
+            },
+            start,
+        ))
+    }
+
+    /// The campaign step that plays `map`, when a campaign holds it.
+    pub(super) fn mission_step(&self, map: &str) -> Option<(String, usize)> {
+        let data = self.data.as_ref()?;
+        let campaign = data.campaign(data.map(map)?.campaign.as_deref()?)?;
+        let step = campaign
+            .campaign
+            .steps
+            .iter()
+            .position(|s| s.mission().is_some_and(|m| m.map_id() == Some(map)))?;
+        Some((campaign.id().to_string(), step))
+    }
+
+    /// A card's clock (timed cards move on by themselves) and a won mission's pause
+    /// before the campaign moves on.
+    pub(super) fn update_campaign(&mut self, dt: f32) {
+        if let Some(card) = &mut self.campaign.card
+            && matches!(self.flow.screen(), Screen::Step { .. })
+            && self.flow.overlays().is_empty()
+            && !self.fading_out
+        {
+            card.time += dt;
+            let speak = !card.spoken && card.time >= card.voice_at();
+            if speak {
+                card.spoken = true;
+            }
+            // A page read aloud turns by itself a moment after its voice ends.
+            if card.voiced && !self.audio.speaking(canopy_audio::Category::Dialogue) {
+                card.quiet += dt;
+            }
+            let page = card.page;
+            let quiet = card.voiced && card.quiet >= VOICE_PAUSE;
+            let next = self.data.clone().and_then(|data| {
+                let c = data.campaign(&card.campaign)?;
+                let step = c.campaign.steps.get(card.step)?;
+                let (narration, more) = match step {
+                    Step::Story(s) => (
+                        s.pages.get(page)?.narration.clone().filter(|_| speak),
+                        page + 1 < s.pages.len(),
+                    ),
+                    _ => (None, false),
+                };
+                Some((card.due(step), narration, quiet && more, data.clone()))
+            });
+            if let Some((due, narration, turn, data)) = next {
+                if turn && let Some(card) = &mut self.campaign.card {
+                    card.turn();
+                }
+                if let Some(asset) = narration {
+                    let voiced = self.play_narration(&data, asset.as_str());
+                    if let Some(card) = &mut self.campaign.card {
+                        card.voiced = voiced;
+                    }
+                }
+                if due {
+                    self.finish_step();
+                }
+            }
+        }
+        if self
+            .campaign
+            .advance_at
+            .is_some_and(|at| Instant::now() >= at && !self.fading_out)
+        {
+            self.campaign.advance_at = None;
+            self.after_victory();
+        }
+    }
+
+    /// A won campaign mission's pause is over: the campaign moves on.
+    pub(super) fn after_victory(&mut self) {
+        let Some(data) = self.data.clone() else {
+            return;
+        };
+        let Some(play) = self.campaign.play.clone() else {
+            self.apply(Intent::LeaveMatch);
+            return;
+        };
+        let Some(c) = data.campaign(&play.campaign).cloned() else {
+            return;
+        };
+        self.after_step(&c, &play);
+    }
+
+    /// Reset campaign on the campaign screen: asks first, then clears its progress.
+    pub(super) fn ask_reset(&mut self, campaign: &str) {
+        let Some(name) = self
+            .data
+            .as_ref()
+            .and_then(|d| d.campaign(campaign))
+            .map(|c| escape(c.name()))
+        else {
+            return;
+        };
+        self.ask(Dialog {
+            ask: Ask::ResetCampaign(campaign.to_string()),
+            title: tr!("campaign.reset-q"),
+            body: tr!("campaign.reset-body", name = &name),
+            confirm: tr!("campaign.reset"),
+        });
+    }
+
+    /// Clears a campaign's progress (asked first); the story starts over at the level the
+    /// player chose.
+    pub(super) fn reset_campaign(&mut self, campaign: &str) {
+        let difficulty = self.campaign.progress_of(campaign).difficulty;
+        self.store_progress(
+            campaign,
+            Progress {
+                difficulty,
+                ..Default::default()
+            },
+        );
+    }
+
+    /// A campaign mission was won. Played straight through, its heroes and campaign
+    /// variables carry on (docs/campaign.md) and the victory shows a moment before the
+    /// next step: true then, and the result does not show.
+    pub(super) fn won_mission(&mut self, data: &GameData, save: Option<&SaveBody>) -> bool {
+        let Some(play) = self.campaign.play.clone().filter(|p| p.straight) else {
+            return false;
+        };
+        let map_id = self.playing.as_ref().map(|p| p.map_id.clone());
+        if let (Some(c), Some(body), Some(map_id)) = (data.campaign(&play.campaign), save, map_id) {
+            let content = data
+                .content_for(&self.paths, &map_id)
+                .unwrap_or_else(|_| data.content.clone());
+            let catalog = canopy_sim::catalog::Catalog::new(content);
+            let state = &body.world.state;
+            let heroes = canopy_sim::campaign::carried(state, &catalog, 0);
+            let variables = state
+                .campaign
+                .as_ref()
+                .map(|c| c.variables.clone())
+                .unwrap_or_default();
+            let mut progress = self.campaign.progress_of(&play.campaign);
+            progress.won(&c.campaign, play.step, heroes, &variables);
+            self.store_progress(&play.campaign, progress);
+        }
+        self.campaign.advance_at =
+            Some(Instant::now() + std::time::Duration::from_secs_f32(VICTORY_SECONDS));
+        true
     }
 }
 

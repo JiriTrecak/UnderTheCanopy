@@ -1,0 +1,15 @@
+[package]
+name = "canopy-tls"
+description = "The TLS client configuration every HTTPS and WSS client of the game and its tools shares"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+
+[lints]
+workspace = true

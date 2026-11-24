@@ -10,6 +10,8 @@
 pub(super) mod ai;
 mod args;
 pub(super) mod campaign;
+pub(super) mod casts;
+pub(super) mod commands;
 mod events;
 pub(super) mod game;
 pub(super) mod gear;
@@ -48,8 +50,8 @@ use std::{cell::OnceCell, collections::BTreeMap};
 pub const CALL_LIMIT: u32 = 4096;
 /// Scripted damage events per run.
 pub const MAX_DAMAGE: usize = 64;
-/// Units and doodads a search answers at most.
-const MOST_FOUND: usize = 100;
+/// Units a search answers at most.
+const MOST_FOUND: usize = 1000;
 /// Entries a value the script keeps (a stored value, a timer's or event's data, a setting)
 /// holds at most, nested ones included.
 const STORE_ENTRIES: usize = 512;

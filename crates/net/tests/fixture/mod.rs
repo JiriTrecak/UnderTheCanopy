@@ -13,10 +13,11 @@ use canopy_net::{Event, Net, ServerAddress, Session};
 use canopy_sim::{Action, MatchSetup, World, action::CellPoint};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
-use std::net::TcpListener;
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 pub const SIZE: u32 = 256;
@@ -241,7 +242,7 @@ pub fn wait_for<T>(
 }
 
 /// The old repository, if it is checked out beside this one with its dependencies:
-/// `old_lockstep.rs` compares the lockstep messages against its TypeScript code.
+/// `lockstep_traces.rs` compares the outbox against its TypeScript client.
 pub fn old_repository() -> Option<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     std::env::var_os("CANOPY_OLD_REPO")
@@ -368,5 +369,65 @@ impl MatchServer {
 
     pub fn net(&self) -> Net {
         Net::new(self.address.clone()).expect("network thread")
+    }
+}
+
+/// A TCP relay in front of the match server whose connections the test can cut, as a
+/// network outage would: the client's socket closes without either side asking.
+pub struct Relay {
+    pub address: ServerAddress,
+    open: Arc<Mutex<Vec<TcpStream>>>,
+    stopped: Arc<AtomicBool>,
+    port: u16,
+}
+
+impl Relay {
+    pub fn start(server: &ServerAddress) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("relay port");
+        let port = listener.local_addr().expect("relay address").port();
+        let target = (server.host().to_string(), server.port());
+        let open = Arc::new(Mutex::new(Vec::new()));
+        let stopped = Arc::new(AtomicBool::new(false));
+        let (connections, stop) = (open.clone(), stopped.clone());
+        std::thread::spawn(move || {
+            for client in listener.incoming() {
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
+                let (Ok(client), Ok(upstream)) = (client, TcpStream::connect(&target)) else {
+                    continue;
+                };
+                for (from, to) in [(&client, &upstream), (&upstream, &client)] {
+                    let (mut from, mut to) = (from.try_clone().unwrap(), to.try_clone().unwrap());
+                    std::thread::spawn(move || {
+                        let _ = std::io::copy(&mut from, &mut to);
+                        let _ = to.shutdown(Shutdown::Both);
+                    });
+                }
+                connections.lock().unwrap().extend([client, upstream]);
+            }
+        });
+        Self {
+            address: ServerAddress::parse(&format!("http://127.0.0.1:{port}")).unwrap(),
+            open,
+            stopped,
+            port,
+        }
+    }
+
+    /// Closes every connection open now; new ones are relayed as before.
+    pub fn cut(&self) {
+        for stream in self.open.lock().unwrap().drain(..) {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+    }
+}
+
+impl Drop for Relay {
+    fn drop(&mut self) {
+        self.cut();
+        self.stopped.store(true, Ordering::SeqCst);
+        // Wakes the accepting thread so it sees the stop.
+        let _ = TcpStream::connect(("127.0.0.1", self.port));
     }
 }

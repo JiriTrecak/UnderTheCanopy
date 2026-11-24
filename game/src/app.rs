@@ -162,7 +162,7 @@ impl App {
     }
 
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
-        let (mut settings, note) = Settings::load(&self.paths.user);
+        let (mut settings, note) = Settings::load(&self.paths.settings_file());
         if let Some(error) = note.error {
             tracing::warn!(%error, moved = ?note.moved_aside, "settings could not be read; defaults used");
         }
@@ -171,7 +171,7 @@ impl App {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos() as u64);
         if settings.multiplayer.ensure_player_id(seed)
-            && let Err(error) = settings.save(&self.paths.user)
+            && let Err(error) = settings.save(&self.paths.settings_file())
         {
             tracing::warn!(%error, "cannot save the new Player ID");
         }
@@ -659,8 +659,8 @@ pub fn fullscreen(mode: WindowMode, monitor: Option<MonitorHandle>) -> Option<Fu
 pub fn editor_setup(paths: &Paths) -> canopy_editor::Setup {
     canopy_editor::Setup {
         data: paths.data.clone(),
-        base: paths.data.join(canopy_content::BASE_DIR),
-        fonts: interface_fonts(&paths.data.join("config/ui/fonts")),
+        base: paths.base(),
+        fonts: interface_fonts(&paths.ui_fonts()),
         user: Some(paths.user.clone()),
     }
 }

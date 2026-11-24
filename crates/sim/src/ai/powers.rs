@@ -136,23 +136,13 @@ fn cast_one(b: &mut Beat, k: &Known, entity: &Entity, observed: &[Actor]) -> boo
         let p = Pt::of(p, None);
         f.geo.inside(p) && (!visible || f.visible(p))
     };
-    // Hero play (D219); a retreating hero (OpenHyperAI) casts at enemies only to stop a
-    // chaser right on it.
-    let hero_play = super::bots::hero_only(f).then(|| abilities::decide::HeroPlay {
-        retreating: b
-            .s
-            .heroes
-            .plans
-            .iter()
-            .any(|p| p.hero == k.id && p.mode == super::bots::Mode::Retreat && p.desire > 500),
-    });
     let seat = abilities::decide::Seat {
         observed,
         hostile: &hostile,
         open: &open,
         aimable: &aimable,
         due: &|_| true,
-        hero_play,
+        hero_play: None,
     };
     abilities::decide::choose(f.input.spells, f.input.state, entity, me, &seat, &mut |c| {
         b.emit(cast_action(k.id, &c.binding, c.aim), c.reason)

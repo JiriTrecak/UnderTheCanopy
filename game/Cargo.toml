@@ -15,7 +15,11 @@ path = "src/main.rs"
 # Streams spans and frame marks to the Tracy profiler (`just profile`).
 profile = ["dep:tracing-tracy"]
 # Counts the main thread's heap allocations per frame (`canopy bench-render --scenes match`).
-count-allocs = []
+count-allocs = ["dev-tools"]
+# The developer tools: offscreen shots, screen captures and the editor's end-to-end
+# harness, scene previews, the map panel's previews and the render benchmark. The `just`
+# recipes that run them enable it; the shipped game is built without them.
+dev-tools = []
 
 [dependencies]
 anyhow.workspace = true
@@ -23,6 +27,7 @@ arboard.workspace = true
 base64.workspace = true
 canopy-assets = { path = "../crates/assets" }
 canopy-audio = { path = "../crates/audio" }
+canopy-colour = { path = "../crates/colour" }
 canopy-content = { path = "../crates/content" }
 canopy-editor = { path = "../crates/editor" }
 canopy-net = { path = "../crates/net" }
@@ -30,6 +35,7 @@ canopy-release = { path = "../crates/release" }
 canopy-render = { path = "../crates/render" }
 canopy-scene = { path = "../crates/scene" }
 canopy-sim = { path = "../crates/sim" }
+canopy-tls = { path = "../crates/tls" }
 canopy-ui = { path = "../crates/ui", features = ["wgpu", "winit"] }
 cosmic-text.workspace = true
 directories.workspace = true

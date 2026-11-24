@@ -2,7 +2,8 @@
 
 ## OpenHyperAI
 
-The hero bots' decision logic (`crates/sim/src/ai/bots/`) is rebuilt after the mode
+Defense of the Forest's hero bots' decision logic
+(`base/maps/skirmish/defense-of-the-forest.utcm/scripts/dotf/bots/`) is rebuilt after the mode
 system and desire logic of OpenHyperAI (dota2bot-OpenHyperAI,
 <https://github.com/forest0xia/dota2bot-OpenHyperAI>), a Dota 2 bot script. No code is
 copied; the decisions are reimplemented for this engine.

@@ -130,7 +130,7 @@ fn record() -> (Replay, World, Arc<canopy_content::map::UtcMap>) {
     );
     assert_eq!(recording.tick, TICKS);
     assert_eq!(recording.fingerprints.len(), (TICKS / 400) as usize);
-    let replay = build(&recording, &info(), "Unfinished", 1).unwrap();
+    let replay = build(&recording, &info(), super::format::Verdict::Unfinished, 1).unwrap();
     (replay, world, map)
 }
 
