@@ -7,15 +7,20 @@
 //! the `Scenes` table they fill: no filesystem, clock, randomness, metatables, coroutines,
 //! `pcall` or `pairs`/`next`. Tables crossing to the API arrive with their named entries
 //! sorted, so the order they were built in never shows; Lua's string-hash seed only
-//! affects iteration order, which is therefore unobservable. Every run is bounded by an
-//! instruction count (deterministic: it counts VM instructions, never time) and a string
-//! size.
+//! affects iteration order, which is therefore unobservable. `math`'s transcendental
+//! functions are the simulation's own (`libm`, D4), and no memory address shows through
+//! `tostring`, `string.format` or an error. Every run is bounded by an instruction count
+//! (deterministic: it counts VM instructions, never time), a string size and its memory.
 //!
 //! `require("name")` loads a script library (D205): `scripts/<name>.lua` of a package,
 //! folders joined with `.`, run once per run in the script's environment.
 //!
 //! A run: the script's top level (where it registers its handlers with `Event.On`), then
-//! the run's events dispatched to their handlers in order, then the scene in play.
+//! the run's events dispatched to their handlers in order, then the scene in play. A match
+//! compiles its script and libraries once ([`Program`]); each run loads them into its
+//! fresh state.
+//!
+//! The campaign autoplay's plans (`crate::autoplay`) run in this same environment.
 
 use super::hook;
 use mlua::{
@@ -23,13 +28,20 @@ use mlua::{
     Value, chunk::ChunkMode,
 };
 use serde::{Deserialize, Serialize};
-use std::cell::{Cell, RefCell};
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    sync::Arc,
+};
 
 /// VM instructions per run, top-level chunk included.
-/// The limit is spelled out in `hook.rs`'s message too.
 pub const INSTRUCTION_LIMIT: u32 = 1_000_000;
 /// Bytes in any string held by the running function.
 pub const STRING_LIMIT: usize = 65_536;
+/// Bytes a sandbox's Lua state may allocate: far above any map's needs, it keeps a script
+/// that builds tables of large strings from exhausting the machine. Lua asks for the same
+/// bytes on every machine, so the limit strikes deterministically.
+pub const MEMORY_LIMIT: usize = 64 << 20;
 /// Script length in UTF-16 code units, as maps measure it.
 pub const SCRIPT_LIMIT: usize = 64_000;
 /// The chunk name: errors read `[string "mission.lua"]:3: …`.
@@ -41,7 +53,8 @@ pub const DEPTH_LIMIT: usize = 4;
 /// Handlers a script may register.
 pub const HANDLER_LIMIT: usize = 64;
 
-/// What a handle names (docs/scripting.md "Handles").
+/// What a handle names (docs/scripting.md "Handles"); its namespace's functions are its
+/// methods.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Kind {
     Unit,
@@ -49,11 +62,11 @@ pub enum Kind {
     Team,
     Region,
     Timer,
-    Node,
     Doodad,
 }
 
 impl Kind {
+    /// The kind's name, which is also its namespace's.
     pub fn name(self) -> &'static str {
         match self {
             Kind::Unit => "Unit",
@@ -61,32 +74,22 @@ impl Kind {
             Kind::Team => "Team",
             Kind::Region => "Region",
             Kind::Timer => "Timer",
-            Kind::Node => "Node",
             Kind::Doodad => "Doodad",
         }
     }
 
-    /// The namespace whose functions are a handle's methods.
-    pub fn namespace(self) -> &'static str {
-        match self {
-            Kind::Node => "UI",
-            other => other.name(),
-        }
-    }
-
-    pub const ALL: [Kind; 7] = [
+    pub const ALL: [Kind; 6] = [
         Kind::Unit,
         Kind::Player,
         Kind::Team,
         Kind::Region,
         Kind::Timer,
-        Kind::Node,
         Kind::Doodad,
     ];
 }
 
 /// A typed handle: a kind and the key that names it (a unit's script name, a player's
-/// number, a region's id, a timer's name, `<player>:<path>` for a node).
+/// number or `none`, a team's number, a region's id, a timer's name, a doodad's id).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Handle {
     pub kind: Kind,
@@ -235,7 +238,41 @@ struct Handler {
 }
 
 /// Script libraries by module name (D205): what `require` loads.
-pub type Libraries = std::collections::BTreeMap<String, String>;
+pub type Libraries = BTreeMap<String, String>;
+
+/// A script compiled for a match: its chunk and every library's, as bytecode with its
+/// lines, so a run loads them into its fresh state without parsing them again. Only the
+/// host makes these: what a script loads itself is text.
+#[derive(Debug, Clone)]
+pub struct Program {
+    main: Arc<[u8]>,
+    /// Each library's bytecode, or why it does not compile (said when it is required).
+    libraries: Arc<BTreeMap<String, Result<Arc<[u8]>, String>>>,
+}
+
+impl Program {
+    pub fn compile(source: &str, libraries: &Libraries) -> Result<Self, String> {
+        let lua = state().map_err(|e| message(&e))?;
+        let env = environment(&lua).map_err(|e| message(&e))?;
+        let main = load_named(&lua, source, CHUNK, env.clone())
+            .map_err(|e| message(&e))?
+            .dump(false)
+            .into();
+        let libraries = libraries
+            .iter()
+            .map(|(name, source)| {
+                let chunk = load_named(&lua, source, &library_chunk(name), env.clone())
+                    .map(|f| f.dump(false).into())
+                    .map_err(|e| message(&e));
+                (name.clone(), chunk)
+            })
+            .collect();
+        Ok(Self {
+            main,
+            libraries: Arc::new(libraries),
+        })
+    }
+}
 
 /// Runs a map script once: its top level, the run's events and the scene the host names.
 /// `require` loads from `libraries`.
@@ -245,6 +282,11 @@ pub fn execute(
     shape: &Shape,
     host: &mut dyn Host,
 ) -> Result<Ran, String> {
+    run(&Program::compile(source, libraries)?, shape, host)
+}
+
+/// Runs a compiled script once, as [`execute`] does.
+pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran, String> {
     let lua = state().map_err(|e| message(&e))?;
     hook::install(&lua).map_err(|e| message(&e))?;
     let active = Cell::new(false);
@@ -257,7 +299,8 @@ pub fn execute(
         let globals = environment(&lua)?;
         lua.set_named_registry_value("handles", lua.create_table()?)?;
         // Namespaces, and each handle kind's methods (its namespace's functions).
-        let mut namespaces: Vec<(&str, Table)> = Vec::new();
+        let mut namespaces: BTreeMap<&str, Table> = BTreeMap::new();
+        namespaces.insert("Event", lua.create_table()?);
         for &qualified in shape.functions {
             let (ns, name) = qualified.split_once('.').expect("Namespace.Function");
             let (active, suspended, failure, host) = (&active, &suspended, &failure, &host);
@@ -290,25 +333,17 @@ pub fn execute(
                     }
                 }
             })?;
-            let table = match namespaces.iter().find(|(n, _)| *n == ns) {
-                Some((_, t)) => t.clone(),
+            let table = match namespaces.get(ns) {
+                Some(t) => t.clone(),
                 None => {
                     let t = lua.create_table()?;
-                    namespaces.push((ns, t.clone()));
+                    namespaces.insert(ns, t.clone());
                     t
                 }
             };
             table.raw_set(name, function)?;
         }
-        // `Event.On` and `Event.Off` live here: handlers are Lua functions.
-        let event = match namespaces.iter().find(|(n, _)| *n == "Event") {
-            Some((_, t)) => t.clone(),
-            None => {
-                let t = lua.create_table()?;
-                namespaces.push(("Event", t.clone()));
-                t
-            }
-        };
+        // `Event.On` lives here: handlers are Lua functions.
         {
             let handlers = &handlers;
             let active = &active;
@@ -370,37 +405,27 @@ pub fn execute(
                     Ok(())
                 },
             )?;
-            event.raw_set("On", on)?;
+            namespaces["Event"].raw_set("On", on)?;
         }
         for (ns, table) in &namespaces {
             globals.raw_set(*ns, table.clone())?;
         }
         for kind in Kind::ALL {
-            let methods = namespaces
-                .iter()
-                .find(|(n, _)| *n == kind.namespace())
-                .map(|(_, t)| t.clone())
-                .unwrap_or(lua.create_table()?);
+            let methods = match namespaces.get(kind.name()) {
+                Some(t) => t.clone(),
+                None => lua.create_table()?,
+            };
             lua.set_named_registry_value(&format!("methods.{}", kind.name()), methods)?;
         }
-        // `Enum.<Name>.<Value>` is the value's own name.
-        let enums = lua.create_table()?;
-        for (name, values) in shape.enums {
-            let table = lua.create_table()?;
-            for &v in *values {
-                table.raw_set(v, v)?;
-            }
-            enums.raw_set(*name, table)?;
-        }
-        globals.raw_set("Enum", enums)?;
+        globals.raw_set("Enum", enums(&lua, shape)?)?;
         globals.raw_set("Scenes", lua.create_table()?)?;
         let loaded = lua.create_table()?;
         let env = globals.clone();
         let require = scope.create_function(move |lua, name: Value| {
-            required(lua, &env, &loaded, libraries, name)
+            required(lua, &env, &loaded, &program.libraries, name)
         })?;
         globals.raw_set("require", require)?;
-        load(&lua, source, globals.clone())?.call::<()>(())?;
+        load_compiled(&lua, &program.main, CHUNK, globals.clone())?.call::<()>(())?;
         // The run's events, each to its handlers in the order they were registered.
         let heard: Vec<(String, Scalar)> = handlers
             .borrow()
@@ -446,6 +471,19 @@ pub fn execute(
         // An API refusal is reported as the API phrased it, not as mlua wrapped it.
         Err(error) => Err(failure.into_inner().unwrap_or_else(|| message(&error))),
     }
+}
+
+/// The `Enum` table: `Enum.<Name>.<Value>` is the value's own name.
+fn enums(lua: &Lua, shape: &Shape) -> mlua::Result<Table> {
+    let enums = lua.create_table()?;
+    for (name, values) in shape.enums {
+        let table = lua.create_table()?;
+        for &v in *values {
+            table.raw_set(v, v)?;
+        }
+        enums.raw_set(*name, table)?;
+    }
+    Ok(enums)
 }
 
 /// Whether an event's payload passes a handler's filter: each named field of the filter
@@ -504,18 +542,11 @@ pub fn scene_names(
     libraries: &Libraries,
     shape: &Shape,
 ) -> Result<Vec<String>, String> {
+    let program = Program::compile(source, libraries)?;
     let lua = state().map_err(|e| message(&e))?;
     hook::install(&lua).map_err(|e| message(&e))?;
     let mut names = (|| -> mlua::Result<Vec<String>> {
         let globals = environment(&lua)?;
-        let mut namespaces: Vec<&str> = shape
-            .functions
-            .iter()
-            .filter_map(|f| f.split_once('.').map(|(n, _)| n))
-            .collect();
-        namespaces.push("Event");
-        namespaces.sort_unstable();
-        namespaces.dedup();
         // Every function answers a stand-in whose methods answer it again, so a top level
         // that keeps handles (`local Q = Unit.Get("queen")`, `R:GetCenter()`) loads.
         let stand_in = lua.create_table()?;
@@ -529,40 +560,30 @@ pub fn scene_names(
         })?;
         meta.raw_set("__index", index)?;
         meta.raw_set("__call", noop.clone())?;
-        let mut tables: Vec<(&str, Table)> = Vec::new();
-        for ns in namespaces {
-            let t = lua.create_table()?;
-            globals.raw_set(ns, t.clone())?;
-            tables.push((ns, t));
-        }
+        let mut namespaces: BTreeMap<&str, Table> = BTreeMap::new();
+        namespaces.insert("Event", lua.create_table()?);
         for &qualified in shape.functions {
             let (ns, name) = qualified.split_once('.').expect("Namespace.Function");
-            if let Some((_, t)) = tables.iter().find(|(n, _)| *n == ns) {
-                t.raw_set(name, noop.clone())?;
+            if !namespaces.contains_key(ns) {
+                namespaces.insert(ns, lua.create_table()?);
             }
+            namespaces[ns].raw_set(name, noop.clone())?;
         }
-        if let Some((_, t)) = tables.iter().find(|(n, _)| *n == "Event") {
-            t.raw_set("On", noop.clone())?;
+        namespaces["Event"].raw_set("On", noop.clone())?;
+        for (ns, table) in &namespaces {
+            globals.raw_set(*ns, table.clone())?;
         }
-        let enums = lua.create_table()?;
-        for (name, values) in shape.enums {
-            let table = lua.create_table()?;
-            for &v in *values {
-                table.raw_set(v, v)?;
-            }
-            enums.raw_set(*name, table)?;
-        }
-        globals.raw_set("Enum", enums)?;
+        globals.raw_set("Enum", enums(&lua, shape)?)?;
         let scenes = lua.create_table()?;
         globals.raw_set("Scenes", scenes.clone())?;
         let loaded = lua.create_table()?;
         let env = globals.clone();
-        let libraries = libraries.clone();
+        let libraries = program.libraries.clone();
         let require = lua.create_function(move |lua, name: Value| {
             required(lua, &env, &loaded, &libraries, name)
         })?;
         globals.raw_set("require", require)?;
-        load(&lua, source, globals)?.call::<()>(())?;
+        load_compiled(&lua, &program.main, CHUNK, globals)?.call::<()>(())?;
         let mut names = Vec::new();
         for pair in scenes.pairs::<Value, Value>() {
             if let (Value::String(name), Value::Function(_)) = pair? {
@@ -576,11 +597,19 @@ pub fn scene_names(
     Ok(names)
 }
 
-fn state() -> mlua::Result<Lua> {
-    Lua::new_with(
-        StdLib::MATH | StdLib::STRING | StdLib::TABLE,
+/// A fresh Lua state with the libraries every sandbox reaches and `extra`, its memory
+/// bounded by [`MEMORY_LIMIT`].
+pub(crate) fn state_with(extra: StdLib) -> mlua::Result<Lua> {
+    let lua = Lua::new_with(
+        StdLib::MATH | StdLib::STRING | StdLib::TABLE | extra,
         LuaOptions::default(),
-    )
+    )?;
+    lua.set_memory_limit(MEMORY_LIMIT)?;
+    Ok(lua)
+}
+
+fn state() -> mlua::Result<Lua> {
+    state_with(StdLib::NONE)
 }
 
 /// The functions of the base library a script may call, all deterministic.
@@ -588,14 +617,47 @@ const BASE: [&str; 8] = [
     "assert", "error", "ipairs", "select", "tonumber", "tostring", "type", "rawequal",
 ];
 
-/// A script's global environment: [`BASE`] and copies of `string`, `table` and `math`
-/// without `random` and `randomseed`; nothing else of the real globals.
-fn environment(lua: &Lua) -> mlua::Result<Table> {
+/// A sandbox's global environment: [`BASE`] and copies of `string`, `table` and `math`;
+/// nothing else of the real globals. `math` has no random numbers and computes its
+/// transcendental functions with `libm`, the same bits on every platform (D4); neither
+/// `tostring` nor `string.format` (methods on strings too) shows a table's or function's
+/// address, which differs between machines.
+pub(crate) fn environment(lua: &Lua) -> mlua::Result<Table> {
     let real = lua.globals();
+    // The real `string` table backs strings' methods, so it is the one to patch.
+    let string: Table = real.raw_get("string")?;
+    let format: mlua::Function = string.raw_get("format")?;
+    string.raw_set(
+        "format",
+        lua.create_function(move |lua, args: MultiValue| {
+            let mut args = args.into_vec();
+            if let Some(Value::String(pattern)) = args.first()
+                && shows_address(&pattern.as_bytes()[..])
+            {
+                return Err(mlua::Error::runtime(
+                    "string.format: %p shows memory addresses",
+                ));
+            }
+            for arg in args.iter_mut().skip(1) {
+                if let Some(name) = addressed(arg) {
+                    *arg = Value::String(lua.create_string(name)?);
+                }
+            }
+            format.call::<MultiValue>(MultiValue::from_vec(args))
+        })?,
+    )?;
     let env = lua.create_table()?;
     for name in BASE {
         env.raw_set(name, real.raw_get::<Value>(name)?)?;
     }
+    let tostring: mlua::Function = real.raw_get("tostring")?;
+    env.raw_set(
+        "tostring",
+        lua.create_function(move |lua, value: Value| match addressed(&value) {
+            Some(name) => Ok(Value::String(lua.create_string(name)?)),
+            None => tostring.call::<Value>(value),
+        })?,
+    )?;
     for library in ["string", "table", "math"] {
         let source: Table = real.raw_get(library)?;
         let copy = lua.create_table()?;
@@ -603,13 +665,95 @@ fn environment(lua: &Lua) -> mlua::Result<Table> {
             let (key, value) = pair?;
             copy.raw_set(key, value)?;
         }
-        if library == "math" {
-            copy.raw_set("random", Value::Nil)?;
-            copy.raw_set("randomseed", Value::Nil)?;
-        }
         env.raw_set(library, copy)?;
     }
+    let math: Table = env.raw_get("math")?;
+    math.raw_set("random", Value::Nil)?;
+    math.raw_set("randomseed", Value::Nil)?;
+    deterministic_math(lua, &math)?;
     Ok(env)
+}
+
+/// The type name a value prints as in place of its address, for those Lua prints with one.
+fn addressed(value: &Value) -> Option<&'static str> {
+    match value {
+        Value::Table(_) | Value::Function(_) | Value::Thread(_) | Value::LightUserData(_) => {
+            Some(value.type_name())
+        }
+        _ => None,
+    }
+}
+
+/// Whether a `string.format` pattern formats a pointer (`%p`).
+fn shows_address(pattern: &[u8]) -> bool {
+    let mut i = 0;
+    while i < pattern.len() {
+        if pattern[i] == b'%' {
+            i += 1;
+            while i < pattern.len() && b"-+ #0123456789.".contains(&pattern[i]) {
+                i += 1;
+            }
+            if pattern.get(i) == Some(&b'p') {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// `math`'s transcendental functions computed by `libm` ([`crate::math`]'s source), as Lua
+/// computes them otherwise: `atan(y, x)` with `x` 1 by default, `log(x, base)` in base e by
+/// default, `fmod` of two integers an integer.
+fn deterministic_math(lua: &Lua, math: &Table) -> mlua::Result<()> {
+    let unary: [(&str, fn(f64) -> f64); 6] = [
+        ("sin", libm::sin),
+        ("cos", libm::cos),
+        ("tan", libm::tan),
+        ("asin", libm::asin),
+        ("acos", libm::acos),
+        ("exp", libm::exp),
+    ];
+    for (name, f) in unary {
+        math.raw_set(name, lua.create_function(move |_, x: f64| Ok(f(x)))?)?;
+    }
+    math.raw_set(
+        "atan",
+        lua.create_function(|_, (y, x): (f64, Option<f64>)| Ok(libm::atan2(y, x.unwrap_or(1.0))))?,
+    )?;
+    math.raw_set(
+        "log",
+        lua.create_function(|_, (x, base): (f64, Option<f64>)| {
+            Ok(match base {
+                None => libm::log(x),
+                Some(2.0) => libm::log2(x),
+                Some(10.0) => libm::log10(x),
+                Some(base) => libm::log(x) / libm::log(base),
+            })
+        })?,
+    )?;
+    math.raw_set(
+        "fmod",
+        lua.create_function(|_, (a, b): (Value, Value)| match (a, b) {
+            (Value::Integer(_), Value::Integer(0)) => {
+                Err(mlua::Error::runtime("bad argument #2 to 'fmod' (zero)"))
+            }
+            (Value::Integer(a), Value::Integer(b)) => {
+                Ok(Value::Integer(if b == -1 { 0 } else { a % b }))
+            }
+            (a, b) => {
+                let number = |v: &Value| match v {
+                    Value::Integer(i) => Ok(*i as f64),
+                    Value::Number(n) => Ok(*n),
+                    _ => Err(mlua::Error::runtime(
+                        "bad argument to 'fmod' (number expected)",
+                    )),
+                };
+                Ok(Value::Number(libm::fmod(number(&a)?, number(&b)?)))
+            }
+        })?,
+    )?;
+    Ok(())
 }
 
 /// `require(name)` (D205): library `name` runs once per run, in the script's environment,
@@ -618,7 +762,7 @@ fn required(
     lua: &Lua,
     globals: &Table,
     loaded: &Table,
-    libraries: &Libraries,
+    libraries: &BTreeMap<String, Result<Arc<[u8]>, String>>,
     name: Value,
 ) -> mlua::Result<Value> {
     let Value::String(name) = name else {
@@ -639,19 +783,23 @@ fn required(
         }
         value => return Ok(value),
     }
-    let Some(source) = libraries.get(&name) else {
-        return Err(mlua::Error::runtime(format!(
-            "{}require: no library {name} (scripts/{}.lua in a package)",
-            location(lua),
-            name.replace('.', "/")
-        )));
+    let chunk = match libraries.get(&name) {
+        None => {
+            return Err(mlua::Error::runtime(format!(
+                "{}require: no library {name} (scripts/{}.lua in a package)",
+                location(lua),
+                name.replace('.', "/")
+            )));
+        }
+        Some(Err(error)) => return Err(mlua::Error::runtime(error.clone())),
+        Some(Ok(chunk)) => chunk,
     };
     loaded.raw_set(
         name.as_str(),
         Value::LightUserData(mlua::LightUserData(std::ptr::null_mut())),
     )?;
-    let chunk = library_chunk(&name);
-    let value = load_named(lua, source, &chunk, globals.clone())?.call::<Value>(())?;
+    let value =
+        load_compiled(lua, chunk, &library_chunk(&name), globals.clone())?.call::<Value>(())?;
     let value = if value.is_nil() {
         Value::Boolean(true)
     } else {
@@ -699,6 +847,20 @@ fn load_named(
         .into_function()
 }
 
+/// A chunk [`Program::compile`] compiled: bytecode, which only the host hands Lua.
+fn load_compiled(
+    lua: &Lua,
+    bytecode: &[u8],
+    chunk: &str,
+    globals: Table,
+) -> mlua::Result<mlua::Function> {
+    lua.load(bytecode)
+        .set_name(chunk)
+        .set_mode(ChunkMode::Binary)
+        .set_environment(globals)
+        .into_function()
+}
+
 fn utf8(s: &mlua::LuaString) -> Result<String, String> {
     s.to_str()
         .map(|s| s.to_string())
@@ -706,18 +868,18 @@ fn utf8(s: &mlua::LuaString) -> Result<String, String> {
 }
 
 /// A Lua value as the API takes it: tables become lists (keys 1..n) or named fields
-/// (sorted), nested at most [`DEPTH_LIMIT`] deep.
+/// (sorted), nested at most [`DEPTH_LIMIT`] deep. A table's entries are converted in key
+/// order, so which bad entry an error names never depends on Lua's hash order.
 fn scalar(value: Value, depth: usize) -> Result<Scalar, String> {
     Ok(match value {
         Value::Table(table) => {
             if depth >= DEPTH_LIMIT {
                 return Err(format!("Tables nest at most {DEPTH_LIMIT} deep"));
             }
-            let mut named = Vec::new();
-            let mut indexed: Vec<(i64, Scalar)> = Vec::new();
+            let mut named: Vec<(String, Value)> = Vec::new();
+            let mut indexed: Vec<(i64, Value)> = Vec::new();
             for pair in table.pairs::<Value, Value>() {
                 let (key, entry) = pair.map_err(|e| message(&e))?;
-                let entry = scalar(entry, depth + 1)?;
                 match key {
                     Value::String(key) => named.push((utf8(&key)?, entry)),
                     Value::Integer(i) => indexed.push((i, entry)),
@@ -727,9 +889,10 @@ fn scalar(value: Value, depth: usize) -> Result<Scalar, String> {
                     return Err(format!("Tables hold at most {TABLE_LIMIT} entries"));
                 }
             }
+            named.sort_by(|a, b| a.0.cmp(&b.0));
+            indexed.sort_by_key(|(i, _)| *i);
             match (named.is_empty(), indexed.is_empty()) {
                 (true, false) => {
-                    indexed.sort_by_key(|(i, _)| *i);
                     if indexed
                         .iter()
                         .enumerate()
@@ -737,9 +900,19 @@ fn scalar(value: Value, depth: usize) -> Result<Scalar, String> {
                     {
                         return Err("A list's positions run 1, 2, 3, … without gaps".into());
                     }
-                    Scalar::List(indexed.into_iter().map(|(_, v)| v).collect())
+                    Scalar::List(
+                        indexed
+                            .into_iter()
+                            .map(|(_, v)| scalar(v, depth + 1))
+                            .collect::<Result<_, _>>()?,
+                    )
                 }
-                (false, true) | (true, true) => Scalar::table(named),
+                (false, true) | (true, true) => Scalar::Table(
+                    named
+                        .into_iter()
+                        .map(|(k, v)| Ok((k, scalar(v, depth + 1)?)))
+                        .collect::<Result<_, String>>()?,
+                ),
                 (false, false) => {
                     return Err("A table is either a list or named fields, not both".into());
                 }
@@ -811,19 +984,48 @@ fn location(lua: &Lua) -> String {
     .unwrap_or_default()
 }
 
-/// The script-facing text of an error, without mlua's traceback.
-fn message(error: &mlua::Error) -> String {
+/// The script-facing text of an error, without mlua's traceback, and with no memory
+/// address (an error object that is a table prints as `table`).
+pub(crate) fn message(error: &mlua::Error) -> String {
     let text = match error {
-        mlua::Error::RuntimeError(text) | mlua::Error::MemoryError(text) => text.clone(),
+        mlua::Error::MemoryError(_) => {
+            return format!("The script used more than {} MiB", MEMORY_LIMIT >> 20);
+        }
+        mlua::Error::RuntimeError(text) => text.clone(),
         mlua::Error::SyntaxError { message, .. } => message.clone(),
         mlua::Error::CallbackError { cause, .. } => return message(cause),
         mlua::Error::WithContext { cause, .. } => return message(cause),
         other => other.to_string(),
     };
-    match text.find("\nstack traceback:") {
-        Some(end) => text[..end].to_string(),
-        None => text,
+    let text = match text.find("\nstack traceback:") {
+        Some(end) => &text[..end],
+        None => &text,
+    };
+    without_addresses(text)
+}
+
+/// `table: 0x6000…` (and functions', threads', userdata's) as `table`.
+fn without_addresses(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(": 0x") {
+        let before = &rest[..at];
+        let named = ["table", "function", "builtin", "thread", "userdata"]
+            .iter()
+            .any(|t| before.ends_with(t));
+        let digits = rest[at + 4..]
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(rest.len() - at - 4);
+        if named && digits > 0 {
+            out.push_str(before.strip_suffix(": builtin").unwrap_or(before));
+            rest = &rest[at + 4 + digits..];
+        } else {
+            out.push_str(&rest[..at + 4]);
+            rest = &rest[at + 4..];
+        }
     }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]
@@ -950,6 +1152,55 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn no_address_and_no_platform_maths_reach_a_script() {
+        let (result, calls) = run(
+            "Event.On(Enum.Event.MatchStart, function() Test.Echo(tostring({}), tostring(Test.Echo), \
+             string.format('%s', {}), ('%s %d'):format(function() end, 2), math.sin(1), math.atan(1, 2), \
+             math.log(8, 2), math.fmod(7, 3), math.fmod(7.5, 2)) end)",
+            start(),
+        );
+        result.unwrap();
+        assert_eq!(
+            calls[0].1,
+            vec![
+                Scalar::String("table".into()),
+                Scalar::String("function".into()),
+                Scalar::String("table".into()),
+                Scalar::String("function 2".into()),
+                Scalar::Number(libm::sin(1.0)),
+                Scalar::Number(libm::atan2(1.0, 2.0)),
+                Scalar::Number(3.0),
+                Scalar::Integer(1),
+                Scalar::Number(1.5),
+            ]
+        );
+        let error = |body: &str| {
+            run(
+                &format!("Event.On(Enum.Event.MatchStart, function() {body} end)"),
+                start(),
+            )
+            .0
+            .unwrap_err()
+        };
+        assert!(error("string.format('%5p', {})").contains("%p"));
+        assert!(error("('%p'):format({})").contains("%p"));
+        let thrown = error("error({})");
+        assert!(!thrown.contains("0x"), "{thrown}");
+    }
+
+    #[test]
+    fn a_script_cannot_exhaust_memory() {
+        let error = run(
+            "Event.On(Enum.Event.MatchStart, function() local t = {} \
+             for i = 1, 4000 do t[i] = string.rep('x', 60000) .. i end end)",
+            start(),
+        )
+        .0
+        .unwrap_err();
+        assert_eq!(error, "The script used more than 64 MiB");
     }
 
     #[test]
