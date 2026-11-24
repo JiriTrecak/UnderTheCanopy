@@ -46,6 +46,35 @@ impl Default for ReplayUi {
     }
 }
 
+/// The replay viewer's actions (`replay.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    /// Play or pause; at the end, play again.
+    Play,
+    /// The statistics panel.
+    Details,
+    Tab,
+    Speed,
+    /// Everyone's view or one player's fog of war.
+    Vision,
+    /// The timeline, dragged or clicked.
+    Scrub,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "replay.play" => Self::Play,
+            "replay.details" => Self::Details,
+            "replay.tab" => Self::Tab,
+            "replay.speed" => Self::Speed,
+            "replay.vision" => Self::Vision,
+            "replay.scrub" => Self::Scrub,
+            _ => return None,
+        })
+    }
+}
+
 impl ReplayUi {
     /// Fresh controls for a new replay.
     pub fn reset(&mut self) {
@@ -84,28 +113,28 @@ impl ReplayUi {
         playing.game.sim().control(Control::Seek(to));
     }
 
-    /// The replay's UI actions (`replay.*`).
-    pub fn act(&mut self, action: &Action, playing: &mut Playing) {
-        let name = action.name.as_deref().unwrap_or("");
+    /// The viewer's actions.
+    pub fn act(&mut self, act: Act, action: &Action, playing: &mut Playing) {
         let clicked = matches!(
             action.kind,
             ActionKind::Click { .. } | ActionKind::Hotkey { .. } | ActionKind::Toggled(_)
         );
-        match name {
-            "replay.play" if clicked => self.toggle(playing),
-            "replay.details" if clicked => self.details = !self.details,
-            "replay.tab" if clicked => {
+        match act {
+            Act::Play if clicked => self.toggle(playing),
+            Act::Details if clicked => self.details = !self.details,
+            Act::Tab if clicked => {
                 if let Some(i) = action.index {
                     self.tab = i.min(TABS.len() - 1);
                 }
             }
-            "replay.speed" if clicked => {
+            Act::Speed if clicked => {
                 if let Some(&speed) = action.index.and_then(|i| REPLAY_SPEEDS.get(i)) {
                     self.speed = speed;
                     playing.game.sim().control(Control::Speed(speed));
                 }
             }
-            "replay.vision" => {
+            Act::Play | Act::Details | Act::Tab | Act::Speed => {}
+            Act::Vision => {
                 if let ActionKind::Selected(i) = action.kind {
                     let player = (i > 0)
                         .then(|| playing.names.get(i - 1).map(|(slot, _)| *slot))
@@ -113,7 +142,7 @@ impl ReplayUi {
                     playing.game.set_vision(player);
                 }
             }
-            "replay.scrub" => match action.kind {
+            Act::Scrub => match action.kind {
                 ActionKind::DragStart { at, .. } | ActionKind::Drag { at } => {
                     self.drag = Some(at.x.clamp(0.0, 1.0));
                 }
@@ -127,7 +156,6 @@ impl ReplayUi {
                 }
                 _ => {}
             },
-            _ => {}
         }
     }
 

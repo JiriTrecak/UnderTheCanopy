@@ -13,6 +13,7 @@
 use super::{
     Ctx, Game, Intent, Overlay, Screen,
     match_ui::{MenuPage, MissionHud},
+    widgets::SeatField,
 };
 use crate::{paths::Paths, settings::Settings};
 use anyhow::{Context, Result};
@@ -454,7 +455,7 @@ fn campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
         rig.frame();
         rig.shoot("loading-mission")?;
         rig.until("the mission", Duration::from_secs(180), |g| {
-            g.loading.as_ref().is_some_and(|l| l.prepared.is_some())
+            g.loading.as_ref().is_some_and(|l| l.ready())
         })?;
         rig.settle(0.5);
         rig.shoot("loading-mission-ready")?;
@@ -488,7 +489,7 @@ fn campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
     if let Some(step) = first_mission {
         rig.game.run_step(&id, step, false);
         rig.until("the mission", Duration::from_secs(180), |g| {
-            g.loading.as_ref().is_some_and(|l| l.prepared.is_some())
+            g.loading.as_ref().is_some_and(|l| l.ready())
         })?;
         rig.game.begin_loaded();
         rig.until("the match", Duration::from_secs(60), |g| g.flow.in_match())?;
@@ -520,10 +521,7 @@ fn campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
     rig.game.ask_reset(&id);
     rig.settle(0.3);
     rig.shoot("campaign-reset-ask")?;
-    if let Some(dialog) = rig.game.dialog.take() {
-        rig.game.apply(Intent::Back);
-        rig.game.answer(dialog.ask, false);
-    }
+    rig.click("dialog.confirm");
     rig.settle(0.3);
     rig.shoot("campaign-reset")?;
     if crate::campaign::Progress::load(paths, &id).started() {
@@ -2593,10 +2591,15 @@ fn lobby_host(rig: &mut Rig, net: &canopy_net::Net) -> Result<()> {
     })?;
     let id = rig.game.mp.room().context("a room")?.id.clone();
     let data = rig.game.data.clone().context("game data")?;
-    rig.game.mp.choose(&data, "seat", 1, 2);
-    rig.game.mp.choose(&data, "seat", 3, 1);
+    let colors = rig.game.palette.len();
+    rig.game
+        .mp
+        .choose(&data, SeatField::Controller, 1, 2, colors);
+    rig.game
+        .mp
+        .choose(&data, SeatField::Controller, 3, 1, colors);
     rig.settle(0.5);
-    rig.game.mp.choose(&data, "team", 1, 0);
+    rig.game.mp.choose(&data, SeatField::Team, 1, 0, colors);
     let joined = net
         .join_room(
             &id,
@@ -2650,9 +2653,9 @@ fn open_feedback(rig: &mut Rig, action: &str, name: &str) -> Result<()> {
     rig.game.render(&mut ctx, &view, &ui_view);
     rig.game.grab(&rig.gpu, &rig.target.texture);
     rig.until("the screenshot", Duration::from_secs(20), |g| {
-        !g.grab.busy()
+        !g.feedback.grab.busy()
     })?;
-    let shot = rig.game.feedback.shot().context("a screenshot")?;
+    let shot = rig.game.feedback.form.shot().context("a screenshot")?;
     let path = rig.out.join(format!("{name}.jpg"));
     std::fs::write(&path, &shot.jpeg)?;
     println!("wrote {}", path.display());
@@ -2660,9 +2663,9 @@ fn open_feedback(rig: &mut Rig, action: &str, name: &str) -> Result<()> {
 }
 
 fn describe(rig: &mut Rig, category: crate::feedback::Category, text: &str) {
-    rig.game.feedback.category = category;
-    rig.game.feedback.description = text.into();
-    rig.game.feedback.fill(&mut rig.game.host.ui);
+    rig.game.feedback.form.category = category;
+    rig.game.feedback.form.description = text.into();
+    rig.game.feedback.form.fill(&mut rig.game.host.ui);
 }
 
 /// The feedback form over the main menu, and a report going out: saved for later when
@@ -2685,15 +2688,15 @@ fn feedback_menu(rig: &mut Rig) -> Result<()> {
     rig.settle(0.1);
     rig.shoot("feedback-main-menu-filled")?;
     // Nothing listens there: the report is saved for later.
-    rig.game.feedback_server = Some("http://127.0.0.1:9".into());
+    rig.game.feedback.server = Some("http://127.0.0.1:9".into());
     rig.click("fb.submit");
     anyhow::ensure!(
-        matches!(rig.game.feedback.phase, Phase::Sending { .. }),
+        matches!(rig.game.feedback.form.phase, Phase::Sending { .. }),
         "the report goes out"
     );
     rig.shoot("feedback-sending")?;
     rig.until("the report saved for later", Duration::from_secs(30), |g| {
-        g.feedback.phase == Phase::Queued
+        g.feedback.form.phase == Phase::Queued
     })?;
     rig.settle(0.1);
     rig.shoot("feedback-queued")?;
@@ -2706,18 +2709,18 @@ fn feedback_menu(rig: &mut Rig) -> Result<()> {
     );
     rig.click("fb.close");
     if let Some(server) = local {
-        rig.game.feedback_server = Some(server);
+        rig.game.feedback.server = Some(server);
         open_feedback(rig, "menu.feedback", "feedback-screenshot-menu-2")?;
         describe(rig, Category::Bug, "The menu music stops after a match");
         rig.click("fb.submit");
         rig.until("the report sent", Duration::from_secs(30), |g| {
-            matches!(g.feedback.phase, Phase::Sent { .. })
+            matches!(g.feedback.form.phase, Phase::Sent { .. })
         })?;
         rig.settle(0.1);
         rig.shoot("feedback-sent")?;
         rig.click("fb.close");
     }
-    rig.game.feedback_server = None;
+    rig.game.feedback.server = None;
     rig.settle(0.2);
     Ok(())
 }
@@ -2726,10 +2729,10 @@ fn feedback_menu(rig: &mut Rig) -> Result<()> {
 fn feedback_match(rig: &mut Rig) -> Result<()> {
     open_feedback(rig, "gm.feedback", "feedback-screenshot-match")?;
     rig.until("the match's files", Duration::from_secs(30), |g| {
-        g.feedback.files_ready()
+        g.feedback.form.files_ready()
     })?;
     anyhow::ensure!(
-        rig.game.feedback.files().replay.is_some(),
+        rig.game.feedback.form.files().replay.is_some(),
         "the replay of the match is attached"
     );
     describe(
@@ -2879,16 +2882,16 @@ fn a_match(rig: &mut Rig) -> Result<()> {
     rig.shoot_as_is("mission-cinematic-sample")?;
 
     // A connection problem as a networked match shows it.
-    rig.game.problem = Some((
+    rig.game.match_menu.problem = Some((
         "Out of sync".into(),
         "The players' games disagreed at beat 4120, so the match cannot continue. This is a bug; the log has the details.".into(),
     ));
     rig.settle(0.1);
     rig.shoot("match-desync")?;
-    rig.game.problem = None;
+    rig.game.match_menu.problem = None;
 
     rig.game.apply(Intent::Show(Overlay::GameMenu));
-    rig.game.menu_page = MenuPage::Main;
+    rig.game.match_menu.page = MenuPage::Main;
     rig.settle(0.2);
     rig.shoot("game-menu")?;
     feedback_match(rig)?;
@@ -2910,7 +2913,8 @@ fn a_match(rig: &mut Rig) -> Result<()> {
     // Loading the save continues the match with its camera and control groups.
     let saved = rig
         .game
-        .saves_list
+        .saves
+        .list
         .iter()
         .find(|m| m.name == "An opening")
         .map(|m| m.id.clone())
@@ -2931,7 +2935,7 @@ fn a_match(rig: &mut Rig) -> Result<()> {
     );
     rig.shoot("match-loaded")?;
     rig.game.apply(Intent::Show(Overlay::GameMenu));
-    rig.game.menu_page = MenuPage::Main;
+    rig.game.match_menu.page = MenuPage::Main;
     rig.click("gm.exit");
     rig.settle(0.1);
     rig.shoot("game-menu-leave")?;
@@ -2939,15 +2943,13 @@ fn a_match(rig: &mut Rig) -> Result<()> {
     rig.game.apply(Intent::Back);
     // The generic confirmation, as deleting a save asks it.
     rig.game.open_saves();
-    let first = rig.game.saves_list.first().cloned();
+    let first = rig.game.saves.list.first().cloned();
     if let Some(meta) = first {
-        rig.game.ask(super::Dialog {
-            ask: super::Ask::DeleteSave(meta.id.clone()),
+        rig.game.ask(super::dialog::Dialog {
+            ask: super::dialog::Ask::DeleteSave(meta.id.clone()),
             title: "Delete this save?".into(),
             body: format!("“{}” is removed for good.", meta.name),
             confirm: "Delete".into(),
-            danger: true,
-            second: None,
         });
         rig.settle(0.1);
         rig.shoot("confirm-delete")?;
@@ -2973,9 +2975,9 @@ fn a_match(rig: &mut Rig) -> Result<()> {
     rig.click("result.save-replay");
     rig.settle(0.2);
     anyhow::ensure!(
-        matches!(rig.game.replay_saved, Some(Ok(_))),
+        matches!(rig.game.match_menu.replay_saved, Some(Ok(_))),
         "the replay is saved: {:?}",
-        rig.game.replay_saved
+        rig.game.match_menu.replay_saved
     );
     rig.shoot("result-replay-saved")?;
     rig.game.apply(Intent::LeaveMatch);
@@ -2994,7 +2996,7 @@ fn a_match(rig: &mut Rig) -> Result<()> {
 /// replay is the last match), ends there.
 fn replays(rig: &mut Rig) -> Result<()> {
     use crate::replay::library::LAST_MATCH;
-    let library = rig.game.replay_library.clone();
+    let library = rig.game.replays.library.clone();
     let last = library
         .list()
         .into_iter()
@@ -3091,7 +3093,7 @@ fn replays(rig: &mut Rig) -> Result<()> {
         matches!(g.flow.screen(), Screen::Replays)
     })?;
     // The replay out of sync: the notice and the timeline's mark.
-    rig.game.replays.refresh(&library);
+    rig.game.replays.refresh();
     rig.game.replays.selected = index(&rig.game, &changed_name).context("listed")?;
     rig.game.watch_selected();
     rig.until("the replay out of sync", Duration::from_secs(180), |g| {

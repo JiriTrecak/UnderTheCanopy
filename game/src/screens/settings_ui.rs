@@ -4,7 +4,12 @@
 //! The old game showed one stacked section with a collapsible shortcut list; with more
 //! settings here, the dialog has tabs (review).
 
-use super::{ui_host::UiHost, widgets};
+use super::{
+    Ctx, Game, Input,
+    flow::{Intent, Overlay, Screen},
+    ui_host::UiHost,
+    widgets,
+};
 use crate::settings::{
     CameraLens, Chord, GraphicsPreset, RESOLUTIONS, Settings, WindowMode,
     keys::{BindError, Entry},
@@ -31,6 +36,71 @@ const TABS: [(Tab, &str, &str); 6] = [
     (Tab::Keys, "tab-keys", "keys"),
     (Tab::Network, "tab-network", "network"),
 ];
+
+/// The settings dialog's actions (`settings.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Done,
+    Tab,
+    Resolution,
+    Preset,
+    RenderScale,
+    Shadows,
+    Bloom,
+    Vsync,
+    Window,
+    Volume,
+    Mute,
+    Name,
+    HudLayout,
+    HudScale,
+    HealthBars,
+    Camera,
+    Scroll,
+    DeliveryText,
+    Tooltips,
+    KeySearch,
+    Key,
+    KeyClear,
+    KeysDefaults,
+    Server,
+    PlayerId,
+    ServerDefault,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name.strip_prefix("settings.")? {
+            "done" => Self::Done,
+            "tab" => Self::Tab,
+            "resolution" => Self::Resolution,
+            "preset" => Self::Preset,
+            "render-scale" => Self::RenderScale,
+            "shadows" => Self::Shadows,
+            "bloom" => Self::Bloom,
+            "vsync" => Self::Vsync,
+            "window" => Self::Window,
+            "volume" => Self::Volume,
+            "mute" => Self::Mute,
+            "name" => Self::Name,
+            "hud-layout" => Self::HudLayout,
+            "hud-scale" => Self::HudScale,
+            "health-bars" => Self::HealthBars,
+            "camera" => Self::Camera,
+            "scroll" => Self::Scroll,
+            "delivery-text" => Self::DeliveryText,
+            "tooltips" => Self::Tooltips,
+            "key-search" => Self::KeySearch,
+            "key" => Self::Key,
+            "key-clear" => Self::KeyClear,
+            "keys-defaults" => Self::KeysDefaults,
+            "server" => Self::Server,
+            "player-id" => Self::PlayerId,
+            "server-default" => Self::ServerDefault,
+            _ => return None,
+        })
+    }
+}
 
 /// What a settings change touches, for the app to apply.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -303,14 +373,14 @@ impl SettingsUi {
         true
     }
 
-    /// Handles a `settings.*` action. Returns what changed.
-    pub fn action(
+    /// Applies a settings action. Returns what changed.
+    pub fn act(
         &mut self,
+        act: Act,
         action: &Action,
         settings: &mut Settings,
         catalog: &[Entry],
     ) -> Changed {
-        let name = action.name.as_deref().unwrap_or("");
         let mut c = Changed::default();
         let value = |kind: &ActionKind| match kind {
             ActionKind::Value(v) => Some(*v),
@@ -329,60 +399,60 @@ impl SettingsUi {
             _ => None,
         };
         let path = action.path.as_deref().unwrap_or("");
-        match name {
-            "settings.tab" => {
+        match act {
+            Act::Done => return c,
+            Act::Tab => {
                 if let Some((tab, ..)) = TABS.iter().find(|(_, button, _)| path.ends_with(button)) {
                     self.tab = *tab;
                     self.capturing = None;
                 }
             }
-            "settings.resolution" => {
+            Act::Resolution => {
                 if let Some(i) = selected(&action.kind) {
                     settings.graphics.resolution =
                         i.checked_sub(1).and_then(|i| RESOLUTIONS.get(i).copied());
                     c.graphics = true;
                 }
             }
-            "settings.preset" => {
+            Act::Preset => {
                 if let Some(p) = selected(&action.kind).and_then(|i| GraphicsPreset::ALL.get(i)) {
                     settings.graphics.set_preset(*p);
                     c.graphics = true;
                 }
             }
             // Changing what a preset sets makes the settings custom (D42).
-            "settings.render-scale" => {
+            Act::RenderScale => {
                 if let Some(v) = value(&action.kind) {
                     settings.graphics.preset = GraphicsPreset::Custom;
                     settings.graphics.render_scale = (v / 100.0).clamp(0.5, 1.0);
                     c.graphics = true;
                 }
             }
-            "settings.shadows" | "settings.bloom" => {
+            Act::Shadows | Act::Bloom => {
                 if let Some(on) = toggled(&action.kind) {
-                    match name {
+                    if act == Act::Shadows {
                         // Shadows are not part of a preset.
-                        "settings.shadows" => settings.graphics.shadows = on,
-                        _ => {
-                            settings.graphics.preset = GraphicsPreset::Custom;
-                            settings.graphics.bloom = on;
-                        }
+                        settings.graphics.shadows = on;
+                    } else {
+                        settings.graphics.preset = GraphicsPreset::Custom;
+                        settings.graphics.bloom = on;
                     }
                     c.graphics = true;
                 }
             }
-            "settings.vsync" => {
+            Act::Vsync => {
                 if let Some(on) = toggled(&action.kind) {
                     settings.graphics.vsync = on;
                     c.vsync = true;
                 }
             }
-            "settings.window" => {
+            Act::Window => {
                 if let Some(i) = selected(&action.kind) {
                     settings.graphics.window = WindowMode::ALL.get(i).copied().unwrap_or_default();
                     c.window = true;
                 }
             }
-            "settings.volume" => {
+            Act::Volume => {
                 if let Some(v) = value(&action.kind) {
                     let v = (v / 100.0).clamp(0.0, 1.0);
                     let a = &mut settings.audio;
@@ -400,18 +470,18 @@ impl SettingsUi {
                     c.audio = true;
                 }
             }
-            "settings.mute" => {
+            Act::Mute => {
                 if let Some(on) = toggled(&action.kind) {
                     settings.audio.mute_in_background = on;
                     c.audio = true;
                 }
             }
-            "settings.name" => {
+            Act::Name => {
                 if let Some(t) = text(&action.kind) {
                     settings.player_name = t.chars().take(crate::settings::MAX_NAME).collect();
                 }
             }
-            "settings.hud-layout" => {
+            Act::HudLayout => {
                 if let Some(i) = selected(&action.kind) {
                     settings.hud.layout = if i == 1 {
                         crate::settings::HudLayout::Compact
@@ -421,24 +491,24 @@ impl SettingsUi {
                     c.hud = true;
                 }
             }
-            "settings.hud-scale" => {
+            Act::HudScale => {
                 if let Some(v) = value(&action.kind) {
                     settings.hud.scale = v.round().clamp(30.0, 100.0) as u32;
                     c.hud = true;
                 }
             }
-            "settings.health-bars" => {
+            Act::HealthBars => {
                 if let Some(on) = toggled(&action.kind) {
                     settings.hud.always_show_health_bars = on;
                     c.hud = true;
                 }
             }
-            "settings.camera" => {
+            Act::Camera => {
                 if let Some(lens) = selected(&action.kind).and_then(|i| CameraLens::ALL.get(i)) {
                     settings.gameplay.camera = *lens;
                 }
             }
-            "settings.scroll" => {
+            Act::Scroll => {
                 if let Some(v) = value(&action.kind) {
                     let (lo, hi) = canopy_render::camera::SCROLL_FACTOR_RANGE;
                     let factor = (v / 100.0).clamp(lo, hi);
@@ -449,24 +519,24 @@ impl SettingsUi {
                     }
                 }
             }
-            "settings.delivery-text" => {
+            Act::DeliveryText => {
                 if let Some(on) = toggled(&action.kind) {
                     settings.gameplay.delivery_text = on;
                 }
             }
-            "settings.tooltips" => {
+            Act::Tooltips => {
                 if let Some(on) = toggled(&action.kind) {
                     settings.hud.tooltips = on;
                     c.hud = true;
                 }
             }
-            "settings.key-search" => {
+            Act::KeySearch => {
                 if let Some(t) = text(&action.kind) {
                     self.filter = t;
                 }
                 return c;
             }
-            "settings.key" => {
+            Act::Key => {
                 let shown = self.shown(catalog);
                 if let Some(entry) = action
                     .index
@@ -477,7 +547,7 @@ impl SettingsUi {
                     self.message.clear();
                 }
             }
-            "settings.key-clear" => {
+            Act::KeyClear => {
                 let shown = self.shown(catalog);
                 if let Some(entry) = action
                     .index
@@ -488,19 +558,19 @@ impl SettingsUi {
                     self.capturing = None;
                 }
             }
-            "settings.keys-defaults" => {
+            Act::KeysDefaults => {
                 settings.keys.restore_defaults();
                 self.capturing = None;
                 self.message = tr!("settings.defaults-restored");
             }
-            "settings.server" => {
+            Act::Server => {
                 if let Some(t) = text(&action.kind) {
                     let t = t.trim();
                     settings.multiplayer.server = (!t.is_empty()).then(|| t.to_string());
                     c.server = true;
                 }
             }
-            "settings.player-id" => {
+            Act::PlayerId => {
                 if let Some(t) = text(&action.kind) {
                     let id = crate::settings::clean_player_id(&t);
                     if !id.is_empty() {
@@ -508,14 +578,91 @@ impl SettingsUi {
                     }
                 }
             }
-            "settings.server-default" => {
+            Act::ServerDefault => {
                 settings.multiplayer.server = None;
                 self.fresh = true;
                 c.server = true;
             }
-            _ => return c,
         }
         c.any = true;
         c
+    }
+}
+
+impl Game {
+    pub(super) fn settings_act(&mut self, act: Act, input: &Input<'_>, ctx: &mut Ctx<'_>) {
+        if act == Act::Done {
+            if input.clicked {
+                self.close_settings();
+            }
+            return;
+        }
+        let changed = self
+            .settings_ui
+            .act(act, input.action, &mut self.settings, &self.catalog);
+        if changed.any || act == Act::Name {
+            self.settings_dirty = true;
+        }
+        self.apply_settings(ctx, changed);
+    }
+
+    /// Writes the settings when they changed.
+    pub(super) fn save_settings(&mut self) {
+        if self.settings_dirty {
+            match self.settings.save(&self.paths.user) {
+                Ok(()) => self.settings_dirty = false,
+                Err(error) => tracing::warn!(%error, "cannot save settings"),
+            }
+        }
+    }
+
+    pub(super) fn open_settings(&mut self) {
+        self.settings_ui.opened();
+        self.apply(Intent::Show(Overlay::Settings));
+    }
+
+    /// Escape or Done: a shortcut being rebound stops first; then the settings are written.
+    pub(super) fn close_settings(&mut self) {
+        if self.settings_ui.capturing.take().is_some() {
+            return;
+        }
+        self.save_settings();
+        self.apply(Intent::Back);
+    }
+
+    /// Applies changed settings to the renderer, window, audio and HUD.
+    pub(super) fn apply_settings(&mut self, ctx: &mut Ctx<'_>, changed: Changed) {
+        let g = &self.settings.graphics;
+        if changed.graphics {
+            ctx.renderer.set_quality(ctx.gpu, g.quality(ctx.size));
+            ctx.renderer.shadows = g.shadows;
+        }
+        if changed.vsync {
+            self.requests.vsync = Some(g.vsync);
+        }
+        if changed.window
+            && let Some(window) = ctx.window
+        {
+            window.set_fullscreen(crate::app::fullscreen(g.window, window.current_monitor()));
+        }
+        if changed.audio {
+            self.audio.apply_settings(self.settings.audio);
+        }
+        if changed.hud {
+            self.apply_hud();
+        }
+        if changed.server && matches!(self.flow.screen(), Screen::Multiplayer) {
+            self.mp.open(self.settings.multiplayer.server.as_deref());
+        }
+    }
+
+    /// The HUD size and layout settings on the in-match HUD (`hud.json`'s dock).
+    pub(super) fn apply_hud(&mut self) {
+        let width = self.hud_width;
+        if let Some(dock) = self.host.ui.find("hud/dock") {
+            self.host
+                .ui
+                .set_scale(dock, Some(self.settings.hud.dock_scale(width)));
+        }
     }
 }

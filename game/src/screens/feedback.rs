@@ -1,11 +1,24 @@
 //! The feedback form (`layouts/feedback.json`, D59): over the main menu or the game menu.
 //! It previews the screenshot taken as it opened, takes a category and a description
-//! (required), and shows the report going out: sending, sent, or saved for later.
+//! (required), and shows the report going out: sending, sent, or saved for later. From a
+//! match the report carries the match's replay and a save of the moment. Building,
+//! keeping and sending reports is `crate::feedback`'s.
 
-use super::{ui_host::UiHost, widgets};
-use crate::feedback::{Attachments, Category, Delivery, Place, grab::Shot};
+use super::{
+    Game, Input,
+    flow::{Intent, Overlay},
+    in_match::MatchKind,
+    ui_host::UiHost,
+    widgets,
+};
+use crate::feedback::{
+    Attachments, Category, Courier, Delivery, Place,
+    grab::{Grab, Shot},
+};
+use crate::saves;
 use canopy_render::Gpu;
-use canopy_ui::{ImageKey, Ui};
+use canopy_ui::{ActionKind, ImageKey, Ui};
+use std::path::Path;
 
 /// Where the form is.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -252,6 +265,227 @@ impl FeedbackForm {
                 .unwrap_or(0);
             ui.set_selected(node, i);
         }
+    }
+}
+
+// --- The feedback flow ---------------------------------------------------------------
+
+/// The form, its screenshot and the reports going out.
+pub struct Feedback {
+    pub form: FeedbackForm,
+    pub grab: Grab,
+    courier: Courier,
+    /// Where reports go instead of the multiplayer server (captures).
+    pub server: Option<String>,
+}
+
+impl Feedback {
+    /// The reports waiting in the user folder `user` go out from here.
+    pub fn new(user: &Path) -> Self {
+        Self {
+            form: FeedbackForm::default(),
+            grab: Grab::default(),
+            courier: Courier::new(user),
+            server: None,
+        }
+    }
+}
+
+/// The feedback form's actions (`fb.*`; it opens from the menus' own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Category,
+    Description,
+    Submit,
+    /// Cancel, or Close once sent.
+    Close,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "fb.category" => Self::Category,
+            "fb.description" => Self::Description,
+            "fb.submit" => Self::Submit,
+            "fb.cancel" | "fb.close" => Self::Close,
+            _ => return None,
+        })
+    }
+}
+
+impl Game {
+    pub(super) fn feedback_act(&mut self, act: Act, input: &Input<'_>, gpu: &Gpu) {
+        let form = &mut self.feedback.form;
+        match act {
+            Act::Category => {
+                if let Some(&category) = input.selected.and_then(|i| Category::ALL.get(i)) {
+                    form.category = category;
+                }
+            }
+            Act::Description => match &input.action.kind {
+                ActionKind::TextChanged(text) => form.description = text.clone(),
+                ActionKind::Submitted(text) => {
+                    form.description = text.clone();
+                    self.submit_feedback(gpu);
+                }
+                _ => {}
+            },
+            Act::Submit if input.clicked => self.submit_feedback(gpu),
+            Act::Close if input.clicked => self.close_feedback(),
+            Act::Submit | Act::Close => {}
+        }
+    }
+
+    /// Opens the feedback form; the frame drawn next, without it, is its screenshot.
+    pub(super) fn open_feedback(&mut self) {
+        let place = match (&self.playing, self.flow.in_match()) {
+            (Some(playing), true) => Place {
+                in_match: true,
+                map: Some(playing.map_id.clone()),
+                mode: Some(match playing.kind {
+                    MatchKind::Skirmish => "skirmish",
+                    MatchKind::Campaign => "campaign",
+                    MatchKind::Multiplayer => "multiplayer",
+                    MatchKind::Replay => "replay",
+                }),
+                tick: playing.newest().map(|s| s.view.tick),
+            },
+            _ => Place::default(),
+        };
+        self.apply(Intent::Show(Overlay::Feedback));
+        if self.flow.top() != Some(Overlay::Feedback) {
+            return;
+        }
+        self.feedback.form.open(place);
+        self.feedback.form.fill(&mut self.host.ui);
+        self.feedback.grab.request();
+        self.attach_match_files();
+    }
+
+    /// From inside a match, the report carries the replay of the match so far and a save
+    /// of this moment (D60); watching a replay, the replay itself. Encoded on a worker
+    /// thread; the form waits for them as for the screenshot.
+    pub(super) fn attach_match_files(&mut self) {
+        let Some(playing) = self.playing.as_ref().filter(|_| self.flow.in_match()) else {
+            return;
+        };
+        if let Some(watching) = &playing.watching {
+            let path = watching.path.clone();
+            let name = format!("{}.{}", watching.name, crate::replay::format::EXTENSION);
+            self.feedback
+                .form
+                .prepare_files(move || crate::feedback::Attachments {
+                    replay: std::fs::read(&path).ok().map(|bytes| (name, bytes)),
+                    save: None,
+                });
+            return;
+        }
+        let result = if playing.outcome.is_some() || self.match_menu.surrendered {
+            playing.result_word(self.match_menu.surrendered)
+        } else {
+            "In progress"
+        };
+        let replay = playing.replay(result);
+        let save = playing.kind.save_mode().and_then(|mode| {
+            let body = playing.save()?;
+            let meta = saves::SaveMeta {
+                format: saves::FORMAT.into(),
+                version: saves::VERSION,
+                id: "feedback".into(),
+                name: format!("{} for feedback", playing.map_name),
+                saved_at: saves::now_ms(),
+                mode,
+                map_name: playing.map_name.clone(),
+                identity: playing.identity.clone(),
+                player: playing.me,
+                tick: body.world.state.tick,
+            };
+            Some((meta, body))
+        });
+        self.feedback.form.prepare_files(move || {
+            let replay = replay.and_then(|r| {
+                let name = format!(
+                    "{}.{}",
+                    crate::replay::library::clean_name(&crate::replay::default_name(&r.header)),
+                    crate::replay::format::EXTENSION
+                );
+                r.to_bytes().ok().map(|bytes| (name, bytes))
+            });
+            let save = save.and_then(|(meta, body)| {
+                let name = saves::SaveLibrary::export_name(&meta);
+                saves::exported_bytes(&meta, &body)
+                    .ok()
+                    .map(|bytes| (name, bytes))
+            });
+            crate::feedback::Attachments { replay, save }
+        });
+    }
+
+    /// Writes the report for later and sends it.
+    pub(super) fn submit_feedback(&mut self, gpu: &Gpu) {
+        use crate::feedback::{self as fb, System};
+        if !self.feedback.form.can_submit() {
+            return;
+        }
+        let system = System {
+            version: env!("CARGO_PKG_VERSION").into(),
+            os: fb::os_description(),
+            gpu: gpu.name(),
+            preset: self
+                .settings
+                .graphics
+                .active_preset()
+                .map_or_else(|| "Custom".into(), |p| format!("{p:?}")),
+        };
+        let mut report = fb::build(
+            &fb::install_id(&self.paths.user),
+            self.feedback.form.category,
+            &self.feedback.form.description,
+            &system,
+            &self.feedback.form.place,
+            self.feedback.form.shot(),
+        );
+        fb::attach(&mut report, &self.feedback.form.files());
+        let id = report.report_id.clone();
+        if let Err(error) = self.feedback.courier.submit(report) {
+            tracing::warn!(error = %format!("{error:#}"), "feedback could not be kept for later");
+        }
+        self.feedback.form.sending(id);
+    }
+
+    /// Escape, Cancel or Close: back to what was under the form.
+    pub(super) fn close_feedback(&mut self) {
+        if self.flow.top() == Some(Overlay::Feedback) {
+            self.apply(Intent::Back);
+        }
+    }
+
+    /// The screenshot being taken and the reports going out.
+    pub(super) fn poll_feedback(&mut self, gpu: &Gpu) {
+        if let Some(result) = self.feedback.grab.poll(gpu) {
+            self.feedback.form.screenshot(&mut self.host, gpu, result);
+        }
+        self.feedback.form.poll_files();
+        let (setting, chosen) = (&self.settings.multiplayer.server, &self.feedback.server);
+        let server = || match chosen {
+            Some(address) => canopy_net::ServerAddress::parse(address),
+            None => canopy_net::ServerAddress::resolve(setting.as_deref()),
+        };
+        for delivery in self.feedback.courier.poll(server) {
+            self.feedback.form.delivered(&delivery);
+        }
+    }
+
+    /// Whether the next frame is the feedback screenshot: the window then draws it into a
+    /// texture of its own ([`crate::feedback::grab::Target`]) and calls [`Game::grab`]
+    /// instead of presenting it.
+    pub fn grab_due(&self) -> bool {
+        self.feedback.grab.due()
+    }
+
+    /// Reads back the frame just drawn into `texture` as the feedback screenshot.
+    pub fn grab(&mut self, gpu: &Gpu, texture: &wgpu::Texture) {
+        self.feedback.grab.record(gpu, texture);
     }
 }
 

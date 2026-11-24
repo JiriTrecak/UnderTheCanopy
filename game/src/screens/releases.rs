@@ -8,8 +8,12 @@
 //! check, download and install with the offered version's notes. What's new is a new
 //! design (D43, review); the update flow behaves as the old menu's.
 
-use super::ui_host::UiHost;
-use super::widgets;
+use super::{
+    Game, Input,
+    flow::{Intent, Overlay},
+    ui_host::UiHost,
+    widgets,
+};
 use crate::update::{Phase, State, Updater, history, http::Http};
 use canopy_release::{BASE_URL, ChangeKind, ReleaseEntry, ReleaseImage, Version};
 use canopy_render::Gpu;
@@ -442,6 +446,112 @@ impl Releases {
             );
             widgets::enabled(ui, "releases/viewer/previous", images.len() > 1);
             widgets::enabled(ui, "releases/viewer/next", images.len() > 1);
+        }
+    }
+}
+
+/// The release plaque's and dialog's actions (`releases.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    /// What's new.
+    Notes,
+    /// The update details (the plaque's version).
+    Updates,
+    /// A release of the timeline.
+    Select,
+    /// The update's one action for its state.
+    Primary,
+    Close,
+    /// A gallery image, enlarged.
+    Image,
+    Previous,
+    Next,
+    ViewerClose,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "releases.notes" => Self::Notes,
+            "releases.updates" => Self::Updates,
+            "releases.select" => Self::Select,
+            "releases.primary" => Self::Primary,
+            "releases.close" => Self::Close,
+            "releases.image" => Self::Image,
+            "releases.previous" => Self::Previous,
+            "releases.next" => Self::Next,
+            "releases.viewer-close" => Self::ViewerClose,
+            _ => return None,
+        })
+    }
+}
+
+impl Game {
+    pub(super) fn releases_act(&mut self, act: Act, input: &Input<'_>) {
+        if !input.clicked {
+            return;
+        }
+        match act {
+            Act::Notes => self.open_releases(View::Notes),
+            Act::Updates => {
+                self.open_releases(View::Updates);
+                // Opening the details retries a failed check.
+                if matches!(self.updater.state().phase, Phase::Idle | Phase::Error) {
+                    self.updater.check();
+                }
+            }
+            Act::Select => {
+                if let Some(i) = input.index {
+                    self.releases.select(i);
+                }
+            }
+            Act::Primary => match self.updater.state().phase {
+                Phase::Available => self.updater.download(),
+                Phase::Ready => self.updater.install(),
+                Phase::Restart => self.updater.request_restart(),
+                Phase::Current | Phase::Error => self.updater.check(),
+                _ => {}
+            },
+            Act::Close => self.close_releases(),
+            Act::Image => {
+                if let Some(i) = input.index {
+                    self.releases.open_viewer(&self.updater, i);
+                }
+            }
+            Act::Previous => self.releases.step_viewer(&self.updater, -1),
+            Act::Next => self.releases.step_viewer(&self.updater, 1),
+            Act::ViewerClose => self.releases.viewer = None,
+        }
+    }
+
+    /// What's new or the update details.
+    pub(super) fn open_releases(&mut self, view: View) {
+        self.releases.open(view);
+        self.apply(Intent::Show(Overlay::Releases));
+    }
+
+    /// Escape or Close: the enlarged image first, then the dialog unless the update is
+    /// busy or restarting.
+    pub(super) fn close_releases(&mut self) {
+        if self.releases.viewer.take().is_some() {
+            return;
+        }
+        if Releases::closable(&self.updater) && self.flow.top() == Some(Overlay::Releases) {
+            self.apply(Intent::Back);
+        }
+    }
+
+    /// The update's outcomes; a finished install restarts into the new version once the
+    /// settings are written.
+    pub(super) fn poll_updates(&mut self) {
+        self.updater.poll();
+        if self.updater.restart_due() {
+            self.save_settings();
+            self.updater.restart();
+            if self.updater.relaunched() {
+                tracing::info!("restarting into the update");
+                self.apply(Intent::Quit);
+            }
         }
     }
 }

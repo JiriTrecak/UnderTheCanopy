@@ -1,13 +1,19 @@
-//! Skirmish setup (old `src/ui/menu/skirmish.ts`): a battlefield from the map library,
+//! Skirmish setup (`layouts/skirmish.json`): a battlefield from the map library,
 //! every start filled by a human (at most one) or a computer player of a difficulty, each
 //! with a race, a starting hero, a team and a colour.
 //!
 //! Teams (D20): every slot has one; "No team" lets the simulation give the slot a team
 //! of its own (free for all). The old screen had no team choice.
 
-use super::{ui_host::UiHost, widgets, widgets::Palette};
+use super::{
+    Game, Input,
+    flow::{Intent, Origin, Screen},
+    in_match::MatchKind,
+    loading::{Rerun, seed},
+    ui_host::UiHost,
+    widgets::{self, Palette, SeatField},
+};
 use crate::data::{GameData, MapEntry};
-use canopy_content::placement::MAX_PLAYERS;
 use canopy_render::Gpu;
 use canopy_sim::{Difficulty, MatchSetup, Slot, SlotKind};
 
@@ -154,13 +160,10 @@ impl Skirmish {
 
     /// Colours slot `row` may take out of `count`: its own and those no other slot has.
     pub fn free_colors(&self, row: usize, count: usize) -> Vec<u8> {
-        let taken: Vec<u8> = (0..self.slots.len())
+        let taken = (0..self.slots.len())
             .filter(|&i| i != row)
-            .map(|i| self.color(i))
-            .collect();
-        (0..count.min(usize::from(u8::MAX)) as u8)
-            .filter(|c| !taken.contains(c))
-            .collect()
+            .map(|i| self.color(i));
+        widgets::free_colors(taken, count)
     }
 
     /// Gives slot `i` the `option`-th of its free colours out of `count`.
@@ -175,13 +178,12 @@ impl Skirmish {
     /// Palette colours by player number (as the lobby's), when any slot chose its own.
     pub fn colors(&self) -> Option<Vec<usize>> {
         self.slots.iter().any(|s| s.color.is_some()).then(|| {
-            let mut by_player: Vec<usize> = (0..usize::from(MAX_PLAYERS)).collect();
-            for (i, slot) in self.slots.iter().enumerate() {
-                if let Some(c) = by_player.get_mut(usize::from(slot.player.saturating_sub(1))) {
-                    *c = usize::from(self.color(i));
-                }
-            }
-            by_player
+            widgets::colors_by_player(
+                self.slots
+                    .iter()
+                    .enumerate()
+                    .map(|(i, slot)| (slot.player.saturating_sub(1), self.color(i))),
+            )
         })
     }
 
@@ -231,25 +233,21 @@ impl Skirmish {
         let me = self.human();
         widgets::map_preview(host, gpu, data, palette, "skirmish", map, me);
         let races = widgets::races(data);
-        let race_names: Vec<String> = races.iter().map(|r| r.1.clone()).collect();
         let mut teams = vec![tr!("replays.no-team")];
         teams.extend((1..=TEAMS).map(|t| tr!("mp.team", number = t)));
+        let mut controllers = vec![tr!("hud.role-human")];
+        controllers.extend(
+            Difficulty::ALL
+                .iter()
+                .map(|d| crate::text::tr(&format!("skirmish.ai-{}", d.name()))),
+        );
+        controllers.push(tr!("skirmish.closed"));
         let sandbox = map.is_some_and(|m| m.sandbox);
         if let Some(list) = host.ui.find("skirmish/players") {
             host.ui.set_count(list, self.slots.len());
         }
         for (i, slot) in self.slots.iter().enumerate() {
             let base = format!("skirmish/players/{i}");
-            let ui = &mut host.ui;
-            if let Some(badge) = ui.find(&format!("{base}/badge")) {
-                ui.set_text(badge, &slot.player.to_string());
-                ui.set_color(badge, Some(palette.badge(self.color(i))));
-            }
-            widgets::text(
-                ui,
-                &format!("{base}/name"),
-                &tr!("hud.player", number = slot.player),
-            );
             let sub = if slot.closed {
                 tr!("skirmish.closed")
             } else if slot.human {
@@ -261,49 +259,29 @@ impl Skirmish {
             } else {
                 tr!("hud.role-computer")
             };
-            widgets::text(ui, &format!("{base}/sub"), &sub);
-            let mut controllers = vec![tr!("hud.role-human")];
-            controllers.extend(
-                Difficulty::ALL
-                    .iter()
-                    .map(|d| crate::text::tr(&format!("skirmish.ai-{}", d.name()))),
-            );
-            controllers.push(tr!("skirmish.closed"));
-            widgets::options(
-                ui,
-                &format!("{base}/controller"),
-                &controllers,
-                controller(slot),
-            );
-            widgets::options(
-                ui,
-                &format!("{base}/team"),
-                &teams,
-                slot.team.map_or(0, |t| usize::from(t) + 1),
-            );
-            let race = races.iter().position(|r| r.0 == slot.race).unwrap_or(0);
-            widgets::options(ui, &format!("{base}/race"), &race_names, race);
-            let (heroes, _) = widgets::heroes(data, &slot.race);
-            let hero_names: Vec<String> = heroes.iter().map(|h| h.1.clone()).collect();
-            let hero = slot
-                .hero
-                .as_ref()
-                .and_then(|h| heroes.iter().position(|x| &x.0 == h))
-                .unwrap_or(0);
-            widgets::options(ui, &format!("{base}/hero"), &hero_names, hero);
-            let colors = self.free_colors(i, palette.len());
-            let color_names: Vec<String> = colors.iter().map(|&c| palette.name(c)).collect();
-            let color = colors.iter().position(|&c| c == self.color(i)).unwrap_or(0);
-            widgets::options(ui, &format!("{base}/color"), &color_names, color);
-            widgets::enabled(ui, &format!("{base}/color"), color_names.len() > 1);
-            widgets::enabled(ui, &format!("{base}/controller"), !sandbox);
             // A map may lock a seat's team (D198).
             let locked = map.is_some_and(|m| m.locked_teams.iter().any(|t| t.0 == slot.player));
-            widgets::enabled(ui, &format!("{base}/team"), !sandbox && !locked);
-            for part in ["race", "hero", "color"] {
-                widgets::visible(ui, &format!("{base}/{part}"), !sandbox);
-            }
-            widgets::enabled(ui, &format!("{base}/hero"), hero_names.len() > 1);
+            let row = widgets::SeatRow {
+                base: &base,
+                choices: &base,
+                number: slot.player,
+                color: self.color(i),
+                name: &tr!("hud.player", number = slot.player),
+                sub: &sub,
+                controller: ("controller", &controllers, controller(slot)),
+                controller_enabled: !sandbox,
+                teams: &teams,
+                team: slot.team.map_or(0, |t| usize::from(t) + 1),
+                team_shown: true,
+                team_enabled: !sandbox && !locked,
+                races: &races,
+                race: &slot.race,
+                hero: slot.hero.as_deref(),
+                colors: &self.free_colors(i, palette.len()),
+                picks_shown: !sandbox,
+                editable: true,
+            };
+            widgets::seat_row(&mut host.ui, data, palette, &row);
         }
         let ui = &mut host.ui;
         let options = map.map_or(&[][..], |m| m.options.as_slice());
@@ -347,17 +325,17 @@ impl Skirmish {
         widgets::enabled(ui, "skirmish/start", map.is_some());
     }
 
-    /// Applies a dropdown choice; `field` is the action's last word.
+    /// Applies a row's dropdown choice; `colors` is the palette's size.
     pub fn choose(
         &mut self,
         data: &GameData,
-        field: &str,
+        field: SeatField,
         slot: usize,
         option: usize,
         colors: usize,
     ) {
         match field {
-            "controller" => {
+            SeatField::Controller => {
                 // Human, each computer level, then Closed.
                 let closed = option == Difficulty::ALL.len() + 1;
                 self.set_human(slot, option == 0);
@@ -371,7 +349,7 @@ impl Skirmish {
                     s.difficulty = d;
                 }
             }
-            "team" => {
+            SeatField::Team => {
                 let locked = Self::maps(data)
                     .get(self.map_index(data).unwrap_or(usize::MAX))
                     .is_some_and(|m| {
@@ -385,14 +363,14 @@ impl Skirmish {
                     s.team = (option > 0).then(|| (option - 1) as u8);
                 }
             }
-            "race" => {
+            SeatField::Race => {
                 if let Some((id, _)) = widgets::races(data).get(option) {
                     let id = id.clone();
                     self.set_race(data, slot, &id);
                 }
             }
-            "color" => self.set_color(slot, option, colors),
-            "hero" => {
+            SeatField::Color => self.set_color(slot, option, colors),
+            SeatField::Hero => {
                 if let Some(s) = self.slots.get_mut(slot) {
                     let (heroes, _) = widgets::heroes(data, &s.race);
                     if let Some((id, _)) = heroes.get(option) {
@@ -400,8 +378,89 @@ impl Skirmish {
                     }
                 }
             }
-            _ => {}
         }
+    }
+}
+
+/// The skirmish screen's actions (`skirmish.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Back,
+    /// A battlefield of the list (the list hosting a lobby shares it).
+    Map,
+    Seat(SeatField),
+    /// A choice of one of the map's options (D204).
+    Option,
+    Start,
+    Replays,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name.strip_prefix("skirmish.")? {
+            "back" => Self::Back,
+            "map" => Self::Map,
+            "controller" => Self::Seat(SeatField::Controller),
+            "team" => Self::Seat(SeatField::Team),
+            "race" => Self::Seat(SeatField::Race),
+            "hero" => Self::Seat(SeatField::Hero),
+            "color" => Self::Seat(SeatField::Color),
+            "option" => Self::Option,
+            "start" => Self::Start,
+            "replays" => Self::Replays,
+            _ => return None,
+        })
+    }
+}
+
+impl Game {
+    pub(super) fn skirmish_act(&mut self, act: Act, input: &Input<'_>, data: &GameData) {
+        match act {
+            Act::Back if input.clicked => self.navigate(Intent::Back),
+            Act::Map if input.clicked => {
+                let Some(i) = input.index else {
+                    return;
+                };
+                if input.path().starts_with("multiplayer/") {
+                    self.mp.selected_map = i;
+                    self.mp.seats = 0;
+                } else {
+                    self.skirmish.choose_map(data, i);
+                }
+            }
+            Act::Seat(field) => {
+                if let (Some(slot), Some(option)) = (input.index, input.selected) {
+                    let colors = self.palette.len();
+                    self.skirmish.choose(data, field, slot, option, colors);
+                }
+            }
+            Act::Option => {
+                if let (Some(row), Some(option)) = (input.index, input.selected) {
+                    self.skirmish.choose_option(data, row, option);
+                }
+            }
+            Act::Start if input.clicked => self.start_skirmish(),
+            Act::Replays if input.clicked => self.navigate(Intent::Open(Screen::Replays)),
+            Act::Back | Act::Map | Act::Start | Act::Replays => {}
+        }
+    }
+
+    /// Starts the match as set up.
+    pub(super) fn start_skirmish(&mut self) {
+        let Some(map) = self.skirmish.map.clone() else {
+            return;
+        };
+        let setup = self.skirmish.setup(seed(), &self.settings.display_name());
+        self.start_rerun(Rerun {
+            map,
+            me: self.skirmish.human(),
+            setup,
+            kind: MatchKind::Skirmish,
+            origin: Origin::Skirmish,
+            colors: self.skirmish.colors(),
+            campaign: None,
+            autoplay: false,
+        });
     }
 }
 
@@ -422,6 +481,7 @@ fn controller(slot: &SlotChoice) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use canopy_content::placement::MAX_PLAYERS;
 
     fn slot(player: u8, human: bool) -> SlotChoice {
         SlotChoice {

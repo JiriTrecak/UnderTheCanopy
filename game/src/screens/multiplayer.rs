@@ -1,4 +1,4 @@
-//! Multiplayer (old `src/ui/menu/multiplayer.ts`): the match server's status, its
+//! Multiplayer (`layouts/multiplayer.json`, `lobby.json`): the match server's status, its
 //! lobbies, creating and joining one, and the room before its match, through
 //! `canopy-net` (D32). Lobby calls are polled, never awaited; the room's socket session
 //! is polled every frame while the room waits and moves into the match when the server
@@ -13,8 +13,16 @@
 //! spectator places. The seat of a match under way is kept in the user folder, so a game
 //! that restarted can rejoin it.
 
-use super::{ui_host::UiHost, widgets, widgets::Palette};
+use super::{
+    Game, Input,
+    flow::{Intent, Origin, Screen},
+    in_match::MatchKind,
+    loading::{Job, PendingStart},
+    ui_host::UiHost,
+    widgets::{self, Palette, SeatField},
+};
 use crate::data::{GameData, MapEntry};
+use crate::world::MatchRequest;
 use canopy_net::queue::{EnterQueue, QueueInfo, QueueMode, Ticket, TicketState};
 use canopy_net::{
     Event, Net, Pending, Phase, ServerAddress, Session,
@@ -25,6 +33,7 @@ use canopy_net::{
 };
 use canopy_render::Gpu;
 use canopy_sim::Difficulty;
+use canopy_ui::ActionKind;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
@@ -269,27 +278,26 @@ impl Multiplayer {
     }
 
     /// A queue choice: the mode, race or veto dropdown's option.
-    pub fn choose_queue(&mut self, field: &str, option: usize, data: &GameData) {
+    pub fn choose_queue(&mut self, field: QueueField, option: usize, data: &GameData) {
         match field {
-            "mode" => {
+            QueueField::Mode => {
                 self.queue_mode = if option == 1 {
                     QueueMode::Unranked
                 } else {
                     QueueMode::Ranked
                 }
             }
-            "race" => {
+            QueueField::Race => {
                 self.queue_race = option
                     .checked_sub(1)
                     .and_then(|i| self.queue.as_ref()?.races.get(i))
                     .map_or_else(|| canopy_net::queue::RANDOM.into(), |r| r.id.clone());
             }
-            "veto" => {
+            QueueField::Veto => {
                 self.queue_veto = option
                     .checked_sub(1)
                     .and_then(|i| self.vetoable(data).get(i).map(|m| m.id.clone()));
             }
-            _ => {}
         }
     }
 
@@ -903,7 +911,7 @@ impl Multiplayer {
                 let plays =
                     seat.is_some_and(|s| matches!(seat_kind(s), SeatKind::Human | SeatKind::Ai));
                 if let Some(s) = seat.filter(|_| plays) {
-                    let color = s.color.unwrap_or(s.player);
+                    let color = seat_color(s);
                     let shade = if me == Some(s.player) {
                         palette.solid(color)
                     } else {
@@ -973,13 +981,13 @@ impl Multiplayer {
             },
         );
         let races = widgets::races(data);
-        let race_names: Vec<String> = races.iter().map(|r| r.1.clone()).collect();
         let seats = room.map_or(&[][..], |r| &r.slots[..]);
         if let Some(list) = ui.find("lobby/seats") {
             ui.set_count(list, seats.len());
         }
         let waiting = room.is_some_and(|r| r.state == RoomState::Waiting);
         let teams: Vec<String> = (1..=TEAMS).map(|t| tr!("mp.team", number = t)).collect();
+        let open_or_computer = seat_options();
         for (i, seat) in seats.iter().enumerate() {
             let base = format!("lobby/seats/{i}");
             let kind = seat_kind(seat);
@@ -987,11 +995,6 @@ impl Multiplayer {
             let plays = matches!(kind, SeatKind::Human | SeatKind::Ai);
             // Your own seat, or a computer's when you host.
             let editable = waiting && (mine || (host_seat && kind == SeatKind::Ai));
-            let color = seat.color.unwrap_or(seat.player);
-            if let Some(badge) = ui.find(&format!("{base}/badge")) {
-                ui.set_text(badge, &(seat.player + 1).to_string());
-                ui.set_color(badge, Some(palette.badge(color)));
-            }
             let (name, sub) = match kind {
                 SeatKind::Human => {
                     let n = seat.name.clone().unwrap_or_default();
@@ -1010,51 +1013,43 @@ impl Multiplayer {
                 SeatKind::Open => (tr!("mp.seat-open"), tr!("mp.waiting-for-player")),
                 SeatKind::Closed => (tr!("mp.seat-closed"), tr!("mp.nobody-plays")),
             };
-            widgets::text(ui, &format!("{base}/name"), &name);
-            widgets::text(ui, &format!("{base}/sub"), &sub);
-            // The seat: a joined player's name, locked; otherwise open, closed or computer.
-            let field = |f: &str| format!("{base}/choices/{f}");
-            match kind {
-                SeatKind::Human if host_seat && !mine => widgets::options(
-                    ui,
-                    &field("seat"),
-                    &[name.clone(), tr!("mp.remove-from-lobby")],
-                    0,
-                ),
-                SeatKind::Human => {
-                    widgets::options(ui, &field("seat"), std::slice::from_ref(&name), 0)
+            // The seat: a joined player's name, locked (the host may remove them);
+            // otherwise open, closed or computer.
+            let joined = match kind {
+                SeatKind::Human if host_seat && !mine => {
+                    vec![name.clone(), tr!("mp.remove-from-lobby")]
                 }
-                _ => widgets::options(ui, &field("seat"), &seat_options(), seat_option(seat)),
-            }
-            widgets::enabled(ui, &field("seat"), host_seat && waiting && !mine);
-            for f in ["team", "race", "hero", "color"] {
-                widgets::visible(ui, &field(f), plays);
-            }
-            if !plays {
-                continue;
-            }
+                SeatKind::Human => vec![name.clone()],
+                _ => Vec::new(),
+            };
+            let controller = if kind == SeatKind::Human {
+                ("seat", &joined[..], 0)
+            } else {
+                ("seat", &open_or_computer[..], seat_option(seat))
+            };
             let team = seat.team.unwrap_or(seat.player + 1).clamp(1, TEAMS);
-            widgets::options(ui, &field("team"), &teams, usize::from(team - 1));
-            let race_id = seat_race(data, seat);
-            let race = races.iter().position(|r| r.0 == race_id).unwrap_or(0);
-            widgets::options(ui, &field("race"), &race_names, race);
-            let (hero_choices, default_hero) = widgets::heroes(data, &race_id);
-            let hero_names: Vec<String> = hero_choices.iter().map(|h| h.1.clone()).collect();
-            let hero = seat
-                .hero
-                .clone()
-                .or(default_hero)
-                .and_then(|h| hero_choices.iter().position(|x| x.0 == h))
-                .unwrap_or(0);
-            widgets::options(ui, &field("hero"), &hero_names, hero);
-            let colors = free_colors(seats, i, palette.len());
-            let color_names: Vec<String> = colors.iter().map(|&c| palette.name(c)).collect();
-            let selected = colors.iter().position(|&c| c == color).unwrap_or(0);
-            widgets::options(ui, &field("color"), &color_names, selected);
-            widgets::enabled(ui, &field("team"), editable);
-            widgets::enabled(ui, &field("race"), editable && race_names.len() > 1);
-            widgets::enabled(ui, &field("hero"), editable && hero_names.len() > 1);
-            widgets::enabled(ui, &field("color"), editable && color_names.len() > 1);
+            let race = seat_race(data, seat);
+            let row = widgets::SeatRow {
+                base: &base,
+                choices: &format!("{base}/choices"),
+                number: seat.player + 1,
+                color: seat_color(seat),
+                name: &name,
+                sub: &sub,
+                controller,
+                controller_enabled: host_seat && waiting && !mine,
+                teams: &teams,
+                team: usize::from(team - 1),
+                team_shown: plays,
+                team_enabled: editable,
+                races: &races,
+                race: &race,
+                hero: seat.hero.as_deref(),
+                colors: &free_colors(seats, i, palette.len()),
+                picks_shown: plays,
+                editable,
+            };
+            widgets::seat_row(ui, data, palette, &row);
         }
         // Spectators: who watches, the places and delay (the host's), moving between a seat
         // and a spectator place.
@@ -1138,8 +1133,15 @@ impl Multiplayer {
     }
 
     /// A lobby choice on seat row `row`: the host's seat dropdown, or a race, hero, team or
-    /// colour for your own seat (or, hosting, a computer's).
-    pub fn choose(&mut self, data: &GameData, field: &str, row: usize, option: usize) {
+    /// colour for your own seat (or, hosting, a computer's); `colors` is the palette's size.
+    pub fn choose(
+        &mut self,
+        data: &GameData,
+        field: SeatField,
+        row: usize,
+        option: usize,
+        colors: usize,
+    ) {
         let Some(session) = &self.session else {
             return;
         };
@@ -1153,55 +1155,60 @@ impl Multiplayer {
         let target = (session.player() != Some(seat.player)).then_some(seat.player);
         let races = widgets::races(data);
         match field {
-            "seat" if seat_kind(seat) != SeatKind::Human => {
+            SeatField::Controller if seat_kind(seat) != SeatKind::Human => {
                 if let Some(&(kind, level)) = SEAT_OPTIONS.get(option) {
                     session.set_seat(seat.player, kind, level);
                 }
             }
             // The host's dropdown on another player's seat: their name, or remove them.
-            "seat" if option == 1 && self.hosting && session.player() != Some(seat.player) => {
-                session.kick_player(seat.player);
+            SeatField::Controller => {
+                if option == 1 && self.hosting && session.player() != Some(seat.player) {
+                    session.kick_player(seat.player);
+                }
             }
-            "team" => session.select_team(target, option.min(usize::from(TEAMS) - 1) as u8 + 1),
-            "race" => {
+            SeatField::Team => {
+                session.select_team(target, option.min(usize::from(TEAMS) - 1) as u8 + 1)
+            }
+            SeatField::Race => {
                 if let Some((race, _)) = races.get(option) {
                     session.select_race(target, race);
                 }
             }
-            "hero" => {
+            SeatField::Hero => {
                 let (heroes, _) = widgets::heroes(data, &seat_race(data, seat));
                 if let Some((hero, _)) = heroes.get(option) {
                     session.select_hero(target, hero);
                 }
             }
-            "color" => {
-                let colors = free_colors(&room.slots, row, COLORS);
-                if let Some(&color) = colors.get(option) {
+            SeatField::Color => {
+                if let Some(&color) = free_colors(&room.slots, row, colors).get(option) {
                     session.select_color(target, color);
                 }
             }
-            _ => {}
         }
     }
 
-    /// A spectator-places or observer-delay choice (host), or removing spectator `row`.
-    pub fn lobby_setting(&self, field: &str, option: usize) {
+    /// The host's spectator places.
+    pub fn set_places(&self, places: usize) {
+        if let Some(session) = &self.session {
+            session.set_spectator_places(places as u32);
+        }
+    }
+
+    /// The host's observer delay, by its option.
+    pub fn set_delay(&self, option: usize) {
+        if let (Some(session), Some(&seconds)) = (&self.session, OBSERVER_DELAYS.get(option)) {
+            session.set_observer_delay(seconds);
+        }
+    }
+
+    /// The host removes spectator `row`.
+    pub fn kick_observer(&self, row: usize) {
         let Some(session) = &self.session else {
             return;
         };
-        match field {
-            "places" => session.set_spectator_places(option as u32),
-            "delay" => {
-                if let Some(&seconds) = OBSERVER_DELAYS.get(option) {
-                    session.set_observer_delay(seconds);
-                }
-            }
-            "kick-observer" => {
-                if let Some(o) = session.room().and_then(|r| r.observers.get(option)) {
-                    session.kick_observer(&o.id);
-                }
-            }
-            _ => {}
+        if let Some(o) = session.room().and_then(|r| r.observers.get(row)) {
+            session.kick_observer(&o.id);
         }
     }
 
@@ -1242,14 +1249,258 @@ impl Multiplayer {
     }
 }
 
+/// The multiplayer screens' actions (`mp.*` on the server list, `lobby.*` in a room).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Back,
+    Find,
+    Create,
+    Queue,
+    QueueChoice(QueueField),
+    Refresh,
+    Room,
+    Name,
+    /// The number of seats of a room to create.
+    Slots,
+    /// Create or join (or, on the queue tab, search).
+    Go,
+    Spectate,
+    Rejoin,
+    Places,
+    Delay,
+    KickObserver,
+    /// Between a seat and a spectator place.
+    Move,
+    Leave,
+    Seat(SeatField),
+    /// A choice of one of the room map's options (D204).
+    Option,
+    Start,
+}
+
+/// A queue dropdown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueueField {
+    Mode,
+    Race,
+    Veto,
+}
+
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "mp.back" => Self::Back,
+            "mp.find" => Self::Find,
+            "mp.create" => Self::Create,
+            "mp.queue" => Self::Queue,
+            "mp.queue-mode" => Self::QueueChoice(QueueField::Mode),
+            "mp.queue-race" => Self::QueueChoice(QueueField::Race),
+            "mp.queue-veto" => Self::QueueChoice(QueueField::Veto),
+            "mp.refresh" => Self::Refresh,
+            "mp.room" => Self::Room,
+            "mp.name" => Self::Name,
+            "mp.slots" => Self::Slots,
+            "mp.go" => Self::Go,
+            "mp.spectate" => Self::Spectate,
+            "mp.rejoin" => Self::Rejoin,
+            "lobby.places" => Self::Places,
+            "lobby.delay" => Self::Delay,
+            "lobby.kick-observer" => Self::KickObserver,
+            "lobby.move" => Self::Move,
+            "lobby.leave" => Self::Leave,
+            "lobby.seat" => Self::Seat(SeatField::Controller),
+            "lobby.team" => Self::Seat(SeatField::Team),
+            "lobby.race" => Self::Seat(SeatField::Race),
+            "lobby.hero" => Self::Seat(SeatField::Hero),
+            "lobby.color" => Self::Seat(SeatField::Color),
+            "lobby.option" => Self::Option,
+            "lobby.start" => Self::Start,
+            _ => return None,
+        })
+    }
+
+    /// Dropdowns and the name field act on their own events, the rest on a click.
+    fn is_click(self) -> bool {
+        !matches!(
+            self,
+            Self::QueueChoice(_)
+                | Self::Name
+                | Self::Slots
+                | Self::Places
+                | Self::Delay
+                | Self::Seat(_)
+                | Self::Option
+        )
+    }
+}
+
+impl Game {
+    pub(super) fn multiplayer_act(&mut self, act: Act, input: &Input<'_>, data: &GameData) {
+        if act.is_click() && !input.clicked {
+            return;
+        }
+        let mp = &mut self.mp;
+        match act {
+            Act::Back => {
+                // Leaving Multiplayer stops a search.
+                mp.stop_search();
+                self.navigate(Intent::Back);
+            }
+            Act::Find => {
+                mp.tab = Tab::Find;
+                mp.refresh();
+            }
+            Act::Create => mp.tab = Tab::Create,
+            Act::Queue => {
+                mp.tab = Tab::Queue;
+                mp.refresh();
+            }
+            Act::QueueChoice(field) => {
+                if let Some(option) = input.selected {
+                    mp.choose_queue(field, option, data);
+                }
+            }
+            Act::Refresh => mp.refresh(),
+            Act::Room => mp.selected_room = input.index,
+            Act::Name => {
+                if let ActionKind::TextChanged(text) | ActionKind::Submitted(text) =
+                    &input.action.kind
+                {
+                    self.settings.player_name =
+                        text.chars().take(crate::settings::MAX_NAME).collect();
+                    self.settings_dirty = true;
+                }
+            }
+            Act::Slots => {
+                if let Some(i) = input.selected {
+                    mp.seats = i;
+                }
+            }
+            Act::Go if mp.tab == Tab::Queue => {
+                let player = self.settings.display_name();
+                let id = self.settings.multiplayer.player_id.clone();
+                self.mp.toggle_search(&player, &id);
+            }
+            Act::Go | Act::Spectate => {
+                let role = if act == Act::Spectate {
+                    Role::Spectator
+                } else {
+                    Role::Player
+                };
+                let player = self.settings.display_name();
+                let maps: Vec<&MapEntry> = data.skirmish_maps().collect();
+                let id = self.settings.multiplayer.player_id.clone();
+                self.mp.go(&maps, &player, &id, role);
+            }
+            Act::Rejoin => {
+                mp.rejoin();
+            }
+            Act::Places => {
+                if let Some(option) = input.selected {
+                    mp.set_places(option);
+                }
+            }
+            Act::Delay => {
+                if let Some(option) = input.selected {
+                    mp.set_delay(option);
+                }
+            }
+            Act::KickObserver => {
+                if let Some(row) = input.index {
+                    mp.kick_observer(row);
+                }
+            }
+            Act::Move => mp.move_seat(),
+            Act::Leave => self.navigate(Intent::Back),
+            Act::Seat(field) => {
+                if let (Some(row), Some(option)) = (input.index, input.selected) {
+                    let colors = self.palette.len();
+                    self.mp.choose(data, field, row, option, colors);
+                }
+            }
+            Act::Option => {
+                if let (Some(row), Some(option)) = (input.index, input.selected) {
+                    mp.choose_option(data, row, option);
+                }
+            }
+            Act::Start => mp.start(),
+        }
+    }
+
+    /// The server's answers and the room's session: entering a lobby, a match starting,
+    /// the room left.
+    pub(super) fn poll_network(&mut self) {
+        let screen = self.flow.screen().clone();
+        if !matches!(screen, Screen::Multiplayer | Screen::Lobby) {
+            return;
+        }
+        let Some(data) = self.data.clone() else {
+            return;
+        };
+        if self.mp.paths.is_none() {
+            self.mp.paths = Some(self.paths.clone());
+        }
+        match self.mp.poll(screen == Screen::Multiplayer) {
+            Some(Outcome::EnterLobby) => self.apply(Intent::Open(Screen::Lobby)),
+            Some(Outcome::Start { config, session }) => {
+                if data.map(&config.map_id).is_none() {
+                    self.mp.status = tr!("menu.missing-battlefield", map = config.map_id.as_str());
+                    drop(session);
+                    self.apply(Intent::Back);
+                    return;
+                }
+                let me = session.player();
+                self.match_menu.last = None;
+                // Kept so a restarted game can rejoin (D107).
+                if let Some((room, token)) = session.seat() {
+                    SavedSeat {
+                        server: self.mp.server.clone(),
+                        room: room.into(),
+                        token: token.into(),
+                    }
+                    .save(&self.paths);
+                }
+                // The lobby's colours, by player number; the others keep their own.
+                let colors = config.colors.as_ref().map(|colors| {
+                    widgets::colors_by_player(
+                        config.slots.iter().zip(colors).map(|(s, &c)| (s.player, c)),
+                    )
+                });
+                let start = PendingStart {
+                    networked: true,
+                    colors: colors.clone(),
+                    ..PendingStart::new(MatchKind::Multiplayer, me, &config.map_id)
+                };
+                let job = Job::Match(Box::new(MatchRequest {
+                    map: config.map_id.clone(),
+                    setup: config.setup(),
+                    me,
+                    resume: None,
+                    session: Some(*session),
+                    colors,
+                    replay: None,
+                    map_path: None,
+                    campaign: None,
+                    autoplay: false,
+                }));
+                self.start_loading(job, start, Origin::Multiplayer);
+            }
+            Some(Outcome::LeftLobby) if screen == Screen::Lobby => {
+                self.apply(Intent::Back);
+            }
+            Some(Outcome::LeftLobby) => {}
+            None => {}
+        }
+    }
+}
+
 /// Whether this game has the room's battlefield.
 fn map_known(data: &GameData, room: Option<&RoomView>) -> bool {
     room.is_some_and(|r| data.map(&r.map_id).is_some())
 }
 
-/// Teams and colours a lobby offers (the server's `TEAMS`, `COLORS`): one for each player.
+/// Teams a lobby offers (the server's `TEAMS`): one for each player (D218).
 const TEAMS: u8 = canopy_content::placement::MAX_PLAYERS;
-const COLORS: usize = canopy_content::placement::MAX_PLAYERS as usize;
 
 /// The host's seat dropdown, in order: open, closed, then a computer of each level.
 const SEAT_OPTIONS: [(SeatKind, Difficulty); 5] = [
@@ -1299,15 +1550,17 @@ fn seat_race(data: &GameData, seat: &Seat) -> String {
         .unwrap_or_else(|| data.content.rules.default_race.clone())
 }
 
+/// The palette colour a seat shows: its choice, else its player number's own.
+fn seat_color(seat: &Seat) -> u8 {
+    seat.color.unwrap_or(seat.player)
+}
+
 /// Colours seat `row` may take: its own and those no other seat taking part has.
 fn free_colors(seats: &[Seat], row: usize, count: usize) -> Vec<u8> {
-    let taken: Vec<u8> = seats
+    let taken = seats
         .iter()
         .enumerate()
         .filter(|&(i, s)| i != row && matches!(seat_kind(s), SeatKind::Human | SeatKind::Ai))
-        .map(|(_, s)| s.color.unwrap_or(s.player))
-        .collect();
-    (0..count.min(usize::from(u8::MAX)) as u8)
-        .filter(|c| !taken.contains(c))
-        .collect()
+        .map(|(_, s)| seat_color(s));
+    widgets::free_colors(taken, count)
 }

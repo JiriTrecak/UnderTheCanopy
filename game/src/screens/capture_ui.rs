@@ -4729,7 +4729,7 @@ fn test_flows(ui: &mut Ui) {
             });
         ui.check(loaded.is_ok(), "the test match loads");
         ui.rig.game.apply(Intent::Show(Overlay::GameMenu));
-        ui.rig.game.menu_page = MenuPage::Main;
+        ui.rig.game.match_menu.page = MenuPage::Main;
         ui.rig.settle(0.3);
         let label = ui
             .rig
@@ -4745,7 +4745,7 @@ fn test_flows(ui: &mut Ui) {
         let _ = ui.rig.shoot("editor-ui-test-menu");
         ui.rig.click("gm.surrender");
         ui.check(
-            !ui.rig.game.flow.in_match() && ui.rig.game.result.is_none(),
+            !ui.rig.game.flow.in_match() && ui.rig.game.match_menu.result.is_none(),
             "Back to editor leaves the match at once, with no result",
         );
         let ok = ui.rig.game.test_finished();
