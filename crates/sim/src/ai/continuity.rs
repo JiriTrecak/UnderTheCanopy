@@ -28,27 +28,11 @@ pub fn approaching_army(f: &Frame, e: &Known, leader: Pt) -> bool {
         && dist(f.geo.from_place(destination), leader) < REINFORCEMENT_JOIN_RADIUS
 }
 
-/// The command without its recipients: what a squad's members share. Keys are sorted at
-/// every level: the text is saved state and must not follow serde_json's map order.
-pub fn intent(action: &Action) -> String {
-    let mut value = serde_json::to_value(action).expect("action serializes");
-    if let Some(map) = value.as_object_mut() {
-        map.remove("actors");
-    }
-    sorted(value).to_string()
-}
-
-fn sorted(value: serde_json::Value) -> serde_json::Value {
-    use serde_json::Value;
-    match value {
-        Value::Object(map) => {
-            let mut entries: Vec<_> = map.into_iter().collect();
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
-            Value::Object(entries.into_iter().map(|(k, v)| (k, sorted(v))).collect())
-        }
-        Value::Array(items) => Value::Array(items.into_iter().map(sorted).collect()),
-        other => other,
-    }
+/// The command without its recipients: what a squad's members share.
+pub fn intent(action: &Action) -> Action {
+    action
+        .with_actors(Vec::new())
+        .unwrap_or_else(|| action.clone())
 }
 
 /// The command as a whole, for rejection cooldowns.
@@ -62,14 +46,14 @@ pub fn continues(
     e: &Known,
     old: Option<&mut OrderMemo>,
     action: &Action,
-    signature: &str,
+    signature: &Action,
     tick: u32,
     interval: u32,
 ) -> bool {
     let Some(old) = old else {
         return false;
     };
-    if old.signature != signature {
+    if old.signature != *signature {
         return false;
     }
     let order = f.order(e);
@@ -132,6 +116,6 @@ mod tests {
     fn a_squad_shares_its_intention_whoever_carries_it_out() {
         assert_eq!(intent(&walk(vec![1, 2])), intent(&walk(vec![3])));
         assert_ne!(canonical(&walk(vec![1, 2])), canonical(&walk(vec![3])));
-        assert!(!intent(&walk(vec![1])).contains("actors"));
+        assert_ne!(intent(&walk(vec![1])), walk(vec![1]));
     }
 }

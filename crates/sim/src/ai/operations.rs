@@ -127,7 +127,7 @@ pub fn observe(f: &Frame, s: &mut Memory) {
         .chain(search_ring(f))
     {
         if dist(p, f.home) > 20.0 && f.visible(p) {
-            s.inspected.insert(start_key(p), tick);
+            s.timers.seen.insert(start_key(p), tick);
         }
     }
     // Every memory is bounded or expires; debug history is never unbounded match state.
@@ -143,13 +143,10 @@ pub fn observe(f: &Frame, s: &mut Memory) {
         s.worker_returns.remove(&id);
     }
     s.failed_sites.retain(|_, until| *until > tick);
-    s.inspected.retain(|key, value| {
-        !((key.starts_with("reject:")
-            || key.starts_with("item:")
-            || key.starts_with("replacement:")
-            || key.starts_with("stalled:"))
-            && *value <= tick)
-    });
+    let timers = &mut s.timers;
+    timers.rejected.retain(|_, until| *until > tick);
+    timers.items.retain(|_, until| *until > tick);
+    timers.stalled.retain(|_, until| *until > tick);
     let sightings = &s.sightings;
     s.contacts
         .retain(|id, _| f.get(*id).is_some() || sightings.iter().any(|e| e.id == *id));
@@ -216,11 +213,6 @@ pub(super) fn staging(f: &Frame, reach: f64) -> Pt {
 const STALL_TICKS: u32 = 600;
 /// A given-up target is not chosen again for this long.
 const STALL_RETRY_TICKS: u32 = 2400;
-
-/// The memory key of a given-up operation target (`inspected`, until a tick).
-fn stalled_key(key: &str) -> String {
-    format!("stalled:{key}")
-}
 
 /// How far around a start a search for a hidden enemy looks: two rings of points.
 const SEARCH_RINGS: [f64; 2] = [40.0, 72.0];
@@ -298,11 +290,7 @@ pub fn strategy(b: &mut Beat) {
     let power: f64 = f.army.iter().map(|&i| f.power(f.at(i))).sum();
     // Targets the army could not get closer to lately wait, and ground the army cannot
     // walk to is no target.
-    let stalled = |key: &str| {
-        s.inspected
-            .get(&stalled_key(key))
-            .is_some_and(|&t| t > tick)
-    };
+    let stalled = |key: &str| s.timers.stalled.get(key).is_some_and(|&t| t > tick);
     let mut buildings: Vec<&Known> = f
         .all
         .iter()
@@ -630,7 +618,8 @@ pub fn strategy(b: &mut Beat) {
         .filter(|&p| dist(p, f.home) > 24.0 && f.geo.connected(f.home, p))
         .collect();
     let inspected = |p: &Pt| {
-        s.inspected
+        s.timers
+            .seen
             .get(&start_key(*p))
             .map_or(-1, |&t| i64::from(t))
     };
@@ -767,7 +756,8 @@ pub fn operations(b: &mut Beat) {
     if let Some(scout) = b.s.scout.and_then(|id| f.get(id)) {
         let s = &*b.s;
         let inspected = |p: &Pt| {
-            s.inspected
+            s.timers
+                .seen
                 .get(&start_key(*p))
                 .map_or(-1, |&t| i64::from(t))
         };
@@ -1014,10 +1004,11 @@ pub fn operations(b: &mut Beat) {
         }
         if m.kind == OperationKind::Scout {
             // Scouting moves on to the start inspected longest ago.
-            b.s.inspected.insert(m.key.clone(), tick);
+            b.s.timers.seen.insert(m.key.clone(), tick);
         }
-        b.s.inspected
-            .insert(stalled_key(&m.key), tick + STALL_RETRY_TICKS);
+        b.s.timers
+            .stalled
+            .insert(m.key.clone(), tick + STALL_RETRY_TICKS);
         b.s.operation = None;
         b.s.next_strategy = tick;
         return;

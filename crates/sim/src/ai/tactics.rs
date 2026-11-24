@@ -61,10 +61,7 @@ pub fn hero_actions(b: &mut Beat) {
                 e.item
                     && !e.remembered
                     && dist(e.p, hero.p) <= 6.0
-                    && b.s
-                        .inspected
-                        .get(&format!("item:{}", e.id))
-                        .is_none_or(|&t| t <= tick)
+                    && b.s.timers.items.get(&e.id).is_none_or(|&t| t <= tick)
             })
             .collect();
         items.sort_by(|x, y| {
@@ -96,7 +93,9 @@ pub fn hero_actions(b: &mut Beat) {
         let Some((slot, value)) = weakest else {
             continue;
         };
-        if item_value(f, Some(target.def)) > value + 10.0
+        // A dropped item appears next decision and is weighed again then; one not worth
+        // a slot is passed over for a while.
+        let swapped = item_value(f, Some(target.def)) > value + 10.0
             && b.emit(
                 Action::DropItem {
                     actor: hero.id,
@@ -106,14 +105,9 @@ pub fn hero_actions(b: &mut Beat) {
                     to_slot: None,
                 },
                 "Make room for a stronger item",
-            )
-        {
-            // The dropped item appears next decision; suppress weaker pickups briefly.
-            b.s.inspected
-                .insert(format!("replacement:{}", hero.id), tick + 400);
-        } else {
-            b.s.inspected
-                .insert(format!("item:{}", target.id), tick + 1200);
+            );
+        if !swapped {
+            b.s.timers.items.insert(target.id, tick + 1200);
         }
     }
 }

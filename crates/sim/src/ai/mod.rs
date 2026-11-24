@@ -114,13 +114,6 @@ fn spends(action: &Action) -> bool {
     )
 }
 
-fn type_name(action: &Action) -> String {
-    serde_json::to_value(action)
-        .ok()
-        .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(String::from))
-        .unwrap_or_default()
-}
-
 /// One decision in progress: the frame, the AI's memory and the commands issued so far.
 pub struct Beat<'f, 'a> {
     pub f: &'f Frame<'a>,
@@ -182,8 +175,9 @@ impl<'f, 'a> Beat<'f, 'a> {
             || self.s.pending.len() >= MAX_PENDING
             || self
                 .s
-                .inspected
-                .get(&format!("reject:{signature}"))
+                .timers
+                .rejected
+                .get(&signature)
                 .is_some_and(|&t| t > tick)
         {
             return false;
@@ -270,7 +264,7 @@ impl<'f, 'a> Beat<'f, 'a> {
         self.s.trace.push(Trace {
             tick,
             reason,
-            action: type_name(&action),
+            action: action.kind().to_string(),
             accepted: None,
         });
         if self.s.trace.len() > MAX_TRACE {
@@ -495,7 +489,7 @@ impl Brains {
         } else {
             s.metrics.rejected += 1;
         }
-        let name = type_name(&p.action);
+        let name = p.action.kind();
         if let Some(t) = s
             .trace
             .iter_mut()
@@ -534,10 +528,9 @@ impl Brains {
             s.orders.remove(&id);
         }
         // A bounded cooldown after a refusal: do not probe an unseen blocker every beat.
-        s.inspected.insert(
-            format!("reject:{}", continuity::canonical(&p.action)),
-            tick + 160,
-        );
+        s.timers
+            .rejected
+            .insert(continuity::canonical(&p.action), tick + 160);
     }
 
     /// Step 12: the AIs due this tick decide (old `World.tick` brains loop). Returns each
