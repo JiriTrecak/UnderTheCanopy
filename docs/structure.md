@@ -17,7 +17,8 @@ UnderTheCanopy/
 │  ├─ editor/          the editor the game opens as a mode: egui shell, zinc theme (docs/editor.md)
 │  ├─ net/             client for the existing match server protocol (M5)
 │  ├─ release/         release log, update feed, package signatures (D43)
-│  └─ release-tool/    `just release-*`: notes, prepare, build, publish (docs/releases.md)
+│  ├─ release-tool/    `just release-*`: notes, prepare, build, publish (docs/releases.md)
+│  └─ tls/             the TLS client configuration every HTTPS and WSS client shares
 ├─ game/               the executable: window, input, platform paths, screens, updater, packaging
 ├─ base/               the base package: all game content, its art and its maps (see below)
 ├─ art/                image-generation styles and profiles (tool inputs)

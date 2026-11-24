@@ -12,10 +12,10 @@
 //! (reqwest, tokio-tungstenite) are built on it. It stays inside this crate: the game sees
 //! plain synchronous handles.
 
+use crate::link;
 use crate::server::ServerAddress;
 use crate::session::Session;
 use crate::wire::{CreateRoom, Health, JoinRoom, Joined, RoomView, encode_uri_component};
-use crate::{link, tls};
 use serde::de::DeserializeOwned;
 use std::sync::{Arc, mpsc};
 use std::thread;
@@ -87,7 +87,7 @@ pub struct Net {
 impl Net {
     /// Starts the network thread for `server`.
     pub fn new(server: ServerAddress) -> Result<Self, NetError> {
-        let tls = tls::client_config().map_err(|e| NetError::Transport(e.to_string()))?;
+        let tls = canopy_tls::client_config().map_err(|e| NetError::Transport(e.to_string()))?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

@@ -20,7 +20,7 @@ block_compression.workspace = true
 base64.workspace = true
 canopy-assets = { path = "../assets" }
 # The assistant's HTTPS client (docs/editor.md, The assistant): the game's TLS setup.
-canopy-net = { path = "../net" }
+canopy-tls = { path = "../tls" }
 reqwest.workspace = true
 canopy-content = { path = "../content" }
 canopy-fx = { path = "../fx" }

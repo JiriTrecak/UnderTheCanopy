@@ -30,6 +30,7 @@ canopy-release = { path = "../crates/release" }
 canopy-render = { path = "../crates/render" }
 canopy-scene = { path = "../crates/scene" }
 canopy-sim = { path = "../crates/sim" }
+canopy-tls = { path = "../crates/tls" }
 canopy-ui = { path = "../crates/ui", features = ["wgpu", "winit"] }
 cosmic-text.workspace = true
 directories.workspace = true
