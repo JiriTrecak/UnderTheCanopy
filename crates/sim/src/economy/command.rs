@@ -37,7 +37,6 @@ pub fn handles(action: &Action) -> bool {
 pub struct Senses<'a> {
     pub vision: &'a crate::vision::Vision,
     pub terrain: &'a crate::terrain::Terrain,
-    pub rules: &'a dyn crate::vision::SightRules,
 }
 
 impl<'a> Senses<'a> {
@@ -47,7 +46,6 @@ impl<'a> Senses<'a> {
             state: ctx.state,
             catalog: ctx.catalog,
             terrain: self.terrain,
-            rules: self.rules,
         }
     }
 }

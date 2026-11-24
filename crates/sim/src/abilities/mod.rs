@@ -29,7 +29,6 @@ pub mod orders;
 pub mod persistent;
 pub mod program;
 pub mod reactions;
-pub mod sight;
 pub mod state;
 pub mod status_ops;
 pub mod statuses;

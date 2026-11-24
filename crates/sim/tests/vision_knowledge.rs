@@ -8,7 +8,7 @@ use canopy_content::placement::Owner;
 use canopy_sim::{
     catalog::Catalog,
     teams::Relation,
-    vision::{self, Current, EXPLORED, SpellVision, UNEXPLORED, VISIBLE},
+    vision::{self, EXPLORED, SpellVision, UNEXPLORED, VISIBLE},
 };
 use vision_fixture::*;
 
@@ -216,7 +216,7 @@ fn deaths_are_witnessed_by_those_who_saw_them() {
     let vision = world.vision().clone();
     for victim in ["near", "far"] {
         let victim = id(&world, victim);
-        vision.record_death(world.state_mut(), &catalog, &terrain, &Current, victim);
+        vision.record_death(world.state_mut(), &catalog, &terrain, victim);
         world.state_mut().entities.remove(victim);
     }
     world.step();

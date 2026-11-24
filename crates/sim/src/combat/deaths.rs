@@ -151,7 +151,7 @@ fn credited(
     capture_corpse(&senses, state, id);
     senses
         .vision
-        .record_death(state, senses.catalog, senses.terrain, senses.rules, id);
+        .record_death(state, senses.catalog, senses.terrain, id);
     let e = state.entities.get_mut(id).expect("dead");
     crate::abilities::status_ops::keep_through_death(senses.catalog, e);
     // A summoned hero (an image) is gone; only a real one is kept fallen.

@@ -16,7 +16,7 @@ use crate::{
     state::{Fact, Outcome, State},
     teams::Relation,
     terrain::Terrain,
-    vision::{DeathCue, FogStep, Scenery, Sight, SightRules, Sighting, VISIBLE, Vision},
+    vision::{DeathCue, FogStep, Scenery, Sight, Sighting, VISIBLE, Vision},
 };
 use canopy_content::placement::Owner;
 use std::{collections::BTreeMap, sync::Arc};
@@ -254,7 +254,6 @@ impl View {
         catalog: &Catalog,
         terrain: &Terrain,
         vision: &Vision,
-        rules: &dyn SightRules,
         economy: &Economy,
         owner: Owner,
         commanded: &[Owner],
@@ -266,7 +265,6 @@ impl View {
             state,
             catalog,
             terrain,
-            rules,
         };
         let teams = vision.teams();
         let relation = |other: Owner| teams.relation(owner, other);

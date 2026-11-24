@@ -1,7 +1,7 @@
 //! The world: state, content, map and the command queue, advanced one tick at a time.
 
-use crate::abilities::{self, sight::SpellSight};
 use crate::{
+    abilities,
     action::Action,
     ai,
     catalog::Catalog,
@@ -70,8 +70,6 @@ pub struct World {
     rules: victory::Rules,
     /// The map's vital buildings (D198), from the map.
     vital: victory::Vital,
-    /// What vision asks of abilities: forms, concealment, detection, lent sight.
-    sight: SpellSight,
     /// Recent ability events for views (cosmetic, never saved).
     events: abilities::Events,
     /// The AI players' derived side; their memories are in the state.
@@ -213,9 +211,6 @@ impl World {
         for slot in &setup.slots {
             state.wallets.entry(Owner::Player(slot.player)).or_default();
         }
-        let sight = SpellSight {
-            catalog: catalog.clone(),
-        };
         state.campaign_ai = campaign.memories();
         let vision = Vision::new(
             &mut state,
@@ -224,7 +219,6 @@ impl World {
             &setup,
             &campaign.private_sight(),
             map.exploration(),
-            &sight,
         );
         let mut motion = Motion::new(
             terrain.clone(),
@@ -261,7 +255,6 @@ impl World {
             economy,
             rules,
             vital: victory::Vital::of(map),
-            sight,
             events: abilities::Events::default(),
             ai: brains,
             campaign,
@@ -284,7 +277,6 @@ impl World {
                 catalog: &self.catalog,
                 terrain: &self.terrain,
                 vision: &self.vision,
-                rules: &self.sight,
                 combat: &self.combat.rules,
                 camps: &self.combat.camps,
                 teams: &self.combat.teams,
@@ -321,7 +313,6 @@ impl World {
                     catalog: &self.catalog,
                     terrain: &self.terrain,
                     vision: &self.vision,
-                    rules: &self.sight,
                     combat: &self.combat.rules,
                     camps: &self.combat.camps,
                     teams: &self.combat.teams,
@@ -414,7 +405,6 @@ impl World {
                 catalog: &self.catalog,
                 terrain: &self.terrain,
                 vision: &self.vision,
-                rules: &self.sight,
                 combat: &self.combat.rules,
                 camps: &self.combat.camps,
                 teams: &self.combat.teams,
@@ -449,7 +439,6 @@ impl World {
                 catalog: &self.catalog,
                 terrain: &self.terrain,
                 vision: &self.vision,
-                rules: &self.sight,
                 combat: &self.combat.rules,
                 camps: &self.combat.camps,
                 teams: &self.combat.teams,
@@ -647,7 +636,6 @@ impl World {
                     catalog: &self.catalog,
                     terrain: &self.terrain,
                     vision: &self.vision,
-                    rules: &self.sight,
                     combat: &self.combat.rules,
                     camps: &self.combat.camps,
                     teams: &self.combat.teams,
@@ -717,7 +705,6 @@ impl World {
                 senses: economy::command::Senses {
                     vision: &self.vision,
                     terrain: &self.terrain,
-                    rules: &self.sight,
                 },
                 events: &mut self.events,
                 limits: self.combat.limits,
@@ -766,20 +753,17 @@ impl World {
         drop(s);
         // Step 7: combat resolution on current sight, then deaths.
         let s = step!("combat resolve");
-        self.vision
-            .sync(&self.state, &self.catalog, &self.terrain, &self.sight);
+        self.vision.sync(&self.state, &self.catalog, &self.terrain);
         let outcome = combat::resolve::resolve(&mut ctx!(), &mut self.state);
         if !outcome.dead.is_empty() {
             // The dead no longer see.
-            self.vision
-                .sync(&self.state, &self.catalog, &self.terrain, &self.sight);
+            self.vision.sync(&self.state, &self.catalog, &self.terrain);
             combat::deaths::process(&mut ctx!(), &mut self.state, &outcome.dead);
         }
         drop(s);
         // Step 8: reactions, persistent effects, deliveries and releases, then taunts.
         let s = step!("ability resolve");
-        self.vision
-            .sync(&self.state, &self.catalog, &self.terrain, &self.sight);
+        self.vision.sync(&self.state, &self.catalog, &self.terrain);
         abilities::step::resolve(&mut ctx!(), &mut self.state);
         drop(s);
         // Step 9: hero returns, revival, jobs, training, regrowth, upgrades, research,
@@ -935,7 +919,7 @@ impl World {
 
     fn observe(&mut self) {
         self.vision
-            .update(&mut self.state, &self.catalog, &self.terrain, &self.sight);
+            .update(&mut self.state, &self.catalog, &self.terrain);
     }
 
     fn apply_due(&mut self) {
@@ -1089,7 +1073,6 @@ impl World {
                     catalog: &self.catalog,
                     terrain: &self.terrain,
                     vision: &self.vision,
-                    rules: &self.sight,
                     combat: &self.combat.rules,
                     camps: &self.combat.camps,
                     teams: &self.combat.teams,
@@ -1139,7 +1122,6 @@ impl World {
                     catalog: &self.catalog,
                     terrain: &self.terrain,
                     vision: &self.vision,
-                    rules: &self.sight,
                     combat: &self.combat.rules,
                     camps: &self.combat.camps,
                     teams: &self.combat.teams,
@@ -1173,7 +1155,6 @@ impl World {
                         catalog: &self.catalog,
                         terrain: &self.terrain,
                         vision: &self.vision,
-                        rules: &self.sight,
                         combat: &self.combat.rules,
                         camps: &self.combat.camps,
                         teams: &self.combat.teams,
@@ -1202,7 +1183,6 @@ impl World {
                 let senses = economy::command::Senses {
                     vision: &self.vision,
                     terrain: &self.terrain,
-                    rules: &self.sight,
                 };
                 let mut ctx =
                     self.economy
@@ -1240,7 +1220,6 @@ impl World {
         let senses = economy::command::Senses {
             vision: &self.vision,
             terrain: &self.terrain,
-            rules: &self.sight,
         };
         let ctx = self
             .economy
@@ -1288,7 +1267,6 @@ impl World {
             &self.catalog,
             &self.terrain,
             &self.vision,
-            &self.sight,
             &self.economy,
             owner,
             &commanded,
@@ -1382,7 +1360,6 @@ impl World {
             catalog: &self.catalog,
             terrain: &self.terrain,
             vision: &self.vision,
-            rules: &self.sight,
             combat: &self.combat.rules,
             camps: &self.combat.camps,
             teams: &self.combat.teams,
@@ -1398,7 +1375,6 @@ impl World {
             state: &self.state,
             catalog: &self.catalog,
             terrain: &self.terrain,
-            rules: &self.sight,
         }
     }
 
@@ -1446,16 +1422,12 @@ impl World {
         crate::economy::lane::order_legacy(&mut state);
         let campaign = ai::campaign::Campaign::new(map);
         campaign.check(&state.campaign_ai).map_err(SetupError)?;
-        let sight = SpellSight {
-            catalog: catalog.clone(),
-        };
         let vision = Vision::restore(
             &mut state,
             &catalog,
             &terrain,
             &save.setup,
             &campaign.private_sight(),
-            &sight,
         )
         .map_err(SetupError)?;
         let motion = Motion::new(
@@ -1488,7 +1460,6 @@ impl World {
             economy,
             rules: match_rules(map),
             vital: victory::Vital::of(map),
-            sight,
             events: abilities::Events::default(),
             ai: brains,
             campaign,
@@ -1544,7 +1515,6 @@ impl World {
             &self.terrain,
             &self.setup,
             &self.campaign.private_sight(),
-            &self.sight,
         )
         .map_err(SetupError)?;
         self.motion.rewind(&state);

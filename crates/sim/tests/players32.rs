@@ -109,12 +109,7 @@ fn thirty_two_players_play_a_skirmish() {
     assert!(sees(&world, 0, halls[0]) && !sees(&world, 0, halls[usize::from(last)]));
     world
         .vision()
-        .verify(
-            world.state(),
-            world.catalog(),
-            world.terrain(),
-            &canopy_sim::vision::Current,
-        )
+        .verify(world.state(), world.catalog(), world.terrain())
         .unwrap_or_else(|e| panic!("{e}"));
 
     // The same match again plays identically, and so does its save from here on.

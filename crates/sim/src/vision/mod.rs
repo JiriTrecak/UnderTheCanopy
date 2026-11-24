@@ -22,9 +22,9 @@
 //! fed sight only from it, so every movement path had to update both (a charge floored it
 //! instead of rounding, so sight sat a cell off). Here there is one position.
 //!
-//! # Hooks for later steps
+//! # What other systems feed in
 //!
-//! - Garrisons, containment, forms, concealment and detection: [`SightRules`].
+//! - Garrisons, containment, forms, concealment and detection: [`rules`].
 //! - Spell vision: [`add_spell_vision`], [`end_spell_visions`].
 //! - Deaths: [`Vision::record_death`] before a dead unit is removed.
 
@@ -42,7 +42,6 @@ pub use knowledge::{
     TeamKnowledge, UNEXPLORED, VISIBLE,
 };
 pub use mask::FogStep;
-pub use rules::{Current, SightRules};
 pub use scenery::Scenery;
 pub use sight::Sight;
 
@@ -103,7 +102,6 @@ impl Vision {
         setup: &MatchSetup,
         private: &[u8],
         exploration: Exploration,
-        rules: &dyn SightRules,
     ) -> Self {
         let alliance = Teams::new(setup);
         let teams = alliance.with_private_sight(private);
@@ -152,7 +150,7 @@ impl Vision {
             spells: Vec::new(),
             cues: Vec::new(),
         };
-        let mut vision = Self::derive(state, catalog, terrain, teams, alliance, rules);
+        let mut vision = Self::derive(state, catalog, terrain, teams, alliance);
         // The starting sight: everything covered is seen for the first time.
         for (t, team) in state.knowledge.teams.iter_mut().enumerate() {
             for record in &vision.statics.records {
@@ -181,7 +179,6 @@ impl Vision {
         terrain: &Terrain,
         setup: &MatchSetup,
         private: &[u8],
-        rules: &dyn SightRules,
     ) -> Result<Self, String> {
         let alliance = Teams::new(setup);
         let teams = alliance.with_private_sight(private);
@@ -192,9 +189,7 @@ impl Vision {
             catalog,
             state,
         )?;
-        Ok(Self::derive(
-            state, catalog, terrain, teams, alliance, rules,
-        ))
+        Ok(Self::derive(state, catalog, terrain, teams, alliance))
     }
 
     /// Everything derived, from scratch. Fog cells are made to agree with the coverage.
@@ -204,7 +199,6 @@ impl Vision {
         terrain: &Terrain,
         teams: Teams,
         alliance: Teams,
-        rules: &dyn SightRules,
     ) -> Self {
         let nodes = node_count(terrain);
         let deck_cells: Arc<[u32]> = terrain.surfaces().map_or_else(
@@ -235,7 +229,7 @@ impl Vision {
             sight: teams,
             alliance,
         };
-        vision.sync(state, catalog, terrain, rules);
+        vision.sync(state, catalog, terrain);
         for (mask, knowledge) in vision.masks.iter_mut().zip(&mut state.knowledge.teams) {
             mask.normalize(&mut knowledge.cells);
         }
@@ -334,13 +328,7 @@ impl Vision {
 
     /// Step 11: follow every sensor, turn coverage changes into fog, and refresh what each
     /// team remembers.
-    pub fn update(
-        &mut self,
-        state: &mut State,
-        catalog: &Catalog,
-        terrain: &Terrain,
-        rules: &dyn SightRules,
-    ) {
+    pub fn update(&mut self, state: &mut State, catalog: &Catalog, terrain: &Terrain) {
         let _span = tracing::trace_span!("vision").entered();
         let tick = state.tick;
         let knowledge = &mut state.knowledge;
@@ -353,7 +341,7 @@ impl Vision {
                 .deaths
                 .retain(|d| tick.saturating_sub(d.tick) <= knowledge::DEATH_MEMORY_TICKS);
         }
-        self.sync(state, catalog, terrain, rules);
+        self.sync(state, catalog, terrain);
         self.scan(state, catalog, terrain);
         let ids = state.counters.entity as usize;
         for t in 0..self.masks.len() {
@@ -384,32 +372,26 @@ impl Vision {
     /// Brings every sensor up to date with the entities and spell visions: new, moved,
     /// raised, re-teamed and removed sensors change only the coverage that differs. Fog
     /// cells follow at the next [`Vision::update`].
-    pub fn sync(
-        &mut self,
-        state: &State,
-        catalog: &Catalog,
-        terrain: &Terrain,
-        rules: &dyn SightRules,
-    ) {
+    pub fn sync(&mut self, state: &State, catalog: &Catalog, terrain: &Terrain) {
         let _span = tracing::trace_span!("vision sensors").entered();
         let mut old = std::mem::take(&mut self.sensors).into_iter().peekable();
         let mut next = Vec::with_capacity(old.len());
         for e in state.entities.iter() {
-            if !statics::alive(e) || rules.blind(e) {
+            if !statics::alive(e) || rules::blind(e) {
                 continue;
             }
-            let radius = rules.vision(catalog, e);
+            let radius = rules::radius(catalog, e);
             if radius == 0 {
                 continue;
             }
             let deck = deck_of(terrain, e.surface.as_deref());
             let origin = statics::anchor(e);
-            let mut elevation = rules.lift_cm(e);
-            if let Some(flight) = rules.flight_cm(catalog, e) {
+            let mut elevation = rules::lift_cm(e);
+            if let Some(flight) = rules::flight_cm(catalog, e) {
                 elevation += flight + air_gap_cm(terrain, origin, deck);
             }
             let mut teams = team_bit(&self.sight, e.owner) | shared(state, &self.sight, e.owner);
-            rules.lends_sight(e, &mut |owner| teams |= team_bit(&self.sight, owner));
+            rules::lends_sight(e, |owner| teams |= team_bit(&self.sight, owner));
             let spec = Spec {
                 owner: e.owner,
                 origin,
@@ -627,13 +609,12 @@ impl Vision {
         state: &mut State,
         catalog: &Catalog,
         terrain: &Terrain,
-        rules: &dyn SightRules,
         id: EntityId,
     ) {
         let Some(entity) = state.entities.get(id) else {
             return;
         };
-        if entity.unit.is_none() || rules.blind(entity) {
+        if entity.unit.is_none() || rules::blind(entity) {
             return;
         }
         let sight = Sight {
@@ -641,7 +622,6 @@ impl Vision {
             state: &*state,
             catalog,
             terrain,
-            rules,
         };
         let viewers: Vec<Owner> = self
             .sight
@@ -680,7 +660,6 @@ impl Vision {
         state: &State,
         catalog: &Catalog,
         terrain: &Terrain,
-        rules: &dyn SightRules,
     ) -> Result<(), String> {
         let mut copy = state.clone();
         let fresh = Self::derive(
@@ -689,7 +668,6 @@ impl Vision {
             terrain,
             self.sight.clone(),
             self.alliance.clone(),
-            rules,
         );
         if copy.knowledge != state.knowledge {
             return Err("fog cells disagree with sensor coverage".into());

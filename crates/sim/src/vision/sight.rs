@@ -4,7 +4,7 @@
 use super::{
     Vision,
     knowledge::{FogCells, ObservedDeath, Sighting, TeamKnowledge, UNEXPLORED, VISIBLE},
-    rules::SightRules,
+    rules,
     sensor::{Sensor, SensorKey},
     statics,
 };
@@ -23,7 +23,6 @@ pub struct Sight<'a> {
     pub state: &'a State,
     pub catalog: &'a Catalog,
     pub terrain: &'a Terrain,
-    pub rules: &'a dyn SightRules,
 }
 
 impl<'a> Sight<'a> {
@@ -88,7 +87,7 @@ impl<'a> Sight<'a> {
         if entity.owner == owner || self.spell_visible(owner, entity) {
             return true;
         }
-        let airborne = self.rules.flight_cm(self.catalog, entity).is_some();
+        let airborne = rules::flight_cm(self.catalog, entity).is_some();
         let target = self.sight_point(entity);
         let layered = self.terrain.surfaces().is_some();
         let anchor = statics::anchor(entity);
@@ -167,14 +166,14 @@ impl<'a> Sight<'a> {
     /// owners without a team (neutral camps).
     pub fn detects(&self, owner: Owner, entity: &Entity, observer: Option<&Entity>) -> bool {
         let tick = self.state.tick;
-        if !self.rules.hidden(entity, tick)
+        if !rules::hidden(self.catalog, entity, tick)
             || (owner != Owner::Nobody && self.vision.sight_teams().allied(owner, entity.owner))
             || observer.is_some_and(|o| o.id == entity.id)
         {
             return true;
         }
         let target = self.sight_point(entity);
-        let airborne = self.rules.flight_cm(self.catalog, entity).is_some();
+        let airborne = rules::flight_cm(self.catalog, entity).is_some();
         let near = |eye: Milli, radius: i64| {
             let (dx, dy) = (
                 i64::from(entity.position.x - eye.x),
@@ -183,9 +182,9 @@ impl<'a> Sight<'a> {
             dx * dx + dy * dy <= radius * radius
         };
         let detector = |s: &Entity| {
-            let r = i64::from(self.rules.detection(s, tick)) * 1000;
+            let r = i64::from(rules::detection(self.catalog, s, tick)) * 1000;
             r > 0
-                && !self.rules.blind(s)
+                && !rules::blind(s)
                 && statics::alive(s)
                 && near(s.position, r)
                 && self.terrain_visible(self.eye(s), target, airborne)
@@ -216,7 +215,7 @@ impl<'a> Sight<'a> {
     fn spell_visible(&self, owner: Owner, entity: &Entity) -> bool {
         let tick = self.state.tick;
         let teams = self.vision.sight_teams();
-        let airborne = self.rules.flight_cm(self.catalog, entity).is_some();
+        let airborne = rules::flight_cm(self.catalog, entity).is_some();
         let target = self.sight_point(entity);
         self.state.knowledge.spells.iter().any(|v| {
             let (dx, dy) = (
@@ -254,8 +253,8 @@ impl<'a> Sight<'a> {
             .surface
             .as_deref()
             .and_then(|n| self.terrain.deck_id(n));
-        let mut elevation = self.rules.lift_cm(entity);
-        if let Some(flight) = self.rules.flight_cm(self.catalog, entity) {
+        let mut elevation = rules::lift_cm(entity);
+        if let Some(flight) = rules::flight_cm(self.catalog, entity) {
             elevation += flight + super::air_gap_cm(self.terrain, entity.position, deck);
         }
         SurfacePoint {
