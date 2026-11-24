@@ -20,7 +20,7 @@ use canopy_content::{
 use serde::{Deserialize, Serialize};
 
 /// Cells within which a neutral ability caster sees its targets (old `gameHost.ts`
-/// `visibleEntity` for `"none"`): camp spell casting (M2.6) uses this sight.
+/// `visibleEntity` for `"none"`): camp spell casting uses this sight.
 pub const CASTER_SIGHT: u32 = 12;
 /// How far from home a returning member looks for a free cell.
 const HOME_SEARCH: i32 = 5;

@@ -179,7 +179,7 @@ pub fn can_build(
         ));
     }
     if let Some(rule) = &d.placement_on {
-        // On a resource (a Substance Well on its deposit, D62): exactly on a seen,
+        // On a resource (a well on its deposit, D62): exactly on a seen,
         // standing one nobody has built on yet. Its footprint is the resource's own, so the
         // ground rules were the map's to keep; only the doorway must be open.
         let source = ctx.catalog.find(rule.source.as_str());

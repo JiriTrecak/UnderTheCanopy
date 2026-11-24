@@ -399,7 +399,7 @@ pub fn public(
     let gathered = site.is_some_and(|s| s.workers > 0);
     // A building with income works for as long as it earns (D62: a well pumps by itself).
     let earning = d.income.is_some() && e.owner != Owner::Nobody && e.alive();
-    // A tunnel mound works while ants pass through it.
+    // A tunnel mound works while units pass through it.
     let tunnelling = state.tunnels.busy(e.id, state.tick);
     let busy = e.construction.is_none()
         && !unpowered

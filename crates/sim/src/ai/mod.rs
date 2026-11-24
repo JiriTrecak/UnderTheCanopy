@@ -1,6 +1,8 @@
 //! AI players (old `src/sim/ai/*`, the brains of `World`): one per AI slot, run inside
 //! the simulation on every peer (step 12 of the tick), deciding from their own player's
-//! knowledge and issuing ordinary [`Action`]s for the next tick.
+//! knowledge and issuing ordinary [`Action`]s for the next tick. The campaign AI that
+//! plays a mission's own computer players ([`campaign`]) is not one of them: it runs at
+//! step 10 after the mission script, reads the whole state and acts on it directly.
 //!
 //! # Layers
 //!
@@ -13,6 +15,8 @@
 //! - Decisions, in the old order: ability learning and casting ([`powers`]), heroes and
 //!   items, strategy (every `strategyTicks`), economy (every `economyTicks`), reactions
 //!   (every decision), operations (every `operationTicks`).
+//! - [`bots`]: a seat with neither workers nor buildings plays its heroes instead, one
+//!   mode per file, through the same frame and commands.
 //! - [`continuity`]: orders already in progress are kept rather than reissued.
 //!
 //! # Commands

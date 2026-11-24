@@ -689,6 +689,7 @@ pub fn absorb(ctx: &crate::abilities::Ctx, e: &mut Entity, damage: u32) -> u32 {
     absorb_with(ctx.catalog(), e, damage)
 }
 
+/// [`absorb`] with the catalog alone (callers outside an ability context).
 pub fn absorb_with(catalog: &crate::catalog::Catalog, e: &mut Entity, mut damage: u32) -> u32 {
     if e.equipment.is_none() && e.statuses.is_empty() {
         return damage;

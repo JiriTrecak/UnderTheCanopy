@@ -1,5 +1,5 @@
 //! Field barriers (`status.barrier`): a curved pane in front of a unit that stops hostile
-//! weapon missiles crossing it from the front, as a Warden's projector does.
+//! weapon missiles crossing it from the front.
 //!
 //! A missile is tested once, when it leaves: if its path from the shooter to the target
 //! enters a hostile barrier's circle through the pane's arc, it flies only as far as the

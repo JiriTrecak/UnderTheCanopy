@@ -2,7 +2,7 @@
 //! binding is considered on its interval; aims are scored by predicting the release program
 //! on copies of the units the caster observes.
 //!
-//! The player AI (M2.8) uses the same scoring. Like the old game, scoring follows only the
+//! The player AI uses the same scoring. Like the old game, scoring follows only the
 //! release program: persistent pulses, triggers and passives are not predicted.
 
 use super::{
@@ -1131,7 +1131,7 @@ pub fn ambient(ctx: &mut Ctx, state: &mut State) {
     }
 }
 
-/// How the player AI (M2.8) values casting `ability` at `rank` from `caster` at `aim`,
+/// How the player AI values casting `ability` at `rank` from `caster` at `aim`,
 /// given the units its player observes: the release program predicted in order on copies
 /// of them. Unlike autocast, every operation chooses its recipients from the units as the
 /// earlier operations left them.

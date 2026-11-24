@@ -1,4 +1,4 @@
-//! Hero inventories (old `inventory.ts`, the item branches of `Game.command`): pickup
+//! Inventories (old `inventory.ts`, the item branches of `Game.command`): pickup
 //! orders walk to an item and take it into a free slot, drop puts a slot's item on the
 //! ground with its charges, use runs its effect, and units other than heroes drop what they
 //! carry when they die.

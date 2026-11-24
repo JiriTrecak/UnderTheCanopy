@@ -2,6 +2,7 @@
 //! progress on the same intention is not reordered, so paths stay intact; a stalled one is
 //! retried. Uses only saved memory and the unit's own observed order.
 
+use super::powers;
 use super::{
     frame::{Frame, Known},
     geography::{Pt, dist},
@@ -108,8 +109,6 @@ pub fn continues(
     }
     tick - old.tick < interval.max(160)
 }
-
-use super::powers;
 
 #[cfg(test)]
 mod tests {

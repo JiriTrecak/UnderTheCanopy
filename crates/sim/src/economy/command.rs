@@ -230,7 +230,7 @@ fn gather(
     target: EntityId,
     append: bool,
 ) -> Result<Vec<EntityId>, String> {
-    // Workers sent to a building that stands on a resource (a Substance Well) gather the
+    // Workers sent to a building that stands on a resource (a well) gather the
     // resource under it.
     let target = harvest::gather_target(ctx, target);
     let visible = ctx.state.entities.get(target).is_some_and(|t| {

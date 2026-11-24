@@ -39,6 +39,7 @@ pub struct Bonus {
     pub scale: Option<canopy_content::abilities::AmountScale>,
 }
 
+/// A cleave at its rank: a share of each blow to others in an arc in front of the attacker.
 #[derive(Debug, Clone)]
 pub struct Cleave {
     pub damage_permille: u32,

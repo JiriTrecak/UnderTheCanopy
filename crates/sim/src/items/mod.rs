@@ -1,4 +1,4 @@
-//! Hero items (old `itemEffects.ts`, `inventory.ts`, `itemModifiers.ts`, `itemValidation.ts`,
+//! Items (old `itemEffects.ts`, `inventory.ts`, `itemModifiers.ts`, `itemValidation.ts`,
 //! `regeneration.ts` and the item half of `scenario/inventory.ts`): inventory slots, pickup
 //! and drop, equipment and permanent bonuses, item auras and statuses, actives, rescue,
 //! on-hit procs, item shields, and health regeneration.
@@ -104,6 +104,7 @@ impl Items {
         }
     }
 
+    /// The compiled item of definition `def`, if it is an item.
     pub fn get(&self, def: Def) -> Option<&ItemDecl> {
         self.by_def.get(usize::from(def.0))?.as_ref()
     }
@@ -179,8 +180,10 @@ pub struct Equipment {
     /// Runtime of each slot's item.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runtime: Vec<Option<ItemRuntime>>,
+    /// Timed item effects on the unit: auras it stands in, actives it used, rescues.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub statuses: Vec<ItemStatus>,
+    /// Item damage it dealt, landed at the next combat resolution.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hits: Vec<ItemHit>,
     pub bonuses: Option<Bonuses>,

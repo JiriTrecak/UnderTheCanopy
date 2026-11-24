@@ -120,7 +120,7 @@ impl UnitCombat {
     }
 }
 
-/// A body left by a dead unit, for abilities that raise or consume corpses (M2.6).
+/// A body left by a dead unit, for abilities that raise or consume corpses.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -230,7 +230,7 @@ pub fn round(x: f64) -> f64 {
 }
 
 /// Movement speed factors of a unit, permille each (old movement budget): its stats'
-/// move speed (slows, M2.6 items) and its charge.
+/// move speed (slows, items) and its charge.
 pub fn speed_factors(
     catalog: &crate::catalog::Catalog,
     research: &[canopy_content::Id],

@@ -15,7 +15,7 @@ use serde_with::skip_serializing_none;
 #[serde(rename_all = "camelCase")]
 pub struct Taunt {
     pub source: EntityId,
-    /// Where an interrupted job resumes (economy, M2.5).
+    /// Where an interrupted job resumes (economy).
     pub resume_goal: Option<u32>,
 }
 
@@ -82,7 +82,7 @@ pub fn reconcile(ctx: &mut Ctx, state: &mut State, id: EntityId) {
         .unit
         .as_mut()
         .expect("unit");
-    // M2.5: a worker's job goal is kept to resume after the taunt.
+    // A worker's job goal is kept to resume after the taunt.
     let resume_goal = u.taunt.and_then(|t| t.resume_goal);
     discard_navigation(u);
     release_combat(u);

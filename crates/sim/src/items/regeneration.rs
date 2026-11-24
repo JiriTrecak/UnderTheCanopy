@@ -44,7 +44,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
         let u = e.unit.as_mut().expect("unit");
         let mut hp = hp;
         if stats.health_regen < 0.0 {
-            // A drain (an armlet's toll) takes health down to 1, never lower.
+            // A health drain takes health down to 1, never lower.
             u.regeneration +=
                 crate::abilities::cast::js_round(-stats.health_regen * 1000.0).max(0.0) as u32;
             hp = hp.saturating_sub(u.regeneration / POINT).max(1).min(hp);

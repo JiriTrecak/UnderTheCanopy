@@ -103,7 +103,7 @@ impl Roster {
 /// Map-level limits on experience.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Limits {
-    /// A mission's hero level cap.
+    /// The campaign's hero level cap.
     pub level_cap: Option<u32>,
 }
 

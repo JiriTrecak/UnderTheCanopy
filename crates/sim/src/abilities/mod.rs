@@ -1,5 +1,5 @@
 //! The ability runtime (old `src/sim/abilities/*`): casting, statuses, triggers,
-//! deliveries, persistent effects, auras and the sixteen operations, interpreting the
+//! deliveries, persistent effects, auras and the operations, interpreting the
 //! published ability library deterministically.
 //!
 //! **Saved state** lives on entities ([`Caster`] for units with abilities, [`Status`] list,

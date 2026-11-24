@@ -1,4 +1,4 @@
-//! Goods buildings make by themselves (`income`, D62: a Substance Well pumps its deposit
+//! Goods buildings make by themselves (`income`, D62: a well pumps its deposit
 //! with nobody working it).
 //!
 //! A building with `income` counts ticks while it stands complete and alive, held by a

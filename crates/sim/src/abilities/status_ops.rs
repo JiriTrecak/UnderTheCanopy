@@ -60,7 +60,7 @@ pub fn spell_damage(
     if !b.alive() || b.hp.is_none() {
         return 0;
     }
-    // A spell block takes its amount off a large enough blow (Dota's Infused Raindrop).
+    // A spell block takes its amount off a large enough blow.
     let amount = amount.saturating_sub(super::weapons::blocked(
         ctx.catalog(),
         state,
