@@ -711,85 +711,18 @@ impl World {
         crate::items::inventory::combine(&self.catalog, &mut self.state);
         drop(s);
         // Step 10: the mission script.
-        if mission::listens(&self.state, "PlayerDefeated") {
+        if mission::listens(&self.state, mission::spec::Event::PlayerDefeated) {
             let out = self.defeated_players();
             mission::record_defeats(&mut self.state, &out);
         }
         if let Some(mission) = &mut self.mission {
             let _s = step!("mission");
-            let placed = mission.tick(&mut self.state, &self.catalog);
-            let realigned = mission
-                .effects()
-                .iter()
-                .any(|e| matches!(e, mission::MissionEffect::Alliance { .. }));
-            // Doodads the script hid or showed open or close their ground (D204).
-            if mission
-                .effects()
-                .iter()
-                .any(|e| matches!(e, mission::MissionEffect::Doodad { .. }))
-            {
-                self.motion.spatial.hide_doodads(&self.state.hidden_doodads);
-            }
-            // Statuses the script gave or took (D204) need the abilities' context.
-            for effect in mission.effects() {
-                match effect {
-                    mission::MissionEffect::Status {
-                        target,
-                        source,
-                        ability,
-                        status,
-                        rank,
-                        ticks,
-                    } => {
-                        abilities::program::script_status(
-                            &mut ctx!(self),
-                            &mut self.state,
-                            *source,
-                            *target,
-                            *ability,
-                            *rank,
-                            status,
-                            *ticks,
-                        );
-                    }
-                    mission::MissionEffect::Unstatus {
-                        target,
-                        ability,
-                        status,
-                    } => abilities::program::script_unstatus(
-                        &mut ctx!(self),
-                        &mut self.state,
-                        *target,
-                        *ability,
-                        status.as_deref(),
-                    ),
-                    _ => {}
-                }
-            }
-            // Entities the script removed (`remove`, D198) leave as a defeated player's do.
-            let removed: Vec<String> = mission
-                .effects()
-                .iter()
-                .filter_map(|e| match e {
-                    mission::MissionEffect::Remove { placement } => Some(placement.clone()),
-                    _ => None,
-                })
-                .collect();
-            if !removed.is_empty() {
-                let mut ctx =
-                    self.economy
-                        .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-                for name in removed {
-                    if let Some(id) = mission::entity_named(ctx.state, &name) {
-                        economy::work::remove(&mut ctx, id, false);
-                    }
-                }
-            }
+            let after = mission.step(&mut ctx!(self), &mut self.state);
             self.motion.spatial.sync_static(&self.state);
-            if placed {
+            if after.placed {
                 self.motion.spatial.sync_bodies(&self.state);
             }
-            if realigned {
+            if after.realigned {
                 self.apply_alliances();
             }
         }

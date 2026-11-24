@@ -767,6 +767,7 @@ impl ActorsGpu {
             .iter()
             .enumerate()
             .map(|(s, section)| (model.materials[section.material as usize].variant, s))
+            .filter(|&(variant, _)| variant != Variant::Drop)
             .collect();
         // Opaque first, blended last.
         sections.sort_by_key(|&(v, s)| (v.is_blend(), v, s));
@@ -1362,6 +1363,10 @@ impl ActorsGpu {
             };
             for (s, section) in model.sections.iter().enumerate() {
                 let variant = model.materials[section.material as usize].variant;
+                // Drops (D227) are scenery's alone: a live model does not draw one.
+                if variant == Variant::Drop {
+                    continue;
+                }
                 if range.camera > 0 && variant.is_blend() == blend {
                     let mut first = range.first;
                     let split = matches!(variant, Variant::Opaque { .. });

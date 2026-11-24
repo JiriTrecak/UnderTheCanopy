@@ -762,3 +762,103 @@ fn scripts_give_units_bonuses_stats_and_set_the_reward_rates() {
         (2000, 1500)
     );
 }
+
+#[test]
+fn the_nearest_unit_is_found_among_all_of_them() {
+    // More units than a search answers, the nearest made last.
+    let mut world = world(
+        r#"
+        Event.On(Enum.Event.MatchStart, function()
+          for i = 1, 110 do Unit.Create("unit.warrior", Player.None(), 20, 20) end
+          Unit.Create("unit.warrior", Player.None(), 80, 80)
+        end)
+        Event.On(Enum.Event.Tick, function(e)
+          if e.tick > 0 then
+            Store.Set("nearest", Unit.FindNearest(80, 80, {owners = {Player.None()}}):GetName())
+          end
+        end)
+    "#,
+    );
+    steps(&mut world, 5);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "nearest"), string("created.111"));
+}
+
+#[test]
+fn stock_and_health_changes_in_one_run_add_up() {
+    let mut world = world(
+        r#"
+        local P1, guard = Player.Get(1), Unit.Get("guard")
+        Event.On(Enum.Event.MatchStart, function()
+          P1:SetStock("item.nectar", 100)
+          P1:SetStock("item.nectar", 50)
+          P1:AddStock("item.nectar", 7)
+          guard:SetHealth(10)
+        end)
+        Event.On(Enum.Event.Tick, function(e)
+          if e.tick == 4 then
+            guard:Heal(5)
+            guard:Heal(5)
+            P1:AddStock("item.nectar", 3)
+            P1:SetStock("item.nectar", 20)
+          end
+        end)
+    "#,
+    );
+    let stock = |world: &World| {
+        world.state().wallets[&canopy_content::placement::Owner::Player(0)]
+            .get("item.nectar")
+            .copied()
+    };
+    world.step();
+    assert_eq!(error(&world), None);
+    assert_eq!(stock(&world), Some(57));
+    steps(&mut world, 4);
+    assert_eq!(stock(&world), Some(20));
+    assert_eq!(entity(&world, "guard").unwrap().hp, Some(20));
+}
+
+#[test]
+fn a_kill_kills_whatever_its_health() {
+    // Health past any damage a scripted hit could deal.
+    let mut world = world(
+        r#"
+        local guard = Unit.Get("guard")
+        Event.On(Enum.Event.MatchStart, function()
+          guard:SetBonus({maxHealth = 100000})
+          guard:SetHealth(1000000)
+        end)
+        Event.On(Enum.Event.Tick, function(e)
+          if e.tick == 4 then Store.Set("killed", guard:Kill()) end
+          if e.tick == 8 then Store.Set("again", guard:Kill()) end
+        end)
+    "#,
+    );
+    world.step();
+    assert_eq!(entity(&world, "guard").unwrap().hp, Some(100_100));
+    steps(&mut world, 5);
+    assert_eq!(error(&world), None);
+    assert_eq!(variable(&world, "killed"), boolean(true));
+    assert!(entity(&world, "guard").is_none(), "the guard died");
+    steps(&mut world, 4);
+    assert_eq!(variable(&world, "again"), boolean(false));
+}
+
+#[test]
+fn what_the_saved_state_cannot_hold_is_refused() {
+    for (call, refusal) in [
+        (
+            "Timer.After(1, 't', {x = 0/0})",
+            "Timer.After: A timer's data holds only finite numbers",
+        ),
+        (
+            "Event.Raise('e', {1/0})",
+            "Event.Raise: An event's data holds only finite numbers",
+        ),
+    ] {
+        let error = failed(&format!(
+            "Event.On(Enum.Event.MatchStart, function() {call} end)"
+        ));
+        assert!(error.ends_with(refusal), "{call}: {error}");
+    }
+}

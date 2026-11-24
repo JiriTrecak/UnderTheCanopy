@@ -694,7 +694,7 @@ fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<Jo
             }
             if resident > *budget {
                 diags.error(format!(
-                    "effect images need {resident} resident bytes (at most {budget})"
+                    "effect images need {resident} GPU bytes (at most {budget})"
                 ));
             }
             let blob = BlobBuilder::new().finish(EntryKind::Effects, table);

@@ -9,7 +9,51 @@
   },
   "bands": [
     {
-      "from": 10,
+      "from": 2,
+      "to": 13,
+      "blend": 3,
+      "cover": 0.22,
+      "scale": [
+        0.85,
+        1.15
+      ],
+      "groups": 28,
+      "clump": 0.55,
+      "pieces": [
+        {
+          "scenery": "scenery.mega.glow-toadstool",
+          "weight": 2,
+          "radius": 9
+        },
+        {
+          "scenery": "scenery.mega.glow-mushroom-bent",
+          "weight": 2,
+          "radius": 5
+        },
+        {
+          "scenery": "scenery.mega.glow-mushrooms",
+          "weight": 3,
+          "radius": 5
+        },
+        {
+          "scenery": "scenery.mega.oak-leaf",
+          "weight": 1,
+          "radius": 11
+        },
+        {
+          "scenery": "scenery.mega.acorn",
+          "weight": 1,
+          "radius": 4
+        },
+        {
+          "scenery": "scenery.mega.acorn-cup",
+          "weight": 1,
+          "radius": 3.5
+        }
+      ]
+    },
+    {
+      "from": 15,
       "cover": 0.22,
       "scale": [
         3.0,

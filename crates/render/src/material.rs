@@ -77,9 +77,13 @@ pub enum Variant {
     Modulate {
         double_sided: bool,
     },
+    /// A water drop (D227): drawn after the water over the scene the opaque pass left, which
+    /// it refracts; its own pipeline (`fs_drop`, the statics' fourth group).
+    Drop,
 }
 
 impl Variant {
+    /// Every variant but [`Self::Drop`], which only statics draw, with a pipeline of its own.
     pub const ALL: [Self; 10] = [
         Self::Opaque {
             double_sided: false,
@@ -111,6 +115,7 @@ impl Variant {
             AlphaMode::Blend => Self::Blend { double_sided },
             AlphaMode::Additive => Self::Additive { double_sided },
             AlphaMode::Modulate => Self::Modulate { double_sided },
+            AlphaMode::Drop => Self::Drop,
         }
     }
 
@@ -131,6 +136,7 @@ impl Variant {
             | Self::Blend { double_sided }
             | Self::Additive { double_sided }
             | Self::Modulate { double_sided } => double_sided,
+            Self::Drop => false,
         }
     }
 
@@ -138,7 +144,7 @@ impl Variant {
     /// materials already blend.
     pub fn blended(self) -> Self {
         match self {
-            Self::Additive { .. } | Self::Modulate { .. } => self,
+            Self::Additive { .. } | Self::Modulate { .. } | Self::Drop => self,
             other => Self::Blend {
                 double_sided: other.double_sided(),
             },
@@ -156,7 +162,7 @@ impl Variant {
         };
         let cull = (!self.double_sided()).then_some(wgpu::Face::Back);
         match self {
-            Self::Opaque { .. } | Self::Mask { .. } => (cull, None),
+            Self::Opaque { .. } | Self::Mask { .. } | Self::Drop => (cull, None),
             Self::Blend { .. } => (cull, Some(wgpu::BlendState::ALPHA_BLENDING)),
             // The shader outputs colour × alpha (material.wgsl `blend_output`).
             Self::Additive { .. } => (
@@ -457,7 +463,7 @@ impl Textures {
             AlphaMode::Blend => flags |= FLAG_ALPHA_BLEND,
             AlphaMode::Additive => flags |= FLAG_ALPHA_BLEND | FLAG_ADDITIVE,
             AlphaMode::Modulate => flags |= FLAG_ALPHA_BLEND | FLAG_MODULATE,
-            AlphaMode::Opaque => {}
+            AlphaMode::Opaque | AlphaMode::Drop => {}
         }
         let team = material.team_color.as_ref();
         let uniform = MaterialUniform {

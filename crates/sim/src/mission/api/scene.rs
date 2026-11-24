@@ -1,79 +1,39 @@
-//! The scene half of the script API (docs/scripting.md "Scenes"): scenes and their
-//! waits, cinematic mode, saved cameras and shot presets, fades, animations, effects and lights at points,
-//! and spoken lines.
+//! Scenes and their statements (docs/scripting.md "Scenes"), and what scenes use: cinematic
+//! mode, the scripted camera, saved cameras and shot presets, fades, effects and lights at
+//! points.
 //!
-//! A scene is a function of the script's `Scenes` table, started with `Scene.Play`.
-//! Every run calls it from the top. Each call it makes to the API, other than a query, is
-//! a numbered statement: the statements done in earlier runs are passed over (they answer
+//! A scene is a function of the script's `Scenes` table, started with `Scene.Play`. Every
+//! run calls it from the top. Each call it makes to the API, other than a query, is a
+//! numbered statement: the statements done in earlier runs are passed over (they answer
 //! nothing), the next one is done, and a wait whose time has not come ends the run there
 //! ([`SUSPEND`]). When the function returns, the scene is over. A skip does every remaining
-//! statement at once: waits pass, walks end where they lead, turns are made, lines are
-//! dropped, cameras cut and fades jump to their end, so the world stands as if the scene
-//! had played.
+//! statement at once, as its [`Step`] says: waits pass, walks end where they lead, turns are
+//! made, lines are dropped, cameras cut and fades jump to their end, so the world stands as
+//! if the scene had played.
 
-use super::{Api, Args, Reply, milli, none, number, one, round, text};
+use super::{Api, Arg, Args, Reply, alive, cell, milli, none, one, round};
 use crate::entity::Milli;
 use crate::mission::{
-    TICKS_PER_SECOND, alive,
+    TICKS_PER_SECOND,
     cinema::{
-        self, Animation, Fade, MAX_ANIMATIONS, MAX_POINT_EFFECTS, MAX_POINT_LIGHTS,
-        MAX_SCENE_MOVES, OPAQUE, PointEffect, PointLight, Pose, Preset, PresetKind, SceneMove,
-        ScenePlay, Shot, Side,
+        self, Fade, MAX_ANIMATIONS, MAX_POINT_EFFECTS, MAX_POINT_LIGHTS, MAX_SCENE_MOVES, OPAQUE,
+        PointEffect, PointLight, Pose, Preset, PresetKind, SceneMove, ScenePlay, Shot, Side,
     },
     effect::MissionEffect,
     entity_by_placement,
     sandbox::{SUSPEND, Scalar},
-    state::Dialogue,
+    spec::{Function, Step},
+    state::{Camera, Scene},
 };
-use canopy_content::game::Kind;
+use canopy_content::game::Kind as DefKind;
 
 /// The least time a scene waits for a walk before it gives up on it.
 const STUCK_TICKS: u32 = 3 * TICKS_PER_SECOND;
-
-pub const NAMES: [&str; 19] = [
-    "clicks",
-    "play",
-    "playing",
-    "cinematic",
-    "camera_to",
-    "shot",
-    "camera_pan",
-    "camera_reset",
-    "fade_out",
-    "fade_in",
-    "animate",
-    "effect_at",
-    "light_at",
-    "stop_effect",
-    "speak",
-    "wait",
-    "wait_arrived",
-    "wait_facing",
-    "wait_line",
-];
-
-/// The longest blend, fade or wait, seconds.
-const LONGEST: f64 = 600.0;
-/// Reading time of a line without a length: a second plus this many characters a second,
-/// within [`LINE_SECONDS`].
-const READING_RATE: f64 = 15.0;
-const LINE_SECONDS: (f64, f64) = (2.5, 20.0);
-/// Seconds a voiced line stays after its voice ends.
-const VOICE_TAIL: f64 = 0.4;
 /// Non-looping animations are forgotten this long after they started, ticks.
 const ANIMATION_MEMORY: u32 = 30 * TICKS_PER_SECOND;
 /// A one-shot effect at a point is kept this long past its own length (its particles'
 /// tails), ticks.
 const EFFECT_TAIL: u32 = 10 * TICKS_PER_SECOND;
-/// The `mission` functions that order a unit: the order ends a pose the scene holds it in.
-const ORDERS: [&str; 6] = [
-    "move",
-    "attack_move",
-    "follow",
-    "attack",
-    "transfer",
-    "transform",
-];
 
 impl Api<'_> {
     /// The scene to call after the events, once a skip has placed its walks.
@@ -99,37 +59,51 @@ impl Api<'_> {
         self.cursor = Some(0);
         Some(name)
     }
-}
 
-impl Api<'_> {
     pub(super) fn skipping(&self) -> bool {
         self.cursor.is_some() && self.draft.cinema.scene.as_ref().is_some_and(|s| s.skipping)
     }
 
-    /// A call the scene makes that is not a query.
-    pub(super) fn statement(&mut self, name: &str, args: Vec<Scalar>) -> Reply {
-        match name {
-            "speak" => {
+    /// A call the scene makes that is not a query, played as its step says.
+    pub(super) fn statement(&mut self, function: &Function, args: &Args) -> Reply {
+        match function.step {
+            Step::Read => self.counted(function, args),
+            Step::Change => self.step(|api, skipping| {
+                if skipping {
+                    api.counted(function, args)
+                } else {
+                    api.walked(function, args)
+                }
+            }),
+            Step::Show => self.step(|api, skipping| {
+                if skipping {
+                    none()
+                } else {
+                    api.walked(function, args)
+                }
+            }),
+            Step::Move => self.step(|api, skipping| {
+                if skipping {
+                    api.instant(function, args)
+                } else {
+                    api.walked(function, args)
+                }
+            }),
+            Step::Line => {
                 let reply = self.step(|api, skipping| {
                     if skipping {
                         none()
                     } else {
-                        api.dispatch(name, args)
+                        api.counted(function, args)
                     }
                 })?;
                 self.wait_step(|api| Ok(!api.dialogue_busy()))?;
                 Ok(reply)
             }
-            "wait" | "wait_arrived" | "wait_facing" | "wait_line" => {
-                let a = Args(args);
-                self.wait_step(|api| api.ready(name, &a))
-            }
-            _ => self.step(|api, skipping| {
-                if skipping {
-                    api.instant(name, args)
-                } else {
-                    api.walked(name, args)
-                }
+            // A wait's implementation answers whether it is over.
+            Step::Wait => self.wait_step(|api| {
+                let reply = (function.call)(api, args)?;
+                Ok(matches!(reply.first(), Some(Scalar::Boolean(true))))
             }),
         }
     }
@@ -151,7 +125,7 @@ impl Api<'_> {
         }
     }
 
-    pub(super) fn step(&mut self, act: impl FnOnce(&mut Self, bool) -> Reply) -> Reply {
+    fn step(&mut self, act: impl FnOnce(&mut Self, bool) -> Reply) -> Reply {
         let (before, skipping) = self.next_statement();
         if before {
             return none();
@@ -161,7 +135,7 @@ impl Api<'_> {
         Ok(reply)
     }
 
-    fn wait_step(&mut self, ready: impl FnOnce(&Self) -> Result<bool, String>) -> Reply {
+    fn wait_step(&mut self, ready: impl FnOnce(&mut Self) -> Result<bool, String>) -> Reply {
         let (before, skipping) = self.next_statement();
         if before {
             return none();
@@ -175,9 +149,9 @@ impl Api<'_> {
     }
 
     /// A statement done now; a walk is remembered for a skip.
-    fn walked(&mut self, name: &str, args: Vec<Scalar>) -> Reply {
+    fn walked(&mut self, function: &Function, args: &Args) -> Reply {
         let effects = self.effects.len();
-        let reply = self.dispatch(name, args)?;
+        let reply = self.counted(function, args)?;
         if let Some(MissionEffect::Move {
             placement,
             destination,
@@ -202,103 +176,39 @@ impl Api<'_> {
         Ok(reply)
     }
 
-    /// A statement done at once, as a skip does it.
-    fn instant(&mut self, name: &str, args: Vec<Scalar>) -> Reply {
-        match name {
-            "say" | "animate" => none(),
-            "move" | "attack_move" | "face" => {
-                let effects = self.effects.len();
-                let reply = self.dispatch(name, args)?;
-                if let Some(effect) = self.effects.get_mut(effects) {
-                    *effect = match effect.clone() {
-                        MissionEffect::Move {
+    /// A walk or turn a skip makes at once: the unit stands there, facing there.
+    fn instant(&mut self, function: &Function, args: &Args) -> Reply {
+        let effects = self.effects.len();
+        let reply = self.counted(function, args)?;
+        if let Some(effect) = self.effects.get_mut(effects) {
+            *effect = match effect.clone() {
+                MissionEffect::Move {
+                    placement,
+                    destination,
+                    ..
+                } => MissionEffect::Place {
+                    placement,
+                    destination,
+                    walking: false,
+                },
+                MissionEffect::Face { placement } => {
+                    let index = self
+                        .draft
+                        .facing
+                        .iter()
+                        .position(|f| f.placement == placement);
+                    match index.map(|i| self.draft.facing.remove(i)) {
+                        Some(facing) => MissionEffect::Turn {
                             placement,
-                            destination,
-                            ..
-                        } => MissionEffect::Place {
-                            placement,
-                            destination,
-                            walking: false,
+                            target: facing.target,
                         },
-                        MissionEffect::Face { placement } => {
-                            let index = self
-                                .draft
-                                .facing
-                                .iter()
-                                .position(|f| f.placement == placement);
-                            match index.map(|i| self.draft.facing.remove(i)) {
-                                Some(facing) => MissionEffect::Turn {
-                                    placement,
-                                    target: facing.target,
-                                },
-                                None => MissionEffect::Face { placement },
-                            }
-                        }
-                        other => other,
-                    };
+                        None => MissionEffect::Face { placement },
+                    }
                 }
-                Ok(reply)
-            }
-            _ => self.dispatch(name, args),
+                other => other,
+            };
         }
-    }
-
-    /// Whether a wait is over.
-    fn ready(&self, name: &str, a: &Args) -> Result<bool, String> {
-        match name {
-            "wait" => {
-                let ticks = seconds(a.get(0), false)?;
-                let since = self.draft.cinema.scene.as_ref().map_or(0, |s| s.since);
-                Ok(self.state.tick.saturating_sub(since) >= ticks)
-            }
-            "wait_arrived" => {
-                let id = &self.placement(a.get(0))?.id;
-                // An order given this run reaches the unit only when the run ends.
-                let ordered = self.effects.iter().any(|e| {
-                    matches!(e, MissionEffect::Move { placement, .. }
-                        | MissionEffect::Follow { placement, .. }
-                        | MissionEffect::Attack { placement, .. } if placement == id)
-                });
-                if ordered {
-                    return Ok(false);
-                }
-                // A walk that cannot go on (a crowd held still in its way, a base built
-                // round it) ends the wait once it has had time enough, so a scene never
-                // hangs: twice the straight walk at the unit's speed, and three seconds.
-                let placement = self.placement(a.get(0))?;
-                let speed = self
-                    .placed(&placement)?
-                    .behaviors
-                    .movement
-                    .as_ref()
-                    .map_or(0.0, |m| m.speed);
-                let play = self.draft.cinema.scene.as_ref();
-                let since = play.map_or(0, |s| s.since);
-                let walk = play
-                    .and_then(|s| s.moves.iter().find(|m| &m.placement == id))
-                    .filter(|_| speed > 0.0)
-                    .map_or(0.0, |m| {
-                        let dx = f64::from(m.destination.x - m.from.x) / 1000.0;
-                        let dy = f64::from(m.destination.y - m.from.y) / 1000.0;
-                        (dx * dx + dy * dy).sqrt() / speed * f64::from(2 * TICKS_PER_SECOND)
-                    });
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let patience = STUCK_TICKS.saturating_add(walk.min(f64::from(u32::MAX)) as u32);
-                Ok(self.state.tick.saturating_sub(since) >= patience
-                    || self
-                        .entity(a.get(0))?
-                        .filter(|e| e.unit.is_some() && alive(e))
-                        .is_none_or(|e| !self.systems.has_order(e)))
-            }
-            "wait_facing" => Ok(match a.get(0) {
-                Scalar::Nil => self.draft.facing.is_empty(),
-                raw => {
-                    let id = &self.placement(raw)?.id;
-                    !self.draft.facing.iter().any(|f| &f.placement == id)
-                }
-            }),
-            _ => Ok(!self.dialogue_busy()),
-        }
+        Ok(reply)
     }
 
     /// The scene's function returned: the scene is over. A skipped scene finishes its
@@ -347,232 +257,14 @@ impl Api<'_> {
         cinema.cues.drain(..extra);
     }
 
-    /// An order the run gave ends the pose its unit held (`animate`): it walks or fights
-    /// from here. An animation started after the order in the same run stays.
-    pub(super) fn ordered(&mut self, name: &str, a: &Args) {
-        if !ORDERS.contains(&name) {
-            return;
-        }
-        if let Ok(placement) = self.placement(a.get(0)) {
-            let id = &placement.id;
-            self.draft.cinema.animations.retain(|x| &x.placement != id);
-        }
-    }
-
-    pub(super) fn scene_call(&mut self, name: &str, a: &Args) -> Reply {
-        let tick = self.state.tick;
-        let skipping = self.skipping();
-        match name {
-            "play" => {
-                let scene = identifier(a.get(0), 64, "Scene")?;
-                let skippable = flag(a.get(1), true, "Skippable")?;
-                if self.draft.cinema.scene.is_some() {
-                    return Err("A scene is already playing".into());
-                }
-                self.draft.cinema.scene = Some(ScenePlay {
-                    name: scene,
-                    done: 0,
-                    since: tick,
-                    skippable,
-                    skipping: false,
-                    moves: Vec::new(),
-                });
-                none()
-            }
-            "clicks" => {
-                let id = &self.placement(a.get(0))?.id;
-                let count = self.draft.clicks.get(id).copied().unwrap_or(0);
-                one(Scalar::Integer(i64::from(count)))
-            }
-            "playing" => one(self
-                .draft
-                .cinema
-                .scene
-                .as_ref()
-                .map_or(Scalar::Nil, |s| Scalar::String(s.name.clone()))),
-            "cinematic" => {
-                self.draft.cinema.on = flag(a.get(0), true, "Cinematic")?;
-                none()
-            }
-            "camera_to" => {
-                let id = text(a.get(0), 64)?;
-                if !self.cameras().any(|c| c.id == id) {
-                    return Err(format!("Unknown camera: {id}"));
-                }
-                let pose = Pose {
-                    camera: Some(id.to_string()),
-                    ..Pose::default()
-                };
-                let ticks = seconds(a.get(1), skipping)?;
-                self.shoot(pose, ticks)
-            }
-            "shot" => {
-                let (preset, blend) = self.preset(a)?;
-                let ticks = seconds(&blend, skipping)?;
-                self.shoot(
-                    Pose {
-                        preset: Some(preset),
-                        ..Pose::default()
-                    },
-                    ticks,
-                )
-            }
-            "camera_pan" => {
-                let target = milli(self.coordinate(a.get(0))?, self.coordinate(a.get(1))?);
-                let ticks = seconds(a.get(2), skipping)?;
-                let camera = self
-                    .draft
-                    .cinema
-                    .shot
-                    .as_ref()
-                    .and_then(|s| s.to.camera.clone())
-                    .ok_or("Pans a saved camera: cut to one with Camera.To first")?;
-                self.shoot(
-                    Pose {
-                        camera: Some(camera),
-                        target: Some(target),
-                        preset: None,
-                    },
-                    ticks,
-                )
-            }
-            "camera_reset" => {
-                let ticks = seconds(a.get(0), skipping)?;
-                let target = match (a.get(1), a.get(2)) {
-                    (Scalar::Nil, Scalar::Nil) => self.looked_at(),
-                    (x, y) => Some(milli(self.coordinate(x)?, self.coordinate(y)?)),
-                };
-                if self.draft.cinema.shot.is_none() && target.is_none() {
-                    return none();
-                }
-                self.shoot(
-                    Pose {
-                        target,
-                        ..Pose::default()
-                    },
-                    ticks,
-                )
-            }
-            "fade_out" | "fade_in" => {
-                let ticks = seconds(a.get(0), skipping)?;
-                let current = self.draft.cinema.fade.as_ref();
-                let color = match a.get(1) {
-                    Scalar::Nil => current.map_or([0; 3], |f| f.color),
-                    Scalar::String(name) => {
-                        cinema::color(name).ok_or("Fade colour must be black, white or #rrggbb")?
-                    }
-                    _ => return Err("Fade colour must be black, white or #rrggbb".into()),
-                };
-                let from = current.map_or(0, |f| f.at(tick));
-                let to = if name == "fade_out" { OPAQUE } else { 0 };
-                self.draft.cinema.fade = Some(Fade {
-                    from,
-                    to,
-                    color,
-                    start: tick,
-                    ticks,
-                });
-                none()
-            }
-            "animate" => {
-                let placement = self.placement(a.get(0))?;
-                if self.placed(&placement)?.kind != Kind::Unit {
-                    return Err("Only units play animations".into());
-                }
-                let animation = identifier(a.get(1), 32, "Animation")?;
-                let looping = flag(a.get(2), false, "Looping")?;
-                let placement = placement.id.clone();
-                let list = &mut self.draft.cinema.animations;
-                list.retain(|a| a.placement != placement);
-                if animation != "idle" {
-                    list.push(Animation {
-                        placement,
-                        name: animation,
-                        start: tick,
-                        looping,
-                    });
-                }
-                none()
-            }
-            "effect_at" => {
-                let key = identifier(a.get(0), 64, "Effect key")?;
-                let id = text(a.get(1), 120)?;
-                let effect = self
-                    .catalog
-                    .content
-                    .effects
-                    .iter()
-                    .find(|e| e.id.as_str() == id)
-                    .ok_or_else(|| format!("Unknown effect: {id}"))?;
-                let position = milli(self.coordinate(a.get(2))?, self.coordinate(a.get(3))?);
-                let until = match a.get(4) {
-                    // A burst a skip passes over is not seen.
-                    Scalar::Nil if !effect.looping && skipping => return none(),
-                    Scalar::Nil if effect.looping => None,
-                    Scalar::Nil => Some(tick + effect.duration_ticks + EFFECT_TAIL),
-                    raw => Some(tick + seconds(raw, false)?),
-                };
-                let list = &mut self.draft.cinema.effects;
-                list.retain(|e| e.key != key);
-                list.push(PointEffect {
-                    key,
-                    effect: effect.id.to_string(),
-                    position,
-                    start: tick,
-                    until,
-                });
-                let extra = list.len().saturating_sub(MAX_POINT_EFFECTS);
-                list.drain(..extra);
-                none()
-            }
-            "light_at" => {
-                let key = identifier(a.get(0), 64, "Light key")?;
-                let position = milli(self.coordinate(a.get(1))?, self.coordinate(a.get(2))?);
-                let color = match a.get(3) {
-                    Scalar::String(name) => cinema::color(name),
-                    _ => None,
-                }
-                .ok_or("Light colour must be white or #rrggbb")?;
-                let thousandths = |raw: &Scalar, min: f64, max: f64, what: &str| {
-                    number(raw, min, max)
-                        .map(|v| (v * 1000.0).round() as u32)
-                        .map_err(|_| format!("Light {what} must be a number in {min}..{max}"))
-                };
-                let to = thousandths(a.get(4), 0.0, 100.0, "intensity")?;
-                let radius = thousandths(a.get(5), 0.5, 60.0, "radius")?;
-                let ticks = seconds(a.get(6), skipping)?;
-                let height = match a.get(7) {
-                    Scalar::Nil => 2000,
-                    raw => thousandths(raw, 0.0, 30.0, "height")?,
-                };
-                let list = &mut self.draft.cinema.lights;
-                // A light already shining ramps on from where it stands.
-                let from = list.iter().find(|l| l.key == key).map_or(0, |l| l.at(tick));
-                list.retain(|l| l.key != key);
-                list.push(PointLight {
-                    key,
-                    position,
-                    height,
-                    color,
-                    radius,
-                    from,
-                    to,
-                    start: tick,
-                    ticks,
-                });
-                let extra = list.len().saturating_sub(MAX_POINT_LIGHTS);
-                list.drain(..extra);
-                none()
-            }
-            "stop_effect" => {
-                let key = identifier(a.get(0), 64, "Effect key")?;
-                self.draft.cinema.effects.retain(|e| e.key != key);
-                self.draft.cinema.lights.retain(|l| l.key != key);
-                none()
-            }
-            "speak" => self.speak(a),
-            _ => Err(format!("mission.{name} works only inside a scene")),
-        }
+    /// Seconds as ticks (nil: none); a skip makes everything instant.
+    fn blend(&self, seconds: Arg) -> Result<u32, String> {
+        let value = seconds.opt().map(Arg::number).transpose()?.unwrap_or(0.0);
+        Ok(if self.skipping() {
+            0
+        } else {
+            round(value * f64::from(TICKS_PER_SECOND)) as u32
+        })
     }
 
     fn cameras(&self) -> impl Iterator<Item = &canopy_content::map::MapCamera> {
@@ -581,7 +273,7 @@ impl Api<'_> {
 
     /// Where the view looks now: the current pose's pan, else its saved camera's target,
     /// else where its preset's first actor stands (or its region).
-    fn looked_at(&self) -> Option<crate::entity::Milli> {
+    fn looked_at(&self) -> Option<Milli> {
         let pose = &self.draft.cinema.shot.as_ref()?.to;
         if let Some(preset) = &pose.preset {
             let actor = preset
@@ -596,87 +288,6 @@ impl Api<'_> {
             let camera = self.cameras().find(|c| c.id == id)?;
             Some(milli(camera.x, camera.y))
         })
-    }
-
-    /// `shot(kind, subjects…[, options])`: the preset and its blend (`seconds`, raw).
-    fn preset(&self, a: &Args) -> Result<(Preset, Scalar), String> {
-        let kind = match a.get(0) {
-            Scalar::String(name) => PresetKind::parse(name),
-            _ => None,
-        }
-        .ok_or("A shot is single, over, two or wide")?;
-        let unit = |raw: &Scalar| -> Result<String, String> {
-            let placement = self.placement(raw)?;
-            if self.placed(&placement)?.kind != Kind::Unit {
-                return Err(format!("A shot frames units: {}", placement.id));
-            }
-            Ok(placement.id.clone())
-        };
-        let (actors, region, options) = match kind {
-            PresetKind::Single => (vec![unit(a.get(1))?], None, a.get(2)),
-            PresetKind::Over | PresetKind::Two => {
-                let pair = vec![unit(a.get(1))?, unit(a.get(2))?];
-                if pair[0] == pair[1] {
-                    return Err("A shot of two frames two units".into());
-                }
-                (pair, None, a.get(3))
-            }
-            PresetKind::Wide => {
-                let id = text(a.get(1), 120)?;
-                match self.script.region(id) {
-                    Some(r) if self.script.placement(id).is_none() => {
-                        let radius = round(r.radius * f64::from(Milli::CELL)).max(0) as u32;
-                        (
-                            Vec::new(),
-                            Some((milli(f64::from(r.x), f64::from(r.y)), radius)),
-                            a.get(2),
-                        )
-                    }
-                    _ => (vec![unit(a.get(1))?], None, a.get(2)),
-                }
-            }
-        };
-        let mut preset = Preset {
-            kind,
-            actors,
-            region,
-            side: None,
-            distance: None,
-            height: None,
-            fov: None,
-            roll: None,
-        };
-        let mut blend = Scalar::Nil;
-        let entries = match options {
-            Scalar::Nil => &[][..],
-            Scalar::Table(entries) => entries.as_slice(),
-            _ => return Err("Shot options are a table: {side = \"left\", fov = 30}".into()),
-        };
-        let thousandths = |raw: &Scalar, min: f64, max: f64, what: &str| {
-            number(raw, min, max)
-                .map(|v| round(v * 1000.0))
-                .map_err(|_| format!("Shot {what} must be a number in {min}..{max}"))
-        };
-        for (key, value) in entries {
-            match key.as_str() {
-                "side" => {
-                    preset.side = Some(match value {
-                        Scalar::String(s) if s == "left" => Side::Left,
-                        Scalar::String(s) if s == "right" => Side::Right,
-                        _ => return Err("Shot side must be left or right".into()),
-                    });
-                }
-                "distance" => {
-                    preset.distance = Some(thousandths(value, 1.0, 400.0, "distance")? as u32);
-                }
-                "height" => preset.height = Some(thousandths(value, -20.0, 200.0, "height")?),
-                "fov" => preset.fov = Some(thousandths(value, 10.0, 100.0, "fov")? as u32),
-                "roll" => preset.roll = Some(thousandths(value, -90.0, 90.0, "roll")?),
-                "seconds" => blend = value.clone(),
-                other => return Err(format!("Unknown shot option: {other}")),
-            }
-        }
-        Ok((preset, blend))
     }
 
     fn shoot(&mut self, to: Pose, ticks: u32) -> Reply {
@@ -695,89 +306,385 @@ impl Api<'_> {
         });
         none()
     }
+}
 
-    fn speak(&mut self, a: &Args) -> Reply {
-        let speaker = self
-            .entity(a.get(0))?
-            .filter(|e| e.unit.is_some() && alive(e))
-            .ok_or("The speaker must be a living unit")?;
-        let definition = self.catalog.get(speaker.definition);
-        let line = text(a.get(1), 2000)?.to_string();
-        let ticks = match a.get(2) {
-            Scalar::Nil => reading_ticks(self.catalog, &line),
-            raw => round(number(raw, 0.5, 60.0)? * f64::from(TICKS_PER_SECOND)) as u32,
-        }
-        .max(voice_ticks(self.catalog, &line));
-        let name = match a.get(3) {
-            // The speaker's own name, as a text library key.
-            Scalar::Nil => format!("{}.name", definition.id),
-            raw => text(raw, 80)?.to_string(),
-        };
-        let id = self.draft.next_dialogue;
-        self.draft.next_dialogue += 1;
-        self.draft.dialogue = Some(Dialogue {
-            id,
-            actor: Some(speaker.id),
-            speaker: name,
-            portrait: definition.id.clone(),
-            text: line,
-            duration_ticks: ticks,
-            cinematic: false,
-            remaining: 0,
-            until: self.state.tick + ticks,
+pub fn play(api: &mut Api, a: &Args) -> Reply {
+    let name = a.get(0).text()?.to_string();
+    let skippable = a
+        .get(1)
+        .field("skippable")
+        .opt()
+        .map(Arg::flag)
+        .transpose()?
+        .unwrap_or(true);
+    if api.draft.cinema.scene.is_some() {
+        return Err("A scene is already playing".into());
+    }
+    api.draft.cinema.scene = Some(ScenePlay {
+        name,
+        done: 0,
+        since: api.state.tick,
+        skippable,
+        skipping: false,
+        moves: Vec::new(),
+    });
+    none()
+}
+
+pub fn get_playing(api: &mut Api, _: &Args) -> Reply {
+    one(api
+        .draft
+        .cinema
+        .scene
+        .as_ref()
+        .map_or(Scalar::Nil, |s| Scalar::String(s.name.clone())))
+}
+
+pub fn set_cinematic(api: &mut Api, a: &Args) -> Reply {
+    api.draft.cinema.on = a.get(0).flag()?;
+    none()
+}
+
+pub fn wait(api: &mut Api, a: &Args) -> Reply {
+    let ticks = round(a.get(0).number()? * f64::from(TICKS_PER_SECOND)) as u32;
+    let since = api.draft.cinema.scene.as_ref().map_or(0, |s| s.since);
+    one(Scalar::Boolean(
+        api.state.tick.saturating_sub(since) >= ticks,
+    ))
+}
+
+/// Over once the unit has no order, or when its walk cannot go on: a crowd held still in
+/// its way or a base built round it ends the wait once it has had time enough (twice the
+/// straight walk at the unit's speed, and three seconds), so a scene never hangs.
+pub fn wait_arrived(api: &mut Api, a: &Args) -> Reply {
+    let name = a.get(0).unit()?;
+    let named = api.named(name)?;
+    // An order given this run reaches the unit only when the run ends.
+    let ordered = api.effects.iter().any(|e| {
+        matches!(e, MissionEffect::Move { placement, .. }
+            | MissionEffect::Follow { placement, .. }
+            | MissionEffect::Attack { placement, .. } if placement == name)
+    });
+    if ordered {
+        return one(Scalar::Boolean(false));
+    }
+    let speed = named
+        .definition
+        .behaviors
+        .movement
+        .as_ref()
+        .map_or(0.0, |m| m.speed);
+    let play = api.draft.cinema.scene.as_ref();
+    let since = play.map_or(0, |s| s.since);
+    let walk = play
+        .and_then(|s| s.moves.iter().find(|m| m.placement == name))
+        .filter(|_| speed > 0.0)
+        .map_or(0.0, |m| {
+            let dx = f64::from(m.destination.x - m.from.x) / 1000.0;
+            let dy = f64::from(m.destination.y - m.from.y) / 1000.0;
+            (dx * dx + dy * dy).sqrt() / speed * f64::from(2 * TICKS_PER_SECOND)
         });
-        none()
-    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let patience = STUCK_TICKS.saturating_add(walk.min(f64::from(u32::MAX)) as u32);
+    let over = api.state.tick.saturating_sub(since) >= patience
+        || api
+            .entity(name)?
+            .filter(|e| e.unit.is_some() && alive(e))
+            .is_none_or(|e| !api.systems.has_order(e));
+    one(Scalar::Boolean(over))
 }
 
-/// Seconds as ticks: nil is 0, a skip makes everything instant.
-fn seconds(raw: &Scalar, skipping: bool) -> Result<u32, String> {
-    let value = match raw {
-        Scalar::Nil => 0.0,
-        raw => number(raw, 0.0, LONGEST)?,
+pub fn wait_facing(api: &mut Api, a: &Args) -> Reply {
+    let over = match a.get(0).opt() {
+        None => api.draft.facing.is_empty(),
+        Some(unit) => {
+            let name = unit.unit()?;
+            api.named(name)?;
+            !api.draft.facing.iter().any(|f| f.placement == name)
+        }
     };
-    Ok(if skipping {
-        0
-    } else {
-        round(value * f64::from(TICKS_PER_SECOND)) as u32
-    })
+    one(Scalar::Boolean(over))
 }
 
-fn flag(raw: &Scalar, default: bool, what: &str) -> Result<bool, String> {
-    match raw {
-        Scalar::Nil => Ok(default),
-        Scalar::Boolean(b) => Ok(*b),
-        _ => Err(format!("{what} must be a boolean")),
+pub fn wait_line(api: &mut Api, _: &Args) -> Reply {
+    one(Scalar::Boolean(!api.dialogue_busy()))
+}
+
+/// A scripted camera scene at a point: player commands are refused while it is set.
+pub fn begin(api: &mut Api, a: &Args) -> Reply {
+    api.draft.scene = Some(Scene {
+        position: milli(a.get(0).number()?, a.get(1).number()?),
+        camera: None,
+    });
+    none()
+}
+
+/// A scripted camera scene on a unit, the view looking at it.
+pub fn follow(api: &mut Api, a: &Args) -> Reply {
+    let name = a.get(0).unit()?;
+    let named = api.named(name)?;
+    if named.definition.kind != DefKind::Unit {
+        return Err("Only a unit is followed".into());
     }
+    let position = match named.entity {
+        Some(entity) => {
+            let (x, y) = cell(entity);
+            milli(x, y)
+        }
+        None => milli(named.position.0, named.position.1),
+    };
+    api.draft.scene = Some(Scene {
+        position,
+        camera: Some(Camera {
+            entity: name.to_string(),
+        }),
+    });
+    none()
 }
 
-/// A name of letters, digits and underscores, not starting with a digit.
-fn identifier(raw: &Scalar, max: usize, what: &str) -> Result<String, String> {
-    let name = text(raw, max).map_err(|_| format!("{what} must be a name"))?;
-    let valid = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-        && !name.starts_with(|c: char| c.is_ascii_digit());
-    if valid {
+pub fn end(api: &mut Api, _: &Args) -> Reply {
+    api.draft.scene = None;
+    none()
+}
+
+pub fn camera_to(api: &mut Api, a: &Args) -> Reply {
+    let id = a.get(0).text()?;
+    if !api.cameras().any(|c| c.id == id) {
+        return Err(format!("Unknown camera: {id}"));
+    }
+    let pose = Pose {
+        camera: Some(id.to_string()),
+        ..Pose::default()
+    };
+    let ticks = api.blend(a.get(1))?;
+    api.shoot(pose, ticks)
+}
+
+/// A preset on its subjects: one unit for a single shot, two for an over-the-shoulder or
+/// a two shot, a unit or a region for a wide one.
+pub fn camera_shot(api: &mut Api, a: &Args) -> Reply {
+    let kind = PresetKind::parse(&a.get(0).text()?.to_lowercase())
+        .ok_or("kind must be Enum.Shot (Single, Over, Two, Wide)")?;
+    let subjects: Vec<Arg> = a.get(1).items()?.collect();
+    let unit = |subject: Arg| -> Result<String, String> {
+        let name = subject
+            .unit()
+            .map_err(|_| "This shot frames units, not regions".to_string())?;
+        if api.named(name)?.definition.kind != DefKind::Unit {
+            return Err(format!("A shot frames units: {name}"));
+        }
         Ok(name.to_string())
-    } else {
-        Err(format!(
-            "{what} names use letters, digits and underscores: {name}"
-        ))
+    };
+    let count = match kind {
+        PresetKind::Over | PresetKind::Two => 2,
+        PresetKind::Single | PresetKind::Wide => 1,
+    };
+    if subjects.len() != count {
+        return Err(format!(
+            "A {} shot frames {count} subject{}",
+            a.get(0).text()?,
+            if count == 1 { "" } else { "s" }
+        ));
     }
+    let (actors, region) = match kind {
+        PresetKind::Single => (vec![unit(subjects[0])?], None),
+        PresetKind::Over | PresetKind::Two => {
+            let pair = vec![unit(subjects[0])?, unit(subjects[1])?];
+            if pair[0] == pair[1] {
+                return Err("A shot of two frames two units".into());
+            }
+            (pair, None)
+        }
+        PresetKind::Wide => match subjects[0].region() {
+            Ok(id) => {
+                let r = api
+                    .script
+                    .region(id)
+                    .ok_or_else(|| format!("Unknown region: {id}"))?;
+                let radius = round(r.radius * f64::from(Milli::CELL)).max(0) as u32;
+                (
+                    Vec::new(),
+                    Some((milli(f64::from(r.x), f64::from(r.y)), radius)),
+                )
+            }
+            Err(_) => (vec![unit(subjects[0])?], None),
+        },
+    };
+    let options = a.get(2);
+    let thousandths = |name: &str| -> Result<Option<i32>, String> {
+        let value = options.field(name).opt().map(Arg::number).transpose()?;
+        Ok(value.map(|v| round(v * 1000.0)))
+    };
+    let side = match options.field("side").opt().map(Arg::text).transpose()? {
+        None => None,
+        Some("Left") => Some(Side::Left),
+        Some(_) => Some(Side::Right),
+    };
+    let preset = Preset {
+        kind,
+        actors,
+        region,
+        side,
+        distance: thousandths("distance")?.map(|v| v as u32),
+        height: thousandths("height")?,
+        fov: thousandths("fov")?.map(|v| v as u32),
+        roll: thousandths("roll")?,
+    };
+    let ticks = api.blend(options.field("seconds"))?;
+    api.shoot(
+        Pose {
+            preset: Some(preset),
+            ..Pose::default()
+        },
+        ticks,
+    )
 }
 
-/// How long a line shows when the script gives no time: as long as it reads. A line named
-/// by key reads as long as its source text (D96), so every player computes the same
-/// duration, whatever language they read it in.
-/// How long a voiced line's voice speaks, with a short tail (0 without a voice): no line
-/// ends before its voice does.
-pub(super) fn voice_ticks(catalog: &crate::catalog::Catalog, line: &str) -> u32 {
-    catalog.content.voice_seconds(line).map_or(0, |seconds| {
-        round((seconds.min(LONGEST) + VOICE_TAIL) * f64::from(TICKS_PER_SECOND)) as u32
-    })
+/// The saved camera in the shot looks at another point.
+pub fn camera_pan(api: &mut Api, a: &Args) -> Reply {
+    let target = milli(a.get(0).number()?, a.get(1).number()?);
+    let ticks = api.blend(a.get(2))?;
+    let camera = api
+        .draft
+        .cinema
+        .shot
+        .as_ref()
+        .and_then(|s| s.to.camera.clone())
+        .ok_or("Pans a saved camera: cut to one with Camera.To first")?;
+    api.shoot(
+        Pose {
+            camera: Some(camera),
+            target: Some(target),
+            preset: None,
+        },
+        ticks,
+    )
 }
 
-pub(super) fn reading_ticks(catalog: &crate::catalog::Catalog, line: &str) -> u32 {
-    let source = catalog.content.text.get(line).unwrap_or(line);
-    let reading = 1.0 + source.chars().count() as f64 / READING_RATE;
-    round(reading.clamp(LINE_SECONDS.0, LINE_SECONDS.1) * f64::from(TICKS_PER_SECOND)) as u32
+/// Back to the game's camera, looking where the shot looked unless given a point.
+pub fn camera_reset(api: &mut Api, a: &Args) -> Reply {
+    let ticks = api.blend(a.get(0))?;
+    let target = match (a.get(1).opt(), a.get(2).opt()) {
+        (None, None) => api.looked_at(),
+        (Some(x), Some(y)) => Some(milli(x.number()?, y.number()?)),
+        _ => return Err("x and y go together".into()),
+    };
+    if api.draft.cinema.shot.is_none() && target.is_none() {
+        return none();
+    }
+    api.shoot(
+        Pose {
+            target,
+            ..Pose::default()
+        },
+        ticks,
+    )
+}
+
+pub fn camera_fade_out(api: &mut Api, a: &Args) -> Reply {
+    fade(api, a, OPAQUE)
+}
+
+pub fn camera_fade_in(api: &mut Api, a: &Args) -> Reply {
+    fade(api, a, 0)
+}
+
+/// A fade from where the last one stands, in its colour unless given one.
+fn fade(api: &mut Api, a: &Args, to: u16) -> Reply {
+    let tick = api.state.tick;
+    let ticks = api.blend(a.get(0))?;
+    let current = api.draft.cinema.fade.as_ref();
+    let color = match a.get(1).opt() {
+        None => current.map_or([0; 3], |f| f.color),
+        Some(name) => {
+            cinema::color(name.text()?).ok_or("Fade colour must be black, white or #rrggbb")?
+        }
+    };
+    let from = current.map_or(0, |f| f.at(tick));
+    api.draft.cinema.fade = Some(Fade {
+        from,
+        to,
+        color,
+        start: tick,
+        ticks,
+    });
+    none()
+}
+
+/// An effect at a point under a key (a new one of the key replaces it): for its seconds,
+/// else for its own length (a looping one until stopped). A burst a skip passes over is
+/// not seen.
+pub fn effect_play(api: &mut Api, a: &Args) -> Reply {
+    let tick = api.state.tick;
+    let key = a.get(0).text()?.to_string();
+    let id = a.get(1).text()?;
+    let effect = api
+        .catalog
+        .content
+        .effects
+        .iter()
+        .find(|e| e.id.as_str() == id)
+        .ok_or_else(|| format!("Unknown effect: {id}"))?;
+    let position = milli(a.get(2).number()?, a.get(3).number()?);
+    let until = match a.get(4).opt() {
+        None if !effect.looping && api.skipping() => return none(),
+        None if effect.looping => None,
+        None => Some(tick + effect.duration_ticks + EFFECT_TAIL),
+        Some(seconds) => Some(tick + round(seconds.number()? * f64::from(TICKS_PER_SECOND)) as u32),
+    };
+    let list = &mut api.draft.cinema.effects;
+    list.retain(|e| e.key != key);
+    list.push(PointEffect {
+        key,
+        effect: effect.id.to_string(),
+        position,
+        start: tick,
+        until,
+    });
+    let extra = list.len().saturating_sub(MAX_POINT_EFFECTS);
+    list.drain(..extra);
+    none()
+}
+
+/// A point light under a key: one already shining ramps on from where it stands.
+pub fn effect_light(api: &mut Api, a: &Args) -> Reply {
+    let tick = api.state.tick;
+    let key = a.get(0).text()?.to_string();
+    let position = milli(a.get(1).number()?, a.get(2).number()?);
+    let color = cinema::color(a.get(3).text()?).ok_or("Light colour must be white or #rrggbb")?;
+    let thousandths = |value: f64| (value * 1000.0).round() as u32;
+    let to = thousandths(a.get(4).number()?);
+    let radius = thousandths(a.get(5).number()?);
+    let options = a.get(6);
+    let ticks = api.blend(options.field("seconds"))?;
+    let height = options
+        .field("height")
+        .opt()
+        .map(Arg::number)
+        .transpose()?
+        .map_or(2000, thousandths);
+    let list = &mut api.draft.cinema.lights;
+    let from = list.iter().find(|l| l.key == key).map_or(0, |l| l.at(tick));
+    list.retain(|l| l.key != key);
+    list.push(PointLight {
+        key,
+        position,
+        height,
+        color,
+        radius,
+        from,
+        to,
+        start: tick,
+        ticks,
+    });
+    let extra = list.len().saturating_sub(MAX_POINT_LIGHTS);
+    list.drain(..extra);
+    none()
+}
+
+pub fn effect_stop(api: &mut Api, a: &Args) -> Reply {
+    let key = a.get(0).text()?;
+    api.draft.cinema.effects.retain(|e| e.key != key);
+    api.draft.cinema.lights.retain(|l| l.key != key);
+    none()
 }

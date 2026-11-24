@@ -2,14 +2,15 @@
 //! whole run. The plan's chunk runs as one coroutine that the host resumes once a tick;
 //! every step that takes time yields it (`prelude.lua`).
 //!
-//! What it reaches: the core language, `ipairs`, `select`, `type`, `tostring`, `tonumber`,
-//! `error`, `assert`, `string`, `table` and `math` without its random numbers, and the
-//! plan's API. No clock, randomness, files, `pairs`/`next` (string-key order depends on a
-//! per-state seed) or coroutines of its own, so a plan decides the same on every run.
+//! What it reaches is the mission script's environment ([`crate::mission::sandbox`]: the
+//! core language without `pairs`/`next`, `string`, `table`, a deterministic `math` without
+//! randomness, no addresses), the plan's API and nothing of its own coroutines, so a plan
+//! decides the same on every run.
 
+use crate::mission::sandbox;
 use mlua::{
-    Function, HookTriggers, Lua, LuaOptions, MultiValue, StdLib, Table, Thread, Value, Variadic,
-    VmState, chunk::ChunkMode, thread::ThreadStatus,
+    Function, HookTriggers, Lua, StdLib, Table, Thread, Value, Variadic, VmState, chunk::ChunkMode,
+    thread::ThreadStatus,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -21,12 +22,9 @@ pub const INSTRUCTION_LIMIT: u32 = 2_000_000;
 pub const SOURCE_LIMIT: usize = 64_000;
 
 const PRELUDE: &str = include_str!("prelude.lua");
-const GLOBALS: [&str; 8] = [
-    "assert", "error", "ipairs", "select", "tonumber", "tostring", "type", "rawequal",
-];
 
 /// The host side of one resume: `name` and its arguments, its answer.
-pub type Host<'a> = dyn FnMut(&Lua, &str, Variadic<Value>) -> mlua::Result<MultiValue> + 'a;
+pub type Host<'a> = dyn FnMut(&Lua, &str, Variadic<Value>) -> mlua::Result<mlua::MultiValue> + 'a;
 
 pub struct Plan {
     lua: Lua,
@@ -42,29 +40,9 @@ impl Plan {
             return Err(format!("{CHUNK}: longer than {SOURCE_LIMIT} bytes"));
         }
         let built = || -> mlua::Result<Self> {
-            let lua = Lua::new_with(
-                StdLib::COROUTINE | StdLib::MATH | StdLib::STRING | StdLib::TABLE,
-                LuaOptions::default(),
-            )?;
-            let globals = lua.globals();
-            let env = lua.create_table()?;
-            for name in GLOBALS {
-                env.raw_set(name, globals.raw_get::<Value>(name)?)?;
-            }
-            for library in ["string", "table", "math"] {
-                let source: Table = globals.raw_get(library)?;
-                let copy = lua.create_table()?;
-                for pair in source.pairs::<Value, Value>() {
-                    let (key, value) = pair?;
-                    copy.raw_set(key, value)?;
-                }
-                if library == "math" {
-                    copy.raw_set("random", Value::Nil)?;
-                    copy.raw_set("randomseed", Value::Nil)?;
-                }
-                env.raw_set(library, copy)?;
-            }
-            let coroutine: Table = globals.raw_get("coroutine")?;
+            let lua = sandbox::state_with(StdLib::COROUTINE)?;
+            let env = sandbox::environment(&lua)?;
+            let coroutine: Table = lua.globals().raw_get("coroutine")?;
             let yield_: Function = coroutine.raw_get("yield")?;
             let host = lua.create_table()?;
             lua.load(PRELUDE)
@@ -153,18 +131,7 @@ fn located(lua: &Lua, error: mlua::Error) -> mlua::Error {
     mlua::Error::runtime(format!("{}{text}", line.unwrap_or_default()))
 }
 
-/// The plan-facing text of an error, without mlua's traceback.
+/// The plan-facing text of an error, as the mission script's read, its chunk named plainly.
 pub fn message(error: &mlua::Error) -> String {
-    let text = match error {
-        mlua::Error::RuntimeError(text) | mlua::Error::MemoryError(text) => text.clone(),
-        mlua::Error::SyntaxError { message, .. } => message.clone(),
-        mlua::Error::CallbackError { cause, .. } => return message(cause),
-        mlua::Error::WithContext { cause, .. } => return message(cause),
-        other => other.to_string(),
-    };
-    let text = match text.find("\nstack traceback:") {
-        Some(end) => text[..end].to_string(),
-        None => text,
-    };
-    text.replace("[string \"autoplay.lua\"]", CHUNK)
+    sandbox::message(error).replace("[string \"autoplay.lua\"]", CHUNK)
 }

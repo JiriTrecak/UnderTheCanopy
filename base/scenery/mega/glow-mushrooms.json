@@ -1,0 +1,16 @@
+{
+  "id": "scenery.mega.glow-mushrooms",
+  "name": "Glowing mushroom group",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.mega.glow-mushrooms",
+  "blockers": [
+    {
+      "width": 9.24,
+      "depth": 6.47,
+      "shape": "ellipse",
+      "x": -0.24,
+      "z": 0.0
+    }
+  ]
+}
