@@ -1018,7 +1018,7 @@ mod tests {
             "flat",
             "Flat",
             256,
-            "test-match",
+            "test-biome",
         )
         .unwrap();
         let map_root = "maps/skirmish/flat.utcm";

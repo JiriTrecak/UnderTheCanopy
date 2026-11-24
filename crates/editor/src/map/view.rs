@@ -2,7 +2,7 @@
 //! scene of the map) with its camera, picking the ground under the pointer, the brush
 //! ring, and turning strokes and clicks into undo steps.
 
-use super::tools::{self, Picked, Placement};
+use super::tools::{self, Picked};
 use super::{Camera, Session};
 use crate::document::{Command, Context};
 use crate::library::Kind;
@@ -356,16 +356,16 @@ pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Ed
     }
 }
 
-/// What a click of `tool` at world (`x`, `z`) places: a creep camp. Shared by the view
-/// and MCP. (Bases have their own: `crate::world::bases`.)
-pub fn place(
+/// A creep camp placed at world (`x`, `z`), as the view's click and MCP place it: the
+/// session's chosen composition, or one picked for the tier. (Bases have their own:
+/// `crate::world::bases`.)
+pub fn place_camp(
     session: &mut Session,
     content: &Content,
     docs: &Docs,
-    tool: Placement,
     x: f64,
     z: f64,
-) -> Result<Option<Edit>, String> {
+) -> Result<Edit, String> {
     let Some(map) = session.map.as_ref() else {
         return Err("the map is not loaded".into());
     };
@@ -377,29 +377,25 @@ pub fn place(
         index,
         value,
     };
-    Ok(match tool {
-        Placement::Camp => {
-            let (members, camp) = match &session.tools.camp {
-                Some(c) => tools::camp_of(map, content, x, z, c.tier, &c.members()),
-                None => tools::camp(map, content, x, z, session.tools.tier),
-            };
-            if members.is_empty() {
-                return Err("the content has no creeps for camps".into());
-            }
-            let camps = docs.map["camps"].as_array().map_or(0, Vec::len);
-            let mut commands: Vec<Command> = members
-                .into_iter()
-                .enumerate()
-                .map(|(k, m)| insert("/entities", entities + k, m))
-                .collect();
-            commands.push(insert("/camps", camps, camp));
-            Some(step(
-                session,
-                &format!("Place a {} camp", session.tools.tier.name()),
-                commands,
-            ))
-        }
-    })
+    let (members, camp) = match &session.tools.camp {
+        Some(c) => tools::camp_of(map, content, x, z, c.tier, &c.members()),
+        None => tools::camp(map, content, x, z, session.tools.tier),
+    };
+    if members.is_empty() {
+        return Err("the content has no creeps for camps".into());
+    }
+    let camps = docs.map["camps"].as_array().map_or(0, Vec::len);
+    let mut commands: Vec<Command> = members
+        .into_iter()
+        .enumerate()
+        .map(|(k, m)| insert("/entities", entities + k, m))
+        .collect();
+    commands.push(insert("/camps", camps, camp));
+    Ok(step(
+        session,
+        &format!("Place a {} camp", session.tools.tier.name()),
+        commands,
+    ))
 }
 
 /// The viewport camera's controls: right or middle drag pans, Alt-drag turns, scroll

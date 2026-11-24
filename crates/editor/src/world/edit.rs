@@ -60,20 +60,8 @@ pub fn commit_curves(
 pub(super) fn commit(
     session: &mut Session,
     label: &str,
-    blocks: Blocks,
-    change: impl FnOnce(&mut Blocks),
-) -> Option<crate::tabs::Edit> {
-    commit_grids(session, label, blocks, change, false)
-}
-
-/// [`commit`], and with `remade` a step too where only the grids the blocks make differ
-/// (they were made by an older way of making them).
-pub(super) fn commit_grids(
-    session: &mut Session,
-    label: &str,
     mut blocks: Blocks,
     change: impl FnOnce(&mut Blocks),
-    remade: bool,
 ) -> Option<crate::tabs::Edit> {
     let _span = tracing::info_span!("block_commit").entered();
     let shown = session.blocks.shown.take();
@@ -104,8 +92,6 @@ pub(super) fn commit_grids(
         }
         None => blocks.apply(terrain),
     }
-    let grids_same =
-        !remade || (terrain.heights.0 == before.0 && terrain.water_heights.0 == before.1);
     if terrain.blocks == before.2
         && terrain.shape == before.3
         && terrain.ramps == before.4
@@ -113,7 +99,6 @@ pub(super) fn commit_grids(
         && terrain.blocks_base == before.6
         && terrain.curves == before.7
         && terrain.water_flow.0 == before.8
-        && grids_same
     {
         return None;
     }

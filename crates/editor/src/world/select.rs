@@ -192,8 +192,7 @@ pub(super) fn turn_start(
 }
 
 /// The commands that move the selection by whole cells (so placements stay on their cell
-/// centres): a start; a camp member with its whole camp and its home; an amber crystal
-/// with the rest of its site; a prop.
+/// centres): a start; a camp member with its whole camp and its home; a prop.
 pub(super) fn move_selection(
     session: &Session,
     content: Option<&canopy_content::Content>,
@@ -256,19 +255,13 @@ pub(super) fn move_selection(
                     .as_array()
                     .is_some_and(|m| m.iter().any(|v| v == id))
             });
-            // A site's crystals share their id up to the last dot (mine.3.0, mine.3.1…).
-            let site = id
-                .starts_with("mine.")
-                .then(|| id.rsplit_once('.').map(|(head, _)| format!("{head}.")))
-                .flatten();
             let together = |e: &serde_json::Value| {
                 let eid = e["id"].as_str().unwrap_or_default();
-                match (camp, &site) {
-                    (Some(c), _) => camps[c]["members"]
+                match camp {
+                    Some(c) => camps[c]["members"]
                         .as_array()
                         .is_some_and(|m| m.iter().any(|v| v == eid)),
-                    (None, Some(site)) => eid.starts_with(site.as_str()),
-                    (None, None) => eid == id,
+                    None => eid == id,
                 }
             };
             for (i, e) in docs.map["entities"]
@@ -406,7 +399,7 @@ pub(super) fn on_cells(session: &Session) -> bool {
 }
 
 /// What a move of the selection carries along: every selected thing, a camp member's
-/// whole camp, an old amber site's every node; each with where it stands.
+/// whole camp; each with where it stands.
 pub(super) fn carried(session: &Session) -> Vec<(Picked, String, f64, f64)> {
     let Some(map) = session.map.as_ref() else {
         return Vec::new();
@@ -422,15 +415,10 @@ pub(super) fn carried(session: &Session) -> Vec<(Picked, String, f64, f64)> {
             ids.extend(camp.members.iter().cloned());
         }
     }
-    let sites: Vec<String> = ids
-        .iter()
-        .filter(|id| id.starts_with("mine."))
-        .filter_map(|id| id.rsplit_once('.').map(|(head, _)| format!("{head}.")))
-        .collect();
     placed(map)
         .into_iter()
         .filter(|(kind, id, _, _)| match kind {
-            Picked::Entity => ids.contains(id) || sites.iter().any(|s| id.starts_with(s)),
+            Picked::Entity => ids.contains(id),
             other => selected.contains(&(*other, id.clone())),
         })
         .collect()
@@ -609,7 +597,7 @@ pub(super) fn reason(painter: &egui::Painter, at: egui::Pos2, why: &str) {
 }
 
 /// The commands that move the whole selection by `delta` (already snapped): each camp
-/// and each old amber site once, however many of its members are selected.
+/// once, however many of its members are selected.
 pub(super) fn move_all(
     session: &Session,
     content: Option<&canopy_content::Content>,
@@ -624,11 +612,6 @@ pub(super) fn move_all(
                 .is_some_and(|m| m.iter().any(|v| v == id))
         }) {
             return format!("camp {c}");
-        }
-        if id.starts_with("mine.")
-            && let Some((head, _)) = id.rsplit_once('.')
-        {
-            return head.to_string();
         }
         id.to_string()
     };
@@ -847,61 +830,15 @@ pub(super) fn turn_selection(
                     .as_array()
                     .and_then(|list| list.iter().position(|e| e["id"] == id.as_str()))
                     .unwrap_or(i);
-                let definition = content.definition(entity.definition.as_str());
-                let building =
-                    definition.is_some_and(|d| d.kind == canopy_content::game::Kind::Building);
-                if !building {
-                    let rotation = (entity.rotation + by).rem_euclid(360.0);
-                    commands.push(set(
-                        &map_doc,
-                        format!("/entities/{index}/rotation"),
-                        serde_json::json!(rotation),
-                    ));
-                    continue;
-                }
-                // A building turns by quarter turns, kept on the building lattice.
-                let rotation = (entity.rotation + quarter).rem_euclid(360.0);
-                let (mut x, mut z) = (entity.position.x, entity.position.y);
-                if let Some(f) = definition.and_then(|d| d.footprint.as_ref()) {
-                    let turned = (rotation / 90.0).round() as i64 % 2 == 1;
-                    let (w, d) = if turned {
-                        (f.depth, f.width)
-                    } else {
-                        (f.width, f.depth)
+                let (rotation, x, z) =
+                    match turned_entity(&map, content, terrain.as_deref(), entity, by) {
+                        Ok(turned) => turned,
+                        Err(why) => {
+                            refused = Some(why);
+                            continue;
+                        }
                     };
-                    (x, z) = on_lattice(x, z, w, d);
-                }
-                let why = terrain.as_deref().and_then(|t| {
-                    problem(
-                        &map,
-                        content,
-                        t,
-                        &Placing::Definition(entity.definition.to_string()),
-                        &Landing {
-                            x,
-                            z,
-                            footprint: None,
-                            rotation,
-                        },
-                        &[(Picked::Entity, entity.id.clone())],
-                    )
-                });
-                if let Some(why) = why {
-                    refused = Some(why);
-                    continue;
-                }
-                commands.push(set(
-                    &map_doc,
-                    format!("/entities/{index}/rotation"),
-                    serde_json::json!(rotation),
-                ));
-                if (x, z) != (entity.position.x, entity.position.y) {
-                    commands.push(set(
-                        &map_doc,
-                        format!("/entities/{index}/position"),
-                        serde_json::json!({"x": x, "y": z}),
-                    ));
-                }
+                commands.extend(turn_commands(&map_doc, index, entity, rotation, x, z));
             }
             Picked::Object => {
                 if let Some((i, o)) = docs.scenery["objects"]
@@ -949,6 +886,78 @@ pub(super) fn turn_selection(
         session.root, session.blocks.selection
     ));
     Some(edit)
+}
+
+/// Entity `entity` turned by `by` degrees: a building by a quarter turn that way, its
+/// centre kept on the building lattice, refused where it would not stand; anything else
+/// by `by`. Its rotation and where it stands.
+pub(super) fn turned_entity(
+    map: &canopy_content::map::UtcMap,
+    content: &canopy_content::Content,
+    terrain: Option<&canopy_sim::terrain::Terrain>,
+    entity: &canopy_content::placement::Placement,
+    by: f64,
+) -> Result<(f64, f64, f64), String> {
+    let (x, z) = (entity.position.x, entity.position.y);
+    let definition = content.definition(entity.definition.as_str());
+    if !definition.is_some_and(|d| d.kind == canopy_content::game::Kind::Building) {
+        return Ok(((entity.rotation + by).rem_euclid(360.0), x, z));
+    }
+    let quarter = if by < 0.0 { -90.0 } else { 90.0 };
+    let rotation = (entity.rotation + quarter).rem_euclid(360.0);
+    let (x, z) = match definition.and_then(|d| d.footprint.as_ref()) {
+        Some(f) if (rotation / 90.0).round() as i64 % 2 == 1 => on_lattice(x, z, f.depth, f.width),
+        Some(f) => on_lattice(x, z, f.width, f.depth),
+        None => (x, z),
+    };
+    let why = terrain.and_then(|t| {
+        problem(
+            map,
+            content,
+            t,
+            &Placing::Definition(entity.definition.to_string()),
+            &Landing {
+                x,
+                z,
+                footprint: None,
+                rotation,
+            },
+            &[(Picked::Entity, entity.id.clone())],
+        )
+    });
+    match why {
+        Some(why) => Err(why),
+        None => Ok((rotation, x, z)),
+    }
+}
+
+/// The commands that give entity `index` of `map_doc` (`entity`) its new `rotation` and
+/// place (`x`, `z`).
+pub(super) fn turn_commands(
+    map_doc: &str,
+    index: usize,
+    entity: &canopy_content::placement::Placement,
+    rotation: f64,
+    x: f64,
+    z: f64,
+) -> Vec<Command> {
+    let set = |pointer: String, value: serde_json::Value| Command::Set {
+        document: map_doc.to_string(),
+        pointer,
+        value,
+        at: None,
+    };
+    let mut commands = vec![set(
+        format!("/entities/{index}/rotation"),
+        serde_json::json!(rotation),
+    )];
+    if (x, z) != (entity.position.x, entity.position.y) {
+        commands.push(set(
+            format!("/entities/{index}/position"),
+            serde_json::json!({"x": x, "y": z}),
+        ));
+    }
+    commands
 }
 
 /// Select (D142, D192): a click picks what is nearest, Shift adds or takes away, a drag

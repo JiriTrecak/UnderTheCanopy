@@ -311,7 +311,7 @@ pub fn panel(ui: &mut Ui, session: &mut Session, id: &str, edits: &mut Vec<Edit>
             });
         });
         if v != value {
-            edits.push(super::settings::set_value(
+            edits.push(super::settings::set(
                 session,
                 "Camera",
                 &format!("/mission/cameras/{i}/{name}"),

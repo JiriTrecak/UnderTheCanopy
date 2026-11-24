@@ -2,7 +2,6 @@
 //! what a breakable drops, what a shop sells, what a spring restores; and turning a
 //! placement (a building by quarter turns, checked as the game checks it).
 
-use super::{Landing, Picked, Placing};
 use crate::document::Command;
 use crate::map::Session;
 use crate::map::view::step;
@@ -15,7 +14,7 @@ use canopy_content::{
     placement::{InitialState, Placement},
 };
 use egui::{RichText, Ui};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// Authored ticks per second.
 const TICKS: f64 = 40.0;
@@ -431,60 +430,27 @@ pub fn turn(
     let Some(map) = session.map.clone() else {
         return;
     };
-    let option = |by: f64| {
-        let rotation = (entity.rotation + by).rem_euclid(360.0);
-        let (mut x, mut z) = (entity.position.x, entity.position.y);
-        if let Some(f) = definition.footprint.as_ref().filter(|_| building) {
-            let quarter = (rotation / 90.0).round() as i64;
-            let (w, d) = if quarter % 2 == 1 {
-                (f.depth, f.width)
-            } else {
-                (f.width, f.depth)
-            };
-            (x, z) = super::on_lattice(x, z, w, d);
-        }
-        let problem = terrain.as_ref().and_then(|t| {
-            super::problem(
-                &map,
-                content,
-                t,
-                &Placing::Definition(entity.definition.to_string()),
-                &Landing {
-                    x,
-                    z,
-                    footprint: None,
-                    rotation,
-                },
-                &[(Picked::Entity, entity.id.clone())],
-            )
-        });
-        (rotation, x, z, problem)
-    };
+    let option = |by: f64| super::turned_entity(&map, content, terrain.as_deref(), entity, by);
     ui.horizontal(|ui| {
         ui.label(RichText::new("Turn").size(11.5).color(MUTED));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             for (label, by) in [("⟳", step_by), ("⟲", -step_by)] {
-                let (rotation, x, z, problem) = option(by);
+                let turned = option(by);
                 let button = ui
-                    .add_enabled(problem.is_none(), egui::Button::new(label).small())
+                    .add_enabled(turned.is_ok(), egui::Button::new(label).small())
                     .on_hover_text(format!("Turn {by:+}°"))
-                    .on_disabled_hover_text(problem.unwrap_or_default());
-                if button.clicked() {
-                    let document = session.path("map.json");
-                    let mut commands = vec![Command::Set {
-                        document: document.clone(),
-                        pointer: format!("/entities/{index}/rotation"),
-                        value: json!(rotation),
-                        at: None,
-                    }];
-                    if (x, z) != (entity.position.x, entity.position.y) {
-                        commands.push(Command::Set {
-                            document,
-                            pointer: format!("/entities/{index}/position"),
-                            value: json!({"x": x, "y": z}),
-                            at: None,
-                        });
-                    }
+                    .on_disabled_hover_text(turned.clone().err().unwrap_or_default());
+                if button.clicked()
+                    && let Ok((rotation, x, z)) = turned
+                {
+                    let commands = super::turn_commands(
+                        &session.path("map.json"),
+                        index,
+                        entity,
+                        rotation,
+                        x,
+                        z,
+                    );
                     edits.push(step(session, "Turn", commands));
                 }
             }

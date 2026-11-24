@@ -71,13 +71,8 @@ impl Clone for State {
     }
 }
 
-/// [`set`] for the other panels of the map.
-pub(super) fn set_value(session: &Session, label: &str, pointer: &str, value: Value) -> Edit {
-    set(session, label, pointer, value)
-}
-
 /// A setting of map.json at `pointer`, as one undo step (typing merges into one).
-fn set(session: &Session, label: &str, pointer: &str, value: Value) -> Edit {
+pub(super) fn set(session: &Session, label: &str, pointer: &str, value: Value) -> Edit {
     let mut edit = step(
         session,
         label,

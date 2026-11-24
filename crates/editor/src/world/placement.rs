@@ -153,7 +153,6 @@ pub(super) fn place(
     owner: u8,
     at: [f32; 2],
 ) -> Option<crate::tabs::Edit> {
-    use crate::map::tools::Placement;
     use serde_json::json;
     let land = landing(content, placing, at, session.blocks.free);
     let (x, z) = (land.x, land.z);
@@ -188,13 +187,7 @@ pub(super) fn place(
         Placing::Camp(camp) => {
             session.tools.tier = camp.tier;
             session.tools.camp = Some(camp.clone());
-            let mut edit = crate::map::view::place(session, content, docs, Placement::Camp, x, z)
-                .ok()
-                .flatten()?;
-            edit.commands.retain(
-                |c| !matches!(c, Command::Patch { document, .. } if document.ends_with("heights.grid")),
-            );
-            Some(edit)
+            crate::map::view::place_camp(session, content, docs, x, z).ok()
         }
         Placing::MainBase(_) | Placing::Expansion => {
             let base = match base_of_placing(session, content, placing, x, z) {
