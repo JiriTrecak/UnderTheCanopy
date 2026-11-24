@@ -283,8 +283,8 @@ impl World {
     /// Derives what lives beside the state from it, the same way when a match starts, is
     /// restored or jumps to another moment (a replay's rewind): the economy's indexes and
     /// income handicaps, fresh planning scratch, ability events and receipts, the script's
-    /// alliances and hidden doodads (D204), and what the AI players know of the map. Vision and the spatial model are rebuilt or
-    /// rewound by the caller, as only it knows which.
+    /// alliances and hidden doodads (D204), and what the AI players know of the map. Vision
+    /// and the spatial model are rebuilt or rewound by the caller, as only it knows which.
     fn resync(&mut self) {
         self.economy = Economy::new(&self.state, &self.catalog, &self.setup);
         income(&self.campaign, &mut self.economy);
