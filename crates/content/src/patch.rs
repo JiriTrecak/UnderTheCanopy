@@ -10,14 +10,11 @@
 //! `fade` thins everything out to nothing at the very edge.
 
 use crate::assets::package::SceneryDefinition;
+use crate::collections::PATCHES;
 use crate::error::Error;
-use crate::package::Collection;
 use crate::scatter::{ScatterPiece, ScatterSet};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-
-/// Where patch recipes live in a package.
-pub const PATCHES: Collection = Collection::files("landscape/patches");
 
 /// Metres a band's ends blend over when it says nothing.
 pub const BLEND: f64 = 4.0;

@@ -84,19 +84,13 @@ fn shipped_maps_simulate_deterministically() {
     assert!(!maps.is_empty());
     for file in maps {
         let map = file.load().unwrap_or_else(|errors| panic!("{errors}"));
-        // A map with game data of its own (D198) plays with it layered over the base.
-        let package = canopy_content::package::Package::open(&file.path)
+        let packages = canopy_content::kinds::match_packages(data(), &file.path)
             .unwrap_or_else(|e| panic!("{}: {e}", file.file));
-        let content = if canopy_content::campaign::has_content(&package) {
-            let base =
-                canopy_content::package::Package::open(&data().join(canopy_content::BASE_DIR))
-                    .unwrap_or_else(|e| panic!("{e}"));
-            Arc::new(
-                Content::from_packages(&[base, package], canopy_content::assets::Files::Check)
-                    .unwrap_or_else(|errors| panic!("{}: {errors}", file.file)),
-            )
-        } else {
-            content.clone()
+        let content = match Content::layered(&packages, canopy_content::assets::Files::Check) {
+            Some(loaded) => {
+                Arc::new(loaded.unwrap_or_else(|errors| panic!("{}: {errors}", file.file)))
+            }
+            None => content.clone(),
         };
         // A mission seats player 1 with or without a start.
         let setup = setup(

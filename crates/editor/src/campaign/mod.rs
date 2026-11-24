@@ -460,27 +460,6 @@ pub fn new_campaign(
     ])
 }
 
-/// The biome a new mission map gets: a forest one (its name or description says so, in
-/// the package at `root`) when there is one, else the first.
-pub fn mission_biome(root: Option<&std::path::Path>) -> &'static str {
-    let forest = |id: &str| {
-        root.and_then(|r| {
-            std::fs::read_to_string(r.join(format!("landscape/biomes/{id}.json"))).ok()
-        })
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .is_some_and(|b| {
-            [text(&b, "name"), text(&b, "description")]
-                .iter()
-                .any(|t| t.to_lowercase().contains("forest"))
-        })
-    };
-    canopy_content::map::BIOMES
-        .iter()
-        .find(|b| forest(b))
-        .copied()
-        .unwrap_or(canopy_content::map::BIOMES[0])
-}
-
 /// The maps in a campaign's `missions/` folder (package ids), sorted.
 pub fn mission_maps(package: &Package, campaign: &str) -> Vec<String> {
     let dir = format!("{campaign}/{MISSIONS}");

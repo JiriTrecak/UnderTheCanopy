@@ -16,8 +16,11 @@ fn main() -> Result<(), String> {
             other => return Err(format!("unknown option {other}")),
         }
     }
-    let content = Content::load(&data).map_err(|e| e.to_string())?;
     for file in map::library(&data).map_err(|e| e.to_string())? {
+        let packages =
+            canopy_content::kinds::match_packages(&data, &file.path).map_err(|e| e.to_string())?;
+        let content = Content::from_packages(&packages, canopy_content::assets::Files::Check)
+            .map_err(|e| e.to_string())?;
         let mut map = file.load().map_err(|e| e.to_string())?;
         let terrain = canopy_sim::terrain::Terrain::compile(&map, &content)
             .map_err(|e| format!("{}: {e:?}", file.file))?;

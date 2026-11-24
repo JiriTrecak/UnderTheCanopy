@@ -4952,7 +4952,7 @@ pub fn show(
     if session.blocks.settle_view() {
         session.stale = true;
     }
-    if let Some(biome) = session.map.as_ref().map(|m| m.biome().to_string()) {
+    if let Some(biome) = session.map.as_ref().and_then(|m| m.biome.clone()) {
         out.edits.extend(crate::ground::window::window(
             ui.ctx(),
             session,

@@ -1,5 +1,6 @@
 {
   "defaultRace": "ants",
+  "defaultBiome": "enchanted-forest",
   "maxUnits": 160,
   "maxBuildings": 160,
   "maxSupply": 100,

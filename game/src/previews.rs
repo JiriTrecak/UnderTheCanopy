@@ -113,13 +113,16 @@ pub fn run(paths: &Paths, kinds: &[String], missing: bool) -> Result<()> {
         .join("previews-base");
     let started = std::time::Instant::now();
     crate::screens::capture::scratch_package(&base, &scratch)?;
-    let biome_id = canopy_content::map::DEFAULT_BIOME;
+    let biome_id = canopy_content::biome::Looks::base(&paths.data)
+        .map_err(|e| anyhow::anyhow!("{e}"))?
+        .default_biome;
+    let biome_id = biome_id.as_str();
     stage_looks(&base, &scratch, biome_id, "#ffffff")?;
     let content = load_content(&scratch)?;
     let pack_path =
         canopy_assets::find_pack(&paths.data).context("no cooked asset pack (run `just cook`)")?;
     let pack = canopy_assets::Pack::open(&pack_path)?;
-    let look = canopy_scene::Look::load(&paths.data, biome_id)?;
+    let look = canopy_scene::Look::load(&paths.data, Some(biome_id))?;
     let layers = keys::Layers::of(&look.biome);
     let sizes = scenery_sizes(&content, &pack);
 

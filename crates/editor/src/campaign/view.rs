@@ -949,7 +949,7 @@ fn add_step(ctx: &mut Ctx, campaign: &Value, kind: StepKind, at: usize, state: &
             &map_id,
             &title,
             512,
-            super::mission_biome(ctx.root),
+            &content.rules.default_biome,
         ) {
             Ok(map_commands) => commands.extend(map_commands),
             Err(error) => {
@@ -1008,7 +1008,7 @@ pub(super) fn make_map(ctx: &mut Ctx, step: &Value, i: usize) {
         &map_id,
         &title,
         512,
-        super::mission_biome(ctx.root),
+        &content.rules.default_biome,
     ) {
         Ok(mut commands) => {
             commands.push(Command::Set {

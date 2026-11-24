@@ -553,21 +553,11 @@ fn bases(v: &mut Validator) {
     use super::bases::{FRUIT_SITE, fruit_site};
     let map = v.map;
     let content = v.content;
-    let detail_sets = content
-        .biomes
-        .get(map.biome())
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .map(|biome| {
-            biome["details"]
-                .as_array()
-                .map(|sets| {
-                    sets.iter()
-                        .filter_map(|s| s.as_str().map(String::from))
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default()
-        });
+    let detail_sets = content.biomes.get(content.biome_of(map)).map(|biome| {
+        crate::biome::detail_sets(biome)
+            .map(String::from)
+            .collect::<Vec<_>>()
+    });
     for (i, base) in map.bases.iter().enumerate() {
         let at = format!("bases[{i}]");
         match content.definition(base.fruit.as_str()) {

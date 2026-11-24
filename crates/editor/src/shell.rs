@@ -702,7 +702,11 @@ impl Shell {
                     if resources.looks.contains_key(&biome) {
                         continue;
                     }
-                    match canopy_scene::Look::load(data, &biome) {
+                    let look = match &content {
+                        Some(content) => canopy_scene::Look::of_biome(data, content, Some(&biome)),
+                        None => canopy_scene::Look::load(data, Some(&biome)),
+                    };
+                    match look {
                         Ok(look) => {
                             resources.looks.insert(biome, look);
                         }
@@ -1040,9 +1044,10 @@ impl Shell {
         self.load_map(root);
         // The biomes' documents as checked: a change to one places the scene again, and
         // makes its world again only when it changed more than the terrain takes in place.
-        let biomes = self.store.as_ref().map_or(0, |s| {
-            s.latest_revision(|p| p.starts_with(crate::ground::BIOMES))
-        });
+        let biomes = self
+            .store
+            .as_ref()
+            .map_or(0, |s| s.latest_revision(|p| crate::ground::is_biome(p)));
         let checked = !self.checking();
         let Some(session) = self.maps.get_mut(root) else {
             return;
@@ -1147,7 +1152,7 @@ impl Shell {
         let Some(map) = &session.map else {
             return;
         };
-        let biome = map.biome().to_string();
+        let biome = content.biome_of(map).to_string();
         let resources = self
             .resources
             .get_or_insert_with(|| Resources::open(self.data.as_deref()));
@@ -1219,10 +1224,10 @@ impl Shell {
             for id in content
                 .biomes
                 .keys()
-                .filter(|id| canopy_content::map::BIOMES.contains(&id.as_str()))
+                .filter(|id| **id == content.rules.default_biome)
             {
                 if !resources.looks.contains_key(id)
-                    && let Ok(look) = canopy_scene::Look::load(data, id)
+                    && let Ok(look) = canopy_scene::Look::of_biome(data, &content, Some(id))
                 {
                     resources.looks.insert(id.to_string(), look);
                 }
@@ -1278,9 +1283,7 @@ impl Shell {
             let revision = self.store.as_ref().map_or(0, |s| {
                 // Biomes count by what they make ([`crate::map::WorldKey`]): a ground
                 // layer's numbers and tiles change the terrain in place (D171).
-                s.latest_revision(|p| {
-                    !p.starts_with(&prefix) && !p.starts_with(crate::ground::BIOMES)
-                })
+                s.latest_revision(|p| !p.starts_with(&prefix) && !crate::ground::is_biome(p))
             });
             session.outside = (source, revision);
         }
@@ -1401,7 +1404,7 @@ impl Shell {
     /// The ground the map at `root` asks of its terrain (D171): its biome's layers as the
     /// store holds the biome now, with the outside textures shown in their places.
     fn ground_shot(&mut self, root: &str) -> Option<Arc<crate::ground::Shot>> {
-        let biome = self.maps.get(root)?.map.as_ref()?.biome().to_string();
+        let biome = self.maps.get(root)?.map.as_ref()?.biome.clone()?;
         let path = crate::ground::biome_document(&biome);
         let store = self.store.as_mut()?;
         let revision = store.revision(&path);
@@ -1949,30 +1952,18 @@ impl Shell {
             return;
         }
         if kind == Kind::Maps {
-            let biomes = self
-                .package
-                .as_ref()
-                .ok()
-                .and_then(|p| p.entries("landscape/biomes").ok())
-                .unwrap_or_default()
+            // The biome a new map offers: the base game's (D194).
+            let biomes: Vec<String> = self
+                .checked_content()
+                .map(|c| c.rules.default_biome.clone())
                 .into_iter()
-                .filter_map(|(name, dir)| {
-                    (!dir)
-                        .then_some(name)?
-                        .strip_suffix(".json")
-                        .map(str::to_string)
-                })
-                .filter(|id| canopy_content::map::BIOMES.contains(&id.as_str()))
-                .collect::<Vec<_>>();
+                .collect();
             self.dialog = Some(Dialog::NewMap {
                 group: "skirmish".into(),
                 id: String::new(),
                 name: String::new(),
                 size: 512,
-                biome: biomes
-                    .first()
-                    .cloned()
-                    .unwrap_or_else(|| canopy_content::map::BIOMES[0].into()),
+                biome: biomes.first().cloned().unwrap_or_default(),
                 biomes,
             });
             return;

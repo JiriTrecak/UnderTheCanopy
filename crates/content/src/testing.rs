@@ -146,7 +146,11 @@ impl DataFolder {
         if let Some(experience) = rules.remove("experience") {
             base("rules/experience.json", &experience);
         }
-        // Content without races keeps its one starting setup with the game rules.
+        // Content without races keeps its one starting setup with the game rules. A fixture
+        // need not name the defaults it never uses.
+        for (key, default) in [("defaultRace", "test"), ("defaultBiome", "test")] {
+            rules.entry(key).or_insert_with(|| json!(default));
+        }
         base("rules/game.json", &Value::Object(rules));
         let presentations: Vec<&Value> = self.abilities["presentations"]
             .as_array()

@@ -805,9 +805,7 @@ impl Shell {
                         &map_id,
                         &title,
                         512,
-                        campaign::mission_biome(
-                            self.package.as_ref().ok().map(|p| p.root.as_path()),
-                        ),
+                        &content.rules.default_biome,
                     )?);
                     map = Some(map_id);
                 }

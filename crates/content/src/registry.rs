@@ -1343,6 +1343,9 @@ fn races(check: &mut Checker) {
     if !rules.races.is_empty() && !rules.races.contains_key(&rules.default_race) {
         check.fail("rules.defaultRace", "unknown default race");
     }
+    if !content.biomes.is_empty() && !content.biomes.contains_key(&rules.default_biome) {
+        check.fail("rules.defaultBiome", "unknown default biome");
+    }
     let profiles: Vec<_> = rules.races.keys().filter_map(|id| rules.race(id)).collect();
     let foreign = |race: &str, id: &str| {
         profiles

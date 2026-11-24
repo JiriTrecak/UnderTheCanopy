@@ -30,8 +30,6 @@ use std::{
 pub const CAMPAIGN_FILE: &str = "campaign.json";
 /// The folder of a campaign package holding its maps.
 pub const MISSIONS_DIR: &str = "missions";
-/// Where shipped campaigns live, relative to the data folder.
-pub const CAMPAIGNS_FOLDER: &str = "base/campaigns";
 /// The folder of a campaign package holding its steps' outlines (D110).
 pub const OUTLINES_DIR: &str = "outlines";
 /// A mission's highest hero level cap.
@@ -373,25 +371,6 @@ impl CampaignPackage {
                 .collect(),
         )
     }
-
-    /// Whether the package changes game data (units, abilities, rules…), so its missions
-    /// play on content layered over the base.
-    pub fn has_content(&self) -> bool {
-        has_content(&self.package)
-    }
-}
-
-/// Whether a package holds game data beyond its own manifest, art and maps.
-pub fn has_content(package: &Package) -> bool {
-    use crate::collections::*;
-    [
-        UNITS, BUILDINGS, ITEMS, RESOURCES, BEHAVIORS, RACES, RESEARCH, LOOT_POOLS, ABILITIES,
-        EFFECTS, SOUNDS, RULES,
-    ]
-    .iter()
-    .any(|c| package.is_dir(c.dir))
-        // Its own text (a mission's dialogue lines, D96) plays with it too.
-        || package.is_dir(&crate::text::folder(crate::text::SOURCE_LANGUAGE))
 }
 
 /// Opens the campaign package at `dir`: its manifest, `campaign.json` and its maps. The
@@ -492,7 +471,11 @@ pub fn in_play_order<T: std::borrow::Borrow<CampaignPackage>>(campaigns: &mut [T
 
 /// The shipped campaigns (`base/campaigns/` in the data folder).
 pub fn library(data: &Path) -> Result<Vec<CampaignPackage>, Errors> {
-    folder(&data.join(CAMPAIGNS_FOLDER))
+    folder(
+        &data
+            .join(crate::BASE_DIR)
+            .join(crate::collections::CAMPAIGNS.dir),
+    )
 }
 
 /// Checks a campaign against `content` (the base, or the base with the campaign layered):

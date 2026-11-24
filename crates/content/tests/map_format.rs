@@ -20,7 +20,7 @@ fn minimal_map_parses_with_defaults() {
     let parsed = parse(document).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(parsed.name, DEFAULT_MAP_NAME);
     assert!(!parsed.sandbox);
-    assert_eq!(parsed.biome(), canopy_content::map::DEFAULT_BIOME);
+    assert_eq!(parsed.biome, None);
     assert_eq!(parsed.exploration(), Exploration::Explored);
     let object = &parsed.authoring.objects[0];
     assert_eq!(

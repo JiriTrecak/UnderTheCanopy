@@ -37,7 +37,7 @@ pub use authoring::{
 pub use camera::{
     CAMERA_DISTANCE, CAMERA_FOV, CAMERA_HEIGHT, CAMERA_PITCH, CAMERA_ROLL, MapCamera,
 };
-pub use library::{MAP_GROUPS, MAPS_FOLDER, MapFile, folder, library};
+pub use library::{MAP_GROUPS, MapFile, folder, library};
 pub use mission::{
     MAX_CHOICES, MAX_OPTIONS, MAX_STATS, MapOption, MapStat, Mission, Objective, OptionChoice,
     Region, Victory, option_id,
@@ -72,14 +72,6 @@ pub fn valid_size(size: u32) -> bool {
 }
 /// Visible, non-playable border around the playable cells, in cells per side.
 pub const MAP_HALO: u32 = 16;
-/// The biome of a map that names none, and of new maps: the base game's one biome (D170,
-/// the Enchanted Forest since D194).
-pub const DEFAULT_BIOME: &str = "enchanted-forest";
-/// The base game's biomes (D194: one), the fallbacks of tools that need one and all the
-/// editor's biome pickers offer. A map may name any biome of its packages'
-/// `landscape/biomes/` ([`crate::Content::biomes`], checked by the map validation): Wood
-/// Grave stays for the maps made in it and as the Enchanted Forest's base.
-pub const BIOMES: [&str; 1] = [DEFAULT_BIOME];
 
 /// Terrain knowledge at match start; never grants current sight of enemies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -201,7 +193,8 @@ pub struct UtcMap {
     /// Trimmed; [`DEFAULT_MAP_NAME`] when absent or blank.
     #[serde(default = "default_name")]
     pub name: String,
-    /// A biome of the map's packages (`landscape/biomes/<id>.json`); see [`UtcMap::biome`].
+    /// A biome of the map's packages (`landscape/biomes/<id>.json`); the rules' default
+    /// when absent ([`crate::Content::biome_of`]).
     pub biome: Option<String>,
     /// Trimmed; `None` when blank.
     pub description: Option<String>,
@@ -304,11 +297,6 @@ impl UtcMap {
         } else {
             Exploration::Explored
         })
-    }
-
-    /// The biome id; [`DEFAULT_BIOME`] when the map names none.
-    pub fn biome(&self) -> &str {
-        self.biome.as_deref().unwrap_or(DEFAULT_BIOME)
     }
 
     /// The playable rectangle: [`UtcMap::playable`], or the whole map.

@@ -143,18 +143,17 @@ impl Inputs {
             Ok(campaigns) => packages.extend(campaigns.into_iter().map(|c| c.package)),
             Err(e) => errors.extend(e.0),
         }
-        // A map with art, sound or effects of its own (a map's announcer, D198; its items'
-        // effects, D212) cooks them too.
+        // A map with content of its own (a map's announcer, D198; its items' effects,
+        // D212) cooks its art and effects too.
         let maps = canopy_content::map::library(data);
         if let Ok(maps) = &maps {
             for map in maps {
-                if map.path.join("assets").is_dir() || map.path.join("effects").is_dir() {
-                    match canopy_content::package::Package::open(&map.path) {
-                        Ok(package) => packages.push(package),
-                        Err(e) => {
-                            errors.push(canopy_content::Error::new(&map.file, "", e.to_string()))
-                        }
+                match canopy_content::package::Package::open(&map.path) {
+                    Ok(package) if canopy_content::kinds::changes_content(&package) => {
+                        packages.push(package)
                     }
+                    Ok(_) => {}
+                    Err(e) => errors.push(canopy_content::Error::new(&map.file, "", e.to_string())),
                 }
             }
         }

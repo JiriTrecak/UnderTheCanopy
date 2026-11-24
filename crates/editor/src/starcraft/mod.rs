@@ -635,8 +635,7 @@ pub fn import(
         .unwrap_or(id)
         .to_string();
     let parsed = read(&bytes, &stem)?;
-    let biome = canopy_content::map::BIOMES[0];
-    let (map, mut report) = convert(&parsed, content, biome)?;
+    let (map, mut report) = convert(&parsed, content, &content.rules.default_biome)?;
     // The checks the editor runs on every map.
     for error in canopy_content::map::validate(&map, content) {
         report
@@ -660,7 +659,7 @@ pub fn import(
     }
     canopy_content::map::package::write(&map, id, "1.0.0", &dir).map_err(|e| e.to_string())?;
     // Its picture, from the ground the biome generates.
-    let generated = canopy_scene::Look::load(data, biome)
+    let generated = canopy_scene::Look::of_biome(data, content, None)
         .ok()
         .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
         .map_or(map.clone(), |g| g.map);

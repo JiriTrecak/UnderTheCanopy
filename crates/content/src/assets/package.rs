@@ -18,21 +18,15 @@ use super::{
     },
 };
 use crate::{
+    collections::{ASSETS, SCENERY, WATER},
     error::Error,
     game::RenderAsset,
     load::elements,
-    package::{Collection, Form, Package},
+    package::Package,
 };
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use std::collections::BTreeMap;
-
-pub const ASSETS: Collection = Collection {
-    dir: "assets",
-    form: Form::Folders(ASSET_FILE),
-};
-pub const SCENERY: Collection = Collection::files("scenery");
-pub const WATER: Collection = Collection::files("landscape/water");
 
 /// The file that makes a folder an asset.
 pub const ASSET_FILE: &str = "asset.json";

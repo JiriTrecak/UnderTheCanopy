@@ -153,8 +153,8 @@ impl Match {
     }
 }
 
-/// The base content with map `id`'s own game data layered over it (D198), when the map
-/// has some.
+/// The content a match on map `id` plays (`kinds::match_packages`: the base with the
+/// map's campaign and the map layered over it), when more than the base plays it.
 fn own_content(paths: &Paths, id: &str) -> Option<Result<Content, canopy_content::Errors>> {
     let path = std::path::Path::new(id);
     let root = if path
@@ -166,18 +166,13 @@ fn own_content(paths: &Paths, id: &str) -> Option<Result<Content, canopy_content
         let library = crate::data::map_files(paths).ok()?;
         library.into_iter().find(|m| m.id == id)?.path
     };
-    let package = canopy_content::package::Package::open(&root).ok()?;
-    if !canopy_content::campaign::has_content(&package) {
-        return None;
-    }
-    let base =
-        canopy_content::package::Package::open(&paths.data.join(canopy_content::BASE_DIR)).ok()?;
+    let packages = canopy_content::kinds::match_packages(&paths.data, &root).ok()?;
     let files = if crate::data::is_packaged(&paths.data) {
         canopy_content::assets::Files::Skip
     } else {
         canopy_content::assets::Files::Check
     };
-    Some(Content::from_packages(&[base, package], files))
+    Content::layered(&packages, files)
 }
 
 /// Reads map `id`: a map of the library, or a map package's path (tests and captures of
@@ -259,6 +254,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
         Arc::new(Pack::open(&pack_path).with_context(|| pack_path.display().to_string())?)
     };
     let look = Look::for_map(&paths.data, &content, &map, spec.biome, spec.atmosphere)?;
+    let biome = content.biome_of(&map).to_string();
     let setup = match spec.crowd {
         Some(n) => canopy_sim::crowd::crowd_of(
             &mut map,
@@ -321,7 +317,7 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
     loaded.cache = paths.cache.clone();
     tracing::info!(
         map = id,
-        biome = map.biome(),
+        biome,
         players = game.world.setup().slots.len(),
         statics = loaded.scene.world.statics.len(),
         live_models = loaded.scene.world.actor_models.len(),

@@ -76,7 +76,7 @@ pub fn player_colour(player: u8) -> [u8; 3] {
 /// The preview of `map`; `trees` tells which scenery assets are trees.
 pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaImage, String> {
     let terrain = map.authoring.terrain.decode().map_err(|e| e.to_string())?;
-    let (soil, grass, forest, winter) = palette(map.biome());
+    let (soil, grass, forest, winter) = palette(map.biome.as_deref().unwrap_or_default());
     let side = terrain.vertices as usize;
     let halo = MAP_HALO as f32;
     let vertex = |x: f32, z: f32| {

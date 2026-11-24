@@ -17,12 +17,15 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 
-/// Where the biomes' documents live in a package.
-pub const BIOMES: &str = "landscape/biomes/";
+/// Whether `path` (from the package root) is a biome's document.
+pub fn is_biome(path: &str) -> bool {
+    canopy_content::kinds::of_path(path)
+        .is_some_and(|(kind, _)| kind.collection == canopy_content::collections::BIOMES)
+}
 
 /// The biome document of biome `id`.
 pub fn biome_document(id: &str) -> String {
-    format!("{BIOMES}{id}.json")
+    format!("{}/{id}.json", canopy_content::collections::BIOMES.dir)
 }
 
 /// The six built-in layers: their names and keys under `terrain`.
