@@ -45,9 +45,9 @@ struct World<'a> {
     focus: Focus,
 }
 
-/// How a cast's worth weighs its targets (D219): hero bots (`Unit.FindCasts`) value what a
-/// spell does to heroes above what it does to creeps, score an ultimate for heroes alone, and
-/// do not stun a hero another disable already holds.
+/// How a cast's worth weighs its targets (D219): hero play (`Unit.FindCast`) values what a
+/// spell does to heroes above what it does to creeps, scores an ultimate for heroes alone,
+/// and does not stun a hero another disable already holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Focus {
     /// What happens to a hero counts this many times.
