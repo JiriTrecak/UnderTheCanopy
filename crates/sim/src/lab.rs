@@ -14,7 +14,7 @@ use canopy_content::{
     Content,
     lab::{Lab, OrderKind},
     map::{DRY_WATER_HEIGHT, MAP_HALO, SavedScene, TerrainData, UtcMap, Version, grid::Grid},
-    placement::{Owner, Placement, Point},
+    placement::{Camp, Owner, Placement, Point},
 };
 use serde::Serialize;
 use std::{collections::BTreeMap, sync::Arc};
@@ -29,6 +29,7 @@ pub fn unit_index(placement: &str) -> Option<usize> {
     placement.strip_prefix("lab.")?.parse().ok()
 }
 
+/// A grid of `count` equal little-endian floats.
 fn floats(value: f32, count: usize) -> Grid {
     Grid(
         std::iter::repeat_n(value.to_le_bytes(), count)
@@ -37,11 +38,75 @@ fn floats(value: f32, count: usize) -> Grid {
     )
 }
 
+/// A flat, dry sandbox map of `size` cells covered in grass, with `entities`, `camps` and
+/// the cells `blocked` closes (the lab's and the ability stage's ground).
+pub fn flat_map(
+    name: &str,
+    size: u32,
+    entities: Vec<Placement>,
+    camps: Vec<Camp>,
+    blocked: Option<Grid>,
+) -> UtcMap {
+    let span = (size + 2 * MAP_HALO) as usize;
+    let vertices = (span + 1) * (span + 1);
+    UtcMap {
+        v: Version,
+        size,
+        name: name.to_string(),
+        biome: None,
+        description: None,
+        music: None,
+        mission: None,
+        sandbox: true,
+        initial_exploration: None,
+        stamps: Vec::new(),
+        bases: Vec::new(),
+        player_starts: Vec::new(),
+        entities,
+        camps,
+        landscape: None,
+        playable: None,
+        authoring: SavedScene {
+            terrain: TerrainData {
+                version: Version,
+                size,
+                texture_grid: None,
+                heights: floats(2.0, vertices),
+                water_heights: floats(DRY_WATER_HEIGHT as f32, vertices),
+                water_flow: Grid(
+                    std::iter::repeat_n([128u8, 128, 0, 0], span * span)
+                        .flatten()
+                        .collect(),
+                ),
+                water_profiles: Vec::new(),
+                grass: floats(1.0, vertices),
+                rock: floats(0.0, vertices),
+                paint: Vec::new(),
+                shade: None,
+                blocked,
+                overlay: None,
+                blocks: None,
+                weights: None,
+                walls: None,
+                grass_cover: None,
+                shape: None,
+                ramps: Vec::new(),
+                outlines: Vec::new(),
+                curves: Default::default(),
+                blocks_base: None,
+            },
+            version: Version,
+            objects: Vec::new(),
+            details: Vec::new(),
+            patches: Vec::new(),
+        },
+    }
+}
+
 /// The scenario as a flat, dry sandbox map: its closed cells closed, its units placed.
 pub fn map(lab: &Lab) -> UtcMap {
     let size = lab.size;
     let span = (size + 2 * MAP_HALO) as usize;
-    let vertices = (span + 1) * (span + 1);
     let mut blocked = vec![0u8; span * span];
     for (i, closed) in lab.closed_cells().into_iter().enumerate() {
         if closed {
@@ -71,58 +136,7 @@ pub fn map(lab: &Lab) -> UtcMap {
             vital: None,
         })
         .collect();
-    UtcMap {
-        v: Version,
-        size,
-        name: lab.name.clone(),
-        biome: None,
-        description: None,
-        music: None,
-        mission: None,
-        sandbox: true,
-        initial_exploration: None,
-        stamps: Vec::new(),
-        bases: Vec::new(),
-        player_starts: Vec::new(),
-        entities,
-        camps: Vec::new(),
-        landscape: None,
-        playable: None,
-        authoring: SavedScene {
-            terrain: TerrainData {
-                version: Version,
-                size,
-                texture_grid: None,
-                heights: floats(2.0, vertices),
-                water_heights: floats(DRY_WATER_HEIGHT as f32, vertices),
-                water_flow: Grid(
-                    std::iter::repeat_n([128u8, 128, 0, 0], span * span)
-                        .flatten()
-                        .collect(),
-                ),
-                water_profiles: Vec::new(),
-                grass: floats(1.0, vertices),
-                rock: floats(0.0, vertices),
-                paint: Vec::new(),
-                shade: None,
-                blocked: Some(Grid(blocked)),
-                overlay: None,
-                blocks: None,
-                weights: None,
-                walls: None,
-                grass_cover: None,
-                shape: None,
-                ramps: Vec::new(),
-                outlines: Vec::new(),
-                curves: Default::default(),
-                blocks_base: None,
-            },
-            version: Version,
-            objects: Vec::new(),
-            details: Vec::new(),
-            patches: Vec::new(),
-        },
-    }
+    flat_map(&lab.name, size, entities, Vec::new(), Some(Grid(blocked)))
 }
 
 /// Every player the scenario's units belong to, as people at the keyboard (no computer
@@ -283,10 +297,6 @@ impl Run {
             measures,
             seq: 0,
         })
-    }
-
-    pub fn lab(&self) -> &Lab {
-        &self.lab
     }
 
     pub fn measures(&self) -> &Measures {
@@ -589,5 +599,19 @@ impl Run {
         }
         self.measures.overlapping = pairs;
         self.measures.worst_overlap = self.measures.worst_overlap.max(worst as f64 / 1000.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_flat_sandbox_is_a_valid_map() {
+        let map = flat_map("sandbox", 48, Vec::new(), Vec::new(), None);
+        let value = serde_json::to_value(&map).unwrap();
+        let parsed = UtcMap::from_value(value, "sandbox").unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(parsed.size, 48);
+        assert!(parsed.sandbox);
     }
 }

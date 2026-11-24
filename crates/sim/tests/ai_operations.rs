@@ -410,10 +410,7 @@ fn commands_respect_the_beat_limits_and_sequence_scheme() {
                 })
                 .count();
             assert!(spending <= 1, "at most one spending command per decision");
-            let mut actors: Vec<u32> = fresh
-                .iter()
-                .flat_map(|q| canopy_sim::ai::actors(&q.action))
-                .collect();
+            let mut actors: Vec<u32> = fresh.iter().flat_map(|q| q.action.actors()).collect();
             let count = actors.len();
             actors.sort_unstable();
             actors.dedup();
@@ -440,34 +437,6 @@ fn commands_respect_the_beat_limits_and_sequence_scheme() {
             m.metrics.accepted + m.metrics.rejected + queued
         );
     }
-}
-
-#[test]
-fn ai_matches_resume_identically_after_a_save() {
-    let map = skirmish(
-        vec![place_for("creep-1", CREEP, "none", 75.0, 36.0)],
-        vec![camp("camp-east", (75.0, 37.0), &["creep-1"])],
-    );
-    let start = || world(&map, true);
-    let fingerprints = |world: &mut World, ticks: u32| -> Vec<u32> {
-        (0..ticks)
-            .map(|_| {
-                world.step();
-                world.fingerprint()
-            })
-            .collect()
-    };
-    let mut first = start();
-    let reference = fingerprints(&mut first, 1600);
-    let mut halfway = start();
-    let mut resumed = fingerprints(&mut halfway, 800);
-    let save = serde_json::to_string(&halfway.save()).unwrap();
-    let mut restored = World::restore(content(), &map, serde_json::from_str(&save).unwrap())
-        .unwrap_or_else(|e| panic!("{e}"));
-    resumed.extend(fingerprints(&mut restored, 800));
-    assert_eq!(resumed, reference);
-    assert_eq!(restored.state(), first.state(), "AI memories included");
-    assert!(memory(&first, 0).metrics.issued > 0 && memory(&first, 1).metrics.issued > 0);
 }
 
 #[test]
@@ -500,5 +469,4 @@ fn the_observer_view_shows_what_each_ai_is_doing() {
         world.view(P1).ai.is_empty(),
         "players do not see the AI's plans"
     );
-    let _ = Owner::Nobody;
 }

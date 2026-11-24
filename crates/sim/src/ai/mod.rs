@@ -74,11 +74,6 @@ pub struct Summary {
     pub trace: Vec<Trace>,
 }
 
-/// The actors a command addresses: its units, or the building or unit it acts through.
-pub fn actors(action: &Action) -> Vec<u32> {
-    action.actors()
-}
-
 /// Replaces the units a group command addresses.
 fn set_actors(action: &mut Action, ids: Vec<u32>) {
     if let Some(changed) = action.with_actors(ids) {
@@ -163,7 +158,8 @@ impl<'f, 'a> Beat<'f, 'a> {
         let f = self.f;
         let tick = f.tick;
         if grouped(&action) {
-            let available: Vec<u32> = actors(&action)
+            let available: Vec<u32> = action
+                .actors()
                 .into_iter()
                 .filter(|&id| !self.claimed(id))
                 .collect();
@@ -172,7 +168,7 @@ impl<'f, 'a> Beat<'f, 'a> {
             }
             set_actors(&mut action, available);
         }
-        let mut ids = actors(&action);
+        let mut ids = action.actors();
         let signature = continuity::canonical(&action);
         if self.out.len() >= self.rules().limits.commands_per_beat as usize
             || ids.iter().any(|&id| self.claimed(id))
@@ -191,7 +187,7 @@ impl<'f, 'a> Beat<'f, 'a> {
             self.s
                 .pending
                 .iter()
-                .any(|p| actors(&p.action).contains(id))
+                .any(|p| p.action.actors().contains(id))
         }) {
             return false;
         }
@@ -529,7 +525,7 @@ impl Brains {
             );
             s.failed_sites.insert(key, tick + 1200);
         }
-        for id in actors(&p.action) {
+        for id in p.action.actors() {
             s.orders.remove(&id);
         }
         // A bounded cooldown after a refusal: do not probe an unseen blocker every beat.
@@ -592,14 +588,6 @@ impl Brains {
                 trace: s.trace[s.trace.len().saturating_sub(8)..].to_vec(),
             })
             .collect()
-    }
-
-    /// Reachability searches run by every AI's navigation (profiling).
-    pub fn searches(&self) -> u64 {
-        self.brains
-            .iter()
-            .filter_map(|b| b.navigation.borrow().as_ref().map(|n| n.searches))
-            .sum()
     }
 }
 
