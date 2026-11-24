@@ -24,7 +24,7 @@ pub(super) mod units;
 pub(crate) use args::{Arg, Args};
 
 use super::{
-    Script, alive,
+    Audience, Script, alive,
     effect::MissionEffect,
     sandbox::{Handle, Host, Kind, SUSPEND, Scalar},
     spec::{self, Function, Step},
@@ -268,6 +268,32 @@ impl<'a> Api<'a> {
             return Err("Takes a player of this match".into());
         }
         Ok(owner)
+    }
+
+    /// Who an audience argument names (`Audience`): nil and `Enum.Audience.All` are
+    /// everyone; a Player, a Team (its seated players) or a list of them, the players.
+    fn audience(&self, audience: Arg) -> Result<Audience, String> {
+        let Some(audience) = audience.opt().filter(|a| a.text().is_err()) else {
+            return Ok(Audience::EVERYONE);
+        };
+        let mut players = Vec::new();
+        let items: Vec<Arg> = match audience.list() {
+            Ok(_) => audience.items()?.collect(),
+            Err(_) => vec![audience],
+        };
+        for who in items {
+            match who.team() {
+                Ok(team) => players.extend(self.team(team).into_iter().filter_map(|o| match o {
+                    Owner::Player(p) => Some(p),
+                    Owner::Nobody => None,
+                })),
+                Err(_) => match who.player()? {
+                    Owner::Player(p) => players.push(p),
+                    Owner::Nobody => return Err("An audience is players, not nobody".into()),
+                },
+            }
+        }
+        Audience::players(players).ok_or_else(|| "An audience names at least one player".into())
     }
 
     fn effect(&mut self, effect: MissionEffect) -> Reply {

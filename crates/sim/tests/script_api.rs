@@ -319,18 +319,21 @@ fn cues_reach_only_their_audience() {
           Minimap.Ping(60, 64, {colour = "#ff0000"})
           FloatingText.Show(60, 64, 25, {players = {Player.Get(2)}})
           FloatingText.Show(60, 64, "line.test", {players = Player.Get(1)})
+          Minimap.Ping(60, 64, {players = Enum.Audience.All})
+          Camera.Focus(Enum.Audience.All, 60, 64)
         end)
     "##);
     let cues = &mission(&world).cinema.cues;
-    assert_eq!(cues.len(), 3);
-    let p1 = canopy_content::placement::Owner::Player(0);
-    let seen: Vec<u32> = cues
-        .iter()
-        .filter(|c| c.reaches(Some(p1)))
-        .map(|c| c.id)
-        .collect();
-    assert_eq!(seen, [1, 3]);
-    assert!(cues.iter().all(|c| c.reaches(None)));
+    assert_eq!(cues.len(), 5);
+    let seen = |viewer: Option<u8>| -> Vec<u32> {
+        cues.iter()
+            .filter(|c| c.audience.reaches(viewer))
+            .map(|c| c.id)
+            .collect()
+    };
+    assert_eq!(seen(Some(0)), [1, 3, 4, 5]);
+    // An observer sees what everyone is shown.
+    assert_eq!(seen(None), [1, 4, 5]);
     let error =
         failed(r#"Event.On(Enum.Event.MatchStart, function() Sound.Play("sound.none") end)"#);
     assert!(

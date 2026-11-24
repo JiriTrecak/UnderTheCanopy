@@ -4,7 +4,7 @@ Generated from `crates/sim/src/mission/spec.rs` by `just script-docs`; do not ed
 
 A function marked *reads* only reads: it may run at the script's top level, and inside a scene it is no statement. Every other function changes the match: from handlers and scenes only. A handle's namespace functions are its methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`).
 
-Every call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All`, a Player, a Team or a list of players.
+Every call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All` (everyone, observers too, as an optional audience left out is), a Player, a Team or a list of players.
 
 ## Match
 
@@ -208,7 +208,7 @@ What players have selected.
 
 | Function | Returns | |
 |---|---|---|
-| `Selection.Set(players: Player\|Team\|{Player}, units: {Unit})` | — | Selects the units for those players, once ({} clears their selection). |
+| `Selection.Set(players: Audience, units: {Unit})` | — | Selects the units for those players, once ({} clears their selection). |
 
 ## PersistentStore
 
@@ -272,7 +272,7 @@ Saved cameras, shot presets, pans and fades.
 
 | Function | Returns | |
 |---|---|---|
-| `Camera.Focus(players: Player\|Team\|{Player}, x: cell, y: cell)` | — | Moves those players' cameras to a point, once (during play, not a scene's shot). |
+| `Camera.Focus(players: Audience, x: cell, y: cell)` | — | Moves those players' cameras to a point, once (during play, not a scene's shot). |
 | `Camera.Show(camera: string(64), seconds?: number(0..600))` | — | Cuts or blends to a saved camera. |
 | `Camera.Shot(kind: Enum.Shot, subjects: {Unit\|Region}, options?: ShotOptions)` | — | A shot preset on its subjects: one unit, two, or a unit or region for a wide shot. |
 | `Camera.Pan(x: cell, y: cell, seconds?: number(0..600))` | — | The saved camera looks at another point. |
@@ -296,8 +296,8 @@ Sounds and music for an audience.
 
 | Function | Returns | |
 |---|---|---|
-| `Sound.Play(sound: id, options?: {players?: Player\|Team\|{Player}, x?: number, y?: number})` | — | Plays a sound event: on the ground at x, y, else to the listener. |
-| `Sound.SetMusic(sound: id, options?: {players?: Player\|Team\|{Player}})` | — | Plays a music event in place of the playlist. |
+| `Sound.Play(sound: id, options?: {players?: Audience, x?: number, y?: number})` | — | Plays a sound event: on the ground at x, y, else to the listener. |
+| `Sound.SetMusic(sound: id, options?: {players?: Audience})` | — | Plays a music event in place of the playlist. |
 
 ## Minimap
 
@@ -305,7 +305,7 @@ Minimap pings for an audience.
 
 | Function | Returns | |
 |---|---|---|
-| `Minimap.Ping(x: number, y: number, options?: {players?: Player\|Team\|{Player}, colour?: string})` | — | Pings the minimap. |
+| `Minimap.Ping(x: number, y: number, options?: {players?: Audience, colour?: string})` | — | Pings the minimap. |
 
 ## FloatingText
 
@@ -313,7 +313,7 @@ Text rising over a point for an audience.
 
 | Function | Returns | |
 |---|---|---|
-| `FloatingText.Show(x: number, y: number, text: key(120)\|number, options?: {players?: Player\|Team\|{Player}, colour?: string})` | — | Text rising over a point. |
+| `FloatingText.Show(x: number, y: number, text: key(120)\|number, options?: {players?: Audience, colour?: string})` | — | Text rising over a point. |
 
 ## UI
 

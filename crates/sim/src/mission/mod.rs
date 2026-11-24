@@ -11,6 +11,7 @@
 //! player commands to it), and what the world asks of it (paused, held, asleep).
 
 mod api;
+pub mod audience;
 pub mod check;
 pub mod cinema;
 mod effect;
@@ -24,6 +25,7 @@ pub mod ui;
 pub mod unit;
 
 pub use api::{CALL_LIMIT, MAX_DAMAGE};
+pub use audience::Audience;
 pub use effect::{CAMPAIGN_PLAYER, MissionEffect, StockChange};
 pub use script::Script;
 pub use state::MissionState;

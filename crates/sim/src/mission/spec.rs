@@ -12,7 +12,8 @@
 //! (with a range: `integer(1..32)`); `cell` (a coordinate on the map, in cells);
 //! `string`, `id` (a content id) and `key` (a text key), with a length (`string(64)`);
 //! `name` (letters, digits and underscores); `boolean`; `table`; `any`; `Enum.<Name>`;
-//! `Audience` (`Enum.Audience.All`, a Player, a Team or a list of players); `{Type}` (a
+//! `Audience` (`Enum.Audience.All`, everyone, observers too; a Player, a Team or a list of
+//! players; an optional one absent is everyone); `{Type}` (a
 //! list); `{field: Type, …}` (a table of named fields); a named table of [`TABLES`]; and
 //! `A|B`. Text is at most 120 characters unless it says otherwise, a key 2,000.
 
@@ -989,11 +990,11 @@ pub static FUNCTIONS: &[Function] = &[
         "Keeps a value (nil removes it): numbers, text, booleans, handles, lists and tables of them.",
         memory::store_set,
     ),
-    // Camera.Focus and Selection.Set are cues for an audience.
+    // Camera.Focus and Selection.Set are cues for their audience.
     f(
         "Camera.Focus",
         C,
-        "players: Player|Team|{Player}, x: cell, y: cell",
+        "players: Audience, x: cell, y: cell",
         "",
         "Moves those players' cameras to a point, once (during play, not a scene's shot).",
         present::camera_focus,
@@ -1001,7 +1002,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Selection.Set",
         C,
-        "players: Player|Team|{Player}, units: {Unit}",
+        "players: Audience, units: {Unit}",
         "",
         "Selects the units for those players, once ({} clears their selection).",
         present::selection_set,
@@ -1315,7 +1316,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Sound.Play",
         C,
-        "sound: id, options?: {players?: Player|Team|{Player}, x?: number, y?: number}",
+        "sound: id, options?: {players?: Audience, x?: number, y?: number}",
         "",
         "Plays a sound event: on the ground at x, y, else to the listener.",
         present::sound_play,
@@ -1323,7 +1324,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Sound.SetMusic",
         C,
-        "sound: id, options?: {players?: Player|Team|{Player}}",
+        "sound: id, options?: {players?: Audience}",
         "",
         "Plays a music event in place of the playlist.",
         present::sound_set_music,
@@ -1332,7 +1333,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "Minimap.Ping",
         C,
-        "x: number, y: number, options?: {players?: Player|Team|{Player}, colour?: string}",
+        "x: number, y: number, options?: {players?: Audience, colour?: string}",
         "",
         "Pings the minimap.",
         present::minimap_ping,
@@ -1341,7 +1342,7 @@ pub static FUNCTIONS: &[Function] = &[
     f(
         "FloatingText.Show",
         C,
-        "x: number, y: number, text: key(120)|number, options?: {players?: Player|Team|{Player}, colour?: string}",
+        "x: number, y: number, text: key(120)|number, options?: {players?: Audience, colour?: string}",
         "",
         "Text rising over a point.",
         present::floating_text_show,
@@ -2020,7 +2021,7 @@ fn lua_return(text: &'static str) -> String {
 /// named tables, the enums and the events.
 pub fn reference() -> String {
     let mut out = String::from(
-        "# Map script reference\n\nGenerated from `crates/sim/src/mission/spec.rs` by `just script-docs`; do not edit. The design and the rules are in [scripting.md](scripting.md).\n\nA function marked *reads* only reads: it may run at the script's top level, and inside a scene it is no statement. Every other function changes the match: from handlers and scenes only. A handle's namespace functions are its methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`).\n\nEvery call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All`, a Player, a Team or a list of players.\n",
+        "# Map script reference\n\nGenerated from `crates/sim/src/mission/spec.rs` by `just script-docs`; do not edit. The design and the rules are in [scripting.md](scripting.md).\n\nA function marked *reads* only reads: it may run at the script's top level, and inside a scene it is no statement. Every other function changes the match: from handlers and scenes only. A handle's namespace functions are its methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`).\n\nEvery call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All` (everyone, observers too, as an optional audience left out is), a Player, a Team or a list of players.\n",
     );
     for (ns, line) in NAMESPACES {
         out.push_str(&format!(

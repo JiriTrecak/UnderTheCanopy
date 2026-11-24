@@ -918,7 +918,7 @@ function Doodad.SetVisible(self, visible) end
 Selection = {}
 
 --- Selects the units for those players, once ({} clears their selection).
----@param players Player|Team|Player[]
+---@param players Enum.Audience|Player|Team|Player[]
 ---@param units Unit[]
 function Selection.Set(players, units) end
 
@@ -1038,7 +1038,7 @@ function Scene.WaitLine() end
 Camera = {}
 
 --- Moves those players' cameras to a point, once (during play, not a scene's shot).
----@param players Player|Team|Player[]
+---@param players Enum.Audience|Player|Team|Player[]
 ---@param x number
 ---@param y number
 function Camera.Focus(players, x, y) end
@@ -1106,12 +1106,12 @@ Sound = {}
 
 --- Plays a sound event: on the ground at x, y, else to the listener.
 ---@param sound string
----@param options? {players?: Player|Team|Player[], x?: number, y?: number}
+---@param options? {players?: Enum.Audience|Player|Team|Player[], x?: number, y?: number}
 function Sound.Play(sound, options) end
 
 --- Plays a music event in place of the playlist.
 ---@param sound string
----@param options? {players?: Player|Team|Player[]}
+---@param options? {players?: Enum.Audience|Player|Team|Player[]}
 function Sound.SetMusic(sound, options) end
 
 -- Minimap pings for an audience.
@@ -1120,7 +1120,7 @@ Minimap = {}
 --- Pings the minimap.
 ---@param x number
 ---@param y number
----@param options? {players?: Player|Team|Player[], colour?: string}
+---@param options? {players?: Enum.Audience|Player|Team|Player[], colour?: string}
 function Minimap.Ping(x, y, options) end
 
 -- Text rising over a point for an audience.
@@ -1130,7 +1130,7 @@ FloatingText = {}
 ---@param x number
 ---@param y number
 ---@param text string|number
----@param options? {players?: Player|Team|Player[], colour?: string}
+---@param options? {players?: Enum.Audience|Player|Team|Player[], colour?: string}
 function FloatingText.Show(x, y, text, options) end
 
 -- The map's own interface: layouts, node settings for an audience, live bindings.

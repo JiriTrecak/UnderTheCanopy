@@ -1730,7 +1730,7 @@ fn a_maps_interface_builds_beside_the_games_and_answers_presses() {
     let setting = |path: &str, field, value| Setting {
         path: path.into(),
         field,
-        audience: Vec::new(),
+        audience: canopy_sim::mission::Audience::EVERYONE,
         value,
     };
     let mission = canopy_sim::view::MissionView {

@@ -650,17 +650,12 @@ fn mission(
     m: &crate::mission::MissionState,
     viewer: Option<Owner>,
 ) -> MissionView {
+    // An observer sees what everyone is shown.
+    let player = crate::mission::audience::viewer(viewer);
     let mut cinema = m.cinema.clone();
-    cinema.cues.retain(|c| c.reaches(viewer));
-    let player = match viewer {
-        Some(Owner::Player(p)) => Some(p),
-        _ => None,
-    };
-    let ui: Vec<crate::mission::ui::Setting> = match viewer {
-        // An observer sees what everyone is shown.
-        None => m.ui.for_player(None).into_iter().cloned().collect(),
-        Some(_) => m.ui.for_player(player).into_iter().cloned().collect(),
-    };
+    cinema.cues.retain(|c| c.audience.reaches(player));
+    let ui: Vec<crate::mission::ui::Setting> =
+        m.ui.for_player(player).into_iter().cloned().collect();
     let bound = ui
         .iter()
         .filter(|s| s.field == crate::mission::ui::Field::Bind)
