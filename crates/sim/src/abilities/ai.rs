@@ -708,7 +708,7 @@ fn strategic(
         .iter()
         .filter(|t| t.alive && side(t) == Side::Enemy)
         .collect();
-    let d2 = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
+    let d2 = |a: (f64, f64), b: (f64, f64)| crate::math::sq(a.0 - b.0) + crate::math::sq(a.1 - b.1);
     let here = (caster.x(), caster.y());
     if intent == AiIntent::Reinforce {
         let mut list: Vec<(EntityId, usize)> = observed

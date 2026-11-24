@@ -130,7 +130,7 @@ impl Api<'_> {
                 .filter(|e| e.unit.is_some() && alive(e) && e.ready_tick <= self.state.tick)
                 .filter(|e| {
                     let (x, y) = cell(e);
-                    (x - cx).powi(2) + (y - cy).powi(2) <= radius * radius
+                    crate::math::sq(x - cx) + crate::math::sq(y - cy) <= radius * radius
                 })
                 .map(|e| (script_name(e), e.owner))
                 .collect();

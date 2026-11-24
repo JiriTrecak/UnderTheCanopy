@@ -279,7 +279,7 @@ pub fn at(world: &World, placement: &str) -> (f64, f64) {
 }
 
 pub fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
-    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+    (canopy_sim::math::sq(a.0 - b.0) + canopy_sim::math::sq(a.1 - b.1)).sqrt()
 }
 
 /// Error facts so far.

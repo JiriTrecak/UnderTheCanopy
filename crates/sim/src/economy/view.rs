@@ -266,7 +266,7 @@ fn base_gathering(
                 continue;
             }
             let d2 = distance2(coarse(base), coarse(source));
-            if (d2 as f64) > (rule.radius * 1000.0).powi(2) {
+            if (d2 as f64) > crate::math::sq(rule.radius * 1000.0) {
                 continue;
             }
             let candidate = (d2, base.id);

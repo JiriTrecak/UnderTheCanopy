@@ -21,6 +21,12 @@ pub fn hypot(x: f64, y: f64) -> f64 {
     libm::hypot(x, y)
 }
 
+/// `x · x`, exactly: the one square the simulation takes (`powi` is banned, its rounding
+/// for other exponents being unspecified).
+pub fn sq(x: f64) -> f64 {
+    x * x
+}
+
 /// Largest integer whose square is at most `n`.
 ///
 /// Below 2^52 the hardware square root answers: `n` converts exactly, the root is
