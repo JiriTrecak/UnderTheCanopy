@@ -1,5 +1,6 @@
 //! The app flow as a state machine: which screen is up, which overlays sit on it, and
-//! where a match leads back to. Pure logic (no UI, no GPU) so every transition is tested.
+//! where a match leads back to, and which layout documents that shows ([`Flow::documents`]).
+//! Pure logic (no UI, no GPU) so every transition is tested.
 //!
 //! ```text
 //! Boot ─▶ MainMenu ─┬▶ Campaigns ─▶ Campaign ─┐
@@ -329,6 +330,51 @@ impl Flow {
     }
 }
 
+/// What decides whether a layout shows besides the flow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shown {
+    /// A replay is watched and the interface is not hidden.
+    pub replay: bool,
+    /// The match has a mission and the interface is not hidden.
+    pub mission: bool,
+    /// The result is not hidden to watch on.
+    pub result: bool,
+    /// The frame is not the feedback form's screenshot.
+    pub feedback: bool,
+}
+
+impl Flow {
+    /// Whether each layout document shows, by document name, for the screen and the top
+    /// overlay (the screen-change fade always does).
+    pub fn documents(&self, shown: &Shown) -> [(&'static str, bool); 20] {
+        let screen = &self.screen;
+        let top = self.top();
+        let in_match = self.in_match();
+        [
+            ("main-menu", *screen == Screen::MainMenu),
+            ("campaign", *screen == Screen::Campaigns),
+            ("campaign-steps", matches!(screen, Screen::Campaign { .. })),
+            ("card", matches!(screen, Screen::Step { .. })),
+            ("skirmish", *screen == Screen::Skirmish),
+            ("replays", *screen == Screen::Replays),
+            ("replay", in_match && shown.replay),
+            ("multiplayer", *screen == Screen::Multiplayer),
+            ("lobby", *screen == Screen::Lobby),
+            ("loading", matches!(screen, Screen::Loading | Screen::Boot)),
+            ("match-overlay", in_match),
+            ("mission-hud", in_match && shown.mission),
+            ("game-menu", top == Some(Overlay::GameMenu)),
+            ("result", top == Some(Overlay::Result) && shown.result),
+            ("settings", top == Some(Overlay::Settings)),
+            ("saves", top == Some(Overlay::Saves)),
+            ("dialog", top == Some(Overlay::Confirm)),
+            ("releases", top == Some(Overlay::Releases)),
+            ("feedback", top == Some(Overlay::Feedback) && shown.feedback),
+            ("fade", true),
+        ]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -338,6 +384,58 @@ mod tests {
         assert!(flow.apply(Intent::Booted).is_empty());
         assert_eq!(flow.screen(), &Screen::MainMenu);
         flow
+    }
+
+    fn shown(documents: &[(&'static str, bool)]) -> Vec<&'static str> {
+        documents.iter().filter(|d| d.1).map(|d| d.0).collect()
+    }
+
+    #[test]
+    fn each_screen_shows_its_own_layout_and_the_overlay_on_top() {
+        let all = Shown {
+            replay: true,
+            mission: true,
+            result: true,
+            feedback: true,
+        };
+        let mut flow = Flow::default();
+        assert_eq!(shown(&flow.documents(&all)), ["loading", "fade"]);
+        flow.apply(Intent::Booted);
+        assert_eq!(shown(&flow.documents(&all)), ["main-menu", "fade"]);
+        flow.apply(Intent::Show(Overlay::Feedback));
+        assert_eq!(
+            shown(&flow.documents(&all)),
+            ["main-menu", "feedback", "fade"]
+        );
+        let grabbing = Shown {
+            feedback: false,
+            ..all
+        };
+        assert_eq!(
+            shown(&flow.documents(&grabbing)),
+            ["main-menu", "fade"],
+            "the screenshot is taken without the form"
+        );
+        flow.apply(Intent::Back);
+        flow.apply(Intent::Open(Screen::Skirmish));
+        flow.apply(Intent::StartMatch(Origin::Skirmish));
+        flow.apply(Intent::Loaded);
+        assert_eq!(
+            shown(&flow.documents(&all)),
+            ["replay", "match-overlay", "mission-hud", "fade"]
+        );
+        flow.apply(Intent::Decided);
+        let hidden = Shown {
+            replay: false,
+            mission: false,
+            result: false,
+            feedback: true,
+        };
+        assert_eq!(
+            shown(&flow.documents(&all)),
+            ["replay", "match-overlay", "mission-hud", "result", "fade"]
+        );
+        assert_eq!(shown(&flow.documents(&hidden)), ["match-overlay", "fade"]);
     }
 
     #[test]

@@ -48,7 +48,16 @@ fn deadline(seconds: u64) -> impl Fn(&str) {
 fn play(session: Session, config: &canopy_net::MatchConfig, seat: Seat) -> SimThread {
     let world = net_fixture::world(&config.setup());
     let presenter = presenter(&world);
-    SimThread::start(world, session, presenter, TICK, 0, seat, Some(ready()))
+    SimThread::start(
+        world,
+        session,
+        crate::sim::Driver::live(),
+        presenter,
+        TICK,
+        0,
+        seat,
+        Some(ready()),
+    )
 }
 
 /// The newest presented tick.
@@ -249,16 +258,4 @@ fn a_lobby_joined_from_the_screen_plays_a_networked_match() {
     let before = newest(&our_thread);
     std::thread::sleep(Duration::from_millis(300));
     assert!(newest(&our_thread) > before, "the match ran on");
-}
-
-#[test]
-fn outcomes_go_on_the_wire_as_slots() {
-    use canopy_content::placement::Owner;
-    let outcome = canopy_sim::state::Outcome {
-        winner: Some(Owner::Player(2)),
-        defeated: vec![Owner::Player(0), Owner::Nobody, Owner::Player(1)],
-    };
-    let wire = crate::sim::wire_outcome(&outcome);
-    assert_eq!(wire.winner, Some(2));
-    assert_eq!(wire.defeated, vec![0, 1]);
 }

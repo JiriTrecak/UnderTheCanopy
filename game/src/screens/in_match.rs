@@ -28,9 +28,6 @@ use winit::{event::WindowEvent, window::Window};
 /// How long the next beat may be missing before "waiting for players" shows.
 pub const STALL_NOTICE: Duration = Duration::from_millis(1500);
 
-/// How long others wait before they may resume a pause or drop a waited-for player.
-pub const NET_GRACE: Duration = Duration::from_secs(30);
-
 /// A networked match's pause, waits and connection as this seat heard them (D107).
 #[derive(Debug, Clone, Default)]
 pub struct NetState {
@@ -204,12 +201,7 @@ impl Playing {
             .filter(|s| s.kind == canopy_sim::SlotKind::Ai)
             .map(|s| s.player)
             .collect();
-        let colors = loaded
-            .scene
-            .colors
-            .iter()
-            .map(|c| c.map(|v| (play::run::srgb(v) * 255.0).round() as u8))
-            .collect();
+        let colors = play::run::palette_bytes(&loaded.scene.colors);
         let networked = game.session.room().is_some();
         let recorder = game.recorder().filter(|_| start.info.is_some());
         let setup = game.world.setup().clone();
@@ -230,7 +222,7 @@ impl Playing {
                 ready: start.ready,
                 groups: start.groups,
                 name: Some(start.name),
-                chat_server: networked,
+                networked,
             },
         )?;
         game.set_options(options);
@@ -261,7 +253,10 @@ impl Playing {
     }
 
     /// The replay of this match so far (recorded matches), its result as `result`.
-    pub fn replay(&self, result: &str) -> Option<crate::replay::format::Replay> {
+    pub fn replay(
+        &self,
+        result: crate::replay::format::Verdict,
+    ) -> Option<crate::replay::format::Replay> {
         let recording = self.recorder.as_ref()?.snapshot();
         let info = self.info.as_ref()?;
         match crate::replay::build(&recording, info, result, crate::saves::now_ms()) {
@@ -273,9 +268,9 @@ impl Playing {
         }
     }
 
-    /// How the match stands for the local player, in a word (a replay's result).
-    pub fn result_word(&self, surrendered: bool) -> &'static str {
-        crate::replay::result_word(self.outcome.as_ref(), self.me, &self.setup, surrendered)
+    /// How the match went for the local player (a replay's result).
+    pub fn verdict(&self, surrendered: bool) -> crate::replay::format::Verdict {
+        crate::replay::verdict(self.outcome.as_ref(), self.me, &self.setup, surrendered)
     }
 
     /// A computer player whose colony falls says "gg" in the chat, on every seat (each
@@ -374,12 +369,13 @@ impl Playing {
     }
 
     /// Whether this seat may resume the pause now: its own pause at once, another's after
-    /// [`NET_GRACE`].
+    /// [`RESUME_BY_OTHERS_AFTER`](canopy_net::wire::RESUME_BY_OTHERS_AFTER).
     pub fn may_resume(&self) -> bool {
         self.net.paused.as_ref().is_some_and(|p| {
             self.me.is_some()
                 && self.net.resuming_at.is_none()
-                && (p.player == self.me || p.since.elapsed() >= NET_GRACE)
+                && (p.player == self.me
+                    || p.since.elapsed() >= canopy_net::wire::RESUME_BY_OTHERS_AFTER)
         })
     }
 

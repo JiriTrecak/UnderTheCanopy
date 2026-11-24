@@ -8,12 +8,12 @@
 //! draws into a non-sRGB view of the target so blending happens in sRGB space as in the
 //! browser.
 
+use crate::paths::Paths;
 use anyhow::{Context, Result};
 use canopy_assets::Pack;
 use canopy_render::{Gpu, ui::UiLayer};
 use canopy_ui::{FontSources, ImageDesc, ImageKey, TextureId, Ui, UiConfig};
 use std::collections::BTreeMap;
-use std::path::Path;
 
 /// First texture id the host hands out: above the renderer's render targets and its own
 /// pack images.
@@ -33,8 +33,8 @@ pub struct UiHost {
 
 impl UiHost {
     /// Builds the UI from `config/ui` and binds the theme's images from the pack.
-    pub fn new(data: &Path, gpu: &Gpu, pack: &Pack) -> Result<Self> {
-        let mut config = UiConfig::load(&data.join("config/ui")).context("config/ui")?;
+    pub fn new(paths: &Paths, gpu: &Gpu, pack: &Pack) -> Result<Self> {
+        let mut config = UiConfig::load(&paths.ui_config()).context("config/ui")?;
         config.localize(&crate::text::lookup);
         let mut ui = Ui::new(
             config,
@@ -201,6 +201,7 @@ fn gpu_texture_is_srgb(format: canopy_assets::TextureFormat, bc: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     /// The shipped theme and layouts read and compile (styles, templates, tooltips), and
     /// every screen lays out.
@@ -253,5 +254,52 @@ mod tests {
         }
         // `Game::new` disables it outside a repository checkout.
         assert!(ui.find("main-menu/editor").is_some());
+        every_fixed_path_the_screens_name_is_in_the_layouts(&mut ui);
+    }
+
+    /// Every node path the screens' code names as a literal (`"lobby/start"`) is in the
+    /// shipped layouts: a typo would otherwise only log once at run time.
+    fn every_fixed_path_the_screens_name_is_in_the_layouts(ui: &mut Ui) {
+        let documents: Vec<String> =
+            std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../config/ui/layouts"))
+                .expect("layouts")
+                .filter_map(|e| Some(e.ok()?.path().file_stem()?.to_str()?.to_string()))
+                .collect();
+        for document in &documents {
+            ui.show(document, true);
+        }
+        ui.frame(0.0);
+        let screens = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/screens");
+        let mut sources = Vec::new();
+        let mut folders = vec![screens.clone()];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).expect("a folder") {
+                let path = entry.expect("a file").path();
+                if path.is_dir() {
+                    // The capture harness drives rows made at run time.
+                    if !path.ends_with("capture") {
+                        folders.push(path);
+                    }
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    sources.push(path);
+                }
+            }
+        }
+        let mut missing = Vec::new();
+        for path in sources {
+            let source = std::fs::read_to_string(&path).expect("source");
+            for literal in source.split('"').skip(1).step_by(2) {
+                let node = literal.split('/').next().unwrap_or_default();
+                let fixed = literal.contains('/')
+                    && !literal.ends_with('/')
+                    && literal.bytes().all(|b| {
+                        b.is_ascii_lowercase() || b.is_ascii_digit() || b"/-".contains(&b)
+                    });
+                if fixed && documents.iter().any(|d| d == node) && ui.find(literal).is_none() {
+                    missing.push(format!("{}: {literal}", path.display()));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "paths no layout has: {missing:#?}");
     }
 }

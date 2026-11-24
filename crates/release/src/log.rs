@@ -56,6 +56,17 @@ pub struct ReleaseImage {
     pub height: u32,
 }
 
+impl ReleaseImage {
+    /// Whether `file` is a gallery file name: its SHA-256 as 64 lowercase hex digits, then
+    /// `.webp`. The game joins it to its cache folder and the release host's address, so
+    /// nothing else may pass.
+    pub fn valid_file(file: &str) -> bool {
+        file.strip_suffix(".webp").is_some_and(|stem| {
+            stem.len() == 64 && stem.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        })
+    }
+}
+
 /// Changes of one kind each, and an optional gallery.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -183,10 +194,7 @@ impl ReleaseLog {
                 }
                 let mut seen = std::collections::BTreeSet::new();
                 for i in images {
-                    let hex = i.file.strip_suffix(".webp").unwrap_or("");
-                    if hex.len() != 64
-                        || !hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-                    {
+                    if !ReleaseImage::valid_file(&i.file) {
                         return Err(LogError::Invalid(format!(
                             "{at}: image file {:?} is not <sha256>.webp",
                             i.file
@@ -331,5 +339,26 @@ mod tests {
             ))
             .is_err()
         );
+    }
+
+    #[test]
+    fn gallery_files_are_content_addressed_webp() {
+        assert!(ReleaseImage::valid_file(&format!(
+            "{}.webp",
+            "a".repeat(64)
+        )));
+        assert!(!ReleaseImage::valid_file("../../etc/passwd"));
+        assert!(!ReleaseImage::valid_file(&format!(
+            "{}.png",
+            "a".repeat(64)
+        )));
+        assert!(!ReleaseImage::valid_file(&format!(
+            "{}.webp",
+            "A".repeat(64)
+        )));
+        assert!(!ReleaseImage::valid_file(&format!(
+            "{}.webp",
+            "a".repeat(63)
+        )));
     }
 }

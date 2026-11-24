@@ -524,9 +524,20 @@ fn editing_rows(b: &mut Bench, scratch: &Path, root: &str, name: &str) {
 }
 
 pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
+    require(
+        paths,
+        &[
+            (
+                "maps/test/test-match.utcm",
+                "the map whose curves are dragged",
+            ),
+            ("maps/test/test-movement.utcm", "a map searched for"),
+            ("maps/test/test-details.utcm", "a map searched for"),
+        ],
+    )?;
     telemetry::time_spans(true);
     let scratch = paths.user.join("bench-base");
-    scratch_package(&paths.data.join("base"), &scratch)?;
+    scratch_package(&paths.base(), &scratch)?;
     let mut setup = crate::app::editor_setup(paths);
     setup.base = scratch.clone();
     let format = CAPTURE_FORMAT.remove_srgb_suffix();
@@ -539,7 +550,7 @@ pub(super) fn editor_bench(rig: &mut Rig, paths: &Paths) -> Result<()> {
         name: String::new(),
     };
     bench.ui.settle();
-    let base = paths.data.join("base");
+    let base = paths.base();
     let b = &mut bench;
     // `CANOPY_BENCH=map,graph` runs only the sections named.
     let wanted = std::env::var("CANOPY_BENCH").ok();

@@ -1,13 +1,14 @@
-//! The in-process match mailbox (old `src/net/room.ts`): the server's lockstep core.
+//! The in-process match mailbox: the match server's commit rule (`server/src/room.ts`).
 //!
-//! Each slot confirms beats; once every slot still connected has confirmed beat `T`, `T`
-//! is committed with every slot's actions in player order. Single-player runs its match
-//! through this mailbox with no socket (as the old `MemoryChannel` did), so local and
-//! networked play feed the simulation the same way; tests use it as a stand-in server.
+//! Each slot confirms beats; once every slot has confirmed beat `T`, `T` is committed with
+//! every slot's actions in player order. Single-player runs its match through this mailbox
+//! with no socket, so local and networked play feed the simulation the same way. The
+//! server's seat drops, rejoins, pauses and commit log are not here: nothing local needs
+//! them. `tests/lockstep_traces.rs` checks the two commit alike.
 
 use crate::wire::{Bundle, Commit, CommitSlot, MAX_BUNDLE_ACTIONS, MAX_BUNDLES, WireAction};
 use canopy_sim::Action;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// How far past the last commit a confirmation may reach.
 pub const MAX_CONFIRM_AHEAD: u32 = 4096;
@@ -17,24 +18,19 @@ pub struct Mailbox {
     delay: u32,
     /// Per slot: confirmed through, and held actions by beat.
     slots: BTreeMap<u8, (u32, BTreeMap<u32, Vec<Action>>)>,
-    dropped: BTreeSet<u8>,
     committed: u32,
-    accepting: bool,
 }
 
 impl Mailbox {
-    /// A mailbox for `players` with input delay `delay`. With `accepting` false nothing is
-    /// committed until [`Mailbox::release`] (the server waits for every player's `ready`).
-    pub fn new(players: impl IntoIterator<Item = u8>, delay: u32, accepting: bool) -> Self {
+    /// A mailbox for `players` with input delay `delay`.
+    pub fn new(players: impl IntoIterator<Item = u8>, delay: u32) -> Self {
         Self {
             delay,
             slots: players
                 .into_iter()
                 .map(|p| (p, (0, BTreeMap::new())))
                 .collect(),
-            dropped: BTreeSet::new(),
             committed: 0,
-            accepting,
         }
     }
 
@@ -84,26 +80,8 @@ impl Mailbox {
         self.flush()
     }
 
-    /// A slot is gone: its confirmations are no longer awaited; it stays in commits.
-    pub fn drop_player(&mut self, player: u8) -> Vec<Commit> {
-        if !self.slots.contains_key(&player) {
-            return Vec::new();
-        }
-        self.dropped.insert(player);
-        self.flush()
-    }
-
-    /// Starts committing (every player is ready).
-    pub fn release(&mut self) -> Vec<Commit> {
-        self.accepting = true;
-        self.flush()
-    }
-
     fn flush(&mut self) -> Vec<Commit> {
         let mut out = Vec::new();
-        if !self.accepting {
-            return out;
-        }
         while self.ready(self.committed + 1) {
             let tick = self.committed + 1;
             let slots = self
@@ -126,17 +104,7 @@ impl Mailbox {
     }
 
     fn ready(&self, tick: u32) -> bool {
-        let mut any = false;
-        for (player, (through, _)) in &self.slots {
-            if self.dropped.contains(player) {
-                continue;
-            }
-            any = true;
-            if *through < tick {
-                return false;
-            }
-        }
-        any
+        !self.slots.is_empty() && self.slots.values().all(|(through, _)| *through >= tick)
     }
 }
 
@@ -166,7 +134,7 @@ mod tests {
 
     #[test]
     fn commits_once_every_slot_confirmed() {
-        let mut mailbox = Mailbox::new([1, 0], 2, true);
+        let mut mailbox = Mailbox::new([1, 0], 2);
         assert!(
             mailbox
                 .confirm(0, 3, &[bundle(2, vec![stop(5)])])
@@ -189,7 +157,7 @@ mod tests {
 
     #[test]
     fn ignores_malformed_and_stale_turns() {
-        let mut mailbox = Mailbox::new([0], 2, true);
+        let mut mailbox = Mailbox::new([0], 2);
         assert!(
             mailbox
                 .confirm(0, 1, &[bundle(5, vec![stop(1)])])
@@ -217,29 +185,8 @@ mod tests {
     }
 
     #[test]
-    fn dropped_slots_are_not_awaited_but_still_listed() {
-        let mut mailbox = Mailbox::new([0, 1], 1, true);
-        mailbox.confirm(0, 2, &[]);
-        let commits = mailbox.drop_player(1);
-        assert_eq!(commits.len(), 2);
-        assert_eq!(commits[0].slots.len(), 2);
-        let mut alone = Mailbox::new([0], 1, true);
-        assert!(
-            alone.drop_player(0).is_empty(),
-            "no commits without any slot"
-        );
-    }
-
-    #[test]
-    fn holds_commits_until_released() {
-        let mut mailbox = Mailbox::new([0], 1, false);
-        assert!(mailbox.confirm(0, 3, &[]).is_empty());
-        assert_eq!(mailbox.release().len(), 3);
-    }
-
-    #[test]
     fn first_bundle_for_a_beat_wins() {
-        let mut mailbox = Mailbox::new([0, 1], 4, true);
+        let mut mailbox = Mailbox::new([0, 1], 4);
         mailbox.confirm(0, 1, &[bundle(3, vec![stop(1)])]);
         mailbox.confirm(0, 2, &[bundle(3, vec![stop(2)])]);
         assert_eq!(mailbox.confirm(1, 3, &[]).len(), 2);

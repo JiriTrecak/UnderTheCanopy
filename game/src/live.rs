@@ -242,7 +242,12 @@ impl LiveScene {
             let aged: Vec<(&canopy_scene::live::Pop, f32)> = self
                 .pops
                 .iter()
-                .map(|p| (p, ((tick - f64::from(p.tick)) / 40.0) as f32))
+                .map(|p| {
+                    (
+                        p,
+                        ((tick - f64::from(p.tick)) * crate::format::SECONDS_PER_TICK) as f32,
+                    )
+                })
                 .collect();
             ui.pops(
                 &aged,
@@ -261,6 +266,7 @@ impl LiveScene {
 
     /// Shows the presenter's effects, every one of them loaded: the textures their draws
     /// refer to (shots and captures).
+    #[cfg(feature = "dev-tools")]
     pub fn attach_effects(
         &mut self,
         renderer: &mut Renderer,

@@ -92,7 +92,7 @@ pub fn start(
 }
 
 fn client(endpoint: &Endpoint) -> Result<reqwest::Client, String> {
-    let tls = canopy_net::tls::client_config().map_err(|e| e.to_string())?;
+    let tls = canopy_tls::client_config().map_err(|e| e.to_string())?;
     // A local endpoint (the tests' stand-in for the API) may be plain HTTP.
     let local = endpoint.url.starts_with("http://127.0.0.1");
     reqwest::Client::builder()

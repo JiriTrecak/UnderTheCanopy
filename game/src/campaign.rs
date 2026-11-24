@@ -7,7 +7,7 @@
 //! story read, a card shown, a mission won) saves the progress and runs the one after.
 //! Replaying a finished step changes nothing and returns to the campaign screen.
 
-use crate::{paths::Paths, settings::write_atomic};
+use crate::{files::write_atomic, paths::Paths};
 use anyhow::Result;
 use canopy_content::{
     Content,

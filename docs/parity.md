@@ -289,7 +289,7 @@ Nothing a player notices first is still open; the remaining rows are small. Owne
 | Observers in a room | spectator connection | done (joining a running match is not, D32) | `canopy-net` |
 | Content mismatch refused at the start | identity | done | D32 |
 | Server address setting | none | new | `settings/network/server` |
-| "Delete all server sessions" button | `onClearSessions` | dropped (decision D41, review: it deletes every player's rooms on the shared server) | `Net::clear_rooms` stays for tools |
+| "Delete all server sessions" button | `onClearSessions` | dropped (decision D41, review: it deletes every player's rooms on the shared server) | `Net::clear_rooms` removed too: no tool used it |
 | Load-game lobby variant | `RoomWaitScreen load` | dropped (never wired in the old game) | |
 
 ## Campaign and missions

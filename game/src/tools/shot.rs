@@ -92,12 +92,9 @@ fn apply_damage(options: &Options, game: &mut world::Match) {
             )
         })
         .collect();
-    let state = world.state_mut();
     for (i, (id, max_hp)) in targets.into_iter().enumerate() {
         let share = options.damage[i % options.damage.len()] / 100.0;
-        if let Some(e) = state.entities.get_mut(id) {
-            e.hp = Some(((max_hp as f32 * share).round() as u32).max(1));
-        }
+        super::cheats::set_health(world, id, max_hp, share);
     }
 }
 
@@ -119,17 +116,7 @@ fn apply_kill(which: &str, game: &mut world::Match) {
         })
         .map(|e| e.id)
         .collect();
-    let state = world.state_mut();
-    for target in targets {
-        state.combat.scripted.push(canopy_sim::combat::ScriptedHit {
-            target,
-            source: None,
-            amount: 1,
-        });
-        if let Some(e) = state.entities.get_mut(target) {
-            e.hp = Some(1);
-        }
-    }
+    super::cheats::kill(world, targets);
 }
 
 pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Result<()> {
@@ -139,24 +126,16 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         canopy_content::text::SOURCE_LANGUAGE,
     ));
     if let Some(scene) = &options.scene {
-        return crate::play::preview::run(options, paths, out, size, scene);
+        return super::scene_preview::run(options, paths, out, size, scene);
     }
     if options.play || options.observe {
-        return crate::play::capture::run(
-            options,
-            paths,
-            out,
-            size,
-            options.observe,
-            &options.input,
-        );
+        return super::rig::run(options, paths, out, size, options.observe, &options.input);
     }
     let gpu = Gpu::headless(DeviceOptions::default())?.context("no GPU adapter")?;
     let map = options.map.as_deref().context("shot needs --map")?;
     let (loaded, mut game) = world::load(
         paths,
         &MatchSpec {
-            map,
             hour: options.hour,
             players: options.players,
             crowd: options.crowd,
@@ -168,11 +147,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
             atmosphere: options.atmosphere.as_deref(),
             weather: options.weather.as_deref(),
             water: options.water.as_deref(),
-            human: None,
-            content: None,
-            encounter: None,
-            exploration: None,
-            autoplay: false,
+            ..MatchSpec::new(map)
         },
     )?;
 

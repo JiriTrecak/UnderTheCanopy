@@ -27,25 +27,36 @@ pub struct Paths {
 }
 
 /// The game's folder in the player's documents.
-pub const DOCUMENTS_FOLDER: &str = "Under the Canopy";
+const DOCUMENTS_FOLDER: &str = "Under the Canopy";
 /// Replays, in the game's documents folder.
-pub const REPLAYS: &str = "Replays";
+const REPLAYS: &str = "Replays";
 
 /// The player's own map packages, in the user folder.
-pub const USER_MAPS: &str = "maps";
+const USER_MAPS: &str = "maps";
 /// Map packages received from other players, in the user folder.
-pub const DOWNLOADED_MAPS: &str = "downloads";
-/// Feedback reports waiting to be sent, in the user folder.
+const DOWNLOADED_MAPS: &str = "downloads";
+/// Feedback reports waiting to be sent, in the user folder. `crate::feedback` takes the
+/// bare user folder (its tests use temporary ones), so it names these two itself.
 pub const FEEDBACK_OUTBOX: &str = "feedback";
 /// This installation's anonymous id (feedback reports), in the user folder.
 pub const INSTALL_ID: &str = "install-id";
 /// The seat of a networked match under way, kept to rejoin it after a restart (D107).
-pub const MULTIPLAYER_SEAT: &str = "multiplayer-seat.json";
+const MULTIPLAYER_SEAT: &str = "multiplayer-seat.json";
 /// The player's progress through each campaign (`<campaign id>.json`), in the user folder.
-pub const CAMPAIGN_PROGRESS: &str = "campaigns";
+const CAMPAIGN_PROGRESS: &str = "campaigns";
 /// What maps keep for the player across matches (`<map id>.json`, D203), in the user
 /// folder.
-pub const PERSISTENT_STORES: &str = "persistent";
+const PERSISTENT_STORES: &str = "persistent";
+/// The player's settings, in the user folder.
+const SETTINGS: &str = "settings.json";
+/// Saved games, in the user folder.
+const SAVES: &str = "saves";
+/// Downloaded update packages, in the cache folder.
+const UPDATES: &str = "updates";
+/// The interface's theme, layouts and fonts, in the data folder (D30).
+const UI_CONFIG: &str = "config/ui";
+/// The player colours and their names, in the data folder (D30).
+const PLAYER_COLORS: &str = "config/players.json";
 
 impl Paths {
     pub fn resolve(data_override: Option<PathBuf>) -> Result<Self> {
@@ -100,6 +111,49 @@ impl Paths {
         self.user.join(MULTIPLAYER_SEAT)
     }
 
+    /// The player's settings file.
+    pub fn settings_file(&self) -> PathBuf {
+        self.user.join(SETTINGS)
+    }
+
+    /// The saved games' folder.
+    pub fn saves(&self) -> PathBuf {
+        self.user.join(SAVES)
+    }
+
+    /// The player's own map packages and those received from others.
+    pub fn user_maps(&self) -> PathBuf {
+        self.user.join(USER_MAPS)
+    }
+
+    pub fn downloaded_maps(&self) -> PathBuf {
+        self.user.join(DOWNLOADED_MAPS)
+    }
+
+    /// Where update packages download.
+    pub fn update_cache(&self) -> PathBuf {
+        self.cache.join(UPDATES)
+    }
+
+    /// The base package.
+    pub fn base(&self) -> PathBuf {
+        self.data.join(canopy_content::BASE_DIR)
+    }
+
+    /// The interface's theme and layouts (`config/ui`), and its fonts.
+    pub fn ui_config(&self) -> PathBuf {
+        self.data.join(UI_CONFIG)
+    }
+
+    pub fn ui_fonts(&self) -> PathBuf {
+        self.ui_config().join("fonts")
+    }
+
+    /// The player colours.
+    pub fn player_colors(&self) -> PathBuf {
+        self.data.join(PLAYER_COLORS)
+    }
+
     /// The repository checkout the data folder is, if it is one. The editor edits its
     /// base package and nothing else, and exists only then (docs/editor.md).
     pub fn repository(&self) -> Option<&Path> {
@@ -108,6 +162,7 @@ impl Paths {
 
     /// Scratch space of a repository checkout's tools (`target/tmp`, which `just tidy`
     /// empties).
+    #[cfg(feature = "dev-tools")]
     pub fn scratch(&self) -> Option<PathBuf> {
         self.repository().map(|r| r.join("target").join("tmp"))
     }

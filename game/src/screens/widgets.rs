@@ -1,8 +1,10 @@
 //! Pieces several screens share: map previews with start markers, player colours, race
-//! and hero choices, small UI helpers.
+//! and hero choices, the player row of the skirmish setup and the lobby, and the small
+//! setters that push a value into a layout node by its path.
 
 use super::ui_host::UiHost;
 use crate::data::{GameData, MapEntry};
+use canopy_content::placement::MAX_PLAYERS;
 use canopy_render::Gpu;
 use canopy_ui::{Color, Ui};
 
@@ -11,14 +13,14 @@ use canopy_ui::{Color, Ui};
 pub struct Palette(pub Vec<[u8; 3]>, pub Vec<String>);
 
 impl Palette {
-    pub fn load(data: &std::path::Path) -> Self {
+    pub fn load(paths: &crate::paths::Paths) -> Self {
         #[derive(serde::Deserialize)]
         struct File {
             colors: Vec<String>,
             #[serde(default)]
             names: Vec<String>,
         }
-        let file = std::fs::read(data.join("config/players.json"))
+        let file = std::fs::read(paths.player_colors())
             .ok()
             .and_then(|b| serde_json::from_slice::<File>(&b).ok());
         let colors = file
@@ -47,7 +49,7 @@ impl Palette {
         )
     }
 
-    /// The marker colour: the player colour mixed 55 % with the panel (old badge).
+    /// The marker colour: the player colour mixed 55 % with the panel.
     pub fn badge(&self, slot: u8) -> Color {
         let [r, g, b] = self.color(slot);
         let mix = |c: u8, base: u8| (f32::from(c) * 0.55 + f32::from(base) * 0.45) as u8;
@@ -146,14 +148,14 @@ pub fn map_options(
     }
 }
 
-/// `"{w} × {h} C · {n} players"` (old map meta).
+/// `"{w} × {h} C · {n} players"`.
 /// A map's side in squares of 4 m (Warcraft's cells), as the menus show sizes
 /// (`160 × 160 C`).
 pub fn cells(map: &MapEntry) -> u32 {
     map.size / 4
 }
 
-/// `"{n} players · {w} × {h} C"` (old map list line).
+/// `"{n} players · {w} × {h} C"`.
 pub fn map_meta(map: &MapEntry) -> String {
     let c = cells(map);
     if map.sandbox {
@@ -248,7 +250,7 @@ pub fn map_preview(
         }
     }
     // A published preview shows every start already; then only the player's own is
-    // marked (old `mapPreview`).
+    // marked.
     markers(host, palette, base, map, mine, image.is_some());
 }
 
@@ -325,6 +327,111 @@ pub fn heroes(data: &GameData, race: &str) -> (Vec<(String, String)>, Option<Str
         })
         .collect();
     (choices, Some(hero.default.to_string()))
+}
+
+// --- Player rows ---------------------------------------------------------------------
+
+/// A player row's dropdowns, the same in the skirmish setup and a lobby.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeatField {
+    /// Who plays the seat: the skirmish's controller (human, a computer's level, closed),
+    /// a lobby's seat (open, closed, a computer's level; the host's).
+    Controller,
+    Team,
+    Race,
+    Hero,
+    Color,
+}
+
+/// One player row of the skirmish setup or a lobby, as [`seat_row`] shows it.
+pub struct SeatRow<'a> {
+    /// The row's node (`lobby/seats/2`) and the node holding its dropdowns.
+    pub base: &'a str,
+    pub choices: &'a str,
+    /// The player number on the badge (from 1) and the palette colour it shows.
+    pub number: u8,
+    pub color: u8,
+    pub name: &'a str,
+    pub sub: &'a str,
+    /// The controller dropdown: its node's name (`controller`, `seat`), options and choice.
+    pub controller: (&'a str, &'a [String], usize),
+    pub controller_enabled: bool,
+    pub teams: &'a [String],
+    pub team: usize,
+    pub team_shown: bool,
+    pub team_enabled: bool,
+    /// The race choices ([`races`]) and the row's race and hero.
+    pub races: &'a [(String, String)],
+    pub race: &'a str,
+    pub hero: Option<&'a str>,
+    /// The palette colours the row may take, its own among them.
+    pub colors: &'a [u8],
+    /// Whether race, hero and colour show, and whether the row's choices may change.
+    pub picks_shown: bool,
+    pub editable: bool,
+}
+
+/// Fills a player row: badge, name, sub-line and its dropdowns.
+pub fn seat_row(ui: &mut Ui, data: &GameData, palette: &Palette, row: &SeatRow<'_>) {
+    if let Some(badge) = ui.find(&format!("{}/badge", row.base)) {
+        ui.set_text(badge, &row.number.to_string());
+        ui.set_color(badge, Some(palette.badge(row.color)));
+    }
+    text(ui, &format!("{}/name", row.base), row.name);
+    text(ui, &format!("{}/sub", row.base), row.sub);
+    let field = |f: &str| format!("{}/{f}", row.choices);
+    let (controller, controllers, chosen) = row.controller;
+    options(ui, &field(controller), controllers, chosen);
+    enabled(ui, &field(controller), row.controller_enabled);
+    visible(ui, &field("team"), row.team_shown);
+    for part in ["race", "hero", "color"] {
+        visible(ui, &field(part), row.picks_shown);
+    }
+    if row.team_shown {
+        options(ui, &field("team"), row.teams, row.team);
+        enabled(ui, &field("team"), row.team_enabled);
+    }
+    if !row.picks_shown {
+        return;
+    }
+    let race_names: Vec<String> = row.races.iter().map(|r| r.1.clone()).collect();
+    let race = row.races.iter().position(|r| r.0 == row.race).unwrap_or(0);
+    options(ui, &field("race"), &race_names, race);
+    enabled(ui, &field("race"), row.editable && race_names.len() > 1);
+    let (heroes, default_hero) = heroes(data, row.race);
+    let hero_names: Vec<String> = heroes.iter().map(|h| h.1.clone()).collect();
+    let hero = row
+        .hero
+        .map(str::to_owned)
+        .or(default_hero)
+        .and_then(|h| heroes.iter().position(|x| x.0 == h))
+        .unwrap_or(0);
+    options(ui, &field("hero"), &hero_names, hero);
+    enabled(ui, &field("hero"), row.editable && hero_names.len() > 1);
+    let color_names: Vec<String> = row.colors.iter().map(|&c| palette.name(c)).collect();
+    let color = row.colors.iter().position(|&c| c == row.color).unwrap_or(0);
+    options(ui, &field("color"), &color_names, color);
+    enabled(ui, &field("color"), row.editable && color_names.len() > 1);
+}
+
+/// The palette colours (of `count`) none of `taken` has.
+pub fn free_colors(taken: impl IntoIterator<Item = u8>, count: usize) -> Vec<u8> {
+    let taken: Vec<u8> = taken.into_iter().collect();
+    (0..count.min(usize::from(u8::MAX)) as u8)
+        .filter(|c| !taken.contains(c))
+        .collect()
+}
+
+/// Palette colours by player number (from 0): each player's own, but those `given` as
+/// `(player, colour)`.
+pub fn colors_by_player(given: impl IntoIterator<Item = (u8, u8)>) -> Vec<usize> {
+    let mut by_player: Vec<usize> = (0..usize::from(MAX_PLAYERS)).collect();
+    for (player, color) in given {
+        if let Some(c) = by_player.get_mut(usize::from(player)) {
+            *c = usize::from(color);
+        }
+    }
+    by_player
 }
 
 fn capital(text: &str) -> String {

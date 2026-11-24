@@ -71,7 +71,7 @@ Vendored Lua 5.4 through `mlua`: the core language with `string`, `table` and `m
 
 Budget: a tick must finish well inside 25 ms (D3) on the base M1 while the render thread keeps 60 fps; the worst case is eight players with about 50 units each fighting at once (plan).
 
-**Benchmark.** `just bench-sim` runs the `match_bench` example of `canopy-sim`: the measured crowd battle (`canopy_sim::crowd`, the same scenario as `canopy shot --crowd 50`: eight players with 50 soldiers each in a ring on test-match, every soldier type of the default race, armies meeting from tick ~120 to a melee that leaves ~350 alive at tick 1600). It prints the whole tick (step, and the observer view) as mean, p50, p99 and max, the worst tick with its steps, every `tick: …` step span of `World::step` and the costliest inner spans, and a digest of every tick's fingerprint plus the final save: equal digests mean identical simulations (D37). Other scenarios: `just bench-sim --map silver-lake --crowd 50`, `--ai 4 --ticks 12000` (computer players), `--no-spans` (no span subscriber overhead). The observer view and the live presenter are timed by `canopy shot --tick N` (`step + view + present`).
+**Benchmark.** `just bench-sim` runs the `match_bench` example of `canopy-sim`: the measured crowd battle (`canopy_sim::crowd`, the same scenario as `just shot --crowd 50`: eight players with 50 soldiers each in a ring on test-match, every soldier type of the default race, armies meeting from tick ~120 to a melee that leaves ~350 alive at tick 1600). It prints the whole tick (step, and the observer view) as mean, p50, p99 and max, the worst tick with its steps, every `tick: …` step span of `World::step` and the costliest inner spans, and a digest of every tick's fingerprint plus the final save: equal digests mean identical simulations (D37). Other scenarios: `just bench-sim --map silver-lake --crowd 50`, `--ai 4 --ticks 12000` (computer players), `--no-spans` (no span subscriber overhead). The observer view and the live presenter are timed by `just shot --tick N` (`step + view + present`).
 
 **Measured** (M4 Max, release, `just bench-sim`, ms per tick, best of three runs while other builds were running):
 
@@ -91,7 +91,7 @@ Budget: a tick must finish well inside 25 ms (D3) on the base M1 while the rende
 | movement, separation, idle | 0.14 / 4.0 | 0.12 / 0.5 |
 | everything else | < 0.3 | < 0.3 |
 
-On turtle-rock (a map since retired) with the same crowd: 7.69 → 1.92 mean, 32.6 → 5.2 max. AI matches are cheap (after: four AIs on turtle-rock, 0.37 ms mean and 1.9 ms max over 12,000 ticks). Outside the simulation, `canopy shot --crowd 50 --tick 801`: observer view 0.16 ms, presenter 1.13 → 0.18 ms per tick.
+On turtle-rock (a map since retired) with the same crowd: 7.69 → 1.92 mean, 32.6 → 5.2 max. AI matches are cheap (after: four AIs on turtle-rock, 0.37 ms mean and 1.9 ms max over 12,000 ticks). Outside the simulation, `just shot --crowd 50 --tick 801`: observer view 0.16 ms, presenter 1.13 → 0.18 ms per tick.
 
 **What it was.**
 - *Exact sight* (`Sight::visible`) walked every sensor in the target's sectors, looking each up twice by binary search before checking whether it even shared its sight with the asking team. In an eight-player crowd seven of eight sensors were someone else's. The sector index now stores each sensor's team mask and sector range, so other teams' sensors are skipped without a lookup (autocast, combat perception, projectile witnesses and events all ask this).

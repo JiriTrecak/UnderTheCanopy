@@ -11,20 +11,21 @@
 
 use super::{
     Event, Play,
-    card::{self, Command, MANA},
+    card::{self, Command, CostKind},
     keys::{Keymap, Shortcut},
     know::Knowledge,
 };
-use crate::settings::Chord;
+use crate::{
+    format::{SECONDS_PER_TICK, thousands},
+    settings::Chord,
+};
 use canopy_content::{game::Kind, placement::Owner};
-use canopy_sim::{Action, economy::lane::Item, view::EntityView};
-use canopy_ui::{ActionKind, Color, Cost, NodeId, PointerButton, Tooltip, Ui};
-use std::collections::{BTreeMap, BTreeSet};
+use canopy_sim::{Action, economy::lane::Item, mission::TICKS_PER_SECOND, view::EntityView};
+use canopy_ui::{ActionKind, Color, Cost, NodeId, PointerButton, Tooltip, Ui, text::escape};
+use std::collections::BTreeSet;
 
 /// Seconds a chat line shows while the chat is closed.
 pub const CHAT_SECONDS: f32 = 10.0;
-/// Game seconds of deliveries the observer income covers.
-pub const INCOME_TICKS: u32 = 2400;
 
 fn find(ui: &Ui, path: &str) -> Option<NodeId> {
     let id = ui.find(path);
@@ -230,21 +231,17 @@ pub struct Hud {
     /// The build tree's items, as drawn: what the shown item builds into, itself, and its
     /// parts.
     shop_tree: [Vec<canopy_content::Id>; 3],
-    /// Map size, for minimap clicks.
     /// The minimap's square on the map: x, z of its corner, its side (cells).
     pub minimap_area: [f32; 3],
     /// A left-button drag on the minimap is moving the camera (a right-click's slight
     /// movement must not).
     minimap_look: bool,
     /// What the current card's cells and banners hold (command ids).
-    cells: [Option<String>; card::SLOTS],
-    banners: Vec<String>,
+    cells: [Option<card::CommandId>; card::SLOTS],
+    banners: Vec<card::CommandId>,
     queue: Vec<QueueEntry>,
     active: Option<QueueEntry>,
     chat_was_open: bool,
-    /// Observer income: deliveries per tick seen, by owner and item.
-    deliveries: BTreeMap<u32, Vec<(Owner, String, u32)>>,
-    first_tick: Option<u32>,
     /// Colonies for the observer panel (from the simulation thread).
     pub colonies: Option<std::sync::Arc<Vec<crate::sim::ColonyStats>>>,
     /// A replay shows its own statistics instead of the observer panel (D60).
@@ -361,8 +358,6 @@ impl Hud {
             queue: Vec::new(),
             active: None,
             chat_was_open: false,
-            deliveries: BTreeMap::new(),
-            first_tick: None,
             colonies: None,
             hide_observer: false,
         }
@@ -1105,7 +1100,7 @@ impl Hud {
                                 e.combat
                                     .as_ref()
                                     .map_or(c.cooldown_ticks, |s| s.stats.cooldown_ticks)
-                            ) * 0.025
+                            ) * SECONDS_PER_TICK
                         )
                     ),
                     None => tr!("hud.no-attack"),
@@ -1448,8 +1443,7 @@ impl Hud {
                     Item::Revival(r) => {
                         let hero = k.entity(r.hero.0).map(|h| k.def(h));
                         let total = d.behaviors.revival.as_ref().map_or(1, |policy| {
-                            policy.work_ticks
-                                + policy.work_ticks_per_level * r.level.saturating_sub(1)
+                            canopy_sim::economy::revival::terms(policy, r.level).1
                         });
                         QueueEntry {
                             icon: hero.map_or(String::new(), |h| h.icon.to_string()),
@@ -1498,7 +1492,7 @@ impl Hud {
                 .content
                 .definition(income.item.as_str())
                 .map_or(income.item.as_str(), |i| i.name.as_str());
-            let seconds = f64::from(income.interval_ticks) / 40.0;
+            let seconds = f64::from(income.interval_ticks) * SECONDS_PER_TICK;
             status = Some(tr!(
                 "hud.income-status",
                 amount = income.amount,
@@ -1690,10 +1684,15 @@ impl Hud {
 
     fn card(&mut self, ui: &mut Ui, n: &Nodes, play: &Play, k: &Knowledge) {
         let armed = match &play.mode {
-            super::Mode::Target { source, .. } | super::Mode::Place { source, .. } => {
-                Some(source.0.clone())
+            super::Mode::Target {
+                source: super::Source::Command { id, .. },
+                ..
             }
-            super::Mode::Idle => None,
+            | super::Mode::Place {
+                source: super::Source::Command { id, .. },
+                ..
+            } => Some(id.clone()),
+            _ => None,
         };
         ui.set_count(n.commands, card::SLOTS);
         for slot in 0..card::SLOTS {
@@ -1745,7 +1744,7 @@ impl Hud {
             ui.set_enabled(cell, c.enabled() || c.passive);
             ui.set_checked(
                 cell,
-                c.autocast == Some(true) || armed.as_deref() == Some(c.id.as_str()),
+                c.autocast == Some(true) || armed.as_ref() == Some(&c.id),
             );
             if let Some(cd) = ui.find_in(cell, "cooldown") {
                 match c.cooldown {
@@ -1753,7 +1752,10 @@ impl Hud {
                         ui.set_visible(cd, true);
                         ui.set_value(cd, (rem as f32 / total.max(1) as f32).min(1.0));
                         if let Some(s) = ui.find_in(cd, "seconds") {
-                            ui.set_text(s, &((rem as f32 * 0.025).ceil() as u32).to_string());
+                            ui.set_text(
+                                s,
+                                &((f64::from(rem) * SECONDS_PER_TICK).ceil() as u32).to_string(),
+                            );
                         }
                     }
                     None => ui.set_visible(cd, false),
@@ -1799,18 +1801,15 @@ impl Hud {
     fn cost_rows(&mut self, ui: &mut Ui, k: &Knowledge, costs: &[card::CostView]) -> Vec<Cost> {
         costs
             .iter()
-            .map(|cost| {
-                if cost.icon.as_str() == MANA {
-                    Cost {
-                        image: None,
-                        amount: tr!("hud.mana-cost", amount = cost.amount),
-                    }
-                } else {
-                    Cost {
-                        image: self.image(ui, k, cost.icon.as_str()),
-                        amount: cost.amount.to_string(),
-                    }
-                }
+            .map(|cost| match &cost.kind {
+                CostKind::Mana => Cost {
+                    image: None,
+                    amount: tr!("hud.mana-cost", amount = cost.amount),
+                },
+                CostKind::Item(icon) => Cost {
+                    image: self.image(ui, k, icon.as_str()),
+                    amount: cost.amount.to_string(),
+                },
             })
             .collect()
     }
@@ -1929,24 +1928,9 @@ impl Hud {
         if !observing {
             return;
         }
-        // Income: gross deliveries over the last 60 s of game time.
-        let tick = k.view.tick;
-        self.first_tick.get_or_insert(tick);
-        if let std::collections::btree_map::Entry::Vacant(slot) = self.deliveries.entry(tick) {
-            slot.insert(
-                k.view
-                    .deliveries
-                    .iter()
-                    .map(|d| (d.owner, d.item.to_string(), d.amount))
-                    .collect(),
-            );
-        }
-        self.deliveries.retain(|&t, _| t + INCOME_TICKS > tick);
-        let sampled = tick
-            .saturating_sub(self.first_tick.unwrap_or(tick))
-            .min(INCOME_TICKS);
-        let seconds = sampled as f32 * 0.025;
+        // Income: the simulation thread's tally of every tick's deliveries.
         let colonies = self.colonies.clone().unwrap_or_default();
+        let sampled = colonies.first().map_or(0, |c| c.sampled);
         // One column per currency (old `observerResources`, in display order).
         let currencies: Vec<String> = colonies
             .first()
@@ -2024,18 +2008,7 @@ impl Hud {
                     let Some(cell) = ui.child(goods, j) else {
                         continue;
                     };
-                    let income: u32 = self
-                        .deliveries
-                        .values()
-                        .flatten()
-                        .filter(|(o, item, _)| *o == owner && item == g.item.as_str())
-                        .map(|(_, _, a)| a)
-                        .sum();
-                    let per_minute = if seconds >= 1.0 {
-                        (income as f32 * 60.0 / seconds).round() as u32
-                    } else {
-                        0
-                    };
+                    let per_minute = stats.income.get(j).copied().unwrap_or(0);
                     let d = k.content.definition(g.item.as_str());
                     if let (Some(icon), Some(d)) = (ui.find_in(cell, "icon"), d) {
                         let key = self.image(ui, k, d.icon.as_str());
@@ -2144,10 +2117,10 @@ impl Hud {
         }
         ui.set_text(
             n.observer_footer,
-            &if sampled >= INCOME_TICKS {
+            &if sampled >= crate::replay::tally::INCOME_TICKS / TICKS_PER_SECOND {
                 tr!("hud.income-footer")
             } else {
-                tr!("hud.income-footer-sampled", seconds = seconds.floor())
+                tr!("hud.income-footer-sampled", seconds = sampled)
             },
         );
         ui.set_tooltip(
@@ -2554,11 +2527,6 @@ fn modifier_text(m: &canopy_content::items::ItemModifiers) -> String {
     out.join(" · ")
 }
 
-/// Escapes markup brackets in plain text.
-pub fn escape(text: &str) -> String {
-    text.replace('[', "[[")
-}
-
 fn trim(v: f64) -> String {
     let r = (v * 10.0).round() / 10.0;
     if r.fract() == 0.0 {
@@ -2566,19 +2534,6 @@ fn trim(v: f64) -> String {
     } else {
         format!("{r:.1}")
     }
-}
-
-/// A count with thousands separators (old `toLocaleString("en-US")`).
-fn thousands(value: u32) -> String {
-    let digits = value.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// A fallen hero's revival: the whole seconds left while a building works on it, `None`
@@ -2591,9 +2546,9 @@ pub(super) fn revival(k: &Knowledge, hero: u32) -> Option<Option<u32>> {
         if entry.progress == 0 {
             return Some(None);
         }
-        let total = policy.work_ticks + policy.work_ticks_per_level * entry.level.saturating_sub(1);
+        let (_, total) = canopy_sim::economy::revival::terms(policy, entry.level);
         let left = total.saturating_sub(entry.progress);
-        Some(Some((f64::from(left) * 0.025).ceil() as u32))
+        Some(Some((f64::from(left) * SECONDS_PER_TICK).ceil() as u32))
     })
 }
 

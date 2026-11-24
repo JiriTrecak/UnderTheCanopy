@@ -1,5 +1,5 @@
 //! Playing a match: the local player's input, selection, orders and HUD over the live
-//! world (milestone M4, in-match part).
+//! world.
 //!
 //! [`Play`] is the in-match controller. It owns no simulation state: each frame it gets
 //! the newest view of the player's seat ([`know::Knowledge`]), what the frame shows
@@ -11,9 +11,9 @@
 //! Behaviour follows the old game (`session.ts`, `settlementHud.ts`,
 //! `presentation/*`); see `docs/play.md`.
 
-pub mod capture;
 pub mod card;
 pub mod cinematic;
+pub mod cues;
 pub mod debug;
 pub mod hud;
 pub mod input;
@@ -25,7 +25,6 @@ pub mod overlay;
 pub mod picking;
 pub mod placement;
 pub mod presets;
-pub mod preview;
 pub mod run;
 pub mod selection;
 pub mod shots;
@@ -35,7 +34,7 @@ use crate::settings::Chord;
 use canopy_content::game::Kind;
 use canopy_render::camera::Ground;
 use canopy_sim::{Action, action::CellPoint, terrain::Terrain};
-use card::{Activate, Command};
+use card::{Activate, Command, CommandId};
 use glam::{Vec2, Vec3};
 use input::{Button, Input, Mods};
 use keys::{Keymap, Shortcut};
@@ -131,10 +130,10 @@ const ANNOY_GAP: Duration = Duration::from_millis(1500);
 const ANNOY_CLICKS: u32 = 4;
 /// The least time between two spoken "under attack" alerts of one kind.
 const ATTACK_ALERT_GAP: Duration = Duration::from_secs(20);
-/// The alert keys the match raises itself.
 /// How long an own entity's minimap square blinks red after a hit, and each blink.
 const MINIMAP_ALARM: Duration = Duration::from_millis(3000);
 const MINIMAP_BLINK: Duration = Duration::from_millis(200);
+/// The alert keys the match raises itself (races voice them).
 pub const ALERT_UNDER_ATTACK: &str = "alert.under-attack";
 pub const ALERT_BASE_UNDER_ATTACK: &str = "alert.base-under-attack";
 
@@ -144,15 +143,25 @@ pub enum Mode {
     Idle,
     Target {
         targeting: Targeting,
-        /// The command that armed it (`id`, actors), dropped if it disappears.
-        source: (String, Vec<u32>),
+        /// What armed it; the mode is dropped when that goes away.
+        source: Source,
         name: String,
     },
     Place {
         placement: Placement,
-        source: (String, Vec<u32>),
+        source: Source,
         name: String,
     },
+}
+
+/// What armed a mode.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Source {
+    /// A card command of these actors: armed while the card offers it, enabled.
+    Command { id: CommandId, actors: Vec<u32> },
+    /// The item in `slot` of `actor`, carried on the cursor or aimed (D207): armed while
+    /// the slot holds an item.
+    Item { actor: u32, slot: usize },
 }
 
 /// Which health bars show besides selected and damaged units (Alt, `[`, `]` held).
@@ -393,7 +402,7 @@ impl Play {
         self.know.me.is_none()
     }
 
-    /// Whether the mission's cinematic mode is on (`mission.cinematic`): bars, no HUD.
+    /// Whether the mission's cinematic mode is on (`Scene.SetCinematic`): bars, no HUD.
     pub fn cinema_on(&self) -> bool {
         let view = &self.know.view;
         view.outcome.is_none()
@@ -501,37 +510,27 @@ impl Play {
         for c in self.commands.iter_mut().chain(self.entries.iter_mut()) {
             c.chord = self.keymap.command(&c.id, c.hotkey.as_deref());
         }
-        if self.menu.is_some() && !self.entries.iter().any(|c| c.id == "back") {
+        if self.menu.is_some() && !self.entries.iter().any(|c| c.id == CommandId::back()) {
             self.menu = None;
         }
         self.layout = card::layout(&self.entries, self.page);
         self.page = self.layout.page;
         card::grid_keys(&mut self.entries, &self.layout);
-        let source = match &self.mode {
-            Mode::Idle => None,
-            Mode::Target { source, .. } | Mode::Place { source, .. } => Some(source.clone()),
-        };
-        if let Some((id, actors)) = source {
-            let alive = match canopy_sim::abilities::bound::item_slot(&id) {
-                // An item's aimed use stays armed while the item is in its slot (D207).
-                Some(slot) => actors
-                    .first()
-                    .and_then(|&a| self.know.entity(a))
-                    .is_some_and(|e| {
-                        e.magic
-                            .as_ref()
-                            .and_then(|m| m.inventory.as_ref())
-                            .and_then(|i| i.slots.get(slot).copied().flatten())
-                            .is_some()
-                    }),
-                None => self
+        let alive = match &self.mode {
+            Mode::Idle => true,
+            Mode::Target { source, .. } | Mode::Place { source, .. } => match source {
+                Source::Command { id, actors } => self
                     .commands
                     .iter()
-                    .any(|c| c.id == id && c.actors == actors && c.enabled()),
-            };
-            if !alive {
-                self.mode = Mode::Idle;
-            }
+                    .any(|c| &c.id == id && &c.actors == actors && c.enabled()),
+                Source::Item { actor, slot } => self
+                    .know
+                    .entity(*actor)
+                    .is_some_and(|e| slot_item(e, *slot).is_some()),
+            },
+        };
+        if !alive {
+            self.mode = Mode::Idle;
         }
     }
 
@@ -884,11 +883,7 @@ impl Play {
     }
 
     pub fn world_ui(&self) -> WorldUi {
-        let held = |shortcut| {
-            self.held
-                .iter()
-                .any(|k| self.keymap.holds(shortcut, &keys::code_of(k)))
-        };
+        let held = |shortcut| self.held.iter().any(|k| self.keymap.holds(shortcut, k));
         let health = if held(Shortcut::HealthAll) {
             HealthBars::All
         } else if held(Shortcut::HealthFriendly) {
@@ -1241,14 +1236,10 @@ impl Play {
                 if *pressed && self.cinematic() {
                     // Only the game menu opens during a cinematic (old `blockKey`);
                     // Escape still reaches it (D39).
-                    let chord = Chord {
-                        code: keys::code_of(key),
-                        ctrl: self.mods.ctrl,
-                        alt: self.mods.alt && *key != "Alt",
-                        shift: self.mods.shift,
-                        meta: self.mods.logo,
-                    };
-                    let menu = self.keymap.pressed(&chord).contains(&Shortcut::GameMenu);
+                    let menu = self
+                        .keymap
+                        .pressed(&self.chord(key))
+                        .contains(&Shortcut::GameMenu);
                     if !*repeat && *key == "Escape" && !menu && self.skippable() {
                         // Escape skips a scene, as in Warcraft III; the menu key still
                         // opens the menu.
@@ -1431,14 +1422,7 @@ impl Play {
         }
         // The engine's shortcuts from the player's bindings, then the content's command
         // hotkeys.
-        let chord = Chord {
-            code: keys::code_of(key),
-            ctrl: self.mods.ctrl,
-            alt: self.mods.alt && key != "Alt",
-            shift: self.mods.shift,
-            meta: self.mods.logo,
-        };
-        for shortcut in self.keymap.pressed(&chord) {
+        for shortcut in self.keymap.pressed(&self.chord(key)) {
             if self.shortcut(shortcut) {
                 return;
             }
@@ -1512,7 +1496,7 @@ impl Play {
                 if self.mode != Mode::Idle {
                     self.mode = Mode::Idle;
                 } else if self.menu.is_some() {
-                    self.activate_id("back", false);
+                    self.activate_id(&CommandId::back(), false);
                 } else {
                     self.events.push(Event::OpenMenu);
                 }
@@ -1552,9 +1536,19 @@ impl Play {
         true
     }
 
+    /// The chord of `key` pressed with the modifiers held now (Alt alone is its own key).
+    fn chord(&self, key: &str) -> Chord {
+        Chord {
+            code: key.to_owned(),
+            ctrl: self.mods.ctrl,
+            alt: self.mods.alt && key != "Alt",
+            shift: self.mods.shift,
+            meta: self.mods.logo,
+        }
+    }
+
     /// A key no engine shortcut took: the command card's hotkeys.
     fn content_key(&mut self, key: &'static str) {
-        let shift = self.mods.shift;
         let visible: Vec<Command> = self
             .layout
             .slots
@@ -1564,14 +1558,7 @@ impl Play {
             .map(|&i| self.entries[i].clone())
             .collect();
         let all = self.commands.clone();
-        let pressed = Chord {
-            code: keys::code_of(key),
-            ctrl: self.mods.ctrl,
-            alt: self.mods.alt,
-            shift,
-            meta: self.mods.logo,
-        };
-        if let Some((c, queue)) = card::shortcut(&visible, &all, &pressed) {
+        if let Some((c, queue)) = card::shortcut(&visible, &all, &self.chord(key)) {
             let id = c.id.clone();
             self.activate_id(&id, queue);
         }
@@ -1780,12 +1767,12 @@ impl Play {
     }
 
     /// Presses the command `id` of the current card (button or hotkey).
-    pub fn activate_id(&mut self, id: &str, queue: bool) {
+    pub fn activate_id(&mut self, id: &CommandId, queue: bool) {
         let Some(c) = self
             .entries
             .iter()
             .chain(&self.commands)
-            .find(|c| c.id == id)
+            .find(|c| &c.id == id)
             .cloned()
         else {
             return;
@@ -1833,7 +1820,10 @@ impl Play {
             Activate::Target(targeting) => {
                 self.mode = Mode::Target {
                     targeting: targeting.clone(),
-                    source: (c.id.clone(), c.actors.clone()),
+                    source: Source::Command {
+                        id: c.id.clone(),
+                        actors: c.actors.clone(),
+                    },
                     name: c.name.clone(),
                 };
             }
@@ -1844,7 +1834,10 @@ impl Play {
                         actors: actors.clone(),
                         rotation: 0,
                     },
-                    source: (c.id.clone(), c.actors.clone()),
+                    source: Source::Command {
+                        id: c.id.clone(),
+                        actors: c.actors.clone(),
+                    },
                     name: c.name.clone(),
                 };
             }
@@ -1854,11 +1847,11 @@ impl Play {
     }
 
     /// Right-click on a command: its alternate (autocast toggle).
-    pub fn alternate(&mut self, id: &str) {
+    pub fn alternate(&mut self, id: &CommandId) {
         if let Some(action) = self
             .entries
             .iter()
-            .find(|c| c.id == id)
+            .find(|c| &c.id == id)
             .and_then(|c| c.alternate.clone())
         {
             self.send(vec![(action, None)]);
@@ -1876,14 +1869,16 @@ impl Play {
         self.refresh();
     }
 
-    /// Uses (or, with `drop`, drops) the focused hero's item in `slot`.
+    /// Uses the focused hero's item in `slot` (its inventory key).
     pub fn use_item(&mut self, slot: usize) {
         self.item(slot, false);
     }
 
-    pub fn item(&mut self, slot: usize, drop: bool) {
-        // An item on the cursor clicked onto a slot of its hero moves there (swapping);
-        // onto its own slot it goes back.
+    /// A click on the focused hero's inventory `slot`: with an item on the cursor it moves
+    /// there (swapping; onto its own slot it goes back); else `carry` (a right click) takes
+    /// the slot's item onto the cursor, and a left click uses it, aiming first when its use
+    /// is aimed.
+    pub fn item(&mut self, slot: usize, carry: bool) {
         if let Mode::Target {
             targeting: Targeting::Item { actor, slot: from },
             ..
@@ -1906,118 +1901,63 @@ impl Play {
             self.refresh();
             return;
         }
-        if drop {
-            self.carry_item(slot);
-            return;
-        }
-        if self.aim_item(slot) {
-            return;
-        }
-        let k = &self.know;
-        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
+        let Some((actor, item)) = self.focused_item(slot) else {
             return;
         };
-        if !k.controlled(focus) {
-            return;
-        }
-        let Some(inventory) = focus.magic.as_ref().and_then(|m| m.inventory.as_ref()) else {
-            return;
-        };
-        if inventory.slots.get(slot).copied().flatten().is_none() {
-            return;
-        }
-        let actor = focus.id().0;
-        let action = if drop {
-            Action::DropItem {
+        let name = self.know.catalog.get(item).name.clone();
+        let targeting = if carry {
+            Targeting::Item {
                 actor,
                 slot: slot as u32,
-                position: None,
-                target: None,
-                to_slot: None,
+            }
+        } else if let Some(unit) = self.aimed_use(item) {
+            Targeting::Cast {
+                actor,
+                binding: canopy_sim::abilities::bound::item_binding(slot),
+                unit,
             }
         } else {
-            Action::UseItem {
-                actor,
-                slot: slot as u32,
-            }
-        };
-        self.send(vec![(action, None)]);
-    }
-
-    /// Takes the focused hero's item in `slot` onto the cursor (a right-click on it, as in
-    /// Warcraft III): the next click lets it go on the ground, to a unit or a shop, or into
-    /// another slot.
-    fn carry_item(&mut self, slot: usize) {
-        let k = &self.know;
-        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
+            self.send(vec![(
+                Action::UseItem {
+                    actor,
+                    slot: slot as u32,
+                },
+                None,
+            )]);
             return;
         };
-        if !k.controlled(focus) {
-            return;
-        }
-        let Some(item) = focus
-            .magic
-            .as_ref()
-            .and_then(|m| m.inventory.as_ref())
-            .and_then(|i| i.slots.get(slot).copied().flatten())
-        else {
-            return;
-        };
-        let actor = focus.id().0;
         self.mode = Mode::Target {
-            targeting: orders::Targeting::Item {
-                actor,
-                slot: slot as u32,
-            },
-            source: (format!("item:{slot}"), vec![actor]),
-            name: k.catalog.get(item).name.clone(),
+            targeting,
+            source: Source::Item { actor, slot },
+            name,
         };
         self.refresh();
     }
 
-    /// Arms the aimed use of the focused hero's item in `slot` (D207): an item whose use is an
-    /// ability aimed at a unit or a point. Whether it did.
-    fn aim_item(&mut self, slot: usize) -> bool {
+    /// The focused hero (when the player controls it) and the item in its `slot`.
+    fn focused_item(&self, slot: usize) -> Option<(u32, canopy_sim::catalog::Def)> {
         let k = &self.know;
-        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
-            return false;
-        };
+        let focus = self.selection.focus().and_then(|id| k.entity(id))?;
         if !k.controlled(focus) {
-            return false;
+            return None;
         }
-        let Some(item) = focus
-            .magic
-            .as_ref()
-            .and_then(|m| m.inventory.as_ref())
-            .and_then(|i| i.slots.get(slot).copied().flatten())
-        else {
-            return false;
-        };
-        let Some(ability) = k.catalog.spells.item(item).iter().find_map(|b| {
+        Some((focus.id().0, slot_item(focus, slot)?))
+    }
+
+    /// Whether `item`'s use is an ability aimed at a unit (`Some(true)`) or a point
+    /// (`Some(false)`); `None` when it is used at once (D207).
+    fn aimed_use(&self, item: canopy_sim::catalog::Def) -> Option<bool> {
+        let k = &self.know;
+        let ability = k.catalog.spells.item(item).iter().find_map(|b| {
             let a = &k.content.abilities.abilities[usize::from(b.ability.0)];
             (!canopy_sim::abilities::library::passive(a)).then_some(a)
-        }) else {
-            return false;
-        };
+        })?;
         use canopy_content::abilities::TargetingKind;
-        let unit = match ability.targeting.kind {
-            TargetingKind::Caster => return false,
-            TargetingKind::Unit => true,
-            TargetingKind::Point => false,
-        };
-        let binding = canopy_sim::abilities::bound::item_binding(slot);
-        let actor = focus.id().0;
-        self.mode = Mode::Target {
-            targeting: orders::Targeting::Cast {
-                actor,
-                binding: binding.clone(),
-                unit,
-            },
-            source: (binding, vec![actor]),
-            name: k.catalog.get(item).name.clone(),
-        };
-        self.refresh();
-        true
+        match ability.targeting.kind {
+            TargetingKind::Caster => None,
+            TargetingKind::Unit => Some(true),
+            TargetingKind::Point => Some(false),
+        }
     }
 
     /// Buys `item` from `shop` (the shop panel, D207); the simulation picks the buyer.
@@ -2072,8 +2012,7 @@ impl Play {
     }
 
     /// The team's recent pings for the minimap, the map script's too, in their players'
-    /// colours (`colors`,
-    /// linear, by slot).
+    /// colours (`colors`, linear, by slot).
     pub fn minimap_pings(&self, colors: &[[f32; 3]]) -> Vec<canopy_scene::world_ui::MinimapPing> {
         let view = &self.know.view;
         view.pings
@@ -2081,7 +2020,8 @@ impl Play {
             .map(|p| canopy_scene::world_ui::MinimapPing {
                 x: p.x as f32 + 0.5,
                 z: p.y as f32 + 0.5,
-                age: view.tick.saturating_sub(p.tick) as f32 * 0.025,
+                age: (f64::from(view.tick.saturating_sub(p.tick)) * crate::format::SECONDS_PER_TICK)
+                    as f32,
                 color: match p.owner {
                     canopy_content::placement::Owner::Player(slot) => colors
                         .get(usize::from(slot) % colors.len().max(1))
@@ -2232,14 +2172,7 @@ mod tests;
 fn script_pings(
     view: &canopy_sim::view::View,
 ) -> impl Iterator<Item = canopy_scene::world_ui::MinimapPing> + '_ {
-    let linear = |c: u8| {
-        let c = f32::from(c) / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
+    let linear = canopy_colour::srgb8_to_linear;
     view.mission
         .iter()
         .flat_map(|m| m.cinema.cues.iter())
@@ -2249,12 +2182,25 @@ fn script_pings(
                 Some(canopy_scene::world_ui::MinimapPing {
                     x: at.x as f32 / 1000.0,
                     z: at.y as f32 / 1000.0,
-                    age: view.tick.saturating_sub(c.start) as f32 * 0.025,
+                    age: (f64::from(view.tick.saturating_sub(c.start))
+                        * crate::format::SECONDS_PER_TICK) as f32,
                     color: color.map(linear),
                 })
             }
             _ => None,
         })
+}
+
+/// The item `e` carries in inventory `slot`.
+fn slot_item(e: &canopy_sim::view::EntityView, slot: usize) -> Option<canopy_sim::catalog::Def> {
+    e.magic
+        .as_ref()?
+        .inventory
+        .as_ref()?
+        .slots
+        .get(slot)
+        .copied()
+        .flatten()
 }
 
 /// The ability a cast binding of `caster` names and its rank: one of its definition's, or
@@ -2265,15 +2211,7 @@ pub fn cast_binding(
     binding: &str,
 ) -> Option<(canopy_sim::abilities::AbilityId, u8)> {
     if let Some(slot) = canopy_sim::abilities::bound::item_slot(binding) {
-        let item = caster
-            .magic
-            .as_ref()?
-            .inventory
-            .as_ref()?
-            .slots
-            .get(slot)
-            .copied()
-            .flatten()?;
+        let item = slot_item(caster, slot)?;
         return k.catalog.spells.item(item).iter().find_map(|b| {
             let a = &k.content.abilities.abilities[usize::from(b.ability.0)];
             (!canopy_sim::abilities::library::passive(a)).then_some((b.ability, 1))

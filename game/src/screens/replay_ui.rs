@@ -7,10 +7,10 @@
 
 use super::{in_match::Playing, ui_host::UiHost, widgets};
 use crate::data::GameData;
-use crate::replay::clock;
+use crate::format::{long_clock, thousands};
 use crate::sim::{ColonyStats, Control, REPLAY_SPEEDS, ReplayLive};
 use canopy_render::Gpu;
-use canopy_ui::{Action, ActionKind, Color, Tooltip, Ui};
+use canopy_ui::{Action, ActionKind, Color, Tooltip, Ui, text::escape};
 
 /// Ticks the arrow keys skip (10 s).
 pub const SKIP_TICKS: u32 = 400;
@@ -46,21 +46,33 @@ impl Default for ReplayUi {
     }
 }
 
-/// `1,234`.
-fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+/// The replay viewer's actions (`replay.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    /// Play or pause; at the end, play again.
+    Play,
+    /// The statistics panel.
+    Details,
+    Tab,
+    Speed,
+    /// Everyone's view or one player's fog of war.
+    Vision,
+    /// The timeline, dragged or clicked.
+    Scrub,
 }
 
-fn plain(text: &str) -> String {
-    text.replace('[', "[[")
+impl Act {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "replay.play" => Self::Play,
+            "replay.details" => Self::Details,
+            "replay.tab" => Self::Tab,
+            "replay.speed" => Self::Speed,
+            "replay.vision" => Self::Vision,
+            "replay.scrub" => Self::Scrub,
+            _ => return None,
+        })
+    }
 }
 
 impl ReplayUi {
@@ -101,28 +113,28 @@ impl ReplayUi {
         playing.game.sim().control(Control::Seek(to));
     }
 
-    /// The replay's UI actions (`replay.*`).
-    pub fn act(&mut self, action: &Action, playing: &mut Playing) {
-        let name = action.name.as_deref().unwrap_or("");
+    /// The viewer's actions.
+    pub fn act(&mut self, act: Act, action: &Action, playing: &mut Playing) {
         let clicked = matches!(
             action.kind,
             ActionKind::Click { .. } | ActionKind::Hotkey { .. } | ActionKind::Toggled(_)
         );
-        match name {
-            "replay.play" if clicked => self.toggle(playing),
-            "replay.details" if clicked => self.details = !self.details,
-            "replay.tab" if clicked => {
+        match act {
+            Act::Play if clicked => self.toggle(playing),
+            Act::Details if clicked => self.details = !self.details,
+            Act::Tab if clicked => {
                 if let Some(i) = action.index {
                     self.tab = i.min(TABS.len() - 1);
                 }
             }
-            "replay.speed" if clicked => {
+            Act::Speed if clicked => {
                 if let Some(&speed) = action.index.and_then(|i| REPLAY_SPEEDS.get(i)) {
                     self.speed = speed;
                     playing.game.sim().control(Control::Speed(speed));
                 }
             }
-            "replay.vision" => {
+            Act::Play | Act::Details | Act::Tab | Act::Speed => {}
+            Act::Vision => {
                 if let ActionKind::Selected(i) = action.kind {
                     let player = (i > 0)
                         .then(|| playing.names.get(i - 1).map(|(slot, _)| *slot))
@@ -130,7 +142,7 @@ impl ReplayUi {
                     playing.game.set_vision(player);
                 }
             }
-            "replay.scrub" => match action.kind {
+            Act::Scrub => match action.kind {
                 ActionKind::DragStart { at, .. } | ActionKind::Drag { at } => {
                     self.drag = Some(at.x.clamp(0.0, 1.0));
                 }
@@ -144,7 +156,6 @@ impl ReplayUi {
                 }
                 _ => {}
             },
-            _ => {}
         }
     }
 
@@ -233,7 +244,7 @@ impl ReplayUi {
             widgets::text(
                 ui,
                 &format!("{base}/name"),
-                &plain(&playing.name_of(row.player)),
+                &escape(&playing.name_of(row.player)),
             );
             if let Some(list) = ui.find(&format!("{base}/goods")) {
                 ui.set_count(list, goods.len());
@@ -316,8 +327,8 @@ impl ReplayUi {
             "replay/panel/clock",
             &tr!(
                 "replay.clock",
-                at = &clock(r.tick - r.start),
-                length = &clock(r.end - r.start)
+                at = &long_clock(r.tick - r.start),
+                length = &long_clock(r.end - r.start)
             ),
         );
         let goods: Vec<String> = colonies
@@ -374,7 +385,7 @@ impl ReplayUi {
             ui.set_count(cols, head.len());
             for (i, label) in head.iter().enumerate() {
                 if let Some(c) = ui.child(cols, i) {
-                    ui.set_text(c, &plain(label));
+                    ui.set_text(c, &escape(label));
                 }
             }
         }
@@ -394,7 +405,7 @@ impl ReplayUi {
             widgets::text(
                 ui,
                 &format!("{base}/name"),
-                &plain(&playing.name_of(row.player)),
+                &escape(&playing.name_of(row.player)),
             );
             let t = &row.tally;
             let cells: Vec<String> = match self.tab {
@@ -477,7 +488,7 @@ impl ReplayUi {
                             let progress = p.progress.map_or(String::new(), |v| {
                                 format!(" [color=#a3bf8a]{:.0}%[/color]", v * 100.0)
                             });
-                            format!("{}{count}{progress}", plain(&p.name))
+                            format!("{}{count}{progress}", escape(&p.name))
                         })
                         .collect::<Vec<_>>()
                         .join("  ·  ")
@@ -514,9 +525,9 @@ impl ReplayUi {
         widgets::text(
             ui,
             "replay/dock/transport/time",
-            &clock(target.saturating_sub(r.start)),
+            &long_clock(target.saturating_sub(r.start)),
         );
-        widgets::text(ui, "replay/dock/transport/end", &clock(span));
+        widgets::text(ui, "replay/dock/transport/end", &long_clock(span));
         if let Some(n) = ui.find("replay/dock/transport/timeline/played") {
             ui.set_value(n, fraction);
         }
@@ -556,7 +567,7 @@ impl ReplayUi {
             }
         }
         let mut vision = vec![tr!("replay.everyone")];
-        vision.extend(playing.names.iter().map(|(_, n)| plain(n)));
+        vision.extend(playing.names.iter().map(|(_, n)| escape(n)));
         let selected = playing
             .game
             .vision()
@@ -568,7 +579,7 @@ impl ReplayUi {
             widgets::text(
                 ui,
                 "replay/dock/desync",
-                &tr!("replay.desync", at = &clock(d.saturating_sub(r.start))),
+                &tr!("replay.desync", at = &long_clock(d.saturating_sub(r.start))),
             );
             if let Some(n) = ui.find("replay/dock/desync") {
                 ui.set_tooltip(

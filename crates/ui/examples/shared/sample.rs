@@ -3,6 +3,13 @@
 
 use canopy_ui::{Color, Cost, ImageKey, NodeId, Tooltip, Ui};
 
+/// Adds the widget gallery (`examples/layouts/gallery.json`) beside the game's layouts.
+pub fn add_gallery(ui: &mut Ui) {
+    let gallery = include_str!("../layouts/gallery.json");
+    ui.set_extra_documents(vec![("gallery".into(), gallery.into())])
+        .expect("the gallery layout compiles");
+}
+
 pub fn icon(name: &str) -> String {
     format!("{name}/image.png")
 }

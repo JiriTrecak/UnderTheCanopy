@@ -7,7 +7,7 @@
 //! (`function Scenes.name()`, `Scenes.name = function()`, entries of a top-level
 //! `Scenes = {…}` table, `Event.On(Enum.Event.<Event>, function(…)`), each closed by an
 //! `end` (`end)`, `end, {filter})`) at its header's indent, and name their units through
-//! handles bound at the top level (`local QUEEN, TIV = Unit.Get("queen"), Unit.Get("tiv")`)
+//! handles bound at the top level (`local LEADER, SCOUT = Unit.Get("leader"), Unit.Get("scout")`)
 //! or `Unit.Get("<placement>")` inline; that is all this reading relies on.
 
 /// A value a script stores with a literal expression (or one a preview can answer).
@@ -43,7 +43,7 @@ impl Lead {
     }
 }
 
-/// A store key the script sets from a unit's position (`local x, y = QUEEN:GetPosition()`
+/// A store key the script sets from a unit's position (`local x, y = LEADER:GetPosition()`
 /// then `Store.Set("qx", x)`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PositionVariable {
@@ -865,19 +865,19 @@ end
     fn binds_handles_at_the_top_level() {
         let script = r#"
 local A, B = Unit.Get("a"), Unit.Get('b') -- two at once
-local P1, QUEEN, CAMP = Player.Get(1), Unit.Get("queen"), Region.Get("camp")
-TIV = Unit.Get("tiv")
+local P1, LEADER, CAMP = Player.Get(1), Unit.Get("leader"), Region.Get("camp")
+SCOUT = Unit.Get("scout")
 local SIDES = {{hero = Unit.Get("west.hero")}}
 local function f()
   local INNER = Unit.Get("inner")
   A:Activate() Unit.Activate(B) SIDES[1].hero:Activate() INNER:Activate() P1:Activate()
-  Unit.Activate(QUEEN) TIV:Activate() Unit.Get("c"):Activate()
+  Unit.Activate(LEADER) SCOUT:Activate() Unit.Get("c"):Activate()
 end
 "#;
         let handles = handles(script);
         assert_eq!(
             unit_calls(script, "Activate", &handles),
-            ["a", "b", "queen", "tiv", "c"]
+            ["a", "b", "leader", "scout", "c"]
         );
         assert_eq!(handles.get("CAMP"), None);
         assert_eq!(handles.get("INNER"), None);

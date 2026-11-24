@@ -22,8 +22,7 @@ pub struct MatchSounds {
     /// The unit being pestered and how many of its annoyed lines it has said: they come
     /// in order, as Warcraft III's do, and a new answer starts them over.
     annoyed: Option<(u32, usize)>,
-    /// The newest script cue played (`Sound.Play`, `Sound.SetMusic`).
-    cue: Option<u32>,
+    /// The end's sting has played.
     ended: bool,
 }
 
@@ -45,7 +44,6 @@ impl MatchSounds {
             ambience,
             line: None,
             annoyed: None,
-            cue: None,
             ended: false,
         }
     }
@@ -148,47 +146,6 @@ impl MatchSounds {
         }
     }
 
-    /// The sounds and music the map script sent this player, each once. The first view
-    /// (a loaded save) passes over those sent more than two seconds before.
-    pub fn script(
-        &mut self,
-        audio: &mut Audio,
-        cues: &[canopy_sim::mission::cinema::Cue],
-        tick: u32,
-    ) {
-        use canopy_sim::mission::cinema::CueKind;
-        let newest = cues.iter().map(|c| c.id).max();
-        let seen = self.cue.unwrap_or_else(|| {
-            cues.iter()
-                .filter(|c| c.start + 80 < tick)
-                .map(|c| c.id)
-                .max()
-                .unwrap_or(0)
-        });
-        for cue in cues.iter().filter(|c| c.id > seen) {
-            match &cue.kind {
-                CueKind::Sound { sound, at } => {
-                    if let Some(event) = audio.event(sound) {
-                        let at = at.map_or(At::Listener, |p| {
-                            At::ground(p.x as f32 / 1000.0, p.y as f32 / 1000.0)
-                        });
-                        audio.play_event(event, at);
-                    }
-                }
-                CueKind::Music { sound } => {
-                    if let Some(playlist) = audio.playlist([sound.as_str()]) {
-                        audio.play_music(playlist);
-                    }
-                }
-                CueKind::Ping { .. }
-                | CueKind::Text { .. }
-                | CueKind::Look { .. }
-                | CueKind::Select { .. } => {}
-            }
-        }
-        self.cue = newest.max(Some(seen));
-    }
-
     /// The match is over: the music gives way to the sting of the player's end.
     pub fn end(&mut self, audio: &mut Audio, content: &Content, won: bool) {
         if self.ended {
@@ -227,5 +184,30 @@ pub fn bodies(audio: &mut Audio, cues: &[canopy_scene::sounds::SoundCue], loops:
         if let Some(event) = audio.event(&cue.sound) {
             audio.play_event(event, At::ground(cue.at[0], cue.at[1]));
         }
+    }
+}
+
+/// A sound or music cue of the map script (D204): the sound where it was sent (or at the
+/// listener), the music from now on.
+pub fn script_cue(audio: &mut Audio, cue: &canopy_sim::mission::cinema::Cue) {
+    use canopy_sim::mission::cinema::CueKind;
+    match &cue.kind {
+        CueKind::Sound { sound, at } => {
+            if let Some(event) = audio.event(sound) {
+                let at = at.map_or(At::Listener, |p| {
+                    At::ground(p.x as f32 / 1000.0, p.y as f32 / 1000.0)
+                });
+                audio.play_event(event, at);
+            }
+        }
+        CueKind::Music { sound } => {
+            if let Some(playlist) = audio.playlist([sound.as_str()]) {
+                audio.play_music(playlist);
+            }
+        }
+        CueKind::Ping { .. }
+        | CueKind::Text { .. }
+        | CueKind::Look { .. }
+        | CueKind::Select { .. } => {}
     }
 }

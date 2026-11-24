@@ -143,14 +143,9 @@ pub struct HttpCdn {
 
 impl HttpCdn {
     pub fn new() -> Result<Self> {
-        use rustls_platform_verifier::BuilderVerifierExt;
-        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
-        let tls = rustls::ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()?
-            .with_platform_verifier()?
-            .with_no_client_auth();
+        let tls = canopy_tls::client_config()?;
         let client = reqwest::blocking::Client::builder()
-            .use_preconfigured_tls(tls)
+            .use_preconfigured_tls((*tls).clone())
             .build()?;
         Ok(HttpCdn { client })
     }

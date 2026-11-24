@@ -396,6 +396,12 @@ pub fn parse_markup(text: &str, hotkey: Color) -> Vec<(String, SpanStyle)> {
     out
 }
 
+/// `text` as markup that shows it verbatim: player and file text (names, chat, errors)
+/// never opens a tag.
+pub fn escape(text: &str) -> String {
+    text.replace('[', "[[")
+}
+
 /// Plain text without markup (for text fields and accessibility).
 pub fn strip_markup(text: &str) -> String {
     parse_markup(text, Color::WHITE)
@@ -718,5 +724,6 @@ mod tests {
         assert!(spans[1].1.bold && spans[1].1.color == Some(Color::hex(0xff0000)));
         assert_eq!(spans[2].1, SpanStyle::default());
         assert_eq!(strip_markup("a [key]Q[/key] b"), "a Q b");
+        assert_eq!(strip_markup(&escape("[b]x[/b]")), "[b]x[/b]");
     }
 }

@@ -13,6 +13,7 @@
 //! `catalog.ts`) are entries too, with ids `command.<command id>` and their authored
 //! hotkeys as defaults ([`commands`]). Defaults may share keys across cards.
 
+use crate::play::card::{CommandId, verb};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -155,8 +156,10 @@ impl<'de> Deserialize<'de> for Chord {
     }
 }
 
-/// Key codes a binding may use (old `allowedCodes`), with their winit codes.
-const KEYS: &[(&str, KeyCode)] = {
+/// Key codes a binding may use (old `allowedCodes`), with their winit codes: the one key
+/// table of the game, so every key a player can bind reaches the match. A code listed twice
+/// is one key on two keyboard positions (either Alt, either Enter).
+pub const KEYS: &[(&str, KeyCode)] = {
     use KeyCode::*;
     &[
         ("KeyA", KeyA),
@@ -229,6 +232,7 @@ const KEYS: &[(&str, KeyCode)] = {
         ("Tab", Tab),
         ("Escape", Escape),
         ("Enter", Enter),
+        ("Enter", NumpadEnter),
         ("Backspace", Backspace),
         ("Backquote", Backquote),
         ("BracketLeft", BracketLeft),
@@ -244,6 +248,12 @@ const KEYS: &[(&str, KeyCode)] = {
 /// The `KeyboardEvent.code` name of a winit key, if bindable.
 pub fn code_name(code: KeyCode) -> Option<&'static str> {
     KEYS.iter().find(|(_, c)| *c == code).map(|(name, _)| *name)
+}
+
+/// `code` as the table's own name, if a binding may use it.
+#[cfg(feature = "dev-tools")]
+pub fn bindable(code: &str) -> Option<&'static str> {
+    KEYS.iter().find(|(n, _)| *n == code).map(|(n, _)| *n)
 }
 
 /// The winit key of a binding's code.
@@ -423,10 +433,11 @@ pub fn authored(key: &str) -> Option<Chord> {
 
 /// The catalogue id of a command card entry (`command.<id>`; Back is the old
 /// `navigation:back`).
-pub fn command_id(id: &str) -> String {
-    match id {
-        "back" => "command.navigation:back".into(),
-        other => format!("command.{other}"),
+pub fn command_id(id: &CommandId) -> String {
+    if *id == CommandId::back() {
+        "command.navigation:back".into()
+    } else {
+        format!("command.{id}")
     }
 }
 
@@ -437,8 +448,8 @@ pub fn commands(content: &canopy_content::Content) -> Vec<Entry> {
     use canopy_content::game::Creation;
     let actions = &content.actions;
     let mut out: Vec<Entry> = Vec::new();
-    let mut add = |id: String, label: &str, key: Option<&str>| {
-        let id = format!("command.{id}");
+    let mut add = |id: CommandId, label: &str, key: Option<&str>| {
+        let id = command_id(&id);
         if let Some(e) = out.iter_mut().find(|e| e.id == id) {
             // Old `Map.set`: a later entry with the same id replaces the earlier one.
             e.label = label.into();
@@ -453,15 +464,19 @@ pub fn commands(content: &canopy_content::Content) -> Vec<Entry> {
         }
     };
     for (id, a) in &actions.actions {
-        if !["build", "produce", "research", "cancelResearch"].contains(&id.as_str()) {
-            add(id.clone(), &a.name, a.hotkey.as_deref());
+        if ![verb::BUILD, verb::PRODUCE, verb::RESEARCH, "cancelResearch"].contains(&id.as_str()) {
+            add(CommandId::verb(id), &a.name, a.hotkey.as_deref());
         }
     }
     for (id, a) in &actions.categories {
-        add(format!("category:{id}"), &a.name, a.hotkey.as_deref());
+        add(
+            CommandId::of(verb::CATEGORY, id),
+            &a.name,
+            a.hotkey.as_deref(),
+        );
     }
     let back = &actions.navigation.back;
-    add("navigation:back".into(), &back.name, back.hotkey.as_deref());
+    add(CommandId::back(), &back.name, back.hotkey.as_deref());
     for (id, o) in &actions.overrides {
         if o.hidden == Some(true) {
             continue;
@@ -474,17 +489,17 @@ pub fn commands(content: &canopy_content::Content) -> Vec<Entry> {
             .hotkey
             .as_deref()
             .or_else(|| actions.actions.get(verb).and_then(|a| a.hotkey.as_deref()));
-        add(id.clone(), name, key);
+        add(CommandId::parse(id), name, key);
     }
     for d in &content.definitions {
         let verb = match d.creation {
-            Some(Creation::Construct { .. }) => "build",
-            Some(Creation::Train { .. }) => "produce",
+            Some(Creation::Construct { .. }) => verb::BUILD,
+            Some(Creation::Train { .. }) => verb::PRODUCE,
             _ => continue,
         };
-        let id = format!("{verb}:{}", d.id);
+        let id = CommandId::of(verb, &d.id);
         // An override (visible or hidden) already decided this entry.
-        if actions.overrides.contains_key(&id) {
+        if actions.overrides.contains_key(id.as_str()) {
             continue;
         }
         let key = actions.actions.get(verb).and_then(|a| a.hotkey.clone());
@@ -504,11 +519,15 @@ pub fn commands(content: &canopy_content::Content) -> Vec<Entry> {
                 .iter()
                 .find(|a| a.id == b.ability)
                 .map_or(b.ability.as_str(), |a| a.name.as_str());
-            add(format!("cast:{}", b.id), name, Some(&command.hotkey));
+            add(
+                CommandId::of(verb::CAST, &b.id),
+                name,
+                Some(&command.hotkey),
+            );
         }
     }
     for (id, r) in &content.rules.research {
-        add(format!("research:{id}"), &r.name, None);
+        add(CommandId::of(verb::RESEARCH, id), &r.name, None);
     }
     out
 }
@@ -714,8 +733,11 @@ mod tests {
         assert_eq!(authored("Escape"), Some(Chord::key("Escape")));
         assert_eq!(authored("F2"), Some(Chord::key("F2")));
         assert_eq!(authored(""), None);
-        assert_eq!(command_id("back"), "command.navigation:back");
-        assert_eq!(command_id("cast:bolt"), "command.cast:bolt");
+        assert_eq!(command_id(&CommandId::back()), "command.navigation:back");
+        assert_eq!(
+            command_id(&CommandId::of(verb::CAST, "bolt")),
+            "command.cast:bolt"
+        );
     }
 
     #[test]

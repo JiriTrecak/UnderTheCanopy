@@ -64,7 +64,7 @@ pub fn run(paths: &Paths, file: &std::path::Path) -> Result<()> {
         h.game_version,
         h.players.len(),
         replay.body.commands.len(),
-        super::clock(h.duration()),
+        crate::format::long_clock(h.duration()),
         h.duration(),
     );
     let content_digest = crate::data::content_digest(paths)?;
@@ -91,7 +91,7 @@ pub fn run(paths: &Paths, file: &std::path::Path) -> Result<()> {
         a.analysed,
         seconds,
         f64::from(a.analysed) / seconds.max(1e-9),
-        f64::from(a.analysed) * 0.025 / seconds.max(1e-9),
+        f64::from(a.analysed) * crate::format::SECONDS_PER_TICK / seconds.max(1e-9),
         script.fingerprint_count(),
     );
     println!(
@@ -103,23 +103,23 @@ pub fn run(paths: &Paths, file: &std::path::Path) -> Result<()> {
     match a.desync {
         Some(t) => {
             ok = false;
-            println!("OUT OF SYNC from {} (tick {t})", super::clock(t));
+            println!(
+                "OUT OF SYNC from {} (tick {t})",
+                crate::format::long_clock(t)
+            );
         }
         None => println!("fingerprints: all match"),
     }
     let reached = a.outcome.as_ref().map(|(o, _)| {
-        let slot = |o: &canopy_content::placement::Owner| match o {
-            canopy_content::placement::Owner::Player(p) => Some(*p),
-            canopy_content::placement::Owner::Nobody => None,
-        };
+        let slot = canopy_content::placement::Owner::slot;
         super::format::Ending {
             winner: o.winner.as_ref().and_then(slot),
             defeated: o.defeated.iter().filter_map(slot).collect(),
         }
     });
     match (&h.ending, &reached) {
-        (Some(want), Some(got)) if want == got => println!("outcome: as recorded ({})", h.result),
-        (None, None) => println!("outcome: undecided, as recorded ({})", h.result),
+        (Some(want), Some(got)) if want == got => println!("outcome: as recorded ({:?})", h.result),
+        (None, None) => println!("outcome: undecided, as recorded ({:?})", h.result),
         (want, got) => {
             ok = false;
             println!("OUTCOME DIFFERS: recorded {want:?}, played {got:?}");
@@ -224,7 +224,7 @@ pub fn record_stand_in(
         recorder: Some(me),
         colors: None,
     };
-    let result = super::result_word(recording.outcome.as_ref(), Some(me), &setup, false);
+    let result = super::verdict(recording.outcome.as_ref(), Some(me), &setup, false);
     let replay = super::build(&recording, &info, result, crate::saves::now_ms())?;
     let bytes = replay.to_bytes()?;
     std::fs::write(out, &bytes).with_context(|| format!("cannot write {}", out.display()))?;
@@ -235,10 +235,10 @@ pub fn record_stand_in(
         .filter(|e| e.owner == Owner::Player(me))
         .count();
     println!(
-        "recorded {} ({} ticks, {}) in {:.1} s: {} commands, {} fingerprints, result {result}; {} entities of the stand-in's at the end",
+        "recorded {} ({} ticks, {}) in {:.1} s: {} commands, {} fingerprints, result {result:?}; {} entities of the stand-in's at the end",
         out.display(),
         recording.tick,
-        super::clock(recording.tick),
+        crate::format::long_clock(recording.tick),
         started.elapsed().as_secs_f32(),
         recording.commands.len(),
         recording.fingerprints.len(),
@@ -277,9 +277,9 @@ fn seek_timings(replay: &Replay, content: Arc<Content>, map: Arc<UtcMap>) -> Res
         ms.push(s.ms);
         lines.push(format!(
             "  {label:<16} {:>6} → {:>6} (landed {:>6})  {:>6.1} ms  from {:?}, {} ticks simulated",
-            super::clock(s.from),
-            super::clock(s.target),
-            super::clock(s.to),
+            crate::format::long_clock(s.from),
+            crate::format::long_clock(s.target),
+            crate::format::long_clock(s.to),
             s.ms,
             s.source,
             s.ticks
@@ -291,7 +291,11 @@ fn seek_timings(replay: &Replay, content: Arc<Content>, map: Arc<UtcMap>) -> Res
     let now = world.tick();
     seek("forward 10 s", now + 400, &mut world)?;
     let now = world.tick();
-    seek("forward 2 s", now + 80, &mut world)?;
+    seek(
+        "forward 2 s",
+        now + 2 * canopy_sim::mission::TICKS_PER_SECOND,
+        &mut world,
+    )?;
     for (label, part) in [
         ("to 23 %", 23),
         ("to 71 %", 71),
@@ -325,7 +329,10 @@ fn seek_timings(replay: &Replay, content: Arc<Content>, map: Arc<UtcMap>) -> Res
             Ok(true)
         }
         Some(t) => {
-            println!("AFTER THE SEEKS, OUT OF SYNC from {}", super::clock(t));
+            println!(
+                "AFTER THE SEEKS, OUT OF SYNC from {}",
+                crate::format::long_clock(t)
+            );
             Ok(false)
         }
     }

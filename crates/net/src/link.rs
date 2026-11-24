@@ -6,6 +6,12 @@
 //! waits for the simulation thread. The simulation thread reports each simulated beat
 //! (with its hash when due); the task then keeps confirmations `delay` beats ahead.
 //! Latency probes are answered here, before anything else sees them.
+//!
+//! A socket that binds to a match under way (a reconnect or a rejoin) starts a fresh
+//! outbox. The server counts that seat's confirmations from its last commit once the seat
+//! reports `ready` and answers with `go` (docs/server.md, protocol 2), so the task confirms
+//! nothing until that `go` and then continues from the beat it names: a turn at or below
+//! what the server already holds would be ignored whole, orders included.
 
 use crate::lockstep::{Outbox, pulse};
 use crate::net::Net;
@@ -105,13 +111,18 @@ struct Confirming {
     delay: u32,
     /// The last simulated beat, once the simulation runs.
     clock: Option<u32>,
+    /// Bound to a match under way: waiting for the `go` that says where confirming
+    /// continues.
+    rejoining: bool,
     stopped: bool,
 }
 
 impl Confirming {
     fn pulse(&mut self) -> Option<ClientMsg> {
         match self.clock {
-            Some(clock) if !self.stopped => pulse(&mut self.outbox, clock, self.delay),
+            Some(clock) if !self.stopped && !self.rejoining => {
+                pulse(&mut self.outbox, clock, self.delay)
+            }
             _ => None,
         }
     }
@@ -141,7 +152,7 @@ async fn run<S: AsyncRead + AsyncWrite + Unpin>(
                     } else {
                         let event = match ServerMsg::parse(text) {
                             Ok(message) => {
-                                observe(&mut confirming, &message);
+                                outgoing.extend(observe(&mut confirming, &message));
                                 FromIo::Message(Box::new(message))
                             }
                             Err(error) => FromIo::Malformed {
@@ -214,16 +225,31 @@ fn probe(text: &str) -> Option<Option<String>> {
     )
 }
 
-/// Follows the match lifecycle the socket task must know about.
-fn observe(confirming: &mut Option<Confirming>, message: &ServerMsg) {
+/// Follows the match lifecycle the socket task must know about; returns a turn to send
+/// when confirming resumes.
+fn observe(confirming: &mut Option<Confirming>, message: &ServerMsg) -> Option<ClientMsg> {
     match message {
         ServerMsg::Start { config, you, .. } => {
             *confirming = (you.role == Role::Player).then(|| Confirming {
                 outbox: Outbox::default(),
                 delay: config.delay,
                 clock: None,
+                rejoining: false,
                 stopped: false,
             });
+        }
+        // Sent only to a socket that binds to a match under way.
+        ServerMsg::History { .. } => {
+            if let Some(c) = confirming.as_mut() {
+                c.rejoining = true;
+            }
+        }
+        ServerMsg::Go { tick } => {
+            if let Some(c) = confirming.as_mut() {
+                c.outbox.resume(tick.saturating_sub(1));
+                c.rejoining = false;
+                return c.pulse();
+            }
         }
         // The old client stops sending on a desync; restarts and live loads are not
         // supported (the session stops), and an ended match takes nothing more.
@@ -238,6 +264,7 @@ fn observe(confirming: &mut Option<Confirming>, message: &ServerMsg) {
         }
         _ => {}
     }
+    None
 }
 
 #[cfg(test)]
