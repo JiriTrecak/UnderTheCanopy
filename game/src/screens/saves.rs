@@ -27,9 +27,9 @@ pub struct Saves {
 }
 
 impl Saves {
-    pub fn new(user: &Path) -> Self {
+    pub fn new(dir: &Path) -> Self {
         Self {
-            library: SaveLibrary::new(user),
+            library: SaveLibrary::new(dir),
             list: Vec::new(),
             status: String::new(),
         }

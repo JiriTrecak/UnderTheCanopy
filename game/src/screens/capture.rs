@@ -1363,7 +1363,7 @@ fn effect_graph(rig: &mut Rig, paths: &Paths) -> Result<()> {
     }
     // The effect lab's hand-built reference when the data has it, else the package's
     // first effect with graph layers.
-    let base = paths.data.join("base");
+    let base = paths.base();
     let (document, id) = match std::env::var("CANOPY_CAPTURE_EFFECT") {
         Ok(document) => (document, None),
         Err(_) if base.join("effects/wc3lab/holy-light.json").is_file() => (
@@ -1449,7 +1449,7 @@ fn editor(rig: &mut Rig, paths: &Paths) -> Result<()> {
     // An unsaved edit: marks in the tab, the library and the header (nothing is saved).
     if let Some(document) = editor.active_document() {
         // Its name is in the text library (D96), under its id.
-        let id = std::fs::read_to_string(paths.data.join("base").join(&document))
+        let id = std::fs::read_to_string(paths.base().join(&document))
             .ok()
             .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
             .and_then(|v| v["id"].as_str().map(str::to_string))

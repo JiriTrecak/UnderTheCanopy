@@ -424,7 +424,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
 
 pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     let scratch = paths.user.join("ui-base");
-    scratch_package(&paths.data.join("base"), &scratch)?;
+    scratch_package(&paths.base(), &scratch)?;
     let mut setup = crate::app::editor_setup(paths);
     setup.base = scratch.clone();
     let format = CAPTURE_FORMAT.remove_srgb_suffix();
@@ -5056,7 +5056,7 @@ pub(super) fn assistant_live(rig: &mut Rig, paths: &Paths) -> Result<()> {
         )?;
     }
     let scratch = paths.user.join("ui-base");
-    scratch_package(&paths.data.join("base"), &scratch)?;
+    scratch_package(&paths.base(), &scratch)?;
     let mut setup = crate::app::editor_setup(paths);
     setup.base = scratch.clone();
     let format = CAPTURE_FORMAT.remove_srgb_suffix();
@@ -5291,7 +5291,7 @@ pub(super) fn assistant_ideation(rig: &mut Rig, paths: &Paths) -> Result<()> {
         }
     }
     let scratch = paths.user.join("ui-base");
-    scratch_package(&paths.data.join("base"), &scratch)?;
+    scratch_package(&paths.base(), &scratch)?;
     let mut setup = crate::app::editor_setup(paths);
     setup.base = scratch.clone();
     let format = CAPTURE_FORMAT.remove_srgb_suffix();

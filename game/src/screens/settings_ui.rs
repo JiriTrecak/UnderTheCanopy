@@ -609,7 +609,7 @@ impl Game {
     /// Writes the settings when they changed.
     pub(super) fn save_settings(&mut self) {
         if self.settings_dirty {
-            match self.settings.save(&self.paths.user) {
+            match self.settings.save(&self.paths.settings_file()) {
                 Ok(()) => self.settings_dirty = false,
                 Err(error) => tracing::warn!(%error, "cannot save settings"),
             }

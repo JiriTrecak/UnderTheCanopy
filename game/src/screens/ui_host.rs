@@ -8,12 +8,12 @@
 //! draws into a non-sRGB view of the target so blending happens in sRGB space as in the
 //! browser.
 
+use crate::paths::Paths;
 use anyhow::{Context, Result};
 use canopy_assets::Pack;
 use canopy_render::{Gpu, ui::UiLayer};
 use canopy_ui::{FontSources, ImageDesc, ImageKey, TextureId, Ui, UiConfig};
 use std::collections::BTreeMap;
-use std::path::Path;
 
 /// First texture id the host hands out: above the renderer's render targets and its own
 /// pack images.
@@ -33,8 +33,8 @@ pub struct UiHost {
 
 impl UiHost {
     /// Builds the UI from `config/ui` and binds the theme's images from the pack.
-    pub fn new(data: &Path, gpu: &Gpu, pack: &Pack) -> Result<Self> {
-        let mut config = UiConfig::load(&data.join("config/ui")).context("config/ui")?;
+    pub fn new(paths: &Paths, gpu: &Gpu, pack: &Pack) -> Result<Self> {
+        let mut config = UiConfig::load(&paths.ui_config()).context("config/ui")?;
         config.localize(&crate::text::lookup);
         let mut ui = Ui::new(
             config,
@@ -201,6 +201,7 @@ fn gpu_texture_is_srgb(format: canopy_assets::TextureFormat, bc: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     /// The shipped theme and layouts read and compile (styles, templates, tooltips), and
     /// every screen lays out.

@@ -33,8 +33,6 @@ use std::path::{Path, PathBuf};
 pub const FORMAT: &str = "canopy-save";
 /// Version of the header and body layout (the simulation versions its own state).
 pub const VERSION: u32 = 1;
-/// Folder in the user folder.
-pub const FOLDER: &str = "saves";
 /// The id of the slot written when the window closes during a match.
 pub const AUTOSAVE: &str = "autosave";
 /// Longest save name (old limit).
@@ -195,9 +193,10 @@ pub fn format_time(ms: u64) -> String {
 }
 
 impl SaveLibrary {
-    pub fn new(user: &Path) -> Self {
+    /// The saves in folder `dir` (`Paths::saves`).
+    pub fn new(dir: &Path) -> Self {
         Self {
-            dir: user.join(FOLDER),
+            dir: dir.to_path_buf(),
         }
     }
 

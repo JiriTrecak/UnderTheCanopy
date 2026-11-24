@@ -244,7 +244,7 @@ impl Game {
             &paths.data,
             canopy_content::text::SOURCE_LANGUAGE,
         ));
-        let host = UiHost::new(&paths.data, gpu, &pack)?;
+        let host = UiHost::new(&paths, gpu, &pack)?;
         let boot = loading::Boot::start(&paths, pack, dev)?;
         let audio = canopy_audio::Audio::new(settings.audio);
         let catalog = keys::catalog();
@@ -258,14 +258,14 @@ impl Game {
         let releases = releases::Releases::new(&paths.data, http.clone().ok());
         let updater = Updater::new(Box::new(crate::update::remote::Remote::new(
             crate::update::history::installed(),
-            paths.cache.join("updates"),
+            paths.update_cache(),
             http,
         )));
         let mut game = Self {
             updater,
             releases,
-            palette: Palette::load(&paths.data),
-            saves: saves::Saves::new(&paths.user),
+            palette: Palette::load(&paths),
+            saves: saves::Saves::new(&paths.saves()),
             replays: replays::Replays::new(&paths.replays),
             replay_ui: replay_ui::ReplayUi::default(),
             feedback: feedback::Feedback::new(&paths.user),

@@ -13,14 +13,14 @@ use canopy_ui::{Color, Ui};
 pub struct Palette(pub Vec<[u8; 3]>, pub Vec<String>);
 
 impl Palette {
-    pub fn load(data: &std::path::Path) -> Self {
+    pub fn load(paths: &crate::paths::Paths) -> Self {
         #[derive(serde::Deserialize)]
         struct File {
             colors: Vec<String>,
             #[serde(default)]
             names: Vec<String>,
         }
-        let file = std::fs::read(data.join("config/players.json"))
+        let file = std::fs::read(paths.player_colors())
             .ok()
             .and_then(|b| serde_json::from_slice::<File>(&b).ok());
         let colors = file

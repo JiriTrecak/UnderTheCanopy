@@ -19,8 +19,6 @@ pub use keys::{Chord, KeyBindings};
 
 /// The settings file's format version.
 pub const VERSION: u32 = 1;
-/// File name in the user folder.
-pub const FILE: &str = "settings.json";
 /// Longest player name (old `maxlength`).
 pub const MAX_NAME: usize = 32;
 
@@ -400,10 +398,6 @@ pub struct LoadNote {
 }
 
 impl Settings {
-    pub fn path(user: &Path) -> PathBuf {
-        user.join(FILE)
-    }
-
     /// The name shown to others: trimmed, at most [`MAX_NAME`] characters, `player` when
     /// empty (old `settlers.guest`).
     pub fn display_name(&self) -> String {
@@ -415,12 +409,11 @@ impl Settings {
         }
     }
 
-    /// Reads the settings, or the defaults when there is no file. A broken file is moved
-    /// aside and reported, never fatal.
-    pub fn load(user: &Path) -> (Self, LoadNote) {
-        let path = Self::path(user);
+    /// Reads the settings file at `path` (`Paths::settings_file`), or the defaults when
+    /// there is none. A broken file is moved aside and reported, never fatal.
+    pub fn load(path: &Path) -> (Self, LoadNote) {
         let mut note = LoadNote::default();
-        let bytes = match std::fs::read(&path) {
+        let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Self::default(), note),
             Err(e) => {
@@ -436,7 +429,7 @@ impl Settings {
             }
             Err(e) => {
                 let aside = path.with_extension("json.bad");
-                let _ = std::fs::rename(&path, &aside);
+                let _ = std::fs::rename(path, &aside);
                 note.moved_aside = Some(aside);
                 note.error = Some(format!("{}: {e}", path.display()));
                 (Self::default(), note)
@@ -444,11 +437,10 @@ impl Settings {
         }
     }
 
-    /// Writes the settings atomically.
-    pub fn save(&self, user: &Path) -> Result<()> {
-        let path = Self::path(user);
+    /// Writes the settings atomically to `path`.
+    pub fn save(&self, path: &Path) -> Result<()> {
         let text = serde_json::to_string_pretty(self)?;
-        write_atomic(&path, text.as_bytes())
+        write_atomic(path, text.as_bytes())
     }
 }
 
@@ -482,8 +474,8 @@ mod tests {
 
     #[test]
     fn settings_round_trip_through_the_user_folder() {
-        let user = temp_folder("settings");
-        let (fresh, note) = Settings::load(&user);
+        let file = temp_folder("settings").join("settings.json");
+        let (fresh, note) = Settings::load(&file);
         assert_eq!(fresh, Settings::default());
         assert!(note.error.is_none());
         let catalog = keys::catalog();
@@ -502,8 +494,8 @@ mod tests {
             .keys
             .bind(&catalog, "interface.gameMenu", Chord::key("F9"))
             .unwrap();
-        settings.save(&user).unwrap();
-        let (back, note) = Settings::load(&user);
+        settings.save(&file).unwrap();
+        let (back, note) = Settings::load(&file);
         assert!(note.error.is_none());
         assert_eq!(back, settings);
         assert_eq!(back.display_name(), "Jiří of the Canopy");
@@ -512,19 +504,19 @@ mod tests {
 
     #[test]
     fn missing_fields_take_defaults_and_broken_files_are_moved_aside() {
-        let user = temp_folder("settings-lenient");
-        std::fs::write(Settings::path(&user), r#"{"hud": {"scale": 40}}"#).unwrap();
-        let (settings, _) = Settings::load(&user);
+        let file = temp_folder("settings-lenient").join("settings.json");
+        std::fs::write(&file, r#"{"hud": {"scale": 40}}"#).unwrap();
+        let (settings, _) = Settings::load(&file);
         assert_eq!(settings.hud.scale, 40);
         assert!(settings.hud.tooltips);
         assert_eq!(settings.graphics, Graphics::default());
         assert_eq!(settings.gameplay.scroll_speeds(), [1.5, 1.5]);
-        std::fs::write(Settings::path(&user), "{ not json").unwrap();
-        let (settings, note) = Settings::load(&user);
+        std::fs::write(&file, "{ not json").unwrap();
+        let (settings, note) = Settings::load(&file);
         assert_eq!(settings, Settings::default());
         assert!(note.error.is_some());
         assert!(note.moved_aside.unwrap().is_file());
-        assert!(!Settings::path(&user).exists());
+        assert!(!file.exists());
     }
 
     #[test]
