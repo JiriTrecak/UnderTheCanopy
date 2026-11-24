@@ -36,10 +36,7 @@ pub fn heal(ctx: &mut Ctx, state: &mut State, target: EntityId, amount: u32) -> 
     }
     let max = Stats::pools(ctx.catalog(), e, crate::stats::research(state, e.owner)).max_hp;
     let e = state.entities.get_mut(target).expect("target");
-    let hp = e.hp.as_mut().expect("body");
-    let before = *hp;
-    *hp = max.min(before.saturating_add(amount));
-    i64::from(*hp) - i64::from(before)
+    crate::pools::heal(e, u64::from(amount), max)
 }
 
 /// Spell damage through mitigation, absorption, lethal triggers and the death pipeline (old

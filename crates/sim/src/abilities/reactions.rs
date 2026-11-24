@@ -73,9 +73,56 @@ fn spell_lifesteal(ctx: &Ctx, state: &mut State, source: EntityId, damage: u32) 
         return;
     }
     let e = state.entities.get_mut(source).expect("source");
-    if let Some(hp) = &mut e.hp {
-        *hp = (u64::from(*hp) + heal).min(u64::from(stats.max_hp)) as u32;
+    crate::pools::heal(e, heal, stats.max_hp);
+}
+
+/// What a damaging weapon blow sets off (old `onHit`): the target's melee reflection,
+/// returned as a hit, and the striker's lifesteal.
+pub fn weapon_hit(
+    ctx: &mut Ctx,
+    state: &mut State,
+    source: EntityId,
+    target: EntityId,
+    damage: u32,
+) -> Vec<crate::combat::resolve::Hit> {
+    let mut hits = Vec::new();
+    let catalog = ctx.catalog();
+    let (Some(s), Some(t)) = (state.entities.get(source), state.entities.get(target)) else {
+        return hits;
+    };
+    if damage == 0 || ctx.senses.allied(s.owner, t.owner) {
+        return hits;
     }
+    let stats = crate::stats::Stats::of(catalog, s, crate::stats::research(state, s.owner));
+    let profile = super::forms::weapon_def(catalog, s);
+    let melee = catalog
+        .get(profile)
+        .behaviors
+        .combat
+        .as_ref()
+        .is_some_and(|c| c.projectile.is_none() && c.shell.is_none());
+    if melee {
+        let reflection =
+            crate::stats::Stats::of(catalog, t, crate::stats::research(state, t.owner))
+                .melee_reflection_permille;
+        let reflected = u64::from(damage) * u64::from(reflection) / 1000;
+        if reflected > 0 {
+            hits.push(crate::combat::resolve::Hit {
+                source: target,
+                owner: t.owner,
+                target: source,
+                damage_milli: reflected * 1000,
+                damage_type: ctx.senses.combat.spell,
+                weapon: false,
+                ..crate::combat::resolve::Hit::default()
+            });
+        }
+    }
+    let healed =
+        u64::from(t.hp.unwrap_or(0).min(damage)) * u64::from(stats.lifesteal_permille) / 1000;
+    let s = state.entities.get_mut(source).expect("source");
+    crate::pools::heal(s, healed, stats.max_hp);
+    hits
 }
 
 /// A holder's source of triggers: a learned passive or a status.

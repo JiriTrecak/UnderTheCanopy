@@ -158,8 +158,9 @@ fn restore(catalog: &Catalog, state: &mut State, spring: EntityId) {
         let health = gain(r.health, r.health_permille, stats.max_hp);
         let mana = gain(r.mana, r.mana_permille, stats.max_mana);
         let e = state.entities.get_mut(id).expect("unit");
-        if let Some(hp) = &mut e.hp {
-            *hp = hp.saturating_add(health).min(stats.max_hp).max(*hp);
+        // A spring never takes health above a lowered maximum away.
+        if e.hp.is_some_and(|hp| hp < stats.max_hp) {
+            crate::pools::heal(e, u64::from(health), stats.max_hp);
         }
         if let Some(c) = &mut e.caster {
             c.mana = c.mana.saturating_add(mana).min(stats.max_mana).max(c.mana);

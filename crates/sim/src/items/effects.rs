@@ -1,6 +1,5 @@
 //! Item charges and uses (old `itemEffects.ts`): an item's use is its ability (D207), or a
-//! power-up's permanent bonus; charges are spent, stacked and regained (D213). Weapon
-//! lifesteal and melee reflection answer every damaging blow.
+//! power-up's permanent bonus; charges are spent, stacked and regained (D213).
 
 use super::{Bonuses, ItemRuntime, equipment};
 use crate::{
@@ -282,54 +281,4 @@ pub fn consume(state: &mut State, hero: EntityId, slot: usize) {
             *r = None;
         }
     }
-}
-
-/// What a damaging weapon blow sets off (old `onHit`): the target's melee reflection,
-/// returned as a hit, and the striker's lifesteal.
-pub fn on_hit(
-    ctx: &mut Ctx,
-    state: &mut State,
-    source: EntityId,
-    target: EntityId,
-    damage: u32,
-) -> Vec<crate::combat::resolve::Hit> {
-    let mut hits = Vec::new();
-    let catalog = ctx.catalog();
-    let (Some(s), Some(t)) = (state.entities.get(source), state.entities.get(target)) else {
-        return hits;
-    };
-    if damage == 0 || ctx.senses.allied(s.owner, t.owner) {
-        return hits;
-    }
-    let stats = Stats::of(catalog, s, crate::stats::research(state, s.owner));
-    let profile = crate::abilities::forms::weapon_def(catalog, s);
-    let melee = catalog
-        .get(profile)
-        .behaviors
-        .combat
-        .as_ref()
-        .is_some_and(|c| c.projectile.is_none() && c.shell.is_none());
-    if melee {
-        let reflection =
-            Stats::of(catalog, t, crate::stats::research(state, t.owner)).melee_reflection_permille;
-        let reflected = u64::from(damage) * u64::from(reflection) / 1000;
-        if reflected > 0 {
-            hits.push(crate::combat::resolve::Hit {
-                source: target,
-                owner: t.owner,
-                target: source,
-                damage_milli: reflected * 1000,
-                damage_type: ctx.senses.combat.spell,
-                weapon: false,
-                ..crate::combat::resolve::Hit::default()
-            });
-        }
-    }
-    let healed =
-        u64::from(t.hp.unwrap_or(0).min(damage)) * u64::from(stats.lifesteal_permille) / 1000;
-    let s = state.entities.get_mut(source).expect("source");
-    if let Some(hp) = &mut s.hp {
-        *hp = stats.max_hp.min(*hp + healed as u32);
-    }
-    hits
 }

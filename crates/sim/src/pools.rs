@@ -12,6 +12,17 @@ use crate::{
 /// Accumulator units per point of health or mana: milli-points over a second's ticks.
 pub const POINT: u32 = 40_000;
 
+/// Adds `amount` health to `e`, up to `max`; the change (negative where it stood above a
+/// lowered maximum, none without a health pool). Every heal goes through here.
+pub fn heal(e: &mut crate::entity::Entity, amount: u64, max: u32) -> i64 {
+    let Some(hp) = &mut e.hp else {
+        return 0;
+    };
+    let before = *hp;
+    *hp = (u64::from(before) + amount).min(u64::from(max)) as u32;
+    i64::from(*hp) - i64::from(before)
+}
+
 /// Health and mana follow their maxima down: carried items and statuses change them.
 pub fn follow_maxima(catalog: &crate::catalog::Catalog, state: &mut State) {
     let tick = state.tick;

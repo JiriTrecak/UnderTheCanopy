@@ -406,7 +406,7 @@ fn swing(ctx: &mut Ctx, state: &mut State, a: EntityId, tally: &mut Tally, extra
         Some(a),
     ));
     let actual = tally.land(state, b, damage, Lethal { source: a, owner });
-    extra.extend(crate::items::effects::on_hit(
+    extra.extend(crate::abilities::reactions::weapon_hit(
         ctx,
         state,
         a,
@@ -496,7 +496,7 @@ fn land(ctx: &mut Ctx, state: &mut State, hit: &Hit, tally: &mut Tally, extra: &
         }
     }
     if hit.weapon && source_alive {
-        extra.extend(crate::items::effects::on_hit(
+        extra.extend(crate::abilities::reactions::weapon_hit(
             ctx,
             state,
             hit.source,
