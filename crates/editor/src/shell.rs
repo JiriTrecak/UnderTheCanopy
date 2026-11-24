@@ -1047,7 +1047,7 @@ impl Shell {
         let biomes = self
             .store
             .as_ref()
-            .map_or(0, |s| s.latest_revision(|p| crate::ground::is_biome(p)));
+            .map_or(0, |s| s.latest_revision(crate::ground::is_biome));
         let checked = !self.checking();
         let Some(session) = self.maps.get_mut(root) else {
             return;
