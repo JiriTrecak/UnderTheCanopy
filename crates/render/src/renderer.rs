@@ -1600,11 +1600,6 @@ impl Renderer {
         }
     }
 
-    /// Loads the effects' curve blocks (see [`EffectsGpu::load_curves`]).
-    pub fn load_effect_curves(&mut self, gpu: &Gpu, curves: &[[f32; 4]]) {
-        self.effects.load_curves(&gpu.device, &gpu.queue, curves);
-    }
-
     /// Steps the effect graphs of the effects set since the last frame without drawing one.
     /// A capture that simulates many ticks between its pictures sets each tick's effects
     /// and steps them, as the window's frames would: steps left to wait for a frame are
@@ -2393,8 +2388,7 @@ impl Renderer {
             self.output_format.is_srgb(),
         );
         report.effects = self.effects.stats;
-        report.triangles.effects =
-            2 * u64::from(self.effects.stats.parts + self.effects.stats.ribbons);
+        report.triangles.effects = 2 * u64::from(self.effects.stats.particles);
         if let Some(water) = &mut self.water {
             report.water = water.prepare(camera);
             report.triangles.water = water.triangles();
