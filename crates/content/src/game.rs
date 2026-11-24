@@ -837,48 +837,128 @@ pub struct DefinitionPresentation {
     pub push: Option<f64>,
 }
 
-/// An effect a building or unit plays from one of its model's sockets: looping for as
-/// long as it is in `state` ([`StateEffect::BUILDING_STATES`],
-/// [`StateEffect::UNIT_STATES`]), or once whenever its clip crosses the animation event
-/// `event`. Exactly one of `state` and `event`.
+/// An effect a building, unit or item plays from one of its model's sockets: looping for
+/// as long as it is in `state` (one of its kind's [`PresentationState::of`]), or once
+/// whenever its clip crosses the animation event `event`. Exactly one of `state` and
+/// `event`.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StateEffect {
     pub effect: Id,
-    pub state: Option<String>,
+    pub state: Option<PresentationState>,
     pub event: Option<String>,
     /// Socket name (`capabilities.sockets`) or a model node named `socket*`; the model's
     /// origin without one.
     pub socket: Option<String>,
 }
 
-impl StateEffect {
-    /// A building's states (D65): `idle` while it rests (complete, nothing to do), `work`
-    /// while it trains, researches, upgrades, revives, earns or is gathered from, `spawn` once
-    /// per trained unit, `attack` once per shot of a tower's crew, `always` whenever it
-    /// stands complete in sight.
-    pub const BUILDING_STATES: &[&str] = &["idle", "work", "spawn", "attack", "always"];
-    /// A unit's states: its animation states, `move` (walking, running, carrying or
-    /// charging), `cast` (any cast in progress) and `always` (while it is in sight).
-    pub const UNIT_STATES: &[&str] = &[
-        "always",
-        "move",
-        "idle",
-        "walk",
-        "run",
-        "charge",
-        "attack",
-        "hit",
-        "cast",
-        "carry",
-        "carry_walk",
-        "carry_run",
-        "build",
-        "chop",
+/// What a model is doing, as its presentation effects and sounds name it (D65, D97).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum PresentationState {
+    /// Whenever it stands in sight (a building complete).
+    Always,
+    /// A unit walking, running, carrying or charging.
+    Move,
+    /// A unit in any cast.
+    Cast,
+    /// A unit's animation states.
+    Idle,
+    Walk,
+    Run,
+    Charge,
+    Attack,
+    Hit,
+    Carry,
+    CarryWalk,
+    CarryRun,
+    Build,
+    Chop,
+    /// A building training, researching, upgrading, reviving, earning or gathered from.
+    Work,
+    /// A building's trained unit leaving, once per unit.
+    Spawn,
+}
+
+impl PresentationState {
+    /// A building's states: `idle` while it rests (complete, nothing to do), `work`,
+    /// `spawn`, `attack` once per shot of a tower's crew, and `always`.
+    const BUILDING: &[Self] = &[
+        Self::Idle,
+        Self::Work,
+        Self::Spawn,
+        Self::Attack,
+        Self::Always,
+    ];
+    /// A unit's states: its animation states, `move`, `cast` and `always`.
+    const UNIT: &[Self] = &[
+        Self::Always,
+        Self::Move,
+        Self::Idle,
+        Self::Walk,
+        Self::Run,
+        Self::Charge,
+        Self::Attack,
+        Self::Hit,
+        Self::Cast,
+        Self::Carry,
+        Self::CarryWalk,
+        Self::CarryRun,
+        Self::Build,
+        Self::Chop,
     ];
     /// An item's state: `always`, while it lies on the ground in sight.
-    pub const ITEM_STATES: &[&str] = &["always"];
+    const ITEM: &[Self] = &[Self::Always];
+
+    /// The states a definition of `kind` can be in; none for other kinds.
+    pub fn of(kind: Kind) -> &'static [Self] {
+        match kind {
+            Kind::Building => Self::BUILDING,
+            Kind::Unit => Self::UNIT,
+            Kind::Item => Self::ITEM,
+            _ => &[],
+        }
+    }
+
+    /// Its name, which is also the animation state of that name a model may have.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Always => "always",
+            Self::Move => "move",
+            Self::Cast => "cast",
+            Self::Idle => "idle",
+            Self::Walk => "walk",
+            Self::Run => "run",
+            Self::Charge => "charge",
+            Self::Attack => "attack",
+            Self::Hit => "hit",
+            Self::Carry => "carry",
+            Self::CarryWalk => "carry_walk",
+            Self::CarryRun => "carry_run",
+            Self::Build => "build",
+            Self::Chop => "chop",
+            Self::Work => "work",
+            Self::Spawn => "spawn",
+        }
+    }
+
+    /// Several states' names, comma separated (for messages).
+    pub fn names(states: &[Self]) -> String {
+        states
+            .iter()
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+impl std::fmt::Display for PresentationState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
 impl Definition {

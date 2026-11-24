@@ -37,7 +37,9 @@ use crate::{
     },
     models::{ModelCatalog, ModelInfo},
     obstruction::Hull,
-    state_effects::{Doing, Mount, StateCues, ease_activity},
+    state_effects::{
+        Doing, Mount, StateCues, building_in_state, ease_activity, item_in_state, unit_in_state,
+    },
 };
 use canopy_assets::{Matrix3x4, Pack};
 use canopy_content::map::UtcMap;
@@ -1749,13 +1751,7 @@ impl Presenter {
                             .animation
                             .as_ref()
                             .map_or(crate::animation::states::IDLE, |a| a.animator.state());
-                        let casting = cast.is_some();
-                        let in_state = |s: &str| match s {
-                            "always" => true,
-                            "move" => moving || charging,
-                            "cast" => casting || s == state,
-                            _ => s == state,
-                        };
+                        let in_state = unit_in_state(state, moving || charging, cast.is_some());
                         crate::sounds::of_state(
                             &mut self.sound_cues,
                             sounds,
@@ -1786,13 +1782,7 @@ impl Presenter {
                             .animation
                             .as_ref()
                             .map_or(crate::animation::states::IDLE, |a| a.animator.state());
-                        let casting = cast.is_some();
-                        let in_state = |s: &str| match s {
-                            "always" => true,
-                            "move" => moving || charging,
-                            "cast" => casting || s == state,
-                            _ => s == state,
-                        };
+                        let in_state = unit_in_state(state, moving || charging, cast.is_some());
                         let mount = Mount {
                             info: &info,
                             sockets: asset.sockets.as_deref(),
@@ -2008,7 +1998,6 @@ impl Presenter {
                             scale: actor.scale,
                             aim: None,
                         };
-                        let always = |s: &str| s == "always";
                         track.cues.update(
                             &mut self.effects,
                             effects,
@@ -2016,7 +2005,7 @@ impl Presenter {
                             tick,
                             &Doing {
                                 shown: !e.remembered && !hide,
-                                in_state: &always,
+                                in_state: &item_in_state,
                                 events: &[],
                             },
                             &mount,
@@ -2872,7 +2861,7 @@ impl Presenter {
                 },
             ));
         }
-        let in_state = |s: &str| s == "always" || s == state;
+        let in_state = building_in_state(state);
         if let Some(sounds) = asset.sounds.as_deref() {
             crate::sounds::of_state(
                 &mut self.sound_cues,
@@ -3125,7 +3114,7 @@ impl Presenter {
             };
             let (clip_name, elapsed) = match state.fall_tick {
                 None => (
-                    "hit",
+                    crate::animation::felling_states::HIT,
                     tick.saturating_sub(state.last_hit_tick.unwrap_or(tick)),
                 ),
                 Some(fall) => {
@@ -3135,9 +3124,12 @@ impl Presenter {
                         continue;
                     }
                     if elapsed >= felling.fall_ticks {
-                        ("decay", elapsed - felling.fall_ticks)
+                        (
+                            crate::animation::felling_states::DECAY,
+                            elapsed - felling.fall_ticks,
+                        )
                     } else {
-                        ("fall", elapsed)
+                        (crate::animation::felling_states::FALL, elapsed)
                     }
                 }
             };

@@ -469,6 +469,14 @@ pub mod building_states {
     pub const ATTACK: &str = "attack";
 }
 
+/// A felled tree's clips (its `harvestAnimation` model): struck, falling, then lying and
+/// decaying.
+pub mod felling_states {
+    pub const HIT: &str = "hit";
+    pub const FALL: &str = "fall";
+    pub const DECAY: &str = "decay";
+}
+
 /// A tower's shot cuts in almost at once (clip seconds).
 pub const ATTACK_FADE: f32 = 0.04;
 

@@ -117,7 +117,7 @@ pub struct Distance {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SoundBinding {
     pub sound: Id,
-    pub state: Option<String>,
+    pub state: Option<crate::game::PresentationState>,
     pub event: Option<String>,
     pub on: Option<Moment>,
 }
@@ -333,7 +333,7 @@ pub(crate) fn check_reference(
 /// races' alerts and music, and `rules/sounds.json`.
 pub(crate) fn validate(content: &crate::Content, errors: &mut Vec<Error>) {
     use crate::assets::{FileRole, landscape::AssetKind};
-    use crate::game::{Kind, StateEffect};
+    use crate::game::{Kind, PresentationState};
     use SoundCategory::*;
     let audio = |id: &str| {
         content.asset_definition(id).is_some_and(|a| {
@@ -374,16 +374,16 @@ pub(crate) fn validate(content: &crate::Content, errors: &mut Vec<Error>) {
     for d in &content.definitions {
         let Some(p) = &d.presentation else { continue };
         let at = d.id.as_str();
+        // Items lie silent.
         let states = match d.kind {
-            Kind::Building => StateEffect::BUILDING_STATES,
-            Kind::Unit => StateEffect::UNIT_STATES,
-            _ => &[],
+            Kind::Item => &[],
+            kind => PresentationState::of(kind),
         };
         for (i, binding) in p.sounds.iter().flatten().enumerate() {
             let location = format!("{at}.presentation.sounds[{i}]");
             refer(&binding.sound, &[World, Ambience], location.clone());
             let ok = match (&binding.state, &binding.event, binding.on) {
-                (Some(state), None, None) => states.contains(&state.as_str()),
+                (Some(state), None, None) => states.contains(state),
                 (None, Some(event), None) => !event.is_empty(),
                 (None, None, Some(_)) => true,
                 _ => false,
@@ -393,7 +393,7 @@ pub(crate) fn validate(content: &crate::Content, errors: &mut Vec<Error>) {
                     location,
                     format!(
                         "a sound binding names one of a state ({}), a clip event or a moment",
-                        states.join(", ")
+                        PresentationState::names(states)
                     ),
                 ));
             }
