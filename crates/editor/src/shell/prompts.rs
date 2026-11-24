@@ -115,10 +115,7 @@ impl Shell {
         if !std::mem::replace(&mut self.map_restored, true)
             && !open
             && let Some(document) = self.last_map.clone()
-            && self
-                .store
-                .as_mut()
-                .is_some_and(|s| matches!(s.get(&document), Ok(Some(_))))
+            && self.store.as_mut().is_some_and(|s| s.exists(&document))
         {
             self.reveal_document(&document);
             return;

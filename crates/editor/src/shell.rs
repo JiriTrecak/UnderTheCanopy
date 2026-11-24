@@ -2452,10 +2452,7 @@ impl Shell {
     /// Whether `document` is gone altogether: the store holds nothing and no file is
     /// left that saving would remove (a deleted document keeps its tab, saying so).
     fn vanished(&mut self, document: &str) -> bool {
-        let held = self
-            .store
-            .as_mut()
-            .is_some_and(|s| matches!(s.get(document), Ok(Some(_))));
+        let held = self.store.as_mut().is_some_and(|s| s.exists(document));
         if held {
             return false;
         }
@@ -2775,12 +2772,7 @@ impl Shell {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
         {
-            session.blocks.symmetry = match symmetry {
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                _ => Symmetry::None,
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry).unwrap_or(Symmetry::None);
             session.blocks.brush = brush;
             session.blocks.lasso = false;
         }

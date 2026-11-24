@@ -320,7 +320,7 @@ impl TabViewer for Viewer<'_> {
                     .as_ref()
                     .and_then(|m| m.biome.as_deref())
                     .map(crate::ground::biome_document)
-                    .and_then(|path| self.store.get(&path).ok().flatten().cloned());
+                    .and_then(|path| self.store.value(&path));
                 let out = crate::world::show(
                     ui,
                     session,

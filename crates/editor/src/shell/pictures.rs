@@ -134,10 +134,7 @@ impl Shell {
             files.push(name);
         }
         let document = campaign::outline_document(&job.root, &job.step);
-        let held = self
-            .store
-            .as_mut()
-            .and_then(|s| s.get(&document).ok().flatten().cloned());
+        let held = self.store.as_mut().and_then(|s| s.value(&document));
         let request = images::Request::of(&job.args, Vec::new())?;
         let entries: Vec<Value> = files
             .iter()
@@ -215,10 +212,7 @@ impl Shell {
                 for step in campaign::steps(&value) {
                     let id = campaign::text(step, "id");
                     let document = campaign::outline_document(&root, id);
-                    let outline = self
-                        .store
-                        .as_mut()
-                        .and_then(|s| s.get(&document).ok().flatten().cloned());
+                    let outline = self.store.as_mut().and_then(|s| s.value(&document));
                     if let Some(entry) = outline
                         .as_ref()
                         .and_then(|o| o["images"].as_array())

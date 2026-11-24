@@ -178,7 +178,7 @@ impl Ctx<'_> {
     }
 
     pub(super) fn library(&mut self) -> Option<Value> {
-        self.store.get(&self.text_file()).ok().flatten().cloned()
+        self.store.value(&self.text_file())
     }
 
     /// What a step field shows: the library's text when it holds a key, else itself.
@@ -392,10 +392,7 @@ pub fn show(ui: &mut Ui, ctx: &mut Ctx) {
     let root = ctx.campaign_root().to_string();
     let manifest = ctx
         .store
-        .get(&format!("{root}/package.json"))
-        .ok()
-        .flatten()
-        .cloned()
+        .value(&format!("{root}/package.json"))
         .unwrap_or_default();
     let mut state = ctx
         .shared
@@ -1332,7 +1329,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
         let moved = super::outline_document(&root, &new);
         if new != id
             && let Ok(Some(outline)) = ctx.store.get(&old).map(|o| o.cloned())
-            && !matches!(ctx.store.get(&moved), Ok(Some(_)))
+            && !ctx.store.exists(&moved)
         {
             commands.push(Command::Delete { document: old });
             commands.push(Command::Create {

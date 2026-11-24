@@ -254,7 +254,7 @@ impl Shell {
         let value = self
             .store
             .as_mut()
-            .and_then(|s| s.get(document).ok().flatten().cloned())
+            .and_then(|s| s.value(document))
             .ok_or("the campaign does not read")?;
         let step = campaign::steps(&value)
             .get(index)
@@ -290,7 +290,7 @@ impl Shell {
         let document = campaign::document(root);
         self.store
             .as_mut()
-            .and_then(|s| s.get(&document).ok().flatten().cloned())
+            .and_then(|s| s.value(&document))
             .ok_or_else(|| format!("{document} does not read"))
     }
 
@@ -459,9 +459,7 @@ impl Shell {
 
     /// A document as the store holds it (unsaved edits included).
     fn held(&mut self, document: &str) -> Option<Value> {
-        self.store
-            .as_mut()
-            .and_then(|s| s.get(document).ok().flatten().cloned())
+        self.store.as_mut().and_then(|s| s.value(document))
     }
 
     /// The whole story in play order with every step's outline (the read-through, as
@@ -633,7 +631,7 @@ impl Shell {
                 let words = self
                     .store
                     .as_mut()
-                    .and_then(|s| s.get(&campaign::text_file(&root)).ok().flatten().cloned())
+                    .and_then(|s| s.value(&campaign::text_file(&root)))
                     .unwrap_or(Value::Null);
                 let numbers = campaign::mission_numbers(&value);
                 let steps: Vec<Value> = campaign::steps(&value)
@@ -921,10 +919,7 @@ impl Shell {
                 let index = Self::step_index(&value, &args.step)?;
                 let step = &campaign::steps(&value)[index];
                 let document = campaign::outline_document(&root, campaign::text(step, "id"));
-                let held = self
-                    .store
-                    .as_mut()
-                    .and_then(|s| s.get(&document).ok().flatten().cloned());
+                let held = self.store.as_mut().and_then(|s| s.value(&document));
                 let mut merged = held.clone().unwrap_or_else(|| json!({}));
                 for (field, v) in &args.fields {
                     match merged.as_object_mut() {
@@ -1015,11 +1010,7 @@ impl Shell {
         let Some(content) = self.checker.as_ref().and_then(|c| c.content().cloned()) else {
             return Vec::new();
         };
-        let Some(value) = self
-            .store
-            .as_mut()
-            .and_then(|s| s.get(document).ok().flatten().cloned())
-        else {
+        let Some(value) = self.store.as_mut().and_then(|s| s.value(document)) else {
             return Vec::new();
         };
         let tech = Tech::at(&value, index);

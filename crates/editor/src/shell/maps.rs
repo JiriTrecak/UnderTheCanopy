@@ -256,7 +256,7 @@ impl Shell {
         let folder = folder.trim_matches('/');
         let root = format!("maps/{folder}/{}.utcm", args.id);
         let store = self.store.as_mut().ok_or("No package")?;
-        if matches!(store.get(&format!("{root}/map.json")), Ok(Some(_))) {
+        if store.exists(&format!("{root}/map.json")) {
             return Err(format!("{root} already exists"));
         }
         let version = self
