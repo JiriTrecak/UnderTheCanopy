@@ -874,6 +874,25 @@ pub fn panel_tail<T: Course>(
     }
 }
 
+/// A curve tool (River, Hill) in the view: it takes its own clicks and drags.
+pub struct Hooks<T>(std::marker::PhantomData<T>);
+
+pub(super) const RIVERS: Hooks<canopy_content::map::curves::River> =
+    Hooks(std::marker::PhantomData);
+pub(super) const HILLS: Hooks<canopy_content::map::curves::Hill> = Hooks(std::marker::PhantomData);
+
+impl<T: Course + Sync> super::Tool for Hooks<T> {
+    fn clicks(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+    ) {
+        pass.edits
+            .extend(super::outlines::in_view(session, f, show::<T>));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

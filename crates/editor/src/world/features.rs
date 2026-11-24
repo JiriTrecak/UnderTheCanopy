@@ -8,6 +8,7 @@ use crate::map::Session;
 use crate::map::view::step;
 use crate::tabs::Edit;
 use crate::theme::*;
+use crate::widgets::section;
 use canopy_content::{
     Content, Id,
     game::{Definition, Kind, Ware},
@@ -18,12 +19,6 @@ use serde_json::{Value, json};
 
 /// Authored ticks per second.
 const TICKS: f64 = 40.0;
-
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(14.0);
-    ui.label(crate::widgets::eyebrow(title));
-    ui.add_space(4.0);
-}
 
 fn note(ui: &mut Ui, text: &str) {
     ui.label(RichText::new(text).size(11.0).color(MUTED));

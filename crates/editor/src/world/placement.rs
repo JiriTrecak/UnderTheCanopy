@@ -1,9 +1,12 @@
 //! Place's work: where a placement lands, its ghost, and the commands that put it down.
 
+use super::frame::{Frame, Pass};
 use super::*;
 use crate::document::Command;
 use crate::map::Session;
 use crate::map::view::step;
+use egui::Color32;
+use glam::Vec3;
 
 /// What `placing` puts down, as a ghost: its model and scale.
 pub fn ghost_look(content: &canopy_content::Content, placing: &Placing) -> Option<(String, f64)> {
@@ -264,6 +267,167 @@ pub(super) fn place(
                     value: object,
                 }],
             ))
+        }
+    }
+}
+
+/// Place: shows where a click lands and what it puts down (its ghost), red with the
+/// reason where it may not stand; Q and E turn a base being placed.
+pub(super) struct Hooks;
+
+impl Tool for Hooks {
+    fn keys(&self, session: &mut Session, input: &egui::InputState, _pass: &mut Pass) {
+        // Q and E turn a base being placed by an eighth (D167).
+        if !matches!(
+            session.blocks.placing,
+            Placing::MainBase(_) | Placing::Expansion
+        ) {
+            return;
+        }
+        for (key, sign) in [(egui::Key::Q, -1), (egui::Key::E, 1)] {
+            if input.key_pressed(key) {
+                let now = session
+                    .tools
+                    .turn
+                    .or(session.tools.shown)
+                    .unwrap_or(canopy_content::map::bases::Turn::S);
+                session.tools.turn = Some(now.turned(sign));
+            }
+        }
+    }
+
+    fn hover(
+        &self,
+        session: &mut Session,
+        f: &Frame,
+        pass: &mut Pass,
+        _op: &mut BlockOp,
+        _c: (i32, i32),
+        p: Vec3,
+    ) {
+        let Some(map) = session.map.as_ref() else {
+            return;
+        };
+        let gold = Color32::from_rgb(255, 214, 120);
+        let red = Color32::from_rgb(240, 90, 80);
+        let Some(content) = f.content else {
+            f.ring(map, p, 4.0, gold);
+            return;
+        };
+        let state = &session.blocks;
+        let land = landing(content, &state.placing, [p.x, p.z], state.free);
+        // A base shows whole (D167): hall spot, fruit, gnaw spots, decal.
+        let base_ghost = match &state.placing {
+            Placing::MainBase(_) | Placing::Expansion => {
+                base_of_placing(session, content, &state.placing, land.x, land.z).ok()
+            }
+            _ => None,
+        };
+        let why = match &base_ghost {
+            Some(base) => f
+                .terrain
+                .and_then(|t| bases::problem(map, content, t, base)),
+            None => f
+                .terrain
+                .and_then(|t| problem(map, content, t, &state.placing, &land, &[])),
+        };
+        let color = if why.is_some() { red } else { gold };
+        let (x, z) = (land.x as f32, land.z as f32);
+        pass.shown_turn = base_ghost.as_ref().map(|b| b.turn);
+        match (&base_ghost, land.footprint) {
+            (Some(base), _) => {
+                let to_screen = |q: Vec3| f.project(q);
+                let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+                bases::draw(&f.painter, &to_screen, &ground, content, base, color);
+            }
+            (None, Some((w, h))) => f.ground_rect(map, x, z, w as f32, h as f32, color),
+            (None, None) => {
+                let y = crate::map::tools::ground_at(map, x, z);
+                f.ring(map, Vec3::new(x, y, z), 1.2, color);
+            }
+        }
+        let owner = match &state.placing {
+            Placing::MainBase(n) => Some(usize::from(n.saturating_sub(1))),
+            Placing::Definition(_)
+                if state.owner > 0
+                    && state
+                        .catalog
+                        .find(&state.placing)
+                        .is_some_and(|e| !e.neutral) =>
+            {
+                Some(usize::from(state.owner - 1))
+            }
+            _ => None,
+        };
+        let degrees = match &state.placing {
+            Placing::MainBase(_) => base_ghost
+                .as_ref()
+                .map_or(0.0, |b| b.turn.hall_rotation() as f32),
+            _ => 0.0,
+        };
+        if let Some((_, scale)) = session.scene.as_ref().and_then(|s| s.ghost) {
+            let colors = session.scene.as_ref().map(|s| s.colors.clone());
+            let y = crate::map::tools::ground_at(map, x, z);
+            session.overlay.ghost = Some((
+                glam::Mat4::from_scale_rotation_translation(
+                    Vec3::splat(scale as f32),
+                    glam::Quat::from_rotation_y(degrees.to_radians()),
+                    Vec3::new(x, y, z),
+                ),
+                owner.and_then(|o| colors?.get(o).copied()),
+                why.is_none(),
+            ));
+        }
+        if let (Some(why), Some(at)) = (&why, f.response.hover_pos()) {
+            f.reason(at, why);
+        }
+    }
+
+    fn drag(
+        &self,
+        session: &mut Session,
+        f: &Frame,
+        pass: &mut Pass,
+        op: &BlockOp,
+        drag: &Drag,
+        _p: Vec3,
+    ) {
+        blocks_tool::drag_preview(session, f, pass, op, drag);
+    }
+
+    /// A click puts the placing down where it lands, unless it may not stand there (the
+    /// ghost says why); with a mirror, its twin follows once the map has taken it.
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, op: BlockOp, _: bool) {
+        let (Some(content), Some(docs), Some(&at)) = (f.content, f.docs, op.path.first()) else {
+            return;
+        };
+        let placing = session.blocks.placing.clone();
+        let owner = session.blocks.owner;
+        let loaded = session.loaded_at;
+        let land = landing(content, &placing, at, session.blocks.free);
+        let fits = match (session.map.as_ref(), f.terrain) {
+            (Some(map), Some(t)) => problem(map, content, t, &placing, &land, &[]).is_none(),
+            _ => true,
+        };
+        if fits {
+            pass.edits
+                .extend(place(session, content, docs, &placing, owner, at));
+        }
+        if fits && f.symmetry != Symmetry::None && placing != Placing::Camera {
+            // The mirror's twin: the next player's start, or the next player's unit or
+            // building.
+            let next = |n: u8| n % 8 + 1;
+            session.blocks.twin = Some(Twin {
+                placing: match placing {
+                    Placing::MainBase(n) => Placing::MainBase(next(n)),
+                    other => other,
+                },
+                // The mirror of where the first landed (not of the pointer), so the twin
+                // snaps to the true mirror.
+                at: f.symmetry.point([land.x as f32, land.z as f32], f.map_size),
+                owner: if owner == 0 { 0 } else { next(owner) },
+                after: loaded,
+            });
         }
     }
 }

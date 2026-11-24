@@ -17,21 +17,6 @@ use crate::theme::*;
 use canopy_content::map::blocks::{Block, BlockKind};
 use egui::{Align2, Color32, FontId, Id, Order, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 
-/// A floating, bordered strip.
-pub(super) fn frame() -> egui::Frame {
-    egui::Frame::new()
-        .fill(PANEL)
-        .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(10)
-        .inner_margin(egui::Margin::symmetric(8, 6))
-        .shadow(egui::Shadow {
-            offset: [0, 6],
-            blur: 18,
-            spread: 0,
-            color: Color32::from_black_alpha(140),
-        })
-}
-
 /// A segment of a choice.
 pub(super) fn segment(ui: &mut Ui, on: bool, text: &str) -> bool {
     ui.selectable_label(on, RichText::new(text).size(12.0))
@@ -156,17 +141,6 @@ pub(super) fn percent(
             .text(label),
     )
     .on_hover_text(hint)
-}
-
-/// A brush's size slider in metres, labelled Size, `[ ]` on hover.
-pub(super) fn size(ui: &mut Ui, value: &mut f32, range: std::ops::RangeInclusive<f32>, step: f64) {
-    ui.add(
-        egui::Slider::new(value, range)
-            .step_by(step)
-            .suffix(" m")
-            .text("Size"),
-    )
-    .on_hover_text("The brush's radius   [ ]");
 }
 
 /// The panel's title: the category over the subtool's name.
@@ -342,19 +316,9 @@ fn shape(ui: &mut Ui, session: &mut Session, cells: bool) {
         }
     });
     if cells && !state.lasso {
-        let mut r = state.cell_radius;
-        ui.add(
-            egui::Slider::new(&mut r, 1..=16)
-                .suffix(" cells")
-                .text("Size"),
-        )
-        .on_hover_text("The brush's radius   [ ]");
-        state.cell_radius = r;
+        super::CELLS.slider(ui, state);
     } else if state.brush && !state.lasso {
-        let mut r = state.radius;
-        ui.add(egui::Slider::new(&mut r, 0..=32).suffix(" m").text("Size"))
-            .on_hover_text("The brush's radius; 0 takes the blocks the stroke crosses   [ ]");
-        state.radius = r;
+        super::BLOCKS.slider(ui, state);
     }
 }
 
@@ -741,7 +705,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
                 }
             });
             if !state.lasso {
-                size(ui, &mut state.paint_radius, 0.5..=24.0, 0.5);
+                super::GROUND.slider(ui, state);
             }
             presets::row(ui, state, presets::Brush::Ground);
             let lit = presets::held(state, presets::Brush::Ground).is_none();
@@ -749,7 +713,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
             presets::custom(ui, lit, presets::Brush::Ground, |ui| {
                 percent(
                     ui,
-                    &mut state.paint_strength,
+                    &mut state.ground_brush.strength,
                     0.05..=1.0,
                     "Strength",
                     "How much of the soil one pass lays",
@@ -757,7 +721,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
                 if !lasso {
                     percent(
                         ui,
-                        &mut state.paint_falloff,
+                        &mut state.ground_brush.falloff,
                         0.0..=1.0,
                         "Falloff",
                         "How much of the radius fades out",
@@ -765,7 +729,7 @@ pub(super) fn panel(ui: &mut Ui, session: &mut Session, sub: Sub) {
                 }
                 percent(
                     ui,
-                    &mut state.paint_noise,
+                    &mut state.ground_brush.noise,
                     0.0..=1.0,
                     "Noise",
                     "Breaks the paint into flecks",
@@ -1109,7 +1073,7 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
         note(ui, "To the height where the stroke begins.");
     }
     section(ui, "Size   [ ]");
-    size(ui, &mut state.shape_radius, 2.0..=64.0, 1.0);
+    super::SHAPE.slider(ui, state);
     presets::row(ui, state, presets::Brush::Sculpt);
     let lit = presets::held(state, presets::Brush::Sculpt).is_none();
     presets::custom(ui, lit, presets::Brush::Sculpt, |ui| {
@@ -1154,7 +1118,7 @@ fn sculpt_settings(ui: &mut Ui, session: &mut Session) {
 /// (a group of the set's pieces, or the eraser) in dropdowns, and a gallery of the kind's
 /// pieces, mixed or one by one.
 fn detail_settings(ui: &mut Ui, session: &mut Session) {
-    use super::detail::{Pick as Laid, SCATTER_FROM, WIDEST};
+    use super::detail::{Pick as Laid, SCATTER_FROM};
     let Some(scene) = super::detail::sets(session) else {
         note(ui, "This biome has no ground details.");
         return;
@@ -1166,7 +1130,7 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
     let sets = &scene.light.biome.details;
     let state = &mut session.blocks;
     section(ui, "Brush   [ ]");
-    size(ui, &mut state.detail.radius, 0.0..=WIDEST, 0.25);
+    super::DETAIL.slider(ui, state);
     let scatters = state.detail.radius >= SCATTER_FROM;
     if state.detail.pick != Laid::Eraser {
         if scatters {
@@ -1314,7 +1278,7 @@ fn detail_settings(ui: &mut Ui, session: &mut Session) {
 /// anywhere, along a rim, a cliff's foot or a bank; a water set on water), then the set
 /// it lays in a dropdown of their pictures, and a gallery of the set's pieces.
 fn scatter_settings(ui: &mut Ui, session: &mut Session) {
-    use super::scatter::{Mode, REACH_MOST, WIDEST};
+    use super::scatter::{Mode, REACH_MOST};
     let dressed = matches!(
         session.blocks.view,
         super::View::Generated | super::View::Split
@@ -1335,7 +1299,7 @@ fn scatter_settings(ui: &mut Ui, session: &mut Session) {
         return;
     };
     section(ui, "Brush   [ ]");
-    size(ui, &mut brush.radius, 1.0..=WIDEST, 0.5);
+    super::SCATTER.slider(ui, state);
     presets::row(ui, state, presets::Brush::Scatter);
     let lit = presets::held(state, presets::Brush::Scatter).is_none();
     let brush = &mut state.scatter;
@@ -1452,7 +1416,7 @@ pub(super) fn view_bar(ctx: &egui::Context, session: &mut Session, view: Rect) {
         .fixed_pos(view.center_top() + vec2(0.0, 12.0))
         .constrain_to(view)
         .show(ctx, |ui| {
-            frame()
+            crate::widgets::strip_frame()
                 .inner_margin(egui::Margin::symmetric(5, 5))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(3.0, 0.0);

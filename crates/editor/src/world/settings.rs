@@ -12,7 +12,7 @@ use crate::map::Session;
 use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
-use crate::widgets::eyebrow;
+use crate::widgets::{field_label, section};
 use canopy_content::map::{DAY_MINUTES, MAX_DAY_MINUTES, WeatherKind};
 use egui::{Color32, RichText, Sense, Ui, vec2};
 use serde_json::{Value, json};
@@ -69,17 +69,6 @@ impl Clone for State {
             picture: self.picture.clone(),
         }
     }
-}
-
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(14.0);
-    ui.label(eyebrow(title));
-    ui.add_space(4.0);
-}
-
-fn field(ui: &mut Ui, name: &str) {
-    ui.add_space(6.0);
-    ui.label(RichText::new(name).size(11.0).color(MUTED));
 }
 
 /// [`set`] for the other panels of the map.
@@ -179,7 +168,7 @@ fn map_settings(
 
     // --- Meta ----------------------------------------------------------------------
     section(ui, "Meta");
-    field(ui, "Name");
+    field_label(ui, "Name");
     let mut name = docs.package["name"]
         .as_str()
         .unwrap_or_default()
@@ -190,7 +179,7 @@ fn map_settings(
     {
         edits.push(package_set(session, "Name", "/name", json!(name)));
     }
-    field(ui, "Description");
+    field_label(ui, "Description");
     let mut description = docs.package["description"]
         .as_str()
         .unwrap_or_default()
@@ -210,7 +199,7 @@ fn map_settings(
             json!(description),
         ));
     }
-    field(ui, "Picture");
+    field_label(ui, "Picture");
     picture(ui, session, package);
     ui.horizontal(|ui| {
         if ui
@@ -322,7 +311,7 @@ fn map_settings(
 
     // --- Visuals -------------------------------------------------------------------
     section(ui, "Visuals");
-    field(ui, "Biome");
+    field_label(ui, "Biome");
     if let Some(biome) = biome_picker(ui, session, map.biome.as_deref().unwrap_or_default()) {
         edits.push(set(session, "Biome", "/biome", json!(biome)));
     }
@@ -335,7 +324,7 @@ fn map_settings(
     let dynamic = environment.as_ref().is_none_or(|e| e.playing);
     let day_minutes = environment.as_ref().and_then(|e| e.day_minutes);
     let mut next = (weather, hour, dynamic, day_minutes);
-    field(ui, "Weather");
+    field_label(ui, "Weather");
     ui.horizontal_wrapped(|ui| {
         for (kind, name) in WEATHER {
             if ui.selectable_label(weather == kind, name).clicked() {
@@ -343,7 +332,7 @@ fn map_settings(
             }
         }
     });
-    field(ui, "Time of day");
+    field_label(ui, "Time of day");
     ui.horizontal_wrapped(|ui| {
         for (name, at) in TIMES {
             if ui
@@ -370,7 +359,7 @@ fn map_settings(
     ui.checkbox(&mut next.2, "Time passes")
         .on_hover_text("The day goes on from this hour during the match; off, it stays");
     if next.2 {
-        field(ui, "Day length");
+        field_label(ui, "Day length");
         let mut minutes = next.3.unwrap_or(DAY_MINUTES) as f32;
         let response = ui
             .add(
@@ -408,7 +397,7 @@ fn map_settings(
         }
         edits.push(environment_edit(session, docs, "Weather and time", &fields));
     }
-    field(ui, "Atmosphere");
+    field_label(ui, "Atmosphere");
     let current = environment.as_ref().and_then(|e| e.atmosphere.clone());
     if let Some(chosen) = atmosphere_picker(ui, session, current.as_deref()) {
         edits.push(environment_edit(
@@ -429,7 +418,7 @@ fn map_settings(
         session.blocks.open_ground = true;
     }
 
-    field(ui, "Water");
+    field_label(ui, "Water");
     let current = environment.as_ref().and_then(|e| e.water.clone());
     if let Some(chosen) = water_picker(ui, session, current.as_deref()) {
         edits.push(environment_edit(

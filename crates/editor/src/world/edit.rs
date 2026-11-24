@@ -10,11 +10,6 @@ use canopy_content::map::MAP_HALO;
 use canopy_content::map::blocks::{Block, BlockKind, Blocks, Cut, MAX_LEVEL};
 use glam::Vec2;
 
-/// A floating, bordered strip's frame (the tool strips', for other overlays on the view).
-pub fn strip_frame() -> egui::Frame {
-    strip::frame()
-}
-
 /// The map's blocks, when it has them.
 pub fn blocks_of(session: &Session) -> Option<Blocks> {
     let map = session.map.as_ref()?;

@@ -1544,6 +1544,44 @@ fn finish(session: &mut Session, points: &[[f32; 2]], edits: &mut Vec<Edit>) {
     }
 }
 
+/// Runs a curve tool's `show` with the view it draws in and takes the pointer from.
+pub(super) fn in_view(
+    session: &mut Session,
+    f: &super::frame::Frame,
+    show: impl FnOnce(&mut Session, &View) -> Vec<Edit>,
+) -> Vec<Edit> {
+    let Some(map) = session.map.clone() else {
+        return Vec::new();
+    };
+    let to_screen = |q: Vec3| f.project(q);
+    let ground = |x: f32, z: f32| crate::map::tools::ground_at(&map, x, z);
+    let view = View {
+        painter: &f.painter,
+        to_screen: &to_screen,
+        ground: &ground,
+        response: f.response,
+        input: f.input,
+        at: f.column.map(|(_, p)| [p.x, p.z]),
+        keys: f.keys(),
+        dismissing: session.blocks.dismissing,
+    };
+    show(session, &view)
+}
+
+/// The Outline tool takes its own clicks and drags.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn clicks(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+    ) {
+        pass.edits.extend(in_view(session, f, show));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

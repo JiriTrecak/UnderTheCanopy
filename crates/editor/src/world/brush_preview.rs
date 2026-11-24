@@ -148,10 +148,10 @@ fn ground(
         return 0;
     };
     let (radius, strength, falloff, noise) = (
-        state.paint_radius.max(0.25),
-        state.paint_strength.clamp(0.0, 1.0),
-        state.paint_falloff,
-        state.paint_noise,
+        state.ground_brush.radius.max(0.25),
+        state.ground_brush.strength.clamp(0.0, 1.0),
+        state.ground_brush.falloff,
+        state.ground_brush.noise,
     );
     let tint = layer.tint.0;
     let [c, s, ox, oy] = layer.frame();

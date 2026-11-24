@@ -269,9 +269,9 @@ pub fn apply(state: &mut State, preset: &Preset) {
             falloff,
             noise,
         } => {
-            state.paint_strength = strength;
-            state.paint_falloff = falloff;
-            state.paint_noise = noise;
+            state.ground_brush.strength = strength;
+            state.ground_brush.falloff = falloff;
+            state.ground_brush.noise = noise;
         }
         Values::Sculpt {
             amount,
@@ -309,9 +309,9 @@ pub fn holds(state: &State, preset: &Preset) -> bool {
             falloff,
             noise,
         } => {
-            near(state.paint_strength, strength)
-                && near(state.paint_falloff, falloff)
-                && near(state.paint_noise, noise)
+            near(state.ground_brush.strength, strength)
+                && near(state.ground_brush.falloff, falloff)
+                && near(state.ground_brush.noise, noise)
         }
         Values::Sculpt {
             amount,
@@ -548,10 +548,10 @@ pub fn snapshot(state: &State) -> serde_json::Value {
     let named = |brush: Brush| held(state, brush).map(|p| p.name);
     serde_json::json!({
         "paint": {
-            "radius": state.paint_radius,
-            "strength": state.paint_strength,
-            "falloff": state.paint_falloff,
-            "noise": state.paint_noise,
+            "radius": state.ground_brush.radius,
+            "strength": state.ground_brush.strength,
+            "falloff": state.ground_brush.falloff,
+            "noise": state.ground_brush.noise,
             "preset": named(Brush::Ground),
         },
         "sculpt": {

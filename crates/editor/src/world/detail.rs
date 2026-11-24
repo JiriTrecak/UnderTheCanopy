@@ -702,6 +702,84 @@ pub fn step(session: &Session, label: &str, exists: bool, details: &[Detail]) ->
     crate::map::view::step(session, label, vec![command])
 }
 
+/// The Detail brush in the view: its ring, the stroke shown as it goes (on the dressed
+/// world, which it lays on), one step when it ends.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn hover(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        _op: &mut super::BlockOp,
+        _c: (i32, i32),
+        p: glam::Vec3,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.ring(
+                map,
+                p,
+                f.radius.max(0.15),
+                egui::Color32::from_white_alpha(200),
+            );
+        }
+    }
+
+    fn drag(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: &super::BlockOp,
+        _drag: &super::Drag,
+        p: glam::Vec3,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.ring(
+                map,
+                p,
+                f.radius.max(0.15),
+                egui::Color32::from_white_alpha(200),
+            );
+        }
+        pass.stroke = f.dressed.then(|| (op.path.clone(), [p.x, p.z], f.shift));
+    }
+
+    fn pointed(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.mirrored_ring(map);
+        }
+    }
+
+    /// The stroke becomes a step; without the map's documents it is given up.
+    fn finish(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: super::BlockOp,
+        _grabbed: bool,
+    ) {
+        let pointer = f
+            .column
+            .map(|(_, p)| [p.x, p.z])
+            .or(op.path.last().copied());
+        match (f.docs, pointer) {
+            (Some(docs), Some(pointer)) if f.dressed => {
+                pass.edits
+                    .extend(finish(session, docs.details, &op.path, pointer, f.shift));
+            }
+            _ => abandon(session),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

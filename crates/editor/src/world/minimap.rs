@@ -292,7 +292,7 @@ pub(super) fn show(
         .fixed_pos(view.left_bottom() + vec2(GAP, -GAP))
         .constrain_to(view)
         .show(ctx, |ui| {
-            super::strip::frame()
+            crate::widgets::strip_frame()
                 .inner_margin(egui::Margin::same(MARGIN))
                 .show(ui, |ui| {
                     let (rect, response) =

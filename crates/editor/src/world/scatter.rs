@@ -1028,6 +1028,88 @@ pub fn preview(
     shown
 }
 
+/// The Scatter brush in the view: its ring, and while dragging where the stroke lays its
+/// pieces (or, with Shift, the pieces it takes away); they become scenery when it ends.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn hover(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        _op: &mut super::BlockOp,
+        _c: (i32, i32),
+        p: glam::Vec3,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.ring(map, p, f.radius, egui::Color32::from_white_alpha(200));
+        }
+    }
+
+    fn drag(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        op: &super::BlockOp,
+        _drag: &super::Drag,
+        p: glam::Vec3,
+    ) {
+        let Some(map) = session.map.as_ref() else {
+            return;
+        };
+        f.ring(map, p, f.radius, egui::Color32::from_white_alpha(200));
+        let Some(content) = f.content else {
+            return;
+        };
+        let color = if f.shift {
+            egui::Color32::from_rgb(240, 90, 80)
+        } else {
+            egui::Color32::from_rgb(140, 220, 120)
+        };
+        let symmetry = session.blocks.symmetry;
+        let shown = preview(
+            map,
+            &mut session.blocks.scatter,
+            symmetry,
+            content,
+            &op.path,
+            f.shift,
+        );
+        for [x, z, r] in shown {
+            let y = crate::map::tools::ground_at(map, x, z);
+            f.ring(map, glam::Vec3::new(x, y, z), r.max(0.3), color);
+        }
+    }
+
+    fn pointed(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.mirrored_ring(map);
+        }
+    }
+
+    /// The stroke becomes one step of scenery.
+    fn finish(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: super::BlockOp,
+        _grabbed: bool,
+    ) {
+        if let (Some(content), Some(docs)) = (f.content, f.docs) {
+            pass.edits
+                .extend(finish(session, content, docs, &op.path, f.shift));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

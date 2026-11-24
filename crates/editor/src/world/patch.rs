@@ -1713,19 +1713,13 @@ pub fn panel(
     edits: &mut Vec<Edit>,
 ) {
     super::strip::heading(ui, "Foliage", "Patch");
-    let tool = &mut session.blocks.patch;
-    if tool.recipes.is_empty() {
+    if session.blocks.patch.recipes.is_empty() {
         note(ui, "No patch recipes: add one in landscape/patches.");
         return;
     }
     section(ui, "Brush   [ ]");
-    ui.add(
-        egui::Slider::new(&mut tool.radius, 1.0..=WIDEST)
-            .step_by(0.5)
-            .suffix(" m")
-            .text("Size"),
-    )
-    .on_hover_text("The brush's radius   [ ]");
+    super::PATCH.slider(ui, &mut session.blocks);
+    let tool = &mut session.blocks.patch;
     let density = ui
         .add(
             egui::Slider::new(&mut tool.density, 0.1..=3.0)
@@ -1831,6 +1825,109 @@ pub fn panel(
         None
     };
     edits.extend(edit);
+}
+
+/// The Patch tool in the view: a drag paints, cuts or moves the held patch (or makes a
+/// new one), a click picks one; every patch's outline drawn, Delete and Escape on the
+/// held one.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn hover(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        _op: &mut super::BlockOp,
+        _c: (i32, i32),
+        p: Vec3,
+    ) {
+        if let Some(map) = session.map.as_ref() {
+            f.ring(map, p, f.radius, Color32::from_white_alpha(200));
+        }
+    }
+
+    /// The brush where it is (not while the patch moves), and the outline the stroke
+    /// makes with its pieces where they are quick to make.
+    fn drag(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: &super::BlockOp,
+        _drag: &super::Drag,
+        p: Vec3,
+    ) {
+        let Some(map) = session.map.as_ref() else {
+            return;
+        };
+        if !session.blocks.patch.moving {
+            f.ring(map, p, f.radius, Color32::from_white_alpha(200));
+        }
+        pass.patch = Some(show(
+            map,
+            &mut session.blocks.patch,
+            f.content,
+            &op.path,
+            f.shift,
+        ));
+    }
+
+    /// A drag from the held patch's handle moves it.
+    fn begin(
+        &self,
+        session: &mut Session,
+        _f: &super::frame::Frame,
+        _origin: Option<Pos2>,
+        p: Vec3,
+    ) -> Option<f32> {
+        session.blocks.patch.moving = on_handle(session, [p.x, p.z]);
+        None
+    }
+
+    fn finish(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+        op: super::BlockOp,
+        _grabbed: bool,
+    ) {
+        if let (Some(content), Some(docs)) = (f.content, f.docs) {
+            pass.edits
+                .extend(finish(session, content, docs, &op.path, f.shift));
+        }
+    }
+
+    fn overlay(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        pass: &mut super::frame::Pass,
+    ) {
+        let Some(map) = session.map.as_ref() else {
+            return;
+        };
+        let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+        draw(
+            &f.painter,
+            session,
+            &|q| f.project(q),
+            &ground,
+            pass.patch.as_ref(),
+        );
+        if !f.keys() {
+            return;
+        }
+        if f.input.key_pressed(egui::Key::Escape) {
+            select(session, None);
+        } else if (f.input.key_pressed(egui::Key::Delete)
+            || f.input.key_pressed(egui::Key::Backspace))
+            && let (Some(content), Some(docs)) = (f.content, f.docs)
+        {
+            pass.edits.extend(delete(session, content, docs));
+        }
+    }
 }
 
 #[cfg(test)]

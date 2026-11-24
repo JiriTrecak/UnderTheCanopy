@@ -114,7 +114,6 @@ pub struct Drag {
     pub grab: Option<f32>,
 }
 
-/// The block editor's state in a map's session.
 /// What the block view shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum View {
@@ -178,6 +177,40 @@ impl Panels {
     }
 }
 
+/// Ground's brush (D188): its radius in metres, how much a stroke paints (0–1), the outer
+/// share of the radius over which it fades, and how much of it its flecks take away (0–1,
+/// the Speckle preset).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroundBrush {
+    pub radius: f32,
+    pub strength: f32,
+    pub falloff: f32,
+    pub noise: f32,
+}
+
+impl Default for GroundBrush {
+    fn default() -> Self {
+        Self {
+            radius: 3.0,
+            strength: 0.5,
+            falloff: 0.6,
+            noise: 0.0,
+        }
+    }
+}
+
+impl GroundBrush {
+    /// The stroke's weights as the painting takes them.
+    pub fn sculpt(&self) -> sculpt::Sculpt {
+        sculpt::Sculpt {
+            strength: self.strength,
+            falloff: self.falloff,
+            noise: self.noise,
+            ..sculpt::Sculpt::default()
+        }
+    }
+}
+
 /// Where Ramp's ramp goes for a pointer cell, stamp and map generation.
 #[derive(Debug, Clone)]
 pub struct RampHover {
@@ -185,6 +218,7 @@ pub struct RampHover {
     pub(super) found: Option<canopy_content::map::ramp::Located>,
 }
 
+/// The block editor's state in a map's session.
 #[derive(Debug, Clone)]
 pub struct State {
     pub tool: BlockTool,
@@ -201,7 +235,7 @@ pub struct State {
     pub script_open: bool,
     /// The script window's API search.
     pub script_search: String,
-    /// Open the Ground textures window on the next frame (D171).
+    /// Open the Ground textures window on the next frame (D172).
     pub open_ground: bool,
     /// The kind Paint and Cells lay down.
     pub kind: BlockKind,
@@ -220,20 +254,15 @@ pub struct State {
     pub brush: bool,
     /// Block tools and Cells fill the loop a drag draws (B again).
     pub lasso: bool,
-    /// The brush's radius in metres: for block tools (0: the blocks the stroke crosses),
-    /// and for Cells.
-    pub radius: u8,
-    pub cell_radius: u8,
+    /// The block tools' brush radius in metres (0: the blocks the stroke crosses), and
+    /// Cells', Walls' and Grass' in cells ([`super::BLOCKS`], [`super::CELLS`]).
+    pub blocks_radius: f32,
+    pub cells_radius: f32,
     /// Shape's brush and its radius in metres.
     pub sculpt: sculpt::Sculpt,
     pub shape_radius: f32,
-    /// Ground's brush (D188): its radius in metres, how much a stroke paints (0–1) and
-    /// the outer share of the radius over which it fades.
-    pub paint_radius: f32,
-    pub paint_strength: f32,
-    pub paint_falloff: f32,
-    /// How much of the brush its flecks take away, 0–1 (the Speckle preset).
-    pub paint_noise: f32,
+    /// Ground's brush (D188).
+    pub ground_brush: GroundBrush,
     /// Shape draws the ground's contours and where a house cannot stand.
     pub contours: bool,
     /// What Slope's last click would say (the level it levels a hill at).
@@ -242,6 +271,7 @@ pub struct State {
     /// What Ramp lays (D160), and why it does not fit where the pointer is.
     pub ramp: canopy_content::map::ramp::Stamp,
     pub ramp_note: Option<String>,
+
     /// Where Ramp's ramp goes for the pointer: worked out again only when the pointer's
     /// cell, the stamp or the map change.
     pub ramp_hover: Option<RampHover>,
@@ -301,7 +331,7 @@ pub struct State {
     /// The atmospheres the map panel's picker offers, and the content they were read from.
     pub atmospheres: Vec<settings::AtmosphereInfo>,
     pub atmospheres_source: usize,
-    /// The water profiles the map panel's picker offers (D171): id and name.
+    /// The water profiles the map panel's picker offers: id and name.
     pub waters: Vec<(String, String)>,
     pub symmetry: Symmetry,
     pub twin: Option<Twin>,
@@ -406,14 +436,11 @@ impl Default for State {
             cell_kind: BlockKind::Ice,
             brush: false,
             lasso: false,
-            radius: 6,
-            cell_radius: 2,
+            blocks_radius: 6.0,
+            cells_radius: 2.0,
             sculpt: sculpt::Sculpt::default(),
             shape_radius: 12.0,
-            paint_radius: 3.0,
-            paint_strength: 0.5,
-            paint_falloff: 0.6,
-            paint_noise: 0.0,
+            ground_brush: GroundBrush::default(),
             contours: true,
             slope: slope::SlopeMode::default(),
             slope_note: None,

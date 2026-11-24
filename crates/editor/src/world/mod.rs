@@ -40,7 +40,9 @@ pub mod slope;
 mod strip;
 pub mod toolbar;
 
+mod blocks_tool;
 mod edit;
+mod frame;
 mod placement;
 mod select;
 mod state;
