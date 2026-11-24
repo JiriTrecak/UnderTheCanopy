@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-boulder-b",
+  "name": "Mossy boulder, dome",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-boulder-b",
+  "blockers": [
+    {
+      "width": 3.23,
+      "depth": 2.77,
+      "shape": "ellipse",
+      "x": -0.0,
+      "z": 0.0
+    }
+  ]
+}

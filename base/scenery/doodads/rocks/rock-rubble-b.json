@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-rubble-b",
+  "name": "Rubble, sharp",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-rubble-b",
+  "blockers": [
+    {
+      "width": 1.24,
+      "depth": 0.92,
+      "shape": "ellipse",
+      "x": 0.02,
+      "z": 0.02
+    }
+  ]
+}

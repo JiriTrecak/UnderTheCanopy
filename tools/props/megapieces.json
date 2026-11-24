@@ -6,7 +6,6 @@
     "tripo"
   ],
   "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy; made game-ready by tools/props/import_tripo.py (tools/props/megapieces.json).",
-  "sceneryOut": "base/scenery/mega",
   "items": [
     {
       "name": "glow-toadstool",

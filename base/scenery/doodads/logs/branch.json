@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.branch",
+  "name": "Broken branch",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.branch",
+  "blockers": [
+    {
+      "width": 14.02,
+      "depth": 2.65,
+      "x": -0.0,
+      "z": 0.09,
+      "yaw": 0.021
+    }
+  ]
+}

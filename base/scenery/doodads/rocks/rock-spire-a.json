@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-spire-a",
+  "name": "Stone spire",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-spire-a",
+  "blockers": [
+    {
+      "width": 1.72,
+      "depth": 1.77,
+      "shape": "ellipse",
+      "x": 0.07,
+      "z": 0.0
+    }
+  ]
+}

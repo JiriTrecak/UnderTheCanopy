@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.moss-tuft",
+  "name": "Moss tuft",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.moss-tuft"
+}

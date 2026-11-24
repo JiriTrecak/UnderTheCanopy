@@ -1,5 +1,5 @@
 """Writes the placeable scenery for the forest-floor giants (docs/art-direction.md, What big
-means): one `base/scenery/giants/<name>.json` per model in `base/assets/environment/giants-*`.
+means): one generic doodad file (`doodad_path`) per model in `base/assets/environment/giants-*`.
 
     python3 tools/props/giants_scenery.py
 
@@ -10,9 +10,10 @@ Blockers are measured from each model's geometry, in its own metres:
 - none for pieces units step over (needles)."""
 import json, os, struct
 
+import doodad_path
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ASSETS = os.path.join(ROOT, 'base', 'assets', 'environment')
-OUT = os.path.join(ROOT, 'base', 'scenery', 'giants')
 FOOT = 0.12
 
 # name: (display name, category, blocker, share)
@@ -96,7 +97,6 @@ def ellipse(points, share):
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
     for name, (label, category, mode, share) in PIECES.items():
         glb = os.path.join(ASSETS, name, 'geometry.glb')
         if not os.path.exists(glb):
@@ -110,7 +110,9 @@ def main():
                 top = max(p[1] for p in pts)
                 pts = [p for p in pts if p[1] <= top * FOOT]
             piece['blockers'] = [ellipse(pts, share)]
-        with open(os.path.join(OUT, name.removeprefix('giants-') + '.json'), 'w') as f:
+        file = doodad_path.path(ROOT, piece['id'])
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        with open(file, 'w') as f:
             json.dump(piece, f, indent=2, ensure_ascii=False)
             f.write('\n')
         print('wrote', name, piece.get('blockers', ''))

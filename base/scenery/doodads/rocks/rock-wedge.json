@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-wedge",
+  "name": "Leaning wedge",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-wedge",
+  "blockers": [
+    {
+      "width": 1.31,
+      "depth": 2.42,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": 0.0
+    }
+  ]
+}

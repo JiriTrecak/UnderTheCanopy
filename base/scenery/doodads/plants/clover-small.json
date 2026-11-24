@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.clover-small",
+  "name": "Small clover",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.clover-small"
+}

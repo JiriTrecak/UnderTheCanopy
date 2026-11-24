@@ -3,15 +3,15 @@
   "name": "Lush rim",
   "pieces": [
     {
-      "scenery": "scenery.wood-grave-clover-round",
+      "scenery": "scenery.doodads.clover-round",
       "weight": 3
     },
     {
-      "scenery": "scenery.wood-grave-clover-spread",
+      "scenery": "scenery.doodads.clover-spread",
       "weight": 3
     },
     {
-      "scenery": "scenery.wood-grave-clover-wide",
+      "scenery": "scenery.doodads.clover-wide",
       "weight": 2
     },
     {
@@ -19,7 +19,7 @@
       "weight": 2
     },
     {
-      "scenery": "scenery.wood-grave-moss-cushion",
+      "scenery": "scenery.doodads.moss-cushion",
       "weight": 2
     },
     {

@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-stone-c",
+  "name": "Mossy stone, upright",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-stone-c",
+  "blockers": [
+    {
+      "width": 0.91,
+      "depth": 1.18,
+      "shape": "ellipse",
+      "x": -0.0,
+      "z": -0.0
+    }
+  ]
+}
