@@ -72,7 +72,7 @@ local WHO = {
   oleander = { speaker = "speaker.oleander", portrait = "unit.ants.royal-alchemist", unit = OLEANDER },
   korrath = { speaker = "speaker.korrath", portrait = "unit.ants.marshal", unit = KORRATH },
   vosk = { speaker = "speaker.coilkeeper-vosk", portrait = "unit.beetles.coilkeeper", unit = VOSK },
-  engineer = { speaker = "Beetle engineer", portrait = "unit.beetles.worker", unit = ENGINEER },
+  engineer = { speaker = "speaker.beetle-engineer", portrait = "unit.beetles.worker", unit = ENGINEER },
 }
 local HEROES = { "queen", "oleander", "korrath" }
 -- Whose standing the scenes ask after (`live_<id>`).
