@@ -110,9 +110,9 @@ pub struct Snapshot {
     /// The seat's own units held inside another entity or waiting to be placed back
     /// (sorted ids, from the view's private flags).
     pub held: Arc<Vec<u32>>,
-    /// The entities a mission's camera shot names (old worker `targets`), while a scene
-    /// with a shot plays.
-    pub scene: Option<SceneTargets>,
+    /// The mission's camera shot resolved against the map's cameras and the whole state
+    /// (old worker `targets`), while one plays.
+    pub scene: Option<crate::play::shots::Frames>,
     /// Every player's colony, for the observer panel (observers only; refreshed every
     /// [`AI_SUMMARY_TICKS`]).
     pub colonies: Option<Arc<Vec<ColonyStats>>>,

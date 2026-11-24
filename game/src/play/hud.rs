@@ -231,7 +231,6 @@ pub struct Hud {
     /// The build tree's items, as drawn: what the shown item builds into, itself, and its
     /// parts.
     shop_tree: [Vec<canopy_content::Id>; 3],
-    /// Map size, for minimap clicks.
     /// The minimap's square on the map: x, z of its corner, its side (cells).
     pub minimap_area: [f32; 3],
     /// A left-button drag on the minimap is moving the camera (a right-click's slight

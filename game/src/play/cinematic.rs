@@ -1,7 +1,7 @@
 //! Mission cinematics' camera lens (old `session.tick` and `Camera.cinematic`): while
 //! cinematic mode or a cinematic line holds the match, the view narrows its lens by 8 %
 //! (blending in and out with a 220 ms time constant). The simulation thread resolves the
-//! mission's shot ([`crate::sim::SceneTargets`]) and reveals the set it frames
+//! mission's shot ([`crate::sim::frames`]) and reveals the set it frames
 //! ([`crate::sim::stage`]).
 
 use canopy_render::CameraView;
@@ -169,9 +169,7 @@ mod tests {
         );
 
         // The shot frames the hero where it stands.
-        let targets = sim::scene_targets(&world, &view).expect("targets");
-        let [sx, sy] = targets
-            .frames
+        let [sx, sy] = sim::frames(&world, &view)
             .expect("the shot")
             .to
             .target()

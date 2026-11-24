@@ -4,23 +4,26 @@ Status: M4, in-match part (2026-10-15, [D36](decisions.md), joined with the scre
 
 ## Shape
 
-Everything lives in `game/src/play/`:
+The match lives in `game/src/play/`; the simulation thread that feeds it is `game/src/sim/` (its `Runner` steps, presents and publishes every tick, D3), and the developer tools that capture it are `game/src/tools/` (feature `dev-tools`).
 
 | Module | What |
 |---|---|
-| `run.rs` | `InMatch`: a running match (simulation thread, live scene, camera, controller, HUD, debug overlay, effect sounds). API for the screens' `Playing` (`screens/in_match.rs`), which own the window, the one `Ui` and the one `Audio` (lent through `Host`): `start(gpu, renderer, ui, audio, loaded, match, Start)`, `set_options` (shortcuts, health bars), `window_event(window, event, ui, consumed)`, `update(host, free)` before the UI lays out, `act(ui, hud actions)` → `Vec<Event>` (`OpenMenu`, `Chat`), `decorate(draw list)`, `render(host, output, ui_view)`, `world_ui()`, `plug_render_target("@minimap" \| "@portrait", …)`. |
-| `keys.rs` | `Keymap`: the engine's shortcuts from the player's rebindable catalogue (`settings/keys.rs`). |
+| `run.rs` | `InMatch`: a running match (its `Feed` of ticks, live scene, camera, controller, HUD, the map's interface, debug overlay, sounds). API for the screens' `Playing` (`screens/in_match.rs`), which own the window, the one `Ui` and the one `Audio` (lent through `Host`): `start(gpu, renderer, ui, audio, loaded, match, Start)`, `set_options` (shortcuts, health bars), `window_event(window, event, ui, consumed)`, `update(host, free)` before the UI lays out (in stages: snapshots, camera, controller, world UI, interface, script cues, sounds, statistics), `act(ui, hud actions)` → `Vec<Event>` (`OpenMenu`, `Chat`; it handles `LookAt` and `ToggleDebug` itself), `decorate(draw list)`, `render(host, output, ui_view)`, `plug_render_target("@minimap" \| "@portrait", …)`. The capture rig (`tools/rig.rs`) runs this same match, stepped by the tool on its own clock (`start_stepped`). |
+| `interface.rs` | `MapInterface`: the map's own UI (D202): its layouts, the script's settings each frame, presses as local toggles or `Action::Interface`. |
+| `cinematic.rs`, `shots.rs`, `presets.rs` | The cinematic lens, saved-camera shots and their blends, shot presets framed on the live actors. |
+| `cues.rs` | `CueReader`: the map script's camera, selection, sound and music cues, each read once (D204). |
+| `sounds.rs` | `MatchSounds`: answers, alerts, music, ambience, dialogue voice, the end's sting; script sounds. |
+| `keys.rs` | `Keymap`: the engine's shortcuts from the player's rebindable catalogue (`settings/keys.rs`, whose one key table names every key the match reads). |
 | `mod.rs` | `Play`: the controller. Gets the seat's newest view, the frame's camera and pickable bodies, and window input; produces protocol `Action`s through a `Sink` (the session's `Commands` handle; a list in tests), camera requests, the HUD's contents and `WorldUi`. Holds no simulation state. |
 | `know.rs` | `Knowledge`: the view plus content, with the questions input asks (own, controlled, selectable, rank). |
 | `selection.rs` | Selection order and focus, box-selection rules, Tab cycling, control groups. |
 | `orders.rs` | Right-click smart orders, targeting modes, rally, acknowledgement markers. |
-| `card.rs` | The command card model: commands, costs, reasons, cooldowns, menus, the 4 × 3 layout, hotkey resolution (each command's chord from the player's bindings). |
+| `card.rs` | The command card model: commands (by `CommandId`, the `verb[:target]` grammar the content's overrides and the bindings share), costs, reasons, cooldowns, menus, the 4 × 3 layout, hotkey resolution (each command's chord from the player's bindings). |
 | `placement.rs` | Building placement: lattice snap, quarter turns, validity from knowledge. |
 | `picking.rs` | CPU picking: unit capsules, the ground under the cursor, standing trees by their drawn shape (`Trees`), box tests. |
 | `hud.rs` | Binds `Play` to `config/ui/layouts/hud.json` and maps UI interactions back. |
 | `overlay.rs` | The drag box (everything else in the world is the renderer's world UI pass). |
 | `debug.rs` | The egui debug overlay. |
-| `capture.rs` | `just shot --play`: offscreen captures with the HUD after a scripted input. |
 | `tests.rs` | The headless input harness. |
 
 Commands are only `Action`s sent through the session (D10); the HUD never touches simulation state. The simulation thread presents the seat's view (`sim::Seat`), so the player sees through fog and the observer sees everything. Snapshots carry the view (`Arc<View>`), the seat's held units (from the view's private `contained` and `releasing` flags), AI summaries when the debug overlay asks, and every colony for the observer panel.

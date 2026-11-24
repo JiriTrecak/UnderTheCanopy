@@ -1,4 +1,4 @@
-//! Shot presets (`mission.shot`, docs/campaign.md "Scenes"): the camera of a single, an
+//! Shot presets (`Camera.Shot`, docs/campaign.md "Scenes"): the camera of a single, an
 //! over-the-shoulder, a two shot or a wide shot, found from the actors as the picture
 //! draws them (where they stand, which way they face, their face as posed and the size of
 //! their body), so a line is seen on its speaker wherever a walk left them.

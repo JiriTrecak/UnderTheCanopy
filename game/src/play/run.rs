@@ -156,9 +156,10 @@ pub struct InMatch {
     gpu_sampled: Instant,
     /// The debug overlay's speed, reveal and fog perspective.
     tools: MatchTools,
-    /// The cinematic lens and the entities a scene's shot names.
+    /// The cinematic lens.
     lens: cinematic::Lens,
-    scene_targets: Option<sim::SceneTargets>,
+    /// The mission's camera shot, resolved on the simulation thread.
+    shot: Option<super::shots::Frames>,
     networked: bool,
     /// The snapshots' generation last seen (a replay seek starts a new one).
     generation: u32,
@@ -425,7 +426,7 @@ impl InMatch {
             },
             networked: start.networked,
             lens: cinematic::Lens::default(),
-            scene_targets: None,
+            shot: None,
             generation: 0,
             autoplay: None,
             followed: None,
@@ -832,7 +833,7 @@ impl InMatch {
         aspect: f32,
         actors: Option<&canopy_render::actors::ActorsGpu>,
     ) -> Option<CameraView> {
-        let frames = self.scene_targets?.frames?;
+        let frames = self.shot?;
         let tick = self.live.shown as f32;
         if let Some(target) = frames.returned(tick) {
             let key = (frames.start, frames.ticks);
@@ -1041,7 +1042,7 @@ impl InMatch {
         }
         self.last_tick = Some(newest.tick());
         self.hud.colonies = newest.colonies.clone();
-        self.scene_targets = newest.scene;
+        self.shot = newest.scene;
         Some(newest)
     }
 

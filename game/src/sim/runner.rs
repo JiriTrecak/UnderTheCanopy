@@ -11,7 +11,7 @@ use super::{
     AI_SUMMARY_TICKS, AUTOPLAY_SPEED, Advanced, AutoplayControl, AutoplayLive, CATCH_UP_BEATS,
     CATCH_UP_SLICE, ColonyStats, Control, Driver, LEAD, LiveStatus, MAX_BACKLOG, Mailbox,
     NetControl, Notice, Ready, ReplayLive, Seat, Snapshot, TickCost, advance_with, colonies_with,
-    held_units, present, present_step, scene_targets, wire_outcome,
+    frames, held_units, present, present_step, wire_outcome,
 };
 use canopy_net::Session;
 use canopy_scene::live::Presenter;
@@ -204,7 +204,7 @@ impl Runner {
         self.schedule.origin = self.world.tick();
         self.publish(Advanced {
             held: Arc::new(held_units(&view)),
-            scene: scene_targets(&self.world, &view),
+            scene: frames(&self.world, &view),
             decided: view.outcome.is_some(),
             presentation,
             view,

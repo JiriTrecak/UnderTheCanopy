@@ -24,21 +24,14 @@ pub struct Advanced {
     pub presentation: Presentation,
     pub view: Arc<View>,
     pub held: Arc<Vec<u32>>,
-    pub scene: Option<SceneTargets>,
+    pub scene: Option<crate::play::shots::Frames>,
     pub cost: TickCost,
     pub decided: bool,
 }
 
-/// A mission's camera shot, resolved for the picture.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct SceneTargets {
-    /// The saved-camera shot (`Camera.Show`), resolved against the map's cameras.
-    pub frames: Option<crate::play::shots::Frames>,
-}
-
 /// The shot of `view`'s mission resolved against the map's cameras and, for a preset, the
 /// entities its placements made (from the whole state, as the unit shots' targets).
-fn frames(world: &World, view: &View) -> Option<crate::play::shots::Frames> {
+pub fn frames(world: &World, view: &View) -> Option<crate::play::shots::Frames> {
     let shot = view.mission.as_ref()?.cinema.shot.as_ref()?;
     let cameras = world.mission()?.script.mission.cameras.as_deref();
     let find = |key: &str| {
@@ -50,13 +43,6 @@ fn frames(world: &World, view: &View) -> Option<crate::play::shots::Frames> {
         })
     };
     crate::play::shots::Frames::resolve(shot, cameras.unwrap_or_default(), &find)
-}
-
-/// The shot of `view`'s mission, when it has one.
-pub fn scene_targets(world: &World, view: &View) -> Option<SceneTargets> {
-    frames(world, view).map(|frames| SceneTargets {
-        frames: Some(frames),
-    })
 }
 
 /// The entity a script's handle key names: its placement, or `#<n>` for a unit the engine
@@ -236,7 +222,7 @@ pub(super) fn present_step(
     let ms = |a: Instant, b: Instant| (b - a).as_secs_f32() * 1000.0;
     Advanced {
         held: Arc::new(held_units(&view)),
-        scene: scene_targets(world, &view),
+        scene: frames(world, &view),
         presentation,
         decided: view.outcome.is_some(),
         view: Arc::new(view),

@@ -19,7 +19,7 @@ UnderTheCanopy/
 │  ├─ release/         release log, update feed, package signatures (D43)
 │  ├─ release-tool/    `just release-*`: notes, prepare, build, publish (docs/releases.md)
 │  └─ tls/             the TLS client configuration every HTTPS and WSS client shares
-├─ game/               the executable: window, input, platform paths, screens, updater, packaging
+├─ game/               the executable: window, input, platform paths, screens, the match (play/, sim/ thread, replays), updater, packaging; developer tools in tools/ (feature dev-tools)
 ├─ base/               the base package: all game content, its art and its maps (see below)
 ├─ art/                image-generation styles and profiles (tool inputs)
 ├─ config/             engine settings owned here: lighting, water, glow, player colours, UI (D30)

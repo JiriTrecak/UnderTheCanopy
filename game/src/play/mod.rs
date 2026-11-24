@@ -1,5 +1,5 @@
 //! Playing a match: the local player's input, selection, orders and HUD over the live
-//! world (milestone M4, in-match part).
+//! world.
 //!
 //! [`Play`] is the in-match controller. It owns no simulation state: each frame it gets
 //! the newest view of the player's seat ([`know::Knowledge`]), what the frame shows
@@ -130,10 +130,10 @@ const ANNOY_GAP: Duration = Duration::from_millis(1500);
 const ANNOY_CLICKS: u32 = 4;
 /// The least time between two spoken "under attack" alerts of one kind.
 const ATTACK_ALERT_GAP: Duration = Duration::from_secs(20);
-/// The alert keys the match raises itself.
 /// How long an own entity's minimap square blinks red after a hit, and each blink.
 const MINIMAP_ALARM: Duration = Duration::from_millis(3000);
 const MINIMAP_BLINK: Duration = Duration::from_millis(200);
+/// The alert keys the match raises itself (races voice them).
 pub const ALERT_UNDER_ATTACK: &str = "alert.under-attack";
 pub const ALERT_BASE_UNDER_ATTACK: &str = "alert.base-under-attack";
 
@@ -402,7 +402,7 @@ impl Play {
         self.know.me.is_none()
     }
 
-    /// Whether the mission's cinematic mode is on (`mission.cinematic`): bars, no HUD.
+    /// Whether the mission's cinematic mode is on (`Scene.SetCinematic`): bars, no HUD.
     pub fn cinema_on(&self) -> bool {
         let view = &self.know.view;
         view.outcome.is_none()
@@ -2012,8 +2012,7 @@ impl Play {
     }
 
     /// The team's recent pings for the minimap, the map script's too, in their players'
-    /// colours (`colors`,
-    /// linear, by slot).
+    /// colours (`colors`, linear, by slot).
     pub fn minimap_pings(&self, colors: &[[f32; 3]]) -> Vec<canopy_scene::world_ui::MinimapPing> {
         let view = &self.know.view;
         view.pings
