@@ -902,7 +902,7 @@ pub(super) fn a_match(rig: &mut Rig) -> Result<()> {
 /// its bar, the statistics panel, one player's vision, the timeline dragged and a jump,
 /// and a replay out of sync. Starts on the skirmish screen after a match was left (its
 /// replay is the last match), ends there.
-pub(super) fn replays(rig: &mut Rig) -> Result<()> {
+pub(super) fn replay_library(rig: &mut Rig) -> Result<()> {
     use crate::replay::library::LAST_MATCH;
     let library = rig.game.replays.library.clone();
     let last = library
@@ -1018,4 +1018,49 @@ pub(super) fn replays(rig: &mut Rig) -> Result<()> {
     })?;
     rig.settle(0.3);
     Ok(())
+}
+
+/// Loading a save from the main menu.
+pub(super) fn saves(rig: &mut Rig) -> Result<()> {
+    rig.game.open_saves();
+    rig.settle(0.2);
+    rig.shoot("saves-main-menu")
+}
+
+/// The feedback form over the main menu and over a match.
+pub(super) fn feedback(rig: &mut Rig) -> Result<()> {
+    feedback_menu(rig)?;
+    start_skirmish(rig)?;
+    rig.until("the match", Duration::from_secs(180), |g| g.flow.in_match())?;
+    rig.settle(3.0);
+    rig.game.apply(Intent::Show(Overlay::GameMenu));
+    rig.settle(0.2);
+    feedback_match(rig)
+}
+
+/// A minute and a half of a match at 8×, its result with the replay saved, then the
+/// replays screen and the viewer.
+pub(super) fn replays(rig: &mut Rig) -> Result<()> {
+    start_skirmish(rig)?;
+    rig.until("the match", Duration::from_secs(180), |g| g.flow.in_match())?;
+    if let Some(p) = &rig.game.playing {
+        p.game.sim().control(crate::sim::Control::Speed(8.0));
+    }
+    rig.settle(12.0);
+    // The result offers the replay.
+    let outcome = canopy_sim::state::Outcome {
+        winner: Some(canopy_content::placement::Owner::Player(0)),
+        defeated: vec![canopy_content::placement::Owner::Player(1)],
+    };
+    if let Some(playing) = &mut rig.game.playing {
+        playing.outcome = Some(outcome.clone());
+    }
+    rig.game.decided(Some(outcome), false);
+    rig.settle(0.2);
+    rig.click("result.save-replay");
+    rig.settle(0.2);
+    rig.shoot("result-replay-saved")?;
+    rig.game.apply(Intent::LeaveMatch);
+    rig.settle(0.3);
+    replay_library(rig)
 }

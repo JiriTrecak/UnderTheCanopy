@@ -254,15 +254,15 @@ pub(super) fn slope(rig: &mut Rig, paths: &Paths) -> Result<()> {
     Ok(())
 }
 
-/// Wood Grave's cliff kit and loose rocks (D161) on a bench built in memory (never saved): in
-/// the `wood-grave` biome at noon, a plateau one level over the plain with a long straight
-/// run along its south edge, an arm reaching south (its outer corners and the inner corner
-/// where it meets the run), a ramp down the run, and its east face standing in deep water;
-/// on the plain, every rock of `scenery/wood-grave/rocks` in a row. Each view at the game's
-/// pitch and from straight above (`wood-grave-kit-<view>-game`, `-above`). With
-/// `CANOPY_SHOW_BACKING=1` the terrain's backing is magenta, so any of it that shows can be
-/// counted.
-pub(super) fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
+/// A biome's edge kit and loose rocks (D161, D193) on a bench built in memory (never
+/// saved): in the biome `CANOPY_KIT_BIOME` (else the content's default) at noon, a plateau
+/// one level over the plain with a long straight run along its south edge, an arm reaching
+/// south (its outer corners and the inner corner where it meets the run), a ramp down the
+/// run, and its east face standing in deep water; on the plain, every rock of the biome's
+/// `scenery/<biome>/rocks` in a row. Each view at the game's pitch and from straight above
+/// (`<biome>-kit-<view>-game`, `-above`). With `CANOPY_SHOW_BACKING=1` the terrain's
+/// backing is magenta, so any of it that shows can be counted.
+pub(super) fn biome_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
     use canopy_editor::{Editor, Kind};
     use serde_json::json;
     let format = CAPTURE_FORMAT.remove_srgb_suffix();
@@ -282,7 +282,16 @@ pub(super) fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
         rig.gpu.queue.submit([encoder.finish()]);
         rig.save(name)
     };
-    const MAP: &str = "wood-grave-kit-bench";
+    let biome = match std::env::var("CANOPY_KIT_BIOME") {
+        Ok(biome) => biome,
+        Err(_) => (rig.game.data.as_ref())
+            .context("game data")?
+            .content
+            .rules
+            .default_biome
+            .clone(),
+    };
+    const MAP: &str = "kit-bench";
     let document = format!("maps/test/{MAP}.utcm/map.json");
     editor.select(Kind::Maps);
     settle(&mut editor, rig, 10);
@@ -297,7 +306,7 @@ pub(super) fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor
         .run_tool(
             "create_map",
-            json!({"id": MAP, "name": "Wood Grave Kit Bench", "size": 128, "biome": "wood-grave",
+            json!({"id": MAP, "name": "Kit Bench", "size": 128, "biome": biome,
                 "folder": "test"}),
         )
         .map_err(|e| anyhow::anyhow!("create_map: {e}"))?;
@@ -315,35 +324,13 @@ pub(super) fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
                 "value": {"environment": {"hour": 12.0, "playing": false}}}]}),
     )?;
     // Every loose rock in a row on the plain, a few metres apart.
-    let rocks = [
-        "boulder-a",
-        "boulder-b",
-        "boulder-c",
-        "boulder-d",
-        "spire-a",
-        "spire-b",
-        "spire-c",
-        "split",
-        "slab",
-        "wedge",
-        "stone-a",
-        "stone-b",
-        "stone-c",
-        "stone-d",
-        "stone-e",
-        "stone-f",
-        "rubble-a",
-        "rubble-b",
-        "rubble-c",
-        "rubble-d",
-        "rubble-e",
-    ];
+    let rocks = biome_rocks(paths, &biome);
     let objects: Vec<serde_json::Value> = rocks
         .iter()
         .enumerate()
         .map(|(i, rock)| {
             let (row, col) = (i / 11, i % 11);
-            json!({"id": format!("rock-{rock}"), "asset": format!("scenery.wood-grave-rock-{rock}"),
+            json!({"id": format!("rock-{i}"), "asset": rock,
                 "x": 12.0 + col as f32 * 5.5, "z": 98.0 + row as f32 * 10.0, "yaw": 0.4 * i as f32,
                 "scale": 1.0})
         })
@@ -407,7 +394,7 @@ pub(super) fn wood_grave_kit(rig: &mut Rig, paths: &Paths) -> Result<()> {
         for (pose, pitch) in [("game", game), ("above", above)] {
             editor.set_map_camera(focus, distance, 0.0, pitch);
             settle(&mut editor, rig, 60);
-            shoot(&mut editor, rig, &format!("wood-grave-kit-{name}-{pose}"))?;
+            shoot(&mut editor, rig, &format!("{biome}-kit-{name}-{pose}"))?;
         }
     }
     Ok(())
@@ -697,4 +684,24 @@ pub(super) fn blocks(rig: &mut Rig, paths: &Paths) -> Result<()> {
     editor.set_map_panels(false, true);
     editor.set_block_view("blocks");
     Ok(())
+}
+
+/// The scenery ids of a biome's loose rocks: the base package's `scenery/<biome>/rocks`.
+fn biome_rocks(paths: &Paths, biome: &str) -> Vec<String> {
+    let dir = paths.base().join("scenery").join(biome).join("rocks");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    files.sort();
+    files
+        .iter()
+        .filter_map(|f| {
+            let text = std::fs::read_to_string(f).ok()?;
+            let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+            Some(json["id"].as_str()?.to_string())
+        })
+        .collect()
 }

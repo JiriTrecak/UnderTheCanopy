@@ -273,12 +273,8 @@ mod tests {
         let mut missing = Vec::new();
         for entry in std::fs::read_dir(&screens).expect("screens") {
             let path = entry.expect("a file").path();
-            // The capture harness drives rows made at run time; it lives in a folder.
-            if path.extension().is_none_or(|e| e != "rs")
-                || path.ends_with("capture.rs")
-                || path.ends_with("capture_ui.rs")
-                || path.ends_with("capture_bench.rs")
-            {
+            // The capture harness (a folder) drives rows made at run time.
+            if path.extension().is_none_or(|e| e != "rs") {
                 continue;
             }
             let source = std::fs::read_to_string(&path).expect("source");

@@ -1,14 +1,13 @@
-//! Offscreen captures of every screen: `canopy capture-screens --out <folder>
-//! [--size <w>x<h>] [--scale <s>]` (docs/captures/m4-screens).
+//! Offscreen captures through the real game: `canopy capture-screens --out <folder>
+//! [--size <w>x<h>] [--scale <s>] [--only <group>]` (docs/captures).
 //!
 //! The real [`Game`] runs headless: the same flow, models, layouts and pack images as in
 //! the window, driven through its intents and actions; matches really load and run on
 //! the simulation thread and their frame renders behind the UI. Saves go to a temporary
-//! user folder. Multiplayer shows a real server when `CANOPY_MATCH_SERVER` names one (a
-//! local match server, `just server`): the capture opens a second client's lobby so the
-//! list has a room, joins it, then hosts a lobby with computer and closed seats. No shipped map is a mission, so the mission HUD captures
-//! feed a sample mission state (marked `-sample` in their names). The `editor` group
-//! renders the editor (`canopy_editor`) offscreen in a few states.
+//! user folder and updates never reach the network. Each group ([`GROUPS`]) captures one
+//! area: the game's screens (`screens.rs`), the editor's workbenches (`editor.rs`),
+//! benches built in memory (`benches.rs`), the editor used by hand (`ui/`) and its
+//! timings (`editor_bench.rs`). A development tool: the shipped game has none of it.
 
 use super::{
     Ctx, Game, Intent, Overlay, Screen,
@@ -17,113 +16,160 @@ use super::{
 };
 use crate::{paths::Paths, settings::Settings};
 use anyhow::{Context, Result};
-use canopy_render::{DeviceOptions, Gpu, Renderer, capture::CAPTURE_FORMAT};
+use canopy_render::{
+    DeviceOptions, Gpu, Renderer,
+    capture::{CAPTURE_FORMAT, Capture},
+};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-
-/// An sRGB target with a non-sRGB view for the UI, read back as RGBA8.
-struct Target {
-    texture: wgpu::Texture,
-    view: wgpu::TextureView,
-    ui_view: wgpu::TextureView,
-    buffer: wgpu::Buffer,
-    size: [u32; 2],
-    padded_row: u32,
-}
-
-impl Target {
-    fn new(gpu: &Gpu, size: [u32; 2]) -> Self {
-        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("screen capture"),
-            size: wgpu::Extent3d {
-                width: size[0],
-                height: size[1],
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: CAPTURE_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[CAPTURE_FORMAT.remove_srgb_suffix()],
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let ui_view = texture.create_view(&wgpu::TextureViewDescriptor {
-            format: Some(CAPTURE_FORMAT.remove_srgb_suffix()),
-            ..Default::default()
-        });
-        let padded_row = (size[0] * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("screen capture readback"),
-            size: u64::from(padded_row) * u64::from(size[1]),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        Self {
-            texture,
-            view,
-            ui_view,
-            buffer,
-            size,
-            padded_row,
-        }
-    }
-
-    fn read(&self, gpu: &Gpu) -> Result<Vec<u8>> {
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        encoder.copy_texture_to_buffer(
-            self.texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &self.buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(self.padded_row),
-                    rows_per_image: Some(self.size[1]),
-                },
-            },
-            wgpu::Extent3d {
-                width: self.size[0],
-                height: self.size[1],
-                depth_or_array_layers: 1,
-            },
-        );
-        gpu.queue.submit([encoder.finish()]);
-        let (tx, rx) = std::sync::mpsc::channel();
-        self.buffer.map_async(wgpu::MapMode::Read, .., move |r| {
-            let _ = tx.send(r);
-        });
-        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
-        rx.recv()??;
-        let mut out = Vec::with_capacity((self.size[0] * self.size[1] * 4) as usize);
-        {
-            let mapped = self.buffer.get_mapped_range(..)?;
-            for row in mapped.chunks_exact(self.padded_row as usize) {
-                out.extend_from_slice(&row[..self.size[0] as usize * 4]);
-            }
-        }
-        self.buffer.unmap();
-        Ok(out)
-    }
-}
-
-mod ui;
-pub(crate) use ui::scratch_package;
 
 mod benches;
 mod editor;
 mod editor_bench;
 mod screens;
-use benches::*;
-use editor::*;
-use screens::*;
+mod ui;
+pub(crate) use ui::scratch_package;
+
+/// The name the captures play under (shown in lobbies, saves and results).
+const PLAYER: &str = "Ash";
+
+/// A capture group: its name for `--only`, what it captures, and whether the full sweep
+/// (no `--only`) takes it, in this order.
+struct Group {
+    name: &'static str,
+    run: fn(&mut Rig, &Paths) -> Result<()>,
+    sweep: bool,
+}
+
+const GROUPS: &[Group] = &[
+    Group {
+        name: "main-menu",
+        run: |rig, _| rig.shoot("main-menu"),
+        sweep: true,
+    },
+    Group {
+        name: "releases",
+        run: |rig, _| screens::releases(rig),
+        sweep: true,
+    },
+    Group {
+        name: "settings",
+        run: |rig, _| screens::settings_tabs(rig),
+        sweep: true,
+    },
+    Group {
+        name: "feedback-menu",
+        run: |rig, _| screens::feedback_menu(rig),
+        sweep: true,
+    },
+    Group {
+        name: "campaign",
+        run: screens::campaigns,
+        sweep: true,
+    },
+    Group {
+        name: "skirmish",
+        run: |rig, _| screens::skirmish(rig),
+        sweep: true,
+    },
+    Group {
+        name: "multiplayer",
+        run: |rig, _| screens::multiplayer(rig),
+        sweep: true,
+    },
+    Group {
+        name: "match",
+        run: |rig, _| screens::a_match(rig),
+        sweep: true,
+    },
+    Group {
+        name: "saves",
+        run: |rig, _| screens::saves(rig),
+        sweep: true,
+    },
+    Group {
+        name: "editor",
+        run: editor::editor,
+        sweep: true,
+    },
+    Group {
+        name: "feedback",
+        run: |rig, _| screens::feedback(rig),
+        sweep: false,
+    },
+    Group {
+        name: "replays",
+        run: |rig, _| screens::replays(rig),
+        sweep: false,
+    },
+    Group {
+        name: "editor-campaigns",
+        run: editor::editor_campaigns,
+        sweep: false,
+    },
+    Group {
+        name: "editor-layout",
+        run: editor::editor_layout,
+        sweep: false,
+    },
+    Group {
+        name: "atmospheres",
+        run: editor::atmospheres,
+        sweep: false,
+    },
+    Group {
+        name: "effect-graph",
+        run: editor::effect_graph,
+        sweep: false,
+    },
+    Group {
+        name: "blocks",
+        run: benches::blocks,
+        sweep: false,
+    },
+    Group {
+        name: "slope",
+        run: benches::slope,
+        sweep: false,
+    },
+    Group {
+        name: "biome-kit",
+        run: benches::biome_kit,
+        sweep: false,
+    },
+    Group {
+        name: "lab",
+        run: benches::lab,
+        sweep: false,
+    },
+    Group {
+        name: "editor-ui",
+        run: ui::editor_ui,
+        sweep: false,
+    },
+    // Times every workbench in use: a benchmark.
+    Group {
+        name: "editor-bench",
+        run: editor_bench::editor_bench,
+        sweep: false,
+    },
+    // Real turns with the user's stored key (a few cents), and a real painted picture.
+    Group {
+        name: "assistant-live",
+        run: ui::assistant_live,
+        sweep: false,
+    },
+    Group {
+        name: "assistant-ideation",
+        run: ui::assistant_ideation,
+        sweep: false,
+    },
+];
 
 struct Rig {
     gpu: Gpu,
     renderer: Renderer,
-    target: Target,
+    target: Capture,
     game: Game,
     size: [u32; 2],
     scale: f32,
@@ -181,7 +227,13 @@ impl Rig {
 
     /// Writes what the target holds.
     fn save(&mut self, name: &str) -> Result<()> {
-        let rgba = self.target.read(&self.gpu)?;
+        let mut encoder = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        self.target.copy(&mut encoder);
+        self.gpu.queue.submit([encoder.finish()]);
+        let rgba = self.target.read(&self.gpu.device)?;
         let path = self.out.join(format!("{name}.png"));
         image::save_buffer(
             &path,
@@ -230,7 +282,7 @@ impl Rig {
     }
 }
 
-/// Renders every screen to PNGs in `out` (`only`: one group, `releases` or `multiplayer`).
+/// Renders the sweep's groups, or the group `only`, to PNGs in `out`.
 pub fn run(
     paths: &Paths,
     out: &Path,
@@ -238,6 +290,16 @@ pub fn run(
     scale: f32,
     only: Option<&str>,
 ) -> Result<()> {
+    let groups: Vec<&Group> = match only {
+        Some(name) => {
+            let group = GROUPS.iter().find(|g| g.name == name);
+            vec![group.with_context(|| {
+                let names: Vec<&str> = GROUPS.iter().map(|g| g.name).collect();
+                format!("unknown capture group {name} ({})", names.join(", "))
+            })?]
+        }
+        None => GROUPS.iter().filter(|g| g.sweep).collect(),
+    };
     std::fs::create_dir_all(out)?;
     let gpu = Gpu::headless(DeviceOptions::default())?.context("no GPU adapter")?;
     let user = std::env::temp_dir().join(format!("canopy-capture-{}", std::process::id()));
@@ -253,12 +315,12 @@ pub fn run(
     let environment = canopy_render::Environment::new(&look.biome);
     let renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
     let settings = Settings {
-        player_name: "Jiri".into(),
+        player_name: PLAYER.into(),
         ..Settings::default()
     };
     let mut game = Game::new(paths.clone(), settings, &gpu, None)?;
     game.offline_updates();
-    let target = Target::new(&gpu, size);
+    let target = Capture::new(&gpu.device, size[0], size[1]);
     let mut rig = Rig {
         gpu,
         renderer,
@@ -273,88 +335,9 @@ pub fn run(
     rig.shoot("boot")?;
     rig.until("boot", Duration::from_secs(60), Game::booted)?;
     rig.settle(1.2);
-    if let Some(group) = only {
-        match group {
-            "main-menu" => rig.shoot("main-menu")?,
-            "skirmish" => skirmish(&mut rig)?,
-            "releases" => releases(&mut rig)?,
-            "multiplayer" => multiplayer(&mut rig)?,
-            "editor" => editor(&mut rig, &paths)?,
-            "blocks" => blocks(&mut rig, &paths)?,
-            "editor-layout" => editor_layout(&mut rig, &paths)?,
-            "slope" => slope(&mut rig, &paths)?,
-            "wood-grave-kit" => wood_grave_kit(&mut rig, &paths)?,
-            "lab" => lab(&mut rig, &paths)?,
-            "editor-campaigns" => editor_campaigns(&mut rig, &paths)?,
-            "atmospheres" => atmospheres(&mut rig, &paths)?,
-            "editor-ui" => ui::editor_ui(&mut rig, &paths)?,
-            // Times every workbench in use; a benchmark, never in a sweep.
-            "editor-bench" => editor_bench::editor_bench(&mut rig, &paths)?,
-            "effect-graph" => effect_graph(&mut rig, &paths)?,
-            // Real turns with the user's stored key: costs a few cents; never in a sweep.
-            "assistant-live" => ui::assistant_live(&mut rig, &paths)?,
-            // An ideation session with one painted picture: real turns and a real image.
-            "assistant-ideation" => ui::assistant_ideation(&mut rig, &paths)?,
-            "settings" => settings_tabs(&mut rig)?,
-            "campaign" => campaigns(&mut rig, &paths)?,
-            "replays" => {
-                start_skirmish(&mut rig)?;
-                rig.until("the match", Duration::from_secs(180), |g| g.flow.in_match())?;
-                // A minute and a half of match time to replay.
-                if let Some(p) = &rig.game.playing {
-                    p.game.sim().control(crate::sim::Control::Speed(8.0));
-                }
-                rig.settle(12.0);
-                // The result offers the replay.
-                let outcome = canopy_sim::state::Outcome {
-                    winner: Some(canopy_content::placement::Owner::Player(0)),
-                    defeated: vec![canopy_content::placement::Owner::Player(1)],
-                };
-                if let Some(playing) = &mut rig.game.playing {
-                    playing.outcome = Some(outcome.clone());
-                }
-                rig.game.decided(Some(outcome), false);
-                rig.settle(0.2);
-                rig.click("result.save-replay");
-                rig.settle(0.2);
-                rig.shoot("result-replay-saved")?;
-                rig.game.apply(Intent::LeaveMatch);
-                rig.settle(0.3);
-                replays(&mut rig)?;
-            }
-            "feedback" => {
-                feedback_menu(&mut rig)?;
-                start_skirmish(&mut rig)?;
-                rig.until("the match", Duration::from_secs(180), |g| g.flow.in_match())?;
-                rig.settle(3.0);
-                rig.game.apply(Intent::Show(Overlay::GameMenu));
-                rig.settle(0.2);
-                feedback_match(&mut rig)?;
-            }
-            other => anyhow::bail!(
-                "unknown capture group {other} (main-menu, releases, multiplayer, editor, blocks, lab, neutrals, cameras, settings, feedback, replays, campaign, editor-campaigns)"
-            ),
-        }
-        let _ = std::fs::remove_dir_all(&user);
-        println!("{} captures", rig.written.len());
-        return Ok(());
+    for group in groups {
+        (group.run)(&mut rig, &paths).with_context(|| format!("capture group {}", group.name))?;
     }
-    rig.shoot("main-menu")?;
-    releases(&mut rig)?;
-    settings_tabs(&mut rig)?;
-    feedback_menu(&mut rig)?;
-
-    campaigns(&mut rig, &paths)?;
-
-    skirmish(&mut rig)?;
-    multiplayer(&mut rig)?;
-    a_match(&mut rig)?;
-
-    // Loading a save from the main menu.
-    rig.game.open_saves();
-    rig.settle(0.2);
-    rig.shoot("saves-main-menu")?;
-    editor(&mut rig, &paths)?;
     let _ = std::fs::remove_dir_all(&user);
     println!("{} captures", rig.written.len());
     Ok(())
