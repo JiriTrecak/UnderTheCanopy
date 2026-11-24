@@ -110,13 +110,13 @@ fn objects_need_a_published_scenery_binding() {
 }
 
 #[test]
-fn scenery_blockers_close_ground_from_map_stamps_and_objects() {
-    let mut wall = object("wall.object", "asset.wall", 120.0, 60.0);
-    wall["yaw"] = json!(FRAC_PI_2);
-    let mut document = with("/authoring/objects", json!([wall]));
-    document["stamps"] =
-        json!([{"id": "wall.stamp", "asset": "scenery.asset.wall-prop", "x": 100, "y": 50}]);
-    let t = compile(document);
+fn scenery_blockers_close_ground_turned_with_their_objects() {
+    let mut turned = object("wall.turned", "asset.wall", 120.0, 60.0);
+    turned["yaw"] = json!(FRAC_PI_2);
+    let t = compile(with(
+        "/authoring/objects",
+        json!([object("wall.straight", "asset.wall", 100.0, 50.0), turned]),
+    ));
     // 6 × 1 plus margin: x 97–103 on row 50.
     assert!((97..=103).all(|x| !t.walkable(cell(&t, x, 50))));
     assert!(t.walkable(cell(&t, 96, 50)) && t.walkable(cell(&t, 100, 49)));
@@ -126,10 +126,10 @@ fn scenery_blockers_close_ground_from_map_stamps_and_objects() {
 }
 
 #[test]
-fn bridge_stamps_add_walk_surfaces() {
-    let mut document = map();
-    document["stamps"] = json!([{"id": "bridge.1", "asset": "scenery.asset.bridge-prop", "x": 120, "y": 120, "elevation": 1}]);
-    let t = compile(document);
+fn bridges_add_walk_surfaces() {
+    let mut bridge = object("bridge.1", "asset.bridge", 120.0, 120.0);
+    bridge["elevation"] = json!(1);
+    let t = compile(with("/authoring/objects", json!([bridge])));
     let surfaces = t.surfaces().expect("decks");
     let deck = t.deck_id("bridge.1").unwrap();
     assert_eq!(surfaces.deck(deck).base, 1.0);

@@ -29,10 +29,9 @@ fn map() -> UtcMap {
         })
         .collect();
     let document = json!({
-        "v": 3, "size": 256, "name": "Thirty-two", "stamps": [],
+        "size": 256, "name": "Thirty-two",
         "playerStarts": starts, "entities": [], "camps": [],
         "authoring": {
-            "version": 1,
             "terrain": terrain_fixture::terrain(|_, _| 0.0, |_, _| -1.0),
             "objects": [],
         },

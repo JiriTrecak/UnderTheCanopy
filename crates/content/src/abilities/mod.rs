@@ -39,11 +39,5 @@ pub(crate) fn read(
 /// Ability rules that need the whole content: bindings, damage types, summons, icons.
 pub(crate) fn validate(content: &Content, errors: &mut Vec<Error>) {
     references::check(content, errors);
-    publication::check_resources(
-        &content.abilities,
-        &content.effects,
-        &content.manifest,
-        &content.files,
-        errors,
-    );
+    publication::check_resources(content, errors);
 }

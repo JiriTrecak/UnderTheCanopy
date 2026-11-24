@@ -1,16 +1,14 @@
-//! The format rules of the old `readUtcMap` (src/shared/map/utcmap.ts) and the schemas it
-//! applies, beyond what the types already enforce.
+//! A map's format rules beyond what its types enforce: ranges, ids, uniqueness, and what
+//! fits the map's size. Nothing here needs the content (that is [`super::validate`]).
 
 use super::{
-    Mission, PlayerStart, Stamp, UtcMap,
+    Mission, PlayerStart, UtcMap,
     authoring::{AuthoredObject, SavedScene},
-    stamp::STAMP_KEYS,
 };
 use crate::{
     error::Error,
     placement::{Camp, MAX_PLAYERS, Placement, Point},
 };
-use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
 struct Report<'a> {
@@ -30,9 +28,9 @@ impl Report<'_> {
         }
     }
 
-    /// A string whose length (in UTF-16 units, as JavaScript counts) is within `min..=max`.
+    /// A string of `min..=max` characters.
     fn text(&mut self, location: &str, text: &str, min: usize, max: usize) {
-        let length = utf16_len(text);
+        let length = text.chars().count();
         let message = if max == usize::MAX {
             format!("must have at least {min} character(s)")
         } else {
@@ -62,28 +60,6 @@ impl Report<'_> {
     }
 }
 
-/// Number of UTF-16 code units, JavaScript's `String.length`.
-pub(super) fn utf16_len(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
-}
-
-/// JavaScript's `String.prototype.trim`.
-pub(super) fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| {
-        matches!(
-            c,
-            '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-                ..='\u{200a}'
-                    | '\u{2028}'
-                    | '\u{2029}'
-                    | '\u{202f}'
-                    | '\u{205f}'
-                    | '\u{3000}'
-                    | '\u{feff}'
-        )
-    })
-}
-
 /// A multiple of 0.5.
 fn half_step(value: f64) -> bool {
     (value * 2.0).fract() == 0.0
@@ -109,127 +85,6 @@ fn unique<T: Ord>(items: impl IntoIterator<Item = T>) -> bool {
     items.into_iter().all(|item| seen.insert(item))
 }
 
-const LANDSCAPE_KEYS: [&str; 5] = ["environment", "water", "decals", "scatter", "ground"];
-// `light` is left out: the old game's maps carried a `light: null`, dropped as unknown.
-const ENVIRONMENT_KEYS: [&str; 8] = [
-    "hour",
-    "playing",
-    "weather",
-    "dayMinutes",
-    "atmosphere",
-    "water",
-    "fog",
-    "grade",
-];
-const DECAL_KEYS: [&str; 8] = [
-    "locked", "id", "kind", "x", "z", "size", "rotation", "opacity",
-];
-
-/// Rules on the raw document that the types cannot express: retired keys, keys the old
-/// parser rejects with a specific reason, and `null`, which it accepts nowhere it reads.
-/// Offending keys are removed so the typed parse can report everything else.
-pub(super) fn raw(value: &mut Value, file: &str, errors: &mut Vec<Error>) {
-    let mut report = Report { file, errors };
-    let Some(document) = value.as_object_mut() else {
-        return;
-    };
-    if document.remove("height").is_some() | document.remove("waterLevel").is_some() {
-        report.fail(
-            "",
-            "Terrain must be stored as committed cells, not legacy height/water fields",
-        );
-    }
-    if let Some(Value::Object(landscape)) = document.get_mut("landscape") {
-        let foreign: Vec<String> = landscape
-            .keys()
-            .filter(|k| !LANDSCAPE_KEYS.contains(&k.as_str()))
-            .cloned()
-            .collect();
-        if !foreign.is_empty() {
-            report.fail(
-                "landscape",
-                "only environment, water appearance, placed decals and frame scatter belong in a saved map",
-            );
-            for key in foreign {
-                landscape.remove(&key);
-            }
-        }
-    }
-    for (key, value) in document.iter() {
-        match (key.as_str(), value) {
-            ("stamps", Value::Array(stamps)) => {
-                for (i, stamp) in stamps.iter().enumerate() {
-                    if let Value::Object(fields) = stamp {
-                        known_nulls(&mut report, &format!("stamps[{i}]"), fields, &STAMP_KEYS);
-                    }
-                }
-            }
-            ("landscape", Value::Object(landscape)) => {
-                for (key, value) in landscape {
-                    let location = format!("landscape.{key}");
-                    match (key.as_str(), value) {
-                        // Retired: anything goes.
-                        ("water", _) => {}
-                        ("environment", Value::Object(environment)) => {
-                            known_nulls(&mut report, &location, environment, &ENVIRONMENT_KEYS);
-                        }
-                        ("decals", Value::Array(decals)) => {
-                            for (i, decal) in decals.iter().enumerate() {
-                                if let Value::Object(fields) = decal {
-                                    let location = format!("{location}[{i}]");
-                                    known_nulls(&mut report, &location, fields, &DECAL_KEYS);
-                                }
-                            }
-                        }
-                        _ => no_nulls(&mut report, &location, value),
-                    }
-                }
-            }
-            _ => no_nulls(&mut report, key, value),
-        }
-    }
-}
-
-fn has_null(value: &Value) -> bool {
-    match value {
-        Value::Null => true,
-        Value::Array(items) => items.iter().any(has_null),
-        Value::Object(fields) => fields.values().any(has_null),
-        _ => false,
-    }
-}
-
-/// `null` is rejected anywhere below a strict schema.
-fn no_nulls(report: &mut Report, location: &str, value: &Value) {
-    if !has_null(value) {
-        return;
-    }
-    match value {
-        Value::Null => report.fail(location, "must not be null"),
-        Value::Array(items) => {
-            for (i, item) in items.iter().enumerate() {
-                no_nulls(report, &format!("{location}[{i}]"), item);
-            }
-        }
-        Value::Object(fields) => {
-            for (key, item) in fields {
-                no_nulls(report, &format!("{location}.{key}"), item);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Lenient objects: unknown keys may hold anything, known ones never `null`.
-fn known_nulls(report: &mut Report, location: &str, fields: &Map<String, Value>, known: &[&str]) {
-    for (key, value) in fields {
-        if known.contains(&key.as_str()) {
-            no_nulls(report, &format!("{location}.{key}"), value);
-        }
-    }
-}
-
-/// Every rule `readUtcMap` applies to the typed document.
 /// The bases' own rules (D167), checked before loading adds their starts and fruit:
 /// unique ids, a main base's player (1 to 32, once each, none beside a start of their own),
 /// none for an expansion, hall spots on the building lattice and inside the map, Nectar
@@ -312,6 +167,7 @@ pub(super) fn bases(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
     }
 }
 
+/// The rules of a whole map, its bases already expanded.
 pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
     let mut report = Report { file, errors };
     let r = &mut report;
@@ -392,18 +248,10 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
     }
     if let Some(description) = &map.description {
         r.expect(
-            utf16_len(description) <= 1200,
+            description.chars().count() <= 1200,
             "description",
             "must be a string of at most 1200 characters",
         );
-    }
-    for (i, stamp) in map.stamps.iter().enumerate() {
-        if !valid_stamp(stamp) {
-            r.fail(
-                format!("stamps[{i}]"),
-                format!("invalid stamp {:?}", stamp.id),
-            );
-        }
     }
     if let Some(landscape) = &map.landscape {
         r.range(
@@ -422,23 +270,6 @@ pub(super) fn document(map: &UtcMap, file: &str, errors: &mut Vec<Error>) {
                 minutes,
                 1.0,
                 super::MAX_DAY_MINUTES,
-            );
-        }
-        if let Some(decals) = &landscape.decals {
-            r.count("landscape.decals", decals.len(), 0, 2048);
-            for (i, d) in decals.iter().enumerate() {
-                let valid = (1..=128).contains(&utf16_len(&d.id))
-                    && d.x.abs() <= 2048.0
-                    && d.z.abs() <= 2048.0
-                    && (0.5..=32.0).contains(&d.size)
-                    && d.rotation.abs() <= 360.0
-                    && (0.0..=1.0).contains(&d.opacity);
-                r.expect(valid, format!("landscape.decals[{i}]"), "invalid decal");
-            }
-            r.expect(
-                unique(decals.iter().map(|d| d.id.as_str())),
-                "landscape.decals",
-                "duplicate decal id",
             );
         }
     }
@@ -637,28 +468,6 @@ fn authoring(r: &mut Report, scene: &SavedScene) {
         "authoring.terrain.size",
         "must be a multiple of 4 from 16 to 2048",
     );
-    if let Some(grid) = &terrain.texture_grid {
-        r.range(
-            "authoring.terrain.textureGrid.cellSize",
-            grid.cell_size,
-            1.0,
-            64.0,
-        );
-    }
-    r.count(
-        "authoring.terrain.waterProfiles",
-        terrain.water_profiles.len(),
-        0,
-        255,
-    );
-    for (i, profile) in terrain.water_profiles.iter().enumerate() {
-        r.text(
-            &format!("authoring.terrain.waterProfiles[{i}]"),
-            profile,
-            1,
-            usize::MAX,
-        );
-    }
     r.count("authoring.terrain.paint", terrain.paint.len(), 0, 256);
     for (i, layer) in terrain.paint.iter().enumerate() {
         r.text(
@@ -802,38 +611,4 @@ fn authored_object(r: &mut Report, at: &str, o: &AuthoredObject) {
     ) {
         r.fail(at, problem);
     }
-}
-
-fn valid_stamp(s: &Stamp) -> bool {
-    let quarter = std::f64::consts::FRAC_PI_2;
-    let axes = [s.height_scale, s.width_scale, s.depth_scale]
-        .into_iter()
-        .flatten()
-        .all(|v| (0.25..=4.0).contains(&v));
-    let angles = [s.pitch, s.roll]
-        .into_iter()
-        .flatten()
-        .all(|v| v.abs() <= quarter);
-    let elevation = s.elevation.is_none_or(|e| e.abs() <= 32.0);
-    let walk = s.walk.as_ref().is_none_or(|w| {
-        let level = |l: u32| l <= 31;
-        let mesh = w.mesh.as_ref().is_none_or(|m| {
-            (3..=4096).contains(&m.positions.len())
-                && (3..=24576).contains(&m.indices.len())
-                && m.indices.len() % 3 == 0
-                && m.indices.iter().all(|&i| (i as usize) < m.positions.len())
-        });
-        let connections = w
-            .connections
-            .as_ref()
-            .is_none_or(|c| c.start.is_none_or(level) && c.end.is_none_or(level));
-        mesh && (1..=31).contains(&w.level)
-            && w.height.is_none_or(|h| (-16.0..=64.0).contains(&h))
-            && connections
-    });
-    let transform = s.source_transform.as_ref().is_none_or(|t| {
-        let [x, y, z, w] = t.quaternion;
-        ((x * x + y * y + z * z + w * w).sqrt() - 1.0).abs() < 0.001
-    });
-    axes && angles && elevation && walk && transform
 }

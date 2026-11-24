@@ -9,12 +9,6 @@ use std::collections::BTreeSet;
 
 const ICON: &str = "asset.test.icon";
 
-fn record(id: &str, role: &str, file: &str, render: Value) -> Value {
-    json!({"id": id, "name": id, "kind": "model", "tags": [], "revision": 1, "profile": "test",
-        "outputs": [{"role": role, "path": format!("assets/library/{id}/{file}"), "sha256": "0".repeat(64), "bytes": 1}],
-        "render": render, "scenery": []})
-}
-
 fn unit(id: &str, abilities: &[&str]) -> Value {
     let bindings: Vec<Value> = abilities
         .iter()
@@ -156,20 +150,11 @@ fn content() -> Content {
                 "presentation": {"effects": [{"effect": "effect.test.glint", "state": "always"}]}},
         ]
     });
+    use canopy_content::testing::{image, model};
     let records = vec![
-        record(
-            ICON,
-            "image",
-            "image.png",
-            json!([{"id": ICON, "image": "assets/library/asset.test.icon/image.png"}]),
-        ),
-        record("asset.test.spark", "image", "image.png", json!([])),
-        record(
-            "asset.test.model",
-            "model",
-            "geometry.glb",
-            json!([{"id": "asset.test.model", "file": "assets/library/asset.test.model/geometry.glb"}]),
-        ),
+        image(ICON),
+        image("asset.test.spark"),
+        model("asset.test.model"),
     ];
     let mut folder = canopy_content::testing::DataFolder::new(game, records);
     folder.abilities = json!({"schemaVersion": 1,

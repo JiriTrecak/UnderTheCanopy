@@ -1,0 +1,14 @@
+[package]
+name = "canopy-colour"
+description = "Colour conversions every crate shares: #rrggbb text and the sRGB transfer function"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+libm.workspace = true
+
+[lints]
+workspace = true

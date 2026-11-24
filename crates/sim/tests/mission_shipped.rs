@@ -8,7 +8,7 @@
 //! routes with their narrowest width, and what is flagged.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the check, printed only
 
-use canopy_content::{BASE_DIR, Content, assets::Files, campaign, map, package::Package};
+use canopy_content::{Content, assets::Files, campaign, map};
 use canopy_sim::mission::check::{self, Report};
 use std::{fmt::Write, path::Path, sync::Arc, time::Instant};
 
@@ -59,16 +59,11 @@ fn shipped_missions_pass_the_mission_check() {
     for package in campaign::library(data()).unwrap_or_else(|errors| panic!("{errors}")) {
         for file in &package.missions {
             let map = map::package::load(&file.path).unwrap_or_else(|errors| panic!("{errors}"));
-            let own = Package::open(&file.path).unwrap_or_else(|e| panic!("{e}"));
-            // A campaign or map that changes game data plays on it, layered over the base.
-            let content = if package.has_content() || campaign::has_content(&own) {
-                let base = Package::open(&data().join(BASE_DIR)).unwrap_or_else(|e| panic!("{e}"));
-                Arc::new(
-                    Content::from_packages(&[base, package.package.clone(), own], Files::Skip)
-                        .unwrap_or_else(|errors| panic!("{errors}")),
-                )
-            } else {
-                base.clone()
+            let packages = canopy_content::kinds::match_packages(data(), &file.path)
+                .unwrap_or_else(|e| panic!("{e}"));
+            let content = match Content::layered(&packages, Files::Skip) {
+                Some(loaded) => Arc::new(loaded.unwrap_or_else(|errors| panic!("{errors}"))),
+                None => base.clone(),
             };
             missions.push((format!("{}/{}", package.id(), file.id), map, content));
         }

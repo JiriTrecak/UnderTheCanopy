@@ -298,12 +298,11 @@ pub fn terrain_with_water(
 ) -> Value {
     let span = (SIZE + 2 * HALO as u32) as usize;
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
-    let zero = grid(|_, _| 0.0);
     json!({
-        "version": 1, "size": SIZE,
+        "size": SIZE,
         "heights": grid(ground), "waterHeights": grid(water),
-        "waterFlow": base64(&flow), "waterProfiles": [],
-        "grass": zero, "rock": zero, "paint": [],
+        "waterFlow": base64(&flow),
+        "paint": [],
     })
 }
 
@@ -345,17 +344,15 @@ pub fn camp(
 /// The map document: two players, the given entities, camps and terrain.
 pub fn document(entities: Vec<Value>, camps: Vec<Value>, terrain: Value) -> Value {
     json!({
-        "v": 3,
         "size": SIZE,
         "name": "Combat fixture",
-        "stamps": [],
         "playerStarts": [
             {"player": 1, "x": 13.5, "z": 13.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
             {"player": 2, "x": 241.5, "z": 241.5, "setup": "setup.test", "mainFort": "start.player.2/main-fort"},
         ],
         "entities": entities,
         "camps": camps,
-        "authoring": {"version": 1, "terrain": terrain, "objects": []},
+        "authoring": {"terrain": terrain, "objects": []},
     })
 }
 

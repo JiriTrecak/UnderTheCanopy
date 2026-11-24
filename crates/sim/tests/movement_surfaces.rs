@@ -16,13 +16,12 @@ fn river() -> canopy_content::map::UtcMap {
         unit("a", "unit.walker", 50, 50),
         unit("b", "unit.walker", 52, 82),
     ];
-    map(
-        units,
-        ground,
-        vec![
-            json!({"id": "bridge.1", "asset": "scenery.asset.bridge-prop", "x": 50, "y": 66, "elevation": 0.6}),
-        ],
-    )
+    let mut map = map(units, ground);
+    let mut bridge =
+        canopy_content::map::AuthoredObject::new("bridge.1", "asset.bridge", 50.0, 66.0);
+    bridge.elevation = 0.6;
+    map.authoring.objects.push(bridge);
+    map
 }
 
 #[test]
@@ -101,7 +100,7 @@ fn flyers_cross_walls_and_water_and_ignore_ground_bodies() {
             49 + i / 3,
         ));
     }
-    let map = map(units, walls(wall), vec![]);
+    let map = map(units, walls(wall));
     let mut world = world(&map);
     let (f, g) = (id(&world, "f"), id(&world, "g"));
     command(

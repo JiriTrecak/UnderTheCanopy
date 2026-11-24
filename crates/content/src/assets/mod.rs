@@ -1,110 +1,18 @@
-//! Assets: the folders packages keep them in ([`package`]) and the registries the game
-//! reads, built from them: asset records ([`Manifest`]), the model index ([`models`]), the
-//! landscape catalogue ([`landscape`]); texture
-//! data files the renderer imports ([`textures`]).
+//! Assets: the folders packages keep them in ([`package`]: asset folders and placeable
+//! scenery, the truth), and the indexes built from them for the cooker and the renderer:
+//! the model index ([`models`]) and the landscape catalogue ([`landscape`]).
 
 pub mod landscape;
 pub mod models;
 pub mod package;
 pub mod scenery_look;
-pub mod textures;
 
 pub use scenery_look::{LightChange, LightFalloff, LightFlicker, SceneryEffect};
 
-use crate::{
-    Content,
-    error::{Error, parse, read_json},
-    game::RenderAsset,
-};
-use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use crate::{Content, error::Error};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_with::skip_serializing_none;
-use std::{collections::BTreeSet, fmt, path::Path};
-
-/// Every asset's runtime record, built from the asset folders.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Manifest {
-    pub version: VersionOne,
-    pub records: Vec<Record>,
-}
-
-/// A published asset (`RuntimeRecord`).
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Record {
-    pub id: AuthoringId,
-    pub name: String,
-    pub kind: RecordKind,
-    pub faction: Option<String>,
-    pub tags: Vec<String>,
-    /// Positive.
-    pub revision: u32,
-    pub profile: String,
-    /// At least one.
-    pub outputs: Vec<Output>,
-    pub render: Vec<RenderAsset>,
-    pub scenery: Vec<SceneryEntry>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum RecordKind {
-    Icon,
-    Interface,
-    Model,
-    Texture,
-    Audio,
-    Map,
-    Data,
-}
-
-/// A published file.
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Output {
-    pub role: OutputRole,
-    /// Relative to the data folder; always below `assets/`.
-    pub path: String,
-    /// Hex SHA-256 of the file.
-    pub sha256: String,
-    pub bytes: u64,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    pub triangles: Option<u32>,
-    pub primitives: Option<u32>,
-}
-
-/// The schema allows any string; publication writes only these three.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum OutputRole {
-    Model,
-    Image,
-    Data,
-}
-
-/// A placeable scenery model (`CatalogEntry`).
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SceneryEntry {
-    pub id: AuthoringId,
-    pub name: String,
-    pub category: SceneryCategory,
-    #[serde(rename = "type")]
-    pub kind: SceneryType,
-    /// Relative to `assets/`.
-    pub file: String,
-    /// Retired references keep gameplay geometry but cannot be placed as new art.
-    pub editor_hidden: Option<bool>,
-    pub deck: Option<Deck>,
-    pub light: Option<Light>,
-    pub effects: Option<Vec<SceneryEffect>>,
-    pub blocker: Option<Blocker>,
-    pub blockers: Option<Vec<Blocker>>,
-}
+use std::{collections::BTreeSet, fmt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -198,7 +106,7 @@ pub enum BlockerShape {
     Ellipse,
 }
 
-/// A file of an asset by role and 1-based index (`ResourceRef`).
+/// A file of an asset by role and 1-based index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ResourceRef {
@@ -207,8 +115,11 @@ pub struct ResourceRef {
     pub index: u32,
 }
 
-/// `FILE_ROLES`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+/// What a file of an asset is for; its file name spells it in snake case
+/// ([`package::AssetFile::name`]).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum FileRole {
     Geometry,
@@ -237,50 +148,13 @@ pub enum FileRole {
     Generation,
 }
 
-/// The literal `1` of versioned documents.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
-)]
-#[serde(try_from = "u32", into = "u32")]
-pub struct VersionOne;
-
-impl TryFrom<u32> for VersionOne {
-    type Error = String;
-    fn try_from(value: u32) -> Result<Self, String> {
-        match value {
-            1 => Ok(Self),
-            _ => Err(format!("unsupported version {value}, expected 1")),
-        }
-    }
-}
-
-impl From<VersionOne> for u32 {
-    fn from(_: VersionOne) -> u32 {
-        1
-    }
-}
-
-/// The literal `true`, for flags that are either present and true or absent.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
-)]
-#[serde(try_from = "bool", into = "bool")]
-pub struct True;
-
-impl TryFrom<bool> for True {
-    type Error = &'static str;
-    fn try_from(value: bool) -> Result<Self, &'static str> {
-        if value {
-            Ok(Self)
-        } else {
-            Err("expected true")
-        }
-    }
-}
-
-impl From<True> for bool {
-    fn from(_: True) -> bool {
-        true
+impl FileRole {
+    /// The role as file names spell it (`team_mask`).
+    pub fn name(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default()
     }
 }
 
@@ -336,8 +210,8 @@ impl PartialEq<str> for AuthoringId {
     }
 }
 
-/// Whether loading checks that published output files exist on disk. A packaged game
-/// ships the cooked pack instead of the outputs, so it skips that check (the cooker
+/// Whether loading checks that an asset's files exist on disk. A packaged game
+/// ships the cooked pack instead of them, so it skips that check (the cooker
 /// verified the files when it built the pack).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Files {
@@ -345,43 +219,54 @@ pub enum Files {
     Skip,
 }
 
-/// Every render asset the published records declare, unsorted.
-pub fn render_assets(manifest: &Manifest) -> Vec<RenderAsset> {
-    manifest
-        .records
-        .iter()
-        .flat_map(|r| r.render.iter().cloned())
-        .collect()
+/// Image file formats an asset's runtime images come in.
+pub const IMAGE_FORMATS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+/// A sound file format the game plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioFormat {
+    pub extension: &'static str,
+    /// Kept compressed and decoded while it plays (music and voice, D97); otherwise cooked
+    /// to PCM once.
+    pub streamed: bool,
 }
 
-/// Every placeable scenery model in record order (the game's `sceneryCatalogue`).
-pub fn scenery(manifest: &Manifest) -> impl Iterator<Item = &SceneryEntry> {
-    manifest.records.iter().flat_map(|r| &r.scenery)
+/// Every sound file format the game plays, the preferred first.
+pub const AUDIO_FORMATS: [AudioFormat; 3] = [
+    AudioFormat {
+        extension: "wav",
+        streamed: false,
+    },
+    AudioFormat {
+        extension: "mp3",
+        streamed: true,
+    },
+    AudioFormat {
+        extension: "ogg",
+        streamed: true,
+    },
+];
+
+/// The sound format of files with `extension` (lowercase), if the game plays it.
+pub fn audio_format(extension: &str) -> Option<AudioFormat> {
+    AUDIO_FORMATS.into_iter().find(|f| f.extension == extension)
 }
 
-/// Every output path the manifest publishes.
-pub fn output_paths(manifest: &Manifest) -> BTreeSet<&str> {
-    manifest
-        .records
-        .iter()
-        .flat_map(|r| &r.outputs)
-        .map(|o| o.path.as_str())
-        .collect()
-}
-
-/// Asset rules that need the whole content: render assets placed as scenery name a
-/// published scenery entry.
+/// Asset rules that need the whole content: the landscape catalogue's references, render
+/// assets placed as scenery name a piece of scenery, and what scenery shows besides its
+/// model (lights in range, effects that exist).
 pub fn validate(content: &Content, errors: &mut Vec<Error>) {
     landscape::validate(
         &content.landscape,
-        &content.manifest,
+        &content.assets,
+        &content.scenery,
+        &content.render_assets,
         &content.definitions,
         errors,
     );
-    let scenery: BTreeSet<&str> = scenery(&content.manifest).map(|s| s.id.as_str()).collect();
     for asset in &content.render_assets {
         if let Some(id) = &asset.scenery_asset
-            && !scenery.contains(id.as_str())
+            && content.scenery_definition(id).is_none()
         {
             errors.push(Error::new(
                 "assets",
@@ -390,10 +275,9 @@ pub fn validate(content: &Content, errors: &mut Vec<Error>) {
             ));
         }
     }
-    // What scenery shows besides its model: lights in range, effects that exist.
     let effects: BTreeSet<&str> = content.effects.iter().map(|e| e.id.as_str()).collect();
     let known = |id: &str| effects.contains(id);
-    for entry in self::scenery(&content.manifest) {
+    for entry in &content.scenery {
         let at = entry.id.as_str();
         let mut found = Vec::new();
         if let Some(light) = &entry.light {
@@ -404,18 +288,6 @@ pub fn validate(content: &Content, errors: &mut Vec<Error>) {
         }
         errors.extend(found.into_iter().map(|m| Error::new("scenery", at, m)));
     }
-}
-
-/// Reads and parses one JSON file below `data`.
-pub(crate) fn read<T: DeserializeOwned>(
-    data: &Path,
-    file: &str,
-    errors: &mut Vec<Error>,
-) -> Option<T> {
-    read_json(data, file)
-        .and_then(|value| parse(value, file, ""))
-        .map_err(|error| errors.push(error))
-        .ok()
 }
 
 impl schemars::JsonSchema for AuthoringId {
@@ -446,13 +318,5 @@ mod tests {
         for text in ["", ".a", "-a", "a b", "a/b", &"a".repeat(161)] {
             assert!(AuthoringId::new(text).is_err(), "{text}");
         }
-    }
-
-    #[test]
-    fn literals_reject_other_values() {
-        assert!(serde_json::from_str::<VersionOne>("1").is_ok());
-        assert!(serde_json::from_str::<VersionOne>("2").is_err());
-        assert!(serde_json::from_str::<True>("true").is_ok());
-        assert!(serde_json::from_str::<True>("false").is_err());
     }
 }

@@ -19,13 +19,13 @@
 //! └─ preview.webp      the menus' picture
 //! ```
 //!
-//! In memory a map is still one [`UtcMap`]; [`load`] assembles it from the package and
-//! checks it as before, [`write`] splits one into a package. A map's ground (paint layers,
-//! grass, rock, shade) is not stored: its biome generates it from the blocks at load
-//! (`canopy_scene::generate`), so in memory those layers start empty.
+//! In memory a map is one [`UtcMap`]; [`load`] assembles it from the package and checks
+//! it, [`write`] splits one into a package. A map's painted ground layers are not stored:
+//! its biome generates them from the blocks at load (`canopy_scene::generate`), so in
+//! memory they start empty.
 
 use super::{
-    UtcMap, check,
+    TerrainData, UtcMap, check,
     grid::{Element, GRID_EXTENSION, Grid},
 };
 use crate::{
@@ -58,12 +58,129 @@ pub const BLOCKS_BASE_FILE: &str = "terrain/blocks-base.grid";
 /// […], "rivers": […], "hills": […]}`, absent without any.
 pub const CURVES_FILE: &str = "terrain/curves.json";
 
-/// The grids the blocks make: (file stem, key in the terrain document, element, per
-/// vertex).
-const GRIDS: [(&str, &str, Element, bool); 3] = [
-    ("heights", "heights", Element::F32, true),
-    ("water-heights", "waterHeights", Element::F32, true),
-    ("water-flow", "waterFlow", Element::Rgba8, false),
+/// How many samples a grid file holds along each side.
+#[derive(Clone, Copy)]
+enum Side {
+    /// One per vertex, halo included.
+    Vertices,
+    /// One per cell, halo included.
+    Cells,
+    /// One per corner of the shape's steps ([`super::shape::corners`]).
+    Corners,
+    /// The paint's samples across, one slice of rows per layer ([`super::paint`]).
+    Paint,
+}
+
+impl Side {
+    /// (columns, rows) for `terrain`; `rows` is the paint's own row count.
+    fn of(self, terrain: &TerrainData, rows: u32) -> (u32, u32) {
+        match self {
+            Self::Vertices => (terrain.vertices(), terrain.vertices()),
+            Self::Cells => (terrain.span(), terrain.span()),
+            Self::Corners => {
+                let corners = super::shape::corners(terrain.size) as u32;
+                (corners, corners)
+            }
+            Self::Paint => (super::paint::side(terrain.size) as u32, rows),
+        }
+    }
+}
+
+/// A terrain grid's file in `terrain/` and the field of [`TerrainData`] it fills.
+struct GridFile {
+    stem: &'static str,
+    element: Element,
+    side: Side,
+    /// Every map has it; an optional grid's file is absent while the map has none.
+    required: bool,
+    get: fn(&TerrainData) -> Option<&Grid>,
+    set: fn(&mut TerrainData, Grid),
+}
+
+/// Every grid a map package stores. The blocks (D80, D190) are what the map is made of;
+/// heights, water heights and flow are what they make; the rest are painted or sculpted
+/// layers a map has when it uses them (D122, D125, D188, D191).
+const GRID_FILES: [GridFile; 10] = [
+    GridFile {
+        stem: "heights",
+        element: Element::F32,
+        side: Side::Vertices,
+        required: true,
+        get: |t| Some(&t.heights),
+        set: |t, g| t.heights = g,
+    },
+    GridFile {
+        stem: "water-heights",
+        element: Element::F32,
+        side: Side::Vertices,
+        required: true,
+        get: |t| Some(&t.water_heights),
+        set: |t, g| t.water_heights = g,
+    },
+    GridFile {
+        stem: "water-flow",
+        element: Element::Rgba8,
+        side: Side::Cells,
+        required: true,
+        get: |t| Some(&t.water_flow),
+        set: |t, g| t.water_flow = g,
+    },
+    GridFile {
+        stem: "blocks",
+        element: Element::Rgba8,
+        side: Side::Cells,
+        required: true,
+        get: |t| t.blocks.as_ref(),
+        set: |t, g| t.blocks = Some(g),
+    },
+    GridFile {
+        stem: "blocked",
+        element: Element::U8,
+        side: Side::Cells,
+        required: false,
+        get: |t| t.blocked.as_ref(),
+        set: |t, g| t.blocked = Some(g),
+    },
+    GridFile {
+        stem: "paint",
+        element: Element::U8,
+        side: Side::Paint,
+        required: false,
+        get: |t| t.weights.as_ref(),
+        set: |t, g| t.weights = Some(g),
+    },
+    GridFile {
+        stem: "walls",
+        element: Element::U8,
+        side: Side::Cells,
+        required: false,
+        get: |t| t.walls.as_ref(),
+        set: |t, g| t.walls = Some(g),
+    },
+    GridFile {
+        stem: "grass-cover",
+        element: Element::U8,
+        side: Side::Cells,
+        required: false,
+        get: |t| t.grass_cover.as_ref(),
+        set: |t, g| t.grass_cover = Some(g),
+    },
+    GridFile {
+        stem: "shape",
+        element: Element::I16,
+        side: Side::Corners,
+        required: false,
+        get: |t| t.shape.as_ref(),
+        set: |t, g| t.shape = Some(g),
+    },
+    GridFile {
+        stem: "blocks-base",
+        element: Element::Rgba8,
+        side: Side::Cells,
+        required: false,
+        get: |t| t.blocks_base.as_ref(),
+        set: |t, g| t.blocks_base = Some(g),
+    },
 ];
 
 fn grid_path(stem: &str) -> String {
@@ -78,6 +195,145 @@ fn read_json(package: &Package, file: &str) -> Result<Value, Error> {
     serde_json::from_str(&text).map_err(|e| Error::new(&label, "", e.to_string()))
 }
 
+/// The list under `key` of the optional document `file`; empty when the package has none.
+fn read_list(package: &Package, file: &str, key: &str) -> Result<Value, Error> {
+    if !package.is_file(file) {
+        return Ok(Value::Array(Vec::new()));
+    }
+    Ok(read_json(package, file)?
+        .get(key)
+        .cloned()
+        .unwrap_or(Value::Array(Vec::new())))
+}
+
+/// `map.json` with what the manifest adds (name, description), checked to be a map in
+/// the current format, and `authoring` holding `scene`'s objects, details and patches
+/// over a terrain of the map's size with no grids yet.
+fn map_document(package: &Package, scene: [Value; 3]) -> Result<Map<String, Value>, Error> {
+    let file = package.label(MAP_FILE);
+    let mut document = match read_json(package, MAP_FILE)? {
+        Value::Object(fields) => fields,
+        _ => return Err(Error::new(&file, "", "expected an object")),
+    };
+    if document.contains_key("terrain") {
+        return Err(Error::new(
+            &file,
+            "terrain",
+            "a map keeps its terrain as blocks in terrain/ (D80); this map is in the old format",
+        ));
+    }
+    let size = document.get("size").cloned().unwrap_or(Value::Null);
+    document.insert("name".into(), json!(package.manifest.name));
+    if !package.manifest.description.is_empty() {
+        document.insert("description".into(), json!(package.manifest.description));
+    }
+    let [objects, details, patches] = scene;
+    document.insert(
+        "authoring".into(),
+        json!({
+            "objects": objects,
+            "details": details,
+            "patches": patches,
+            "terrain": {
+                "size": size, "heights": "", "waterHeights": "", "waterFlow": "",
+                "paint": [],
+            },
+        }),
+    );
+    Ok(document)
+}
+
+/// Fills `mission` with the package's script, autoplay plan and interface layouts.
+fn read_mission_files(package: &Package, mission: &mut Map<String, Value>) -> Result<(), Error> {
+    let error = |file: &str, e: std::io::Error| Error::new(&package.label(file), "", e.to_string());
+    // A map's players and regions need no script (D198): none is an empty one.
+    if package.is_file(MISSION_SCRIPT) {
+        let script = package
+            .read_text(MISSION_SCRIPT)
+            .map_err(|e| error(MISSION_SCRIPT, e))?;
+        mission.insert("script".into(), Value::String(script));
+    }
+    if let Ok(plan) = package.read_text(AUTOPLAY_SCRIPT) {
+        mission.insert("autoplay".into(), Value::String(plan));
+    }
+    if package.is_dir(INTERFACE_DIR) {
+        let mut names: Vec<String> = package
+            .entries(INTERFACE_DIR)
+            .map_err(|e| error(INTERFACE_DIR, e))?
+            .into_iter()
+            .filter(|(name, dir)| !dir && name.ends_with(".json"))
+            .map(|(name, _)| name)
+            .collect();
+        names.sort();
+        let mut layouts = Map::new();
+        for file in names {
+            let path = format!("{INTERFACE_DIR}/{file}");
+            let text = package.read_text(&path).map_err(|e| error(&path, e))?;
+            let name = file.trim_end_matches(".json").to_string();
+            layouts.insert(name, Value::String(text));
+        }
+        if !layouts.is_empty() {
+            mission.insert("interface".into(), Value::Object(layouts));
+        }
+    }
+    Ok(())
+}
+
+/// Reads the package's terrain files into `terrain`: every grid of [`GRID_FILES`] it has,
+/// and the ramps, outlines and curves.
+fn read_terrain(package: &Package, terrain: &mut TerrainData, errors: &mut Vec<Error>) {
+    for grid in &GRID_FILES {
+        let file = grid_path(grid.stem);
+        if !grid.required && !package.is_file(&file) {
+            continue;
+        }
+        let read = package
+            .read_bytes(&file)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| {
+                let rows = Grid::header(&bytes).map_or(0, |(_, _, rows)| rows);
+                let (width, height) = grid.side.of(terrain, rows);
+                Grid::from_file(&bytes, grid.element, width, height)
+            });
+        match read {
+            Ok(read) => (grid.set)(terrain, read),
+            Err(message) => {
+                errors.push(Error::new(&package.label(&file), "", message));
+                (grid.set)(terrain, Grid::default());
+            }
+        }
+    }
+    let mut document = |file: &str, key: &str| -> Option<Value> {
+        read_list(package, file, key)
+            .map_err(|error| errors.push(error))
+            .ok()
+    };
+    let (ramps, outlines) = (
+        document(RAMPS_FILE, "ramps"),
+        document(OUTLINES_FILE, "outlines"),
+    );
+    if let Some(ramps) = ramps {
+        match parse(ramps, &package.label(RAMPS_FILE), "ramps") {
+            Ok(ramps) => terrain.ramps = ramps,
+            Err(error) => errors.push(error),
+        }
+    }
+    if let Some(outlines) = outlines {
+        match parse(outlines, &package.label(OUTLINES_FILE), "outlines") {
+            Ok(outlines) => terrain.outlines = outlines,
+            Err(error) => errors.push(error),
+        }
+    }
+    if package.is_file(CURVES_FILE) {
+        match read_json(package, CURVES_FILE)
+            .and_then(|value| parse(value, &package.label(CURVES_FILE), "curves"))
+        {
+            Ok(curves) => terrain.curves = curves,
+            Err(error) => errors.push(error),
+        }
+    }
+}
+
 /// Reads and checks the map package at `dir`.
 pub fn load(dir: &Path) -> Result<UtcMap, Errors> {
     let package = Package::open(dir).map_err(|e| Errors(vec![e]))?;
@@ -87,8 +343,6 @@ pub fn load(dir: &Path) -> Result<UtcMap, Errors> {
 /// Reads and checks a map package, through its overlay when it has one (the editor's
 /// unsaved documents and grids).
 pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
-    let package = package.clone();
-    let label = package.label("");
     if package.manifest.kind != PackageKind::Map {
         return Err(Errors(vec![Error::new(
             &package.label(MANIFEST),
@@ -97,230 +351,30 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
         )]));
     }
     let one = |e: Error| Errors(vec![e]);
-    let mut document = match read_json(&package, MAP_FILE).map_err(one)? {
-        Value::Object(fields) => fields,
-        _ => {
-            return Err(one(Error::new(
-                &package.label(MAP_FILE),
-                "",
-                "expected an object",
-            )));
-        }
-    };
-    let scenery = read_json(&package, SCENERY_FILE).map_err(one)?;
-    let objects = scenery
-        .get("objects")
-        .cloned()
-        .unwrap_or(Value::Array(Vec::new()));
-    let details = if package.is_file(DETAILS_FILE) {
-        read_json(&package, DETAILS_FILE)
+    let scene = [
+        read_json(package, SCENERY_FILE)
             .map_err(one)?
-            .get("details")
+            .get("objects")
             .cloned()
-            .unwrap_or(Value::Array(Vec::new()))
-    } else {
-        Value::Array(Vec::new())
-    };
-    let patches = if package.is_file(PATCHES_FILE) {
-        read_json(&package, PATCHES_FILE)
-            .map_err(one)?
-            .get("patches")
-            .cloned()
-            .unwrap_or(Value::Array(Vec::new()))
-    } else {
-        Value::Array(Vec::new())
-    };
-    // The terrain is the grids in terrain/, filled in below once the map has its size.
-    if document.contains_key("terrain") {
-        return Err(one(Error::new(
-            &package.label(MAP_FILE),
-            "terrain",
-            "a map keeps its terrain as blocks in terrain/ (D80); this map is in the old format",
-        )));
-    }
-    let mut terrain = Map::new();
-    let size = document.get("size").cloned().unwrap_or(Value::Null);
-    terrain.insert("version".into(), json!(1));
-    terrain.insert("size".into(), size);
-    for key in ["heights", "waterHeights", "waterFlow", "grass", "rock"] {
-        terrain.insert(key.into(), json!(""));
-    }
-    terrain.insert("waterProfiles".into(), json!([]));
-    terrain.insert("paint".into(), json!([]));
+            .unwrap_or(Value::Array(Vec::new())),
+        read_list(package, DETAILS_FILE, "details").map_err(one)?,
+        read_list(package, PATCHES_FILE, "patches").map_err(one)?,
+    ];
+    let mut document = map_document(package, scene).map_err(one)?;
     if let Some(Value::Object(mission)) = document.get_mut("mission") {
-        // A map's players and regions need no script (D198): none is an empty one.
-        let script = if package.is_file(MISSION_SCRIPT) {
-            package.read_text(MISSION_SCRIPT)
-        } else {
-            Ok(String::new())
-        };
-        let script = script.map_err(|e| {
-            one(Error::new(
-                &package.label(MISSION_SCRIPT),
-                "",
-                e.to_string(),
-            ))
-        })?;
-        mission.insert("script".into(), Value::String(script));
-        if let Ok(plan) = package.read_text(AUTOPLAY_SCRIPT) {
-            mission.insert("autoplay".into(), Value::String(plan));
-        }
-        if package.is_dir(INTERFACE_DIR) {
-            let mut layouts = Map::new();
-            let mut names: Vec<String> = package
-                .entries(INTERFACE_DIR)
-                .map_err(|e| one(Error::new(&package.label(INTERFACE_DIR), "", e.to_string())))?
-                .into_iter()
-                .filter(|(name, dir)| !dir && name.ends_with(".json"))
-                .map(|(name, _)| name)
-                .collect();
-            names.sort();
-            for file in names {
-                let path = format!("{INTERFACE_DIR}/{file}");
-                let text = package
-                    .read_text(&path)
-                    .map_err(|e| one(Error::new(&package.label(&path), "", e.to_string())))?;
-                let name = file.trim_end_matches(".json").to_string();
-                layouts.insert(name, Value::String(text));
-            }
-            if !layouts.is_empty() {
-                mission.insert("interface".into(), Value::Object(layouts));
-            }
-        }
+        read_mission_files(package, mission).map_err(one)?;
     }
-    document.insert("v".into(), json!(super::UTCMAP_VERSION));
-    document.insert("name".into(), json!(package.manifest.name));
-    if !package.manifest.description.is_empty() {
-        document.insert("description".into(), json!(package.manifest.description));
-    }
-    document.insert(
-        "authoring".into(),
-        json!({
-            "version": 1,
-            "objects": objects,
-            "details": details,
-            "patches": patches,
-            "terrain": Value::Object(terrain),
-        }),
-    );
-    let mut value = Value::Object(document);
+    let file = package.label(MAP_FILE);
+    let mut map: UtcMap = parse(Value::Object(document), &file, "").map_err(one)?;
     let mut errors = Vec::new();
-    check::raw(&mut value, &label, &mut errors);
-    let mut map: UtcMap = match parse(value, &package.label(MAP_FILE), "") {
-        Ok(mut map) => {
-            check::bases(&map, &package.label(MAP_FILE), &mut errors);
-            UtcMap::expand_bases(&mut map);
-            map
-        }
-        Err(error) => {
-            errors.push(error);
-            return Err(Errors(errors));
-        }
-    };
+    check::bases(&map, &file, &mut errors);
+    map.expand_bases();
     let terrain = &mut map.authoring.terrain;
-    let (vertices, span) = (terrain.vertices(), terrain.span());
-    let mut read_grid = |stem: &str, element: Element, side: (u32, u32)| -> Grid {
-        let file = grid_path(stem);
-        package
-            .read_bytes(&file)
-            .map_err(|e| e.to_string())
-            .and_then(|bytes| Grid::from_file(&bytes, element, side.0, side.1))
-            .unwrap_or_else(|message| {
-                errors.push(Error::new(&package.label(&file), "", message));
-                Grid::default()
-            })
-    };
-    for (stem, key, element, per_vertex) in GRIDS {
-        let side = if per_vertex {
-            (vertices, vertices)
-        } else {
-            (span, span)
-        };
-        let grid = read_grid(stem, element, side);
-        match key {
-            "heights" => terrain.heights = grid,
-            "waterHeights" => terrain.water_heights = grid,
-            _ => terrain.water_flow = grid,
-        }
-    }
-    // The blocks (D80, one per cell, D190) are what the map is made of.
-    terrain.blocks = Some(read_grid("blocks", Element::Rgba8, (span, span)));
-    // The closed cells, when the map has them.
-    if package.read_bytes(&grid_path("blocked")).is_ok() {
-        terrain.blocked = Some(read_grid("blocked", Element::U8, (span, span)));
-    }
-    // The ground painted cell by cell (D125), when the map has it.
-    if let Ok(bytes) = package.read_bytes(&grid_path("paint")) {
-        let rows = Grid::header(&bytes).map_or(0, |(_, _, rows)| rows);
-        let side = span * super::paint::PAINT_PER_CELL + 1;
-        terrain.weights = Some(read_grid("paint", Element::U8, (side, rows)));
-    }
-    // The walls' texture painted cell by cell (D125), when the map has it.
-    if package.read_bytes(&grid_path("walls")).is_ok() {
-        terrain.walls = Some(read_grid("walls", Element::U8, (span, span)));
-    }
-    // Grass painted cell by cell, when the map has it.
-    if package.read_bytes(&grid_path("grass-cover")).is_ok() {
-        terrain.grass_cover = Some(read_grid("grass-cover", Element::U8, (span, span)));
-    }
-    // The sculpted ground (D122), when the map has one.
-    if package.read_bytes(&grid_path("shape")).is_ok() {
-        let corners = span / super::shape::SHAPE_STEP + 1;
-        terrain.shape = Some(read_grid("shape", Element::I16, (corners, corners)));
-    }
-    // The base layer under the outlines (D191), while the map has outlines.
-    if package.read_bytes(BLOCKS_BASE_FILE).is_ok() {
-        terrain.blocks_base = Some(read_grid("blocks-base", Element::Rgba8, (span, span)));
-    }
-    // The ramps placed over the blocks (D160), when the map has any.
-    if package.is_file(RAMPS_FILE) {
-        match read_json(&package, RAMPS_FILE).and_then(|value| {
-            parse::<Vec<super::ramp::Ramp>>(
-                value
-                    .get("ramps")
-                    .cloned()
-                    .unwrap_or(Value::Array(Vec::new())),
-                &package.label(RAMPS_FILE),
-                "ramps",
-            )
-        }) {
-            Ok(ramps) => terrain.ramps = ramps,
-            Err(error) => errors.push(error),
-        }
-    }
-    // The outlines laid over the blocks (D191) and the base layer under them.
-    if package.is_file(OUTLINES_FILE) {
-        match read_json(&package, OUTLINES_FILE).and_then(|value| {
-            parse::<Vec<super::outline::Outline>>(
-                value
-                    .get("outlines")
-                    .cloned()
-                    .unwrap_or(Value::Array(Vec::new())),
-                &package.label(OUTLINES_FILE),
-                "outlines",
-            )
-        }) {
-            Ok(outlines) => terrain.outlines = outlines,
-            Err(error) => errors.push(error),
-        }
-    }
-    // The lakes, ramps on outlines, rivers and hills (D191).
-    if package.is_file(CURVES_FILE) {
-        match read_json(&package, CURVES_FILE).and_then(|value| {
-            parse::<super::curves::Curves>(value, &package.label(CURVES_FILE), "curves")
-        }) {
-            Ok(curves) => terrain.curves = curves,
-            Err(error) => errors.push(error),
-        }
-    }
-    // No painted ground until the biome generates it.
-    let zeros = Grid(vec![0; (vertices * vertices * 4) as usize]);
-    terrain.grass = zeros.clone();
-    terrain.rock = zeros;
+    read_terrain(package, terrain, &mut errors);
     if !errors.is_empty() {
         return Err(Errors(errors));
     }
-    check::document(&map, &package.label(MAP_FILE), &mut errors);
+    check::document(&map, &file, &mut errors);
     if errors.is_empty() {
         Ok(map.normalised())
     } else {
@@ -328,13 +382,37 @@ pub fn load_package(package: &Package) -> Result<UtcMap, Errors> {
     }
 }
 
-/// Writes `map` as the package `id` into `dir` (created; existing files replaced).
+/// Writes `contents` to `path`, or removes the file when there are none.
+fn write_or_remove(path: &Path, contents: Option<Vec<u8>>) -> std::io::Result<()> {
+    match contents {
+        Some(contents) => std::fs::write(path, contents),
+        None => match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        },
+    }
+}
+
+fn pretty(value: &Value) -> Vec<u8> {
+    let mut text = serde_json::to_string_pretty(value).expect("maps serialise");
+    text.push('\n');
+    text.into_bytes()
+}
+
+/// `{key: list}` as a document, none for an empty list.
+fn listed<T: serde::Serialize>(key: &str, list: &[T]) -> Option<Vec<u8>> {
+    (!list.is_empty()).then(|| pretty(&json!({ key: list })))
+}
+
+/// Writes `map` as the package `id` into `dir` (created; existing files replaced, files of
+/// layers the map no longer has removed).
 pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Result<()> {
-    let pretty = |value: &Value| {
-        let mut text = serde_json::to_string_pretty(value).expect("maps serialise");
-        text.push('\n');
-        text
-    };
+    let terrain = &map.authoring.terrain;
+    if terrain.blocks.is_none() {
+        return Err(std::io::Error::other(
+            "a map is made of blocks (D80): this one has none",
+        ));
+    }
     std::fs::create_dir_all(dir.join(TERRAIN_DIR))?;
     let manifest = Manifest {
         format: crate::package::FORMAT,
@@ -356,152 +434,57 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
         dir.join(MANIFEST),
         pretty(&serde_json::to_value(&manifest).expect("manifests serialise")),
     )?;
-    let authored = map.authored();
-    let Value::Object(mut document) = serde_json::to_value(&authored).expect("maps serialise")
+    let Value::Object(mut document) = serde_json::to_value(map.authored()).expect("maps serialise")
     else {
         unreachable!("a map is an object");
     };
-    for key in ["v", "name", "description", "authoring"] {
+    for key in ["name", "description", "authoring"] {
         document.remove(key);
     }
-    if let Some(Value::Object(mission)) = document.get_mut("mission")
-        && let Some(Value::String(script)) = mission.remove("script")
-        && !script.is_empty()
-    {
-        std::fs::write(dir.join(MISSION_SCRIPT), script)?;
-    }
-    if let Some(Value::Object(mission)) = document.get_mut("mission")
-        && let Some(Value::String(plan)) = mission.remove("autoplay")
-    {
-        std::fs::write(dir.join(AUTOPLAY_SCRIPT), plan)?;
-    }
-    if let Some(Value::Object(mission)) = document.get_mut("mission")
-        && let Some(Value::Object(layouts)) = mission.remove("interface")
-    {
-        let folder = dir.join(INTERFACE_DIR);
-        std::fs::create_dir_all(&folder)?;
-        for (name, text) in layouts {
-            if let Value::String(text) = text {
-                std::fs::write(folder.join(format!("{name}.json")), text)?;
+    if let Some(Value::Object(mission)) = document.get_mut("mission") {
+        if let Some(Value::String(script)) = mission.remove("script")
+            && !script.is_empty()
+        {
+            std::fs::write(dir.join(MISSION_SCRIPT), script)?;
+        }
+        if let Some(Value::String(plan)) = mission.remove("autoplay") {
+            std::fs::write(dir.join(AUTOPLAY_SCRIPT), plan)?;
+        }
+        if let Some(Value::Object(layouts)) = mission.remove("interface") {
+            let folder = dir.join(INTERFACE_DIR);
+            std::fs::create_dir_all(&folder)?;
+            for (name, text) in layouts {
+                if let Value::String(text) = text {
+                    std::fs::write(folder.join(format!("{name}.json")), text)?;
+                }
             }
         }
     }
-    if document
-        .get("stamps")
-        .and_then(Value::as_array)
-        .is_some_and(Vec::is_empty)
-    {
-        document.remove("stamps");
-    }
-    let terrain = &map.authoring.terrain;
-    let Some(blocks) = &terrain.blocks else {
-        return Err(std::io::Error::other(
-            "a map is made of blocks (D80): this one has none",
-        ));
-    };
     std::fs::write(dir.join(MAP_FILE), pretty(&Value::Object(document)))?;
+    let scene = &map.authoring;
     std::fs::write(
         dir.join(SCENERY_FILE),
-        pretty(&json!({"objects": map.authoring.objects})),
+        pretty(&json!({"objects": scene.objects})),
     )?;
-    if map.authoring.details.is_empty() {
-        match std::fs::remove_file(dir.join(DETAILS_FILE)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-    } else {
-        std::fs::write(
-            dir.join(DETAILS_FILE),
-            pretty(&json!({"details": map.authoring.details})),
-        )?;
+    write_or_remove(&dir.join(DETAILS_FILE), listed("details", &scene.details))?;
+    write_or_remove(&dir.join(PATCHES_FILE), listed("patches", &scene.patches))?;
+    for grid in &GRID_FILES {
+        let bytes = (grid.get)(terrain).map(|g| {
+            let rows = super::paint::Paint::rows(g, terrain.size);
+            let (width, height) = grid.side.of(terrain, rows);
+            g.to_file(grid.element, width, height)
+        });
+        write_or_remove(&dir.join(grid_path(grid.stem)), bytes)?;
     }
-    if map.authoring.patches.is_empty() {
-        match std::fs::remove_file(dir.join(PATCHES_FILE)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-    } else {
-        std::fs::write(
-            dir.join(PATCHES_FILE),
-            pretty(&json!({"patches": map.authoring.patches})),
-        )?;
-    }
-    let (vertices, span) = (terrain.vertices(), terrain.span());
-    let write_grid = |stem: &str, grid: &Grid, element: Element, side: (u32, u32)| {
-        std::fs::write(
-            dir.join(grid_path(stem)),
-            grid.to_file(element, side.0, side.1),
-        )
-    };
-    write_grid(
-        "heights",
-        &terrain.heights,
-        Element::F32,
-        (vertices, vertices),
+    write_or_remove(&dir.join(RAMPS_FILE), listed("ramps", &terrain.ramps))?;
+    write_or_remove(
+        &dir.join(OUTLINES_FILE),
+        listed("outlines", &terrain.outlines),
     )?;
-    write_grid(
-        "water-heights",
-        &terrain.water_heights,
-        Element::F32,
-        (vertices, vertices),
+    write_or_remove(
+        &dir.join(CURVES_FILE),
+        (!terrain.curves.is_empty()).then(|| pretty(&json!(terrain.curves))),
     )?;
-    write_grid(
-        "water-flow",
-        &terrain.water_flow,
-        Element::Rgba8,
-        (span, span),
-    )?;
-    if let Some(blocked) = &terrain.blocked {
-        write_grid("blocked", blocked, Element::U8, (span, span))?;
-    }
-    write_grid("blocks", blocks, Element::Rgba8, (span, span))?;
-    if let Some(weights) = &terrain.weights {
-        let side = super::paint::side(terrain.size) as u32;
-        let rows = super::paint::Paint::rows(weights, terrain.size);
-        write_grid("paint", weights, Element::U8, (side, rows))?;
-    }
-    if let Some(walls) = &terrain.walls {
-        write_grid("walls", walls, Element::U8, (span, span))?;
-    }
-    if let Some(grass) = &terrain.grass_cover {
-        write_grid("grass-cover", grass, Element::U8, (span, span))?;
-    }
-    if let Some(shape) = &terrain.shape {
-        let corners = super::shape::corners(terrain.size) as u32;
-        write_grid("shape", shape, Element::I16, (corners, corners))?;
-    }
-    if terrain.ramps.is_empty() {
-        match std::fs::remove_file(dir.join(RAMPS_FILE)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-    } else {
-        std::fs::write(
-            dir.join(RAMPS_FILE),
-            pretty(&json!({"ramps": terrain.ramps})),
-        )?;
-    }
-    let remove = |file: &str| match std::fs::remove_file(dir.join(file)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    };
-    if terrain.outlines.is_empty() {
-        remove(OUTLINES_FILE)?;
-    } else {
-        std::fs::write(
-            dir.join(OUTLINES_FILE),
-            pretty(&json!({"outlines": terrain.outlines})),
-        )?;
-    }
-    match &terrain.blocks_base {
-        Some(base) => write_grid("blocks-base", base, Element::Rgba8, (span, span))?,
-        None => remove(BLOCKS_BASE_FILE)?,
-    }
-    if terrain.curves.is_empty() {
-        remove(CURVES_FILE)?;
-    } else {
-        std::fs::write(dir.join(CURVES_FILE), pretty(&json!(terrain.curves)))?;
-    }
     Ok(())
 }
 
@@ -542,56 +525,14 @@ pub struct SummaryOption {
 /// Reads [`MapSummary`] of the map package at `dir`: its manifest and `map.json`, not the
 /// terrain or scenery. The map is checked in full when it is played.
 pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
-    #[derive(serde::Deserialize, schemars::JsonSchema)]
-    #[serde(rename_all = "camelCase")]
-    struct Start {
-        player: u8,
-        x: f64,
-        z: f64,
-        #[serde(default)]
-        team: Option<u8>,
-    }
-    #[derive(serde::Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Document {
-        size: u32,
-        #[serde(default)]
-        sandbox: bool,
-        #[serde(default)]
-        player_starts: Vec<Start>,
-        #[serde(default)]
-        bases: Vec<Base>,
-        #[serde(default)]
-        camps: Vec<serde::de::IgnoredAny>,
-        #[serde(default)]
-        entities: Vec<Placed>,
-        mission: Option<MissionPart>,
-    }
-    #[derive(serde::Deserialize)]
-    struct MissionPart {
-        #[serde(default)]
-        options: Vec<super::mission::MapOption>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Base {
-        #[serde(default)]
-        player: Option<u8>,
-        x: f64,
-        z: f64,
-        #[serde(default)]
-        team: Option<u8>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Placed {
-        #[serde(default)]
-        owner: Option<String>,
-    }
-    let package = Package::open(dir).map_err(|e| Errors(vec![e]))?;
-    let value = read_json(&package, MAP_FILE).map_err(|e| Errors(vec![e]))?;
-    let document: Document =
-        parse(value, &package.label(MAP_FILE), "").map_err(|e| Errors(vec![e]))?;
-    let manifest = &package.manifest;
-    let declared = document
+    let one = |e: Error| Errors(vec![e]);
+    let package = Package::open(dir).map_err(one)?;
+    let empty = || Value::Array(Vec::new());
+    let document = map_document(&package, [empty(), empty(), empty()]).map_err(one)?;
+    let mut map: UtcMap =
+        parse(Value::Object(document), &package.label(MAP_FILE), "").map_err(one)?;
+    map.expand_bases();
+    let declared = map
         .mission
         .as_ref()
         .map(|m| m.options.as_slice())
@@ -618,51 +559,37 @@ pub fn summary(dir: &Path) -> Result<MapSummary, Errors> {
             })
             .collect()
     };
+    let mut placed_players: Vec<u8> = map
+        .entities
+        .iter()
+        .filter_map(|e| match e.owner {
+            crate::placement::Owner::Player(slot) => Some(slot + 1),
+            crate::placement::Owner::Nobody => None,
+        })
+        .collect();
+    placed_players.sort_unstable();
+    placed_players.dedup();
+    let manifest = &package.manifest;
     Ok(MapSummary {
         options,
         name: manifest.name.clone(),
-        size: document.size,
+        size: map.size,
         description: (!manifest.description.is_empty()).then(|| manifest.description.clone()),
-        starts: {
-            let mut starts: Vec<(u8, f64, f64)> = document
-                .player_starts
-                .iter()
-                .map(|s| (s.player, s.x, s.z))
-                .chain(
-                    document
-                        .bases
-                        .iter()
-                        .filter_map(|b| Some((b.player?, b.x, b.z))),
-                )
-                .collect();
-            starts.sort_by_key(|s| s.0);
-            starts
-        },
-        teams: document
+        starts: map
+            .player_starts
+            .iter()
+            .map(|s| (s.player, s.x, s.z))
+            .collect(),
+        teams: map
             .player_starts
             .iter()
             .filter_map(|s| Some((s.player, s.team?)))
-            .chain(
-                document
-                    .bases
-                    .iter()
-                    .filter_map(|b| Some((b.player?, b.team?))),
-            )
             .collect(),
-        camps: document.camps.len() as u32,
-        sandbox: document.sandbox,
-        mission: document.mission.is_some(),
-        placed_players: {
-            let mut players: Vec<u8> = document
-                .entities
-                .iter()
-                .filter_map(|e| e.owner.as_deref()?.strip_prefix("player.")?.parse().ok())
-                .collect();
-            players.sort_unstable();
-            players.dedup();
-            players
-        },
-        preview: package.root.join(PREVIEW_FILE).is_file(),
-        autoplay: document.mission.is_some() && package.root.join(AUTOPLAY_SCRIPT).is_file(),
+        camps: map.camps.len() as u32,
+        sandbox: map.sandbox,
+        mission: map.mission.is_some(),
+        placed_players,
+        preview: package.is_file(PREVIEW_FILE),
+        autoplay: map.mission.is_some() && package.is_file(AUTOPLAY_SCRIPT),
     })
 }

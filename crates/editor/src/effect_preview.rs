@@ -3,9 +3,9 @@
 //! units, as it is being edited. A test ability that plays the effect on its target (or
 //! its caster) is added to the content the stage casts from, and the stage's effects are
 //! the pack's with this effect compiled afresh from the document (its graph layers
-//! through `canopy_assets::cook_graph`, as the cooker does), so every edit shows at once.
+//! through `canopy_cook::graphs`, as the cooker does), so every edit shows at once.
 
-use canopy_assets::{CookedEffect, EffectLayer, EffectTable, GraphPlacement, Pack, cook_graph};
+use canopy_assets::{CookedEffect, EffectTable, Pack};
 use canopy_content::{Content, abilities::Ability, effects::VisualEffect};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -45,10 +45,6 @@ impl Preview {
             .or(self.built.as_ref().map(|b| b.2))
             .unwrap_or(Anchor::Target)
     }
-}
-
-fn seconds(ticks: u32) -> f32 {
-    ticks as f32 / 40.0
 }
 
 impl Preview {
@@ -117,7 +113,7 @@ impl Preview {
         content: &Content,
         effect: &VisualEffect,
     ) -> EffectTable {
-        let duration = seconds(effect.duration_ticks.max(1));
+        let duration = canopy_cook::effects::seconds(effect.duration_ticks.max(1));
         let mut cooked = base
             .find(effect.id.as_str())
             .map(|i| base.effects[i].clone())
@@ -131,46 +127,12 @@ impl Preview {
         cooked.duration = duration;
         cooked.looping = effect.looping;
         cooked.layers.retain(|l| l.graph.is_none());
-        cooked.graphs.clear();
-        for g in effect.graphs.iter().filter(|g| g.enabled) {
-            for (id, part) in canopy_fx::flow::parts(&g.id, &g.graph) {
-                let placement = GraphPlacement {
-                    id,
-                    start: seconds(g.start_tick),
-                    at_source: g.anchor == canopy_content::effects::LayerAnchor::Source,
-                    follow: g.follow.unwrap_or(true),
-                    offset: g
-                        .offset
-                        .as_ref()
-                        .map_or([0.0; 3], |o| [o.x as f32, o.y as f32, o.z as f32]),
-                };
-                match cook_graph(placement, &part, duration, |asset| {
-                    content.image_path(asset).map(str::to_string)
-                }) {
-                    Ok((graph, missing)) => {
-                        for asset in missing {
-                            self.problems.push(format!("{}: no image in {asset}", g.id));
-                        }
-                        cooked.graphs.push(graph);
-                    }
-                    Err(problems) => {
-                        for problem in problems {
-                            self.problems.push(format!("{}: {problem}", g.id));
-                        }
-                    }
-                }
-            }
-        }
-        self.problems
-            .extend(canopy_assets::link_events(&mut cooked.graphs));
-        // Event-born layers are stepped by their parent's instance: no cue of their own.
-        for (index, graph) in cooked.graphs.iter().enumerate() {
-            if graph.listens.is_none() {
-                cooked
-                    .layers
-                    .push(EffectLayer::for_graph(index as u32, graph, duration));
-            }
-        }
+        let graphs = canopy_cook::graphs::cook_effect_graphs(effect, |asset| {
+            content.image_path(asset).map(str::to_string)
+        });
+        self.problems.extend(graphs.problems);
+        cooked.layers.extend(graphs.layers);
+        cooked.graphs = graphs.graphs;
         let mut table = base.clone();
         match table.find(effect.id.as_str()) {
             Some(i) => table.effects[i] = cooked,

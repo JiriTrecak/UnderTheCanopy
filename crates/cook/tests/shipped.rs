@@ -7,7 +7,7 @@
 #![allow(linker_messages)]
 
 use canopy_assets::{EntryKind, Pack};
-use canopy_content::assets;
+use canopy_content::assets::FileRole;
 use canopy_cook::{Options, PACK_FILE, cook, diag::Severity, plan};
 use std::{collections::BTreeSet, path::PathBuf};
 
@@ -27,14 +27,18 @@ fn every_published_output_is_cooked_or_deliberately_skipped() {
     );
     let planned: BTreeSet<&str> = plan.jobs.iter().flat_map(|j| j.sources()).collect();
     let skipped: BTreeSet<&str> = plan.skipped.iter().map(|(p, _)| p.as_str()).collect();
-    for path in assets::output_paths(&inputs.manifest) {
-        assert!(
-            planned.contains(path) != skipped.contains(path),
-            "{path} must be either cooked or skipped"
-        );
+    let index = &inputs.assets;
+    for asset in &index.assets {
+        for file in asset.runtime_files() {
+            let path = asset.entry(file);
+            assert!(
+                planned.contains(path.as_str()) != skipped.contains(path.as_str()),
+                "{path} must be either cooked or skipped"
+            );
+        }
     }
     // What the game binds is always cooked.
-    for asset in assets::render_assets(&inputs.manifest) {
+    for asset in &index.render {
         for file in [&asset.file, &asset.image, &asset.harvest_animation]
             .into_iter()
             .flatten()
@@ -45,8 +49,8 @@ fn every_published_output_is_cooked_or_deliberately_skipped() {
             );
         }
     }
-    for scenery in assets::scenery(&inputs.manifest) {
-        let file = &scenery.file;
+    for model in index.models.iter().filter(|m| !m.scenery.is_empty()) {
+        let file = &model.geometry[0];
         assert!(
             planned.contains(file.as_str()),
             "{file} is scenery but not cooked"
@@ -142,40 +146,25 @@ fn the_shipped_data_cooks_cleanly() {
 
     // Every resource an effect or ability presentation plays resolves to a cooked entry.
     let content = canopy_content::Content::load(&data).unwrap();
-    let file = |asset: &str, role: &str, index: u32| -> String {
-        let prefix = if index == 1 {
-            format!("{role}.")
-        } else {
-            format!("{role}_{index}.")
-        };
-        let record = content
-            .manifest
-            .records
-            .iter()
-            .find(|r| r.id.as_str() == asset)
-            .unwrap();
-        record
-            .outputs
-            .iter()
-            .find(|o| o.path.rsplit('/').next().unwrap().starts_with(&prefix))
-            .unwrap()
-            .path
-            .clone()
+    let file = |asset: &str, role: FileRole, index: u32| -> String {
+        content
+            .asset_file(asset, role, index)
+            .unwrap_or_else(|| panic!("{asset} has no {role:?} {index}"))
     };
     for layer in content.effects.iter().flat_map(|e| &e.layers) {
         let resources = [
             layer
                 .texture
                 .as_ref()
-                .map(|t| file(t.asset.as_str(), "image", t.index)),
+                .map(|t| file(t.asset.as_str(), FileRole::Image, t.index)),
             layer
                 .model
                 .as_ref()
-                .map(|m| file(m.asset.as_str(), "geometry", m.index)),
+                .map(|m| file(m.asset.as_str(), FileRole::Geometry, m.index)),
             layer
                 .sound
                 .as_ref()
-                .map(|s| file(s.asset.as_str(), "audio", s.index)),
+                .map(|s| file(s.asset.as_str(), FileRole::Audio, s.index)),
         ];
         for path in resources.into_iter().flatten() {
             assert!(

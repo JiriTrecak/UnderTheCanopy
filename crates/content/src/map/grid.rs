@@ -225,8 +225,19 @@ impl Serialize for Grid {
 
 impl<'de> Deserialize<'de> for Grid {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use base64::{
+            Engine,
+            alphabet::STANDARD,
+            engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
+        };
+        // Standard base64, its padding optional.
+        const ENGINE: GeneralPurpose = GeneralPurpose::new(
+            &STANDARD,
+            GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
+        );
         let text = String::deserialize(deserializer)?;
-        super::authoring::decode_base64(&text)
+        ENGINE
+            .decode(text)
             .map(Self)
             .map_err(serde::de::Error::custom)
     }

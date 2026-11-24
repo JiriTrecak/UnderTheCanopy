@@ -14,7 +14,7 @@ const P3: Owner = Owner::Player(2);
 /// Three starts: players 1 and 2 on one team (or as `teams` says), player 3 against them.
 fn three(teams: [Option<u8>; 3], kinds: [SlotKind; 3]) -> World {
     let document = json!({
-        "v": 3, "size": SIZE, "name": "Away", "stamps": [],
+        "size": SIZE, "name": "Away",
         "initialExploration": "explored",
         "playerStarts": [
             {"player": 1, "x": 43.5, "z": 43.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
@@ -22,7 +22,7 @@ fn three(teams: [Option<u8>; 3], kinds: [SlotKind; 3]) -> World {
             {"player": 3, "x": 203.5, "z": 203.5, "setup": "setup.test", "mainFort": "start.player.3/main-fort"},
         ],
         "entities": [], "camps": [],
-        "authoring": {"version": 1, "terrain": flat(), "objects": []},
+        "authoring": {"terrain": flat(), "objects": []},
     });
     let map = UtcMap::from_value(document, "away.utcmap").unwrap_or_else(|e| panic!("{e}"));
     let setup = MatchSetup {

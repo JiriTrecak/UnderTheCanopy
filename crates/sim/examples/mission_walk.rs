@@ -269,7 +269,12 @@ impl Run {
 
 fn main() {
     let args = args();
-    let content = Arc::new(Content::load(&args.data).unwrap_or_else(|e| panic!("{e}")));
+    let packages = canopy_content::kinds::match_packages(&args.data, &args.map)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let content = Arc::new(
+        Content::from_packages(&packages, canopy_content::assets::Files::Check)
+            .unwrap_or_else(|e| panic!("{e}")),
+    );
     let map = canopy_content::map::package::load(&args.map).unwrap_or_else(|e| panic!("{e}"));
     let setup = MatchSetup {
         seed: 7,

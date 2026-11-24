@@ -76,7 +76,7 @@ pub fn player_colour(player: u8) -> [u8; 3] {
 /// The preview of `map`; `trees` tells which scenery assets are trees.
 pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaImage, String> {
     let terrain = map.authoring.terrain.decode().map_err(|e| e.to_string())?;
-    let (soil, grass, forest, winter) = palette(map.biome());
+    let (soil, grass, forest, winter) = palette(map.biome.as_deref().unwrap_or_default());
     let side = terrain.vertices as usize;
     let halo = MAP_HALO as f32;
     let vertex = |x: f32, z: f32| {
@@ -155,7 +155,7 @@ pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaI
                 % 17) as f32
                 / 16.0
                 - 0.5;
-            let mut c = mix(soil, grass, terrain.grass[i]);
+            let mut c = soil;
             // The painted layers' weights lie at the paint's samples (D188).
             let per = canopy_content::map::paint::PAINT_PER_CELL as f32;
             let paint_side = (terrain.vertices as usize - 1) * per as usize + 1;
@@ -391,7 +391,6 @@ mod tests {
     #[test]
     fn a_preview_marks_the_starts_in_their_colours() {
         let mut map: UtcMap = serde_json::from_value(json!({
-            "v": canopy_content::map::UTCMAP_VERSION,
             "name": "Test",
             "size": 256,
             "playerStarts": [
@@ -400,9 +399,9 @@ mod tests {
             ],
             "entities": [],
             "camps": [],
-            "authoring": {"version": 1, "objects": [], "terrain": {
-                "version": 1, "size": 256, "heights": "", "waterHeights": "", "waterFlow": "",
-                "waterProfiles": [], "grass": "", "rock": "", "paint": []
+            "authoring": {"objects": [], "terrain": {
+                "size": 256, "heights": "", "waterHeights": "", "waterFlow": "",
+                "paint": []
             }}
         }))
         .expect("a test map");
@@ -410,8 +409,6 @@ mod tests {
         let floats = |v: f32| Grid((0..side * side).flat_map(|_| v.to_le_bytes()).collect());
         map.authoring.terrain.heights = floats(1.0);
         map.authoring.terrain.water_heights = floats(-17.0);
-        map.authoring.terrain.grass = floats(1.0);
-        map.authoring.terrain.rock = floats(0.0);
         let span = map.authoring.terrain.span() as usize;
         map.authoring.terrain.water_flow = Grid([128u8, 128, 0, 0].repeat(span * span));
         let image = render(&map, &|_| false).unwrap();
@@ -420,9 +417,9 @@ mod tests {
         let at = |x: f64, z: f64| image.get_pixel((x * 2.0) as u32, (z * 2.0) as u32).0;
         assert_eq!(&at(61.5, 61.5)[..3], &[0x33, 0x8d, 0xff]);
         assert_eq!(&at(193.5, 193.5)[..3], &[0xff, 0x30, 0x38]);
-        // Elsewhere: the biome's grass.
-        let grass = at(128.0, 30.0);
-        assert!(grass[1] > grass[0] && grass[1] > grass[2], "{grass:?}");
+        // Elsewhere: the biome's soil.
+        let soil = at(128.0, 30.0);
+        assert!(soil[0] > soil[1] && soil[1] > soil[2], "{soil:?}");
         assert!(!webp(&image).unwrap().is_empty());
     }
 

@@ -6,6 +6,7 @@
 pub mod abilities;
 pub mod assets;
 pub mod atmosphere;
+pub mod biome;
 pub mod campaign;
 pub mod conditions;
 pub mod effects;
@@ -13,6 +14,7 @@ pub mod error;
 pub mod game;
 pub mod id;
 pub mod items;
+pub mod kinds;
 pub mod lab;
 pub mod map;
 pub mod outline;
@@ -32,4 +34,5 @@ mod registry;
 
 pub use error::{Error, Errors};
 pub use id::Id;
-pub use load::{BASE_DIR, Content, collections};
+pub use kinds::collections;
+pub use load::{BASE_DIR, Content};

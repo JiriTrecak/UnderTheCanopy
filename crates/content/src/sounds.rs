@@ -336,10 +336,8 @@ pub(crate) fn validate(content: &crate::Content, errors: &mut Vec<Error>) {
     use crate::game::{Kind, StateEffect};
     use SoundCategory::*;
     let audio = |id: &str| {
-        content.assets.iter().any(|a| {
-            a.id.as_str() == id
-                && a.kind == AssetKind::Audio
-                && a.resources.iter().any(|r| r.role == FileRole::Audio)
+        content.asset_definition(id).is_some_and(|a| {
+            a.kind == AssetKind::Audio && a.resources.iter().any(|r| r.role == FileRole::Audio)
         })
     };
     for event in content.sounds.iter() {

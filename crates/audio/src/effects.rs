@@ -193,7 +193,7 @@ impl EffectSounds {
     }
 
     /// Compiles the sound layers of every ability's presentation in `content`. Sounds
-    /// are found among the published outputs of the manifest; a layer whose sound is not
+    /// are found among the assets' audio files; a layer whose sound is not
     /// in `library` is skipped with a warning (missing audio never stops the game).
     pub fn bind(&mut self, content: &Content, library: &SoundLibrary) {
         let presentations: Vec<Option<&Presentation>> = content
@@ -203,8 +203,7 @@ impl EffectSounds {
             .map(|a| Some(&a.presentation))
             .collect();
         self.compile(&presentations, &content.effects, |layer| {
-            let found =
-                library.find_published(&content.manifest, layer.asset.as_str(), layer.index);
+            let found = library.find_published(content, layer.asset.as_str(), layer.index);
             if found.is_none() {
                 tracing::warn!(
                     "audio: effect sound {}/audio:{} is not in the pack",

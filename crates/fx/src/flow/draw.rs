@@ -1,0 +1,88 @@
+//! Expanding the renderers (Billboard, Ribbon), which draw what the chain handed down;
+//! a chain previewed before its renderer draws as small white dots.
+
+use super::out::{Look, Out, Val};
+use crate::Node;
+
+/// Billboard and Ribbon.
+pub(super) fn renderer(out: &mut Out, node: &Node, look: &mut Look) {
+    draw(out, &node.id, look, Some(node));
+}
+
+/// Gives renderer primitive `p` its texture; without one it draws the built-in soft dot.
+fn set_texture(out: &mut Out, p: &str, texture: &str) {
+    if !texture.is_empty() {
+        out.text(p, "texture", texture);
+    }
+}
+
+/// The renderer at the end of the chain (`node`), or the default white dots.
+pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>) {
+    let kind = node.map_or("billboard", |n| n.kind.as_str());
+    let size = look.size.clone().unwrap_or(Val::Lit(vec![0.3]));
+    let mut colour = look
+        .colour
+        .clone()
+        .unwrap_or(Val::Lit(vec![1.0, 1.0, 1.0, 1.0]));
+    if let Some(keep) = look.keep.clone() {
+        colour = out.mul(owner, colour, keep);
+    }
+    if kind == "ribbon" {
+        let node = node.expect("ribbon node");
+        let p = out.prim(owner, "ribbon", &[("width", size), ("colour", colour)]);
+        let (texture, blend, tiling) = (
+            out.choice(node, "texture"),
+            out.choice(node, "blend"),
+            out.number(node, "tiling"),
+        );
+        set_texture(out, &p, &texture);
+        out.text(&p, "blend", &blend);
+        // The texture runs down the strip `tiling` times: from the caster to the target
+        // along a beam, from the newest point to the oldest along a trail.
+        let along = match look.along.clone() {
+            Some(along) => along,
+            None => out.out(owner, "lifeRatio", &[]),
+        };
+        let along = out.mul(owner, along, Val::Lit(vec![tiling]));
+        out.feed(&p, "along", along);
+        return;
+    }
+    let p = out.prim(owner, "billboard", &[("size", size), ("colour", colour)]);
+    if let Some(r) = look.rotation.clone() {
+        out.feed(&p, "rotation", r);
+    }
+    if let (Some(f), Some(fb)) = (look.frame.clone(), look.flipbook) {
+        out.feed(&p, "frame", f);
+        out.feed(&p, "flipbook", Val::Lit(fb.to_vec()));
+    }
+    let Some(node) = node else {
+        return;
+    };
+    let texture = out.choice(node, "texture");
+    set_texture(out, &p, &texture);
+    let blend = out.choice(node, "blend");
+    out.text(&p, "blend", &blend);
+    let soft = out.number(node, "soft");
+    out.feed(&p, "soft", Val::Lit(vec![soft]));
+    let facing = out.choice(node, "facing");
+    let (mode, axis) = match facing.as_str() {
+        "ground" => ("plane", Some(Val::Lit(vec![0.0, 1.0, 0.0]))),
+        "axis" => ("axis", Some(out.plain(node, "axis"))),
+        "velocity" => {
+            let v = out.out(owner, "velocity", &[]);
+            let k = look.stretch.clone().unwrap_or(Val::Lit(vec![0.05]));
+            ("spheroid", Some(out.mul(owner, v, k)))
+        }
+        _ => match look.stretch.clone() {
+            Some(k) => {
+                let v = out.out(owner, "velocity", &[]);
+                ("spheroid", Some(out.mul(owner, v, k)))
+            }
+            None => ("camera", None),
+        },
+    };
+    out.text(&p, "mode", mode);
+    if let Some(a) = axis {
+        out.feed(&p, "axis", a);
+    }
+}

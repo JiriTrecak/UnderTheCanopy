@@ -6,13 +6,10 @@
 //! often, and how near the pieces may lie.
 
 use crate::assets::package::SceneryDefinition;
+use crate::collections::SCATTER;
 use crate::error::Error;
-use crate::package::Collection;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-
-/// Where scatter sets live in a package.
-pub const SCATTER: Collection = Collection::files("landscape/scatter");
 
 /// The scale a set lays its pieces at when it names none: the pieces' allowed range.
 pub const SCALE: [f64; 2] = [0.7, 1.3];

@@ -1,16 +1,19 @@
 //! The landscape catalogue the map scene is generated from, built from packages
 //! ([`super::package`]): placeable models and scenery, ground textures and water profiles.
 
-use super::{AuthoringId, Manifest, ResourceRef, output_paths};
+use super::{
+    AuthoringId, ResourceRef,
+    package::{AssetDefinition, SceneryDefinition},
+};
 use crate::{
     error::Error,
-    game::{Definition, Kind},
+    game::{Definition, Kind, RenderAsset},
 };
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use std::collections::BTreeSet;
 
-/// One published asset that takes part in landscape generation.
+/// One asset or piece of scenery that takes part in landscape generation.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -55,11 +58,11 @@ pub enum AssetKind {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Harvesting {
     pub definition: AuthoringId,
-    /// The record's render asset with a `sceneryAsset`; empty when it has none.
+    /// The render asset of the piece of scenery (its `sceneryAsset`).
     pub asset: String,
 }
 
-/// Published image paths of a ground texture (`Partial<Record<…, string>>`).
+/// Pack entries of a ground texture's images.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -220,29 +223,29 @@ pub struct Atlas {
     pub corners: Option<Vec<Option<u32>>>,
 }
 
-/// Landscape rules against the published records and the resolved definitions
-/// ([`crate::Content`]'s `manifest` and `definitions`): scenery and terrain images resolve;
-/// harvestable models name a resource definition and its render asset.
+/// Landscape rules against the asset folders and the resolved definitions: scenery and
+/// terrain images resolve; harvestable models name a resource definition and its render
+/// asset.
 pub fn validate(
-    assets: &[LandscapeAsset],
-    manifest: &Manifest,
+    catalogue: &[LandscapeAsset],
+    assets: &[AssetDefinition],
+    scenery: &[SceneryDefinition],
+    render: &[RenderAsset],
     definitions: &[Definition],
     errors: &mut Vec<Error>,
 ) {
-    let render: BTreeSet<String> = manifest
-        .records
-        .iter()
-        .flat_map(|r| &r.render)
-        .map(|a| a.id.to_string())
-        .collect();
+    let render: BTreeSet<&str> = render.iter().map(|a| a.id.as_str()).collect();
     let resources: BTreeSet<&str> = definitions
         .iter()
         .filter(|d| d.kind == Kind::Resource)
         .map(|d| d.id.as_str())
         .collect();
-    let scenery: BTreeSet<&str> = super::scenery(manifest).map(|s| s.id.as_str()).collect();
-    let outputs = output_paths(manifest);
-    for asset in assets {
+    let scenery: BTreeSet<&str> = scenery.iter().map(|s| s.id.as_str()).collect();
+    let outputs: BTreeSet<String> = assets
+        .iter()
+        .flat_map(|a| a.runtime_files().map(|f| a.entry(f)))
+        .collect();
+    for asset in catalogue {
         let location = asset.id.to_string();
         let mut fail = |message: String| errors.push(Error::new("landscape", &location, message));
         if let Some(id) = &asset.scenery
@@ -252,7 +255,9 @@ pub fn validate(
         }
         for path in asset.terrain_images.iter().flat_map(TerrainImages::paths) {
             if !outputs.contains(path.as_str()) {
-                fail(format!("terrain image {path} is not a published output"));
+                fail(format!(
+                    "terrain image {path} is not a runtime file of an asset"
+                ));
             }
         }
         if asset.terrain.is_some() != asset.terrain_images.is_some() {
@@ -265,7 +270,7 @@ pub fn validate(
                     harvesting.definition
                 ));
             }
-            if !render.contains(&harvesting.asset) {
+            if !render.contains(harvesting.asset.as_str()) {
                 fail(format!(
                     "harvesting needs a render asset ({:?})",
                     harvesting.asset

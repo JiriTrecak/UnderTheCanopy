@@ -275,8 +275,7 @@ impl Stage {
         let pack_path =
             canopy_assets::find_pack(data).ok_or("no cooked asset pack (run `just cook`)")?;
         let pack = Arc::new(Pack::open(&pack_path).map_err(|e| e.to_string())?);
-        let look = canopy_scene::Look::load(data, canopy_content::map::BIOMES[0])
-            .map_err(|e| e.to_string())?;
+        let look = canopy_scene::Look::load(data, None).map_err(|e| e.to_string())?;
         let mut environment = canopy_render::Environment::new(&look.biome);
         environment.lighting.background = STAGE;
         let size = [256, 256];
@@ -653,7 +652,7 @@ impl Stage {
         if self.environment == key {
             return;
         }
-        match canopy_scene::Look::load(&self.data, biome) {
+        match canopy_scene::Look::load(&self.data, Some(biome)) {
             Ok(look) => {
                 let environment =
                     canopy_render::Environment::new(&look.biome).with_weather(weather);

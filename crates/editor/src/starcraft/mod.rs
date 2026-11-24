@@ -447,7 +447,6 @@ pub fn convert(
     }
     let terrain = blocks.refined(SCALE as u32).terrain(size);
     let mut map: UtcMap = serde_json::from_value(json!({
-        "v": canopy_content::map::UTCMAP_VERSION,
         "name": source.name,
         "size": size,
         "biome": biome,
@@ -455,10 +454,10 @@ pub fn convert(
         "entities": [],
         "camps": [],
         "playable": {"x": px as u32, "z": pz as u32, "width": playable_w, "height": playable_h},
-        "authoring": {"version": 1, "objects": [], "terrain": {
-            "version": 1, "size": size,
+        "authoring": {"objects": [], "terrain": {
+            "size": size,
             "heights": "", "waterHeights": "", "waterFlow": "",
-            "waterProfiles": [], "grass": "", "rock": "", "paint": []
+            "paint": []
         }}
     }))
     .map_err(|e| format!("the converted map: {e}"))?;
@@ -636,8 +635,7 @@ pub fn import(
         .unwrap_or(id)
         .to_string();
     let parsed = read(&bytes, &stem)?;
-    let biome = canopy_content::map::BIOMES[0];
-    let (map, mut report) = convert(&parsed, content, biome)?;
+    let (map, mut report) = convert(&parsed, content, &content.rules.default_biome)?;
     // The checks the editor runs on every map.
     for error in canopy_content::map::validate(&map, content) {
         report
@@ -661,7 +659,7 @@ pub fn import(
     }
     canopy_content::map::package::write(&map, id, "1.0.0", &dir).map_err(|e| e.to_string())?;
     // Its picture, from the ground the biome generates.
-    let generated = canopy_scene::Look::load(data, biome)
+    let generated = canopy_scene::Look::of_biome(data, content, None)
         .ok()
         .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
         .map_or(map.clone(), |g| g.map);
