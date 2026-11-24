@@ -24,6 +24,7 @@ pub mod tuning;
 use crate::{
     catalog::Catalog,
     entity::{Detour, Entity, EntityId, Milli, Yielding},
+    math::round_ratio,
     navigation::cells::{Adjusted, CellSet},
     orders::Order,
     spatial::{Body, Fixed, Spatial, Spot, geometry::length_ceil},
@@ -69,12 +70,8 @@ fn place(spatial: &Spatial, e: &mut Entity, p: Fixed) {
     }
 }
 
-fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
 fn ready(e: &Entity, tick: u32) -> bool {
-    alive(e) && e.ready_tick <= tick
+    e.alive() && e.ready_tick <= tick
 }
 
 /// Whether `b` claims cells against `e`'s local search (old `localReservations`): moving
@@ -115,16 +112,6 @@ fn reservations<'a>(
                 .reserved_at(node)
                 .any(|b| local_claim(teams, units, tick, e, owner, b))
     }
-}
-
-/// Integer `round(a · b / c)` with halves up; 0 when `c` is not positive (a step or a
-/// look-ahead of no length moves nothing: a mover already on its next node, or a
-/// body without size or speed looking ahead).
-fn scale(a: i64, b: i64, c: i64) -> i64 {
-    if c <= 0 {
-        return 0;
-    }
-    (2 * a * b + c).div_euclid(2 * c)
 }
 
 /// Movement and spatial state that is derived, never saved: the spatial model and the
@@ -221,7 +208,7 @@ impl Motion {
         let live: Vec<EntityId> = state
             .entities
             .iter()
-            .filter(|e| e.unit.is_some() && alive(e))
+            .filter(|e| e.unit.is_some() && e.alive())
             .map(|e| e.id)
             .collect();
         let mut requests: Option<BTreeMap<EntityId, Request>> = None;
@@ -335,7 +322,7 @@ impl Motion {
             .and_then(|u| if u.route.is_empty() { u.target } else { None });
         let victim = target
             .and_then(|t| state.entities.get(t))
-            .filter(|v| alive(v))
+            .filter(|v| v.alive())
             .map(|v| {
                 (
                     f64::from(v.position.x) / 1000.0,
@@ -919,7 +906,7 @@ impl Motion {
             && current.same_place(target)
         {
             let waiting = state.entities.get(yielding.leader).is_some_and(|leader| {
-                alive(leader)
+                leader.alive()
                     && teams.allied(leader.owner, owner)
                     && leader.unit.as_ref().is_some_and(|l| l.goal.is_some())
                     && self.spatial.point_range(
@@ -962,8 +949,8 @@ impl Motion {
             target
         } else {
             Fixed::on(
-                current.x + scale(i64::from(target.x - current.x), travel, length) as i32,
-                current.y + scale(i64::from(target.y - current.y), travel, length) as i32,
+                current.x + round_ratio(i64::from(target.x - current.x), travel, length) as i32,
+                current.y + round_ratio(i64::from(target.y - current.y), travel, length) as i32,
                 current.deck,
             )
         };
@@ -1039,18 +1026,5 @@ impl Motion {
     fn active(&mut self, state: &State) -> Vec<EntityId> {
         self.collect_active(state);
         self.units.clone()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::scale;
-
-    #[test]
-    fn scaling_rounds_halves_up_and_moves_nothing_by_nothing() {
-        assert_eq!(scale(10, 1, 4), 3);
-        assert_eq!(scale(-10, 1, 4), -2);
-        assert_eq!(scale(500, 0, 7), 0);
-        assert_eq!(scale(500, 3, 0), 0);
     }
 }

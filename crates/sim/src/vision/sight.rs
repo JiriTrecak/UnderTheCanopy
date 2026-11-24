@@ -185,7 +185,7 @@ impl<'a> Sight<'a> {
             let r = i64::from(rules::detection(self.catalog, s, tick)) * 1000;
             r > 0
                 && !rules::blind(s)
-                && statics::alive(s)
+                && s.alive()
                 && near(s.position, r)
                 && self.terrain_visible(self.eye(s), target, airborne)
         };

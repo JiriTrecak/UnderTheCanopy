@@ -111,10 +111,7 @@ impl Vision {
         if explored {
             // Surveyed once: the neutral resources. Units and others' buildings are not.
             for e in state.entities.iter() {
-                if e.owner == Owner::Nobody
-                    && e.resource.is_some()
-                    && e.unit.is_none()
-                    && statics::alive(e)
+                if e.owner == Owner::Nobody && e.resource.is_some() && e.unit.is_none() && e.alive()
                 {
                     let memory = if statics::scenery(catalog, e) {
                         &mut team.scenery
@@ -353,7 +350,7 @@ impl Vision {
         let mut old = std::mem::take(&mut self.sensors).into_iter().peekable();
         let mut next = Vec::with_capacity(old.len());
         for e in state.entities.iter() {
-            if !statics::alive(e) || rules::blind(e) {
+            if !e.alive() || rules::blind(e) {
                 continue;
             }
             let radius = rules::radius(catalog, e);
@@ -490,7 +487,7 @@ impl Vision {
         let observer = self.sight.teams().len();
         self.actors.clear();
         for e in state.entities.iter() {
-            if !statics::alive(e) {
+            if !e.alive() {
                 continue;
             }
             let scenery = statics::scenery(catalog, e);

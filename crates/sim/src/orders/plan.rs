@@ -33,9 +33,7 @@ pub fn advance(
     let units: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| {
-            e.hp.is_none_or(|hp| hp > 0) && e.ready_tick <= tick && crate::spatial::present(e)
-        })
+        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
         .map(|e| e.id)
         .collect();
     for id in units {
@@ -119,7 +117,7 @@ fn construct_target(
         return false;
     };
     b.construction.is_some()
-        && b.hp.is_none_or(|hp| hp > 0)
+        && b.alive()
         && b.owner == w.owner
         && catalog
             .get(w.definition)
@@ -281,7 +279,7 @@ pub(crate) fn follow(
     let e = state.entities.get(id).expect("unit");
     let leader = state.entities.get(target);
     let valid = leader.is_some_and(|l| {
-        l.hp.is_none_or(|hp| hp > 0)
+        l.alive()
             && l.unit.as_ref().is_none_or(|u| u.contained.is_none())
             && (escort || l.owner == e.owner)
     });

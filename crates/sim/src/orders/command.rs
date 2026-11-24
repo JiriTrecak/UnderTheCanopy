@@ -14,10 +14,6 @@ use crate::{
 use canopy_content::placement::Owner;
 use std::collections::BTreeMap;
 
-fn alive(e: &crate::entity::Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
 /// The spot an action point names, if it is on the map (and on a known deck).
 pub fn spot(spatial: &Spatial, point: &CellPoint) -> Result<Spot, String> {
     let deck = match &point.surface {
@@ -103,7 +99,7 @@ pub fn apply(
         .into_iter()
         .filter(|&id| {
             state.entities.get(id).is_some_and(|e| {
-                alive(e)
+                e.alive()
                     && spatial.profiles.get(e.definition).player_control
                     && e.unit.as_ref().is_none_or(|u| {
                         u.taunt.is_none() && u.contained.is_none() && u.release.is_none()
@@ -130,7 +126,7 @@ pub fn apply(
                 Action::Follow { target, .. } => {
                     let target = EntityId(*target);
                     let valid = state.entities.get(target).is_some_and(|t| {
-                        alive(t)
+                        t.alive()
                             && t.owner == owner
                             && t.unit
                                 .as_ref()

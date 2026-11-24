@@ -107,10 +107,10 @@ impl Weapon {
     /// authored timeline scaled by the current attack cycle, captured when it begins.
     pub fn timing(&self, cycle: u32) -> (u32, u32) {
         let scale = |part: u32| {
-            super::round_ratio(
-                u64::from(part),
-                u64::from(cycle),
-                u64::from(self.cooldown.max(1)),
+            crate::math::round_ratio(
+                i64::from(part),
+                i64::from(cycle),
+                i64::from(self.cooldown.max(1)),
             ) as u32
         };
         (scale(self.windup).max(1), scale(self.recovery))
@@ -281,7 +281,7 @@ impl Rules {
         } else {
             1.0
         };
-        super::round(raw * f64::from(matchup) / 1000.0 * multiplier).max(1.0) as u32
+        crate::math::round_half_up(raw * f64::from(matchup) / 1000.0 * multiplier).max(1.0) as u32
     }
 
     /// `1 / (1 + k·armour)`; negative armour mirrors it towards double damage.

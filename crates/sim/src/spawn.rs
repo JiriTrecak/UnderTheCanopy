@@ -400,7 +400,7 @@ pub fn create(
             placement.id, placement.definition
         )
     })?;
-    let milli = |v: f64| (v * f64::from(Milli::CELL)).round() as i32;
+    let milli = |v: f64| round_half_up(v * f64::from(Milli::CELL)) as i32;
     let tick = state.tick;
     Ok(insert(
         state,

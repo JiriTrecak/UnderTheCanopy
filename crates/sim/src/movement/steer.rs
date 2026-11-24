@@ -9,12 +9,13 @@
 //! in integer milli-cells, so every seat moves identically.
 
 use super::{
-    Motion, alive, place,
+    Motion, place,
     probe::{Outcome, Trace, Verdict, note},
-    ready, scale,
+    ready,
 };
 use crate::{
     entity::EntityId,
+    math::round_ratio,
     spatial::{Body, Fixed, geometry::length_ceil},
     state::State,
     teams::Teams,
@@ -134,7 +135,10 @@ impl Motion {
             return;
         }
         let reach = budget.min(distance);
-        let mut velocity = (scale(dx, reach, distance), scale(dy, reach, distance));
+        let mut velocity = (
+            round_ratio(dx, reach, distance),
+            round_ratio(dy, reach, distance),
+        );
         note(trace, |t| t.desired = velocity);
         // Keep a little room from neighbours and sidestep bodies ahead early, except on
         // the final step onto the goal.
@@ -149,7 +153,7 @@ impl Motion {
                 let (vx, vy) = (velocity.0 + sx / 2 + ax, velocity.1 + sy / 2 + ay);
                 let l = length_ceil(vx, vy);
                 velocity = if l > reach {
-                    (scale(vx, reach, l), scale(vy, reach, l))
+                    (round_ratio(vx, reach, l), round_ratio(vy, reach, l))
                 } else {
                     (vx, vy)
                 };
@@ -374,8 +378,8 @@ impl Motion {
                 } else {
                     1
                 };
-                push.0 += scale(ox, overlap, d) / weight;
-                push.1 += scale(oy, overlap, d) / weight;
+                push.0 += round_ratio(ox, overlap, d) / weight;
+                push.1 += round_ratio(oy, overlap, d) / weight;
                 true
             });
         push
@@ -442,19 +446,22 @@ impl Motion {
                 }
                 // Stronger the closer and the more centred; away from the body's side, or to
                 // the preferred side when it is near the centre line.
-                let strength = scale(clearance - lateral.abs(), look - along.min(look), look);
+                let strength = round_ratio(clearance - lateral.abs(), look - along.min(look), look);
                 let toward = if oncoming || lateral <= clearance / 4 {
                     1
                 } else {
                     -1
                 };
-                nudge.0 += toward * scale(side.0, strength, speed);
-                nudge.1 += toward * scale(side.1, strength, speed);
+                nudge.0 += toward * round_ratio(side.0, strength, speed);
+                nudge.1 += toward * round_ratio(side.1, strength, speed);
                 true
             });
         let l = length_ceil(nudge.0, nudge.1);
         if l > budget {
-            (scale(nudge.0, budget, l), scale(nudge.1, budget, l))
+            (
+                round_ratio(nudge.0, budget, l),
+                round_ratio(nudge.1, budget, l),
+            )
         } else {
             nudge
         }
@@ -538,7 +545,7 @@ impl Motion {
                 .is_some_and(|m| m.speed > 0.0);
             teams.allied(b.owner, owner)
                 && ready(b, tick)
-                && alive(b)
+                && b.alive()
                 && walks
                 && u.order.is_none()
                 && u.order_queue.is_empty()

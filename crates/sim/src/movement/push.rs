@@ -8,7 +8,7 @@
 //! Every pair is read from the same positions and the corrections applied together
 //! (Jacobi), a few rounds a tick, in id order: every seat moves identically.
 
-use super::{Motion, alive, place, ready};
+use super::{Motion, place, ready};
 use crate::{
     entity::{Entity, EntityId},
     orders::Order,
@@ -133,7 +133,7 @@ impl Motion {
         let tick = state.tick;
         let mut bodies: Vec<Body> = Vec::new();
         for e in state.entities.iter() {
-            if e.unit.is_none() || !ready(e, tick) || !alive(e) {
+            if e.unit.is_none() || !ready(e, tick) || !e.alive() {
                 continue;
             }
             let Some(record) = self.spatial.bodies.get(e.id) else {
