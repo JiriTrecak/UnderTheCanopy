@@ -1,13 +1,13 @@
 //! The landscape catalogue: water profiles, ground textures, placeable models and the rules
-//! tying them to the asset records.
+//! tying them to the asset folders.
 
 use canopy_content::{
     Error,
     assets::{
-        Manifest,
         landscape::{self, LandscapeAsset},
+        package::{AssetDefinition, SceneryDefinition},
     },
-    game::Definition,
+    game::{Definition, RenderAsset},
 };
 use serde_json::{Value, json};
 
@@ -52,7 +52,7 @@ fn catalogue() -> Vec<Value> {
         "terrain-material",
         json!({
             "terrain": ground_texture(),
-            "terrainImages": {"albedo": "assets/library/ground.test/albedo.png"},
+            "terrainImages": {"albedo": "ground.test/albedo.png"},
         }),
     ));
     assets.push(asset(
@@ -69,24 +69,42 @@ fn catalogue() -> Vec<Value> {
     assets
 }
 
-fn manifest(assets: &[Value]) -> Manifest {
-    let records: Vec<Value> = assets
-        .iter()
-        .map(|a| {
-            let id = a["id"].as_str().unwrap();
-            let path = format!("assets/library/{id}/albedo.png");
-            let scenery: Vec<Value> = a.get("scenery").map_or(vec![], |s| {
-                vec![json!({"id": s, "name": id, "category": "foliage", "type": "prop",
-                    "file": format!("library/{id}/albedo.png")})]
-            });
-            json!({"id": id, "name": id, "kind": "data", "tags": [], "revision": 1,
-                "profile": "data", "outputs": [{"role": "image", "path": path,
-                    "sha256": "0".repeat(64), "bytes": 1}],
-                "render": if id == "tree" { json!([{"id": "asset.test.tree", "file": path}]) } else { json!([]) },
-                "scenery": scenery})
-        })
-        .collect();
-    serde_json::from_value(json!({"version": 1, "records": records})).unwrap()
+/// What the asset folders hold for `catalogue`: an asset with an albedo image per entry, the
+/// scenery its models name, and the tree's render asset.
+struct Folders {
+    assets: Vec<AssetDefinition>,
+    scenery: Vec<SceneryDefinition>,
+    render: Vec<RenderAsset>,
+}
+
+fn folders(catalogue: &[Value]) -> Folders {
+    let mut out = Folders {
+        assets: Vec::new(),
+        scenery: Vec::new(),
+        render: Vec::new(),
+    };
+    for entry in catalogue {
+        let id = entry["id"].as_str().unwrap();
+        out.assets.push(
+            serde_json::from_value(json!({"id": id, "name": id, "kind": "data",
+                "resources": [{"role": "albedo", "index": 1, "format": "png"}]}))
+            .unwrap(),
+        );
+        if let Some(scenery) = entry.get("scenery") {
+            out.scenery.push(
+                serde_json::from_value(json!({"id": scenery, "name": id, "category": "foliage",
+                    "type": "prop", "model": id}))
+                .unwrap(),
+            );
+        }
+        if id == "tree" {
+            out.render.push(
+                serde_json::from_value(json!({"id": "asset.test.tree", "file": "tree/albedo.png"}))
+                    .unwrap(),
+            );
+        }
+    }
+    out
 }
 
 fn resource() -> Vec<Definition> {
@@ -98,24 +116,32 @@ fn resource() -> Vec<Definition> {
     ]
 }
 
-fn validate(assets: &[Value], manifest: &Manifest) -> Vec<Error> {
-    let assets: Vec<LandscapeAsset> = serde_json::from_value(Value::from(assets.to_vec())).unwrap();
+fn validate(catalogue: &[Value], folders: &Folders) -> Vec<Error> {
+    let catalogue: Vec<LandscapeAsset> =
+        serde_json::from_value(Value::from(catalogue.to_vec())).unwrap();
     let mut errors = Vec::new();
-    landscape::validate(&assets, manifest, &resource(), &mut errors);
+    landscape::validate(
+        &catalogue,
+        &folders.assets,
+        &folders.scenery,
+        &folders.render,
+        &resource(),
+        &mut errors,
+    );
     errors
 }
 
 #[test]
 fn a_consistent_catalogue_passes() {
     let assets = catalogue();
-    let errors = validate(&assets, &manifest(&assets));
+    let errors = validate(&assets, &folders(&assets));
     assert_eq!(errors, vec![]);
 }
 
 #[test]
 fn references_must_resolve() {
     let assets = catalogue();
-    let published = manifest(&assets);
+    let published = folders(&assets);
     let broken = |index: usize, fields: Value| {
         let mut assets = assets.clone();
         assets[index] = with(assets[index].clone(), fields);
@@ -138,11 +164,8 @@ fn references_must_resolve() {
         .contains("render asset")
     );
     assert!(
-        broken(
-            4,
-            json!({"terrainImages": {"albedo": "assets/library/x/albedo.png"}})
-        )
-        .contains("not a published output")
+        broken(4, json!({"terrainImages": {"albedo": "x/albedo.png"}}))
+            .contains("not a runtime file")
     );
     assert!(broken(0, json!({"scenery": "elsewhere"})).contains("unknown scenery"));
 }

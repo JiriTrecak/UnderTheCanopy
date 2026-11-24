@@ -513,7 +513,7 @@ fn starter_layer(id: &str) -> Value {
             "nodes": [
                 {"id": "spawner", "kind": "spawner", "inputs": {"mode": "stream", "rate": 20, "duration": 0.5}},
                 {"id": "shape", "kind": "shape", "inputs": {"radius": 0.5}},
-                {"id": "billboard", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.soft-dot"}}
+                {"id": "billboard", "kind": "billboard"}
             ],
             "wires": [
                 {"from": "spawner.out", "to": "shape.in"},

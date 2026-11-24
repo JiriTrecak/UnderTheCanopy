@@ -6,7 +6,7 @@ mod abilities_fixture;
 
 use abilities_fixture::*;
 use canopy_audio::{Audio, AudioSettings, Category, Frame, Listener};
-use canopy_content::testing::{DataFolder, output, record};
+use canopy_content::testing::{DataFolder, audio_clip};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -28,15 +28,8 @@ fn content(spec: &Spec) -> Arc<canopy_content::Content> {
         {"id": "snared", "effect": "effect.test.snared", "event": "statusApplied",
             "anchor": "target", "lifetime": "status", "statusId": "snared"},
     ]);
-    let mut chime = record(
-        "asset.test.chime",
-        vec![output("data", CHIME)],
-        json!([]),
-        json!([]),
-    );
-    chime["kind"] = json!("audio");
     let mut records = records();
-    records.push(chime);
+    records.push(audio_clip("asset.test.chime"));
     let mut folder = DataFolder::new(game(spec), records);
     folder.abilities = library;
     folder.effects = json!([

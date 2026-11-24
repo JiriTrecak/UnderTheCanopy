@@ -98,7 +98,8 @@ pub const EVENT_VEC4S: u32 = 6;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Renderer {
     pub node: String,
-    pub texture: String,
+    /// The texture's asset id; `None` draws the built-in soft dot.
+    pub texture: Option<String>,
     pub mode: Mode,
     pub blend: Blend,
     /// Soft-particle distance, metres (0: hard).
@@ -1113,7 +1114,9 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
             let flipbook: &[f32] = if ribbon { &[] } else { n.numbers("flipbook") };
             Renderer {
                 node: n.id.clone(),
-                texture: n.text("texture").to_string(),
+                texture: Some(n.text("texture"))
+                    .filter(|t| !t.is_empty())
+                    .map(str::to_owned),
                 mode: match if ribbon { "ribbon" } else { n.text("mode") } {
                     "ribbon" => Mode::Ribbon,
                     "axis" => Mode::Axis,
@@ -1147,21 +1150,23 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
     }
 }
 
+/// Panics unless `wgsl` parses and validates within WebGPU's capabilities (D2).
+#[cfg(test)]
+pub(crate) fn validate(wgsl: &str) {
+    let module = naga::front::wgsl::parse_str(wgsl)
+        .unwrap_or_else(|e| panic!("{}\n{wgsl}", e.emit_to_string(wgsl)));
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    )
+    .validate(&module)
+    .unwrap_or_else(|e| panic!("{e:?}\n{wgsl}"));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::check::check;
-
-    fn validate(wgsl: &str) {
-        let module = naga::front::wgsl::parse_str(wgsl)
-            .unwrap_or_else(|e| panic!("{}\n{wgsl}", e.emit_to_string(wgsl)));
-        naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::empty(),
-        )
-        .validate(&module)
-        .unwrap_or_else(|e| panic!("{e:?}\n{wgsl}"));
-    }
 
     /// Holy Light's beam layer as decoded from Reforged (docs/effect-graph.md), in our
     /// coordinates (y up).

@@ -142,7 +142,9 @@ pub fn is_ability(document: &str) -> bool {
 
 /// Whether `document` is an atmosphere (it has a workbench).
 pub fn is_atmosphere(document: &str) -> bool {
-    document.starts_with("landscape/atmospheres/") && document.ends_with(".json")
+    canopy_content::kinds::of_path(document)
+        .is_some_and(|(kind, _)| kind.collection == canopy_content::collections::ATMOSPHERES)
+        && document.ends_with(".json")
 }
 
 pub fn is_effect(document: &str) -> bool {
@@ -421,7 +423,8 @@ impl TabViewer for Viewer<'_> {
                 let biome = session
                     .map
                     .as_ref()
-                    .map(|m| crate::ground::biome_document(m.biome()))
+                    .and_then(|m| m.biome.as_deref())
+                    .map(crate::ground::biome_document)
                     .and_then(|path| self.store.get(&path).ok().flatten().cloned());
                 let out = crate::world::show(
                     ui,
@@ -473,9 +476,10 @@ impl TabViewer for Viewer<'_> {
                     looping: value.get("loop").and_then(Value::as_bool) == Some(true),
                     at,
                 });
-                match self.looks.get(session.look_biome()) {
+                let biome = session.look_biome().unwrap_or(&content.rules.default_biome);
+                match self.looks.get(biome) {
                     Some(look) => session.prepare(&content, pack, look),
-                    None => self.wanted_looks.push(session.look_biome().to_string()),
+                    None => self.wanted_looks.push(biome.to_string()),
                 }
                 let out = crate::encounter::show(
                     ui,
@@ -504,9 +508,10 @@ impl TabViewer for Viewer<'_> {
                     *session = crate::encounter::Session::new(id);
                 }
                 if let (Some(content), Some(pack)) = (&self.content, self.pack) {
-                    match self.looks.get(session.look_biome()) {
+                    let biome = session.look_biome().unwrap_or(&content.rules.default_biome);
+                    match self.looks.get(biome) {
                         Some(look) => session.prepare(content, pack, look),
-                        None => self.wanted_looks.push(session.look_biome().to_string()),
+                        None => self.wanted_looks.push(biome.to_string()),
                     }
                 }
                 let out = crate::encounter::show(
@@ -583,9 +588,12 @@ impl TabViewer for Viewer<'_> {
                     .labs
                     .entry(tab.document.clone())
                     .or_insert_with(|| crate::lab::Session::new(&tab.document));
-                let biome = canopy_content::map::BIOMES[0];
-                let look = self.looks.get(biome);
-                if look.is_none() {
+                let biome = self
+                    .content
+                    .as_ref()
+                    .map(|c| c.rules.default_biome.as_str());
+                let look = biome.and_then(|b| self.looks.get(b));
+                if let (None, Some(biome)) = (look, biome) {
                     self.wanted_looks.push(biome.to_string());
                 }
                 let out = crate::lab::show(

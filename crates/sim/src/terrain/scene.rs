@@ -3,8 +3,7 @@
 //!
 //! A harvestable object standing on the terrain inside the playable area becomes a
 //! resource placement on its cell; the first such object on a cell wins and later ones
-//! vanish. Everything else (including harvestable objects in the halo) becomes a stamp
-//! after the map's own stamps.
+//! vanish. Everything else (including harvestable objects in the halo) becomes a stamp.
 
 use crate::math;
 use canopy_content::{
@@ -18,13 +17,11 @@ use std::{collections::BTreeMap, f64::consts::PI};
 /// What the map's scenery contributes to the match.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Scene {
-    /// The map's stamps, then stamps projected from scenery objects in object order.
+    /// Stamps projected from scenery objects in object order: the doodads scripts may
+    /// hide (D204).
     pub stamps: Vec<Stamp>,
     /// Resource placements from harvestable objects, in object order.
     pub resources: Vec<Placement>,
-    /// Where the stamps projected from scenery objects begin in `stamps` (the doodads
-    /// scripts may hide, D204).
-    pub first_object: usize,
 }
 
 /// Projects the map's visible scenery objects. Fails on an object whose asset has no
@@ -34,11 +31,7 @@ pub fn project(map: &UtcMap, landscape: &[LandscapeAsset]) -> Result<Scene, Stri
         landscape.iter().map(|a| (a.id.as_str(), a)).collect();
     let size = map.size as usize;
     let mut taken = vec![false; size * size];
-    let mut scene = Scene {
-        stamps: map.stamps.clone(),
-        resources: Vec::new(),
-        first_object: map.stamps.len(),
-    };
+    let mut scene = Scene::default();
     for object in map.authoring.objects.iter().filter(|o| o.visible) {
         let asset = index
             .get(object.asset.as_str())

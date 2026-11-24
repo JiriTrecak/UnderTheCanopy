@@ -30,18 +30,7 @@ pub fn zinc_ground(
     pack: &Pack,
     look: &canopy_scene::Look,
 ) -> Result<MapScene, String> {
-    let mut map = map.clone();
-    let terrain = &mut map.authoring.terrain;
-    let floats = |value: f32, like: &canopy_content::map::grid::Grid| {
-        canopy_content::map::grid::Grid(
-            std::iter::repeat_n(value.to_le_bytes(), like.0.len() / 4)
-                .flatten()
-                .collect(),
-        )
-    };
-    terrain.rock = floats(1.0, &terrain.rock);
-    terrain.grass = floats(0.0, &terrain.grass);
-    let mut scene = canopy_scene::build(world, &map, pack, look).map_err(|e| e.to_string())?;
+    let mut scene = canopy_scene::build(world, map, pack, look).map_err(|e| e.to_string())?;
     if let Some(desc) = &mut scene.world.terrain {
         neutral(desc, pack);
     }

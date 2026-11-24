@@ -229,7 +229,7 @@ Goods the economy counts are items with `"currency": true` and a `harvest` creat
 
 ## Race, research, loot pool, behaviour set
 
-`races/<id>.json`: the roster (every unit and building the race may own) and its starting setup. `rules/game.json` → `defaultRace` names the race of seats that choose none.
+`races/<id>.json`: the roster (every unit and building the race may own) and its starting setup. `rules/game.json` → `defaultRace` (required) names the race of seats that choose none; `defaultBiome` (required) the biome of maps that name none.
 
 ```json race
 {

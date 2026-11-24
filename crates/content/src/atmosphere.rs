@@ -9,9 +9,11 @@
 //! Unreal's directional sun in lux, its sky light, a fixed exposure and what follows the
 //! tone curve, with bloom, the world fog and a default weather.
 
-use crate::map::WeatherKind;
+use crate::{error::Error, map::WeatherKind, package::Package};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use serde_with::skip_serializing_none;
+use std::collections::BTreeMap;
 
 /// An atmosphere: its light, bloom, fog and default weather.
 #[skip_serializing_none]
@@ -34,40 +36,31 @@ pub struct AtmosphereFile {
     pub weather: Option<WeatherKind>,
 }
 
-/// Most atmospheres in a chain of `base`s.
-const MAX_BASES: usize = 8;
-
-/// The document of atmosphere `id` among `raw` (by id, as written) with the atmospheres
-/// it derives from merged under it, without `base`.
-pub fn resolve(
-    raw: &std::collections::BTreeMap<String, serde_json::Value>,
-    id: &str,
-) -> Result<serde_json::Value, String> {
-    let find = |id: &str| {
-        raw.get(id)
-            .cloned()
-            .ok_or_else(|| format!("unknown atmosphere {id}"))
-    };
-    let mut chain = vec![find(id)?];
-    while let Some(base) = chain
-        .last_mut()
-        .and_then(serde_json::Value::as_object_mut)
-        .and_then(|o| o.remove("base"))
+/// The atmospheres of `packages`, checked, by id.
+pub(crate) fn read(
+    packages: &[Package],
+    files: &mut BTreeMap<String, String>,
+    errors: &mut Vec<Error>,
+) -> BTreeMap<String, Value> {
+    let mut out = BTreeMap::new();
+    for element in crate::load::elements(&crate::collections::ATMOSPHERES, packages, files, errors)
     {
-        let base = base
-            .as_str()
-            .ok_or("base must be an atmosphere id")?
-            .to_owned();
-        if chain.len() > MAX_BASES {
-            return Err(format!("more than {MAX_BASES} bases (a cycle?) at {base}"));
+        let (id, file, value) = (
+            element.id.clone(),
+            element.file.clone(),
+            element.value.clone(),
+        );
+        if let Some(atmosphere) = element.parse::<AtmosphereFile>(errors) {
+            if !atmosphere.id.starts_with("atmosphere.") {
+                errors.push(Error::new(&file, "id", "must be atmosphere.<name>"));
+            }
+            for (at, message) in atmosphere.problems() {
+                errors.push(Error::new(&file, at, message));
+            }
         }
-        chain.push(find(&base)?);
+        out.insert(id, value);
     }
-    let mut document = chain.pop().unwrap_or_default();
-    while let Some(top) = chain.pop() {
-        crate::package::layer::merge(&mut document, &top);
-    }
-    Ok(document)
+    out
 }
 
 /// The light of a place, as Unreal lights a scene: one directional sun in lux, one sky light

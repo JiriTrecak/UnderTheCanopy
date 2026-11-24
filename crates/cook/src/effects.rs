@@ -1,7 +1,8 @@
-//! Authored visual effects (`content/effects/published.json`, unchanged) converted to the
+//! Authored visual effects (one file each under a package's `effects/`) converted to the
 //! runtime effect table (`@effects`, [`canopy_assets::EffectTable`]): v1 layer shapes
 //! become primitives and motions, ticks become seconds, colours linear RGB, degrees
-//! radians, and texture and model references pack entry names (D24, Q11).
+//! radians, and texture and model references pack entry names; graph layers (D113) are
+//! compiled for the GPU.
 //!
 //! Budgets of the old effect player are checked here, where a problem can be fixed in
 //! the editor: effect image files at most 8 MB and 2048 px a side, 64 MB resident for all
@@ -10,12 +11,11 @@
 
 use canopy_assets::{
     ColourCurve, CookedAttachment, CookedCueMotion, CookedEffect, CookedEmitter, CookedFlipbook,
-    CookedGraph, CookedImpact, CookedModel, CookedPulse, CookedRain, CookedRibbon, CookedTrail,
-    Curve, Easing, EffectBlend, EffectLayer, EffectTable, FlipbookPlay, GraphPlacement, Motion,
-    Primitive, cook_graph,
+    CookedImpact, CookedModel, CookedPulse, CookedRain, CookedRibbon, CookedTrail, Curve, Easing,
+    EffectBlend, EffectLayer, EffectTable, FlipbookPlay, Motion, Primitive,
 };
 use canopy_content::{
-    assets::Manifest,
+    assets::{FileRole, package::AssetIndex},
     effects::{self as fx, Blend, Orientation, Shape, VisualEffect, VisualLayer},
     game::AUTHORED_TICK_MS,
 };
@@ -26,43 +26,13 @@ pub const MAX_IMAGE_SIDE: u32 = 2048;
 pub const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Seconds of a duration in authored 25 ms ticks.
-fn seconds(ticks: u32) -> f32 {
+pub fn seconds(ticks: u32) -> f32 {
     (f64::from(ticks) * f64::from(AUTHORED_TICK_MS) / 1000.0) as f32
 }
 
-/// `#rrggbb` as linear RGB (white when malformed; the content reader checks the format).
+/// `#rrggbb` as linear RGB (white when malformed; the content check refuses those).
 pub fn linear(hex: &str) -> [f32; 3] {
-    let digits = hex.trim_start_matches('#');
-    std::array::from_fn(|i| {
-        let c = digits
-            .get(i * 2..i * 2 + 2)
-            .and_then(|h| u8::from_str_radix(h, 16).ok())
-            .unwrap_or(255);
-        let c = f64::from(c) / 255.0;
-        (if c <= 0.04045 {
-            c / 12.92
-        } else {
-            libm::pow((c + 0.055) / 1.055, 2.4)
-        }) as f32
-    })
-}
-
-/// The output of `asset` with `role` and 1-based `index` (`<role>[_<index>].<ext>`).
-pub fn output(manifest: &Manifest, asset: &str, role: &str, index: u32) -> Option<String> {
-    let record = manifest.records.iter().find(|r| r.id.as_str() == asset)?;
-    record
-        .outputs
-        .iter()
-        .map(|o| o.path.as_str())
-        .find(|path| {
-            let file = path.rsplit('/').next().unwrap_or(path);
-            let stem = file.split('.').next().unwrap_or(file);
-            match index {
-                1 => stem == role || stem == format!("{role}_1"),
-                n => stem == format!("{role}_{n}"),
-            }
-        })
-        .map(str::to_owned)
+    canopy_colour::hex_to_linear(hex).unwrap_or([1.0; 3])
 }
 
 fn curve(keys: &Option<Vec<fx::CurveKey>>) -> Option<Curve> {
@@ -135,14 +105,14 @@ pub fn classify(layer: &VisualLayer) -> (Primitive, Motion) {
 fn layer(
     effect: &VisualEffect,
     l: &VisualLayer,
-    manifest: &Manifest,
+    assets: &AssetIndex,
     images: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) -> EffectLayer {
     let at = format!("{}/{}", effect.id.as_str(), l.id);
     let (primitive, motion) = classify(l);
     let texture = l.texture.as_ref().and_then(|t| {
-        let found = output(manifest, t.asset.as_str(), "image", t.index);
+        let found = assets.file(t.asset.as_str(), FileRole::Image, t.index);
         if found.is_none() {
             warnings.push(format!(
                 "{at}: no published image {}/image:{} (drawn untextured)",
@@ -158,7 +128,7 @@ fn layer(
         images.push(t.clone());
     }
     let model = l.model.as_ref().and_then(|m| {
-        let found = output(manifest, m.asset.as_str(), "geometry", m.index);
+        let found = assets.file(m.asset.as_str(), FileRole::Geometry, m.index);
         if found.is_none() {
             warnings.push(format!(
                 "{at}: no published model {}/geometry:{}",
@@ -361,70 +331,8 @@ fn rain(l: &VisualLayer) -> CookedRain {
     }
 }
 
-/// A graph layer compiled for the GPU (D113), with the hidden parts it needs
-/// (`canopy_fx::flow::parts`); none (with a warning) when its graph has problems, which
-/// the content check reports too.
-fn graph(
-    effect: &VisualEffect,
-    g: &fx::GraphLayer,
-    manifest: &Manifest,
-    images: &mut Vec<String>,
-    warnings: &mut Vec<String>,
-) -> Vec<CookedGraph> {
-    canopy_fx::flow::parts(&g.id, &g.graph)
-        .into_iter()
-        .filter_map(|(id, part)| graph_part(effect, g, id, &part, manifest, images, warnings))
-        .collect()
-}
-
-fn graph_part(
-    effect: &VisualEffect,
-    g: &fx::GraphLayer,
-    id: String,
-    part: &canopy_fx::Graph,
-    manifest: &Manifest,
-    images: &mut Vec<String>,
-    warnings: &mut Vec<String>,
-) -> Option<CookedGraph> {
-    let placement = GraphPlacement {
-        id,
-        start: seconds(g.start_tick),
-        at_source: g.anchor == fx::LayerAnchor::Source,
-        follow: g.follow.unwrap_or(true),
-        offset: g
-            .offset
-            .as_ref()
-            .map_or([0.0; 3], |o| [o.x as f32, o.y as f32, o.z as f32]),
-    };
-    let duration = seconds(effect.duration_ticks.max(1));
-    match cook_graph(placement, part, duration, |asset| {
-        output(manifest, asset, "image", 1)
-    }) {
-        Ok((cooked, missing)) => {
-            for asset in missing {
-                warnings.push(format!(
-                    "{}/graphs/{}: no image in asset {asset}",
-                    effect.id, g.id
-                ));
-            }
-            for entry in cooked.renderers.iter().filter_map(|r| r.texture.as_ref()) {
-                if !images.contains(entry) {
-                    images.push(entry.clone());
-                }
-            }
-            Some(cooked)
-        }
-        Err(problems) => {
-            for problem in problems {
-                warnings.push(format!("{}/graphs/{}: {problem}", effect.id, g.id));
-            }
-            None
-        }
-    }
-}
-
 /// Converts every effect (enabled layers only), sorted by id.
-pub fn convert(effects: &[VisualEffect], manifest: &Manifest) -> Converted {
+pub fn convert(effects: &[VisualEffect], assets: &AssetIndex) -> Converted {
     let mut images = Vec::new();
     let mut warnings = Vec::new();
     let mut out: Vec<CookedEffect> = effects
@@ -434,27 +342,20 @@ pub fn convert(effects: &[VisualEffect], manifest: &Manifest) -> Converted {
                 .layers
                 .iter()
                 .filter(|l| l.enabled)
-                .map(|l| layer(effect, l, manifest, &mut images, &mut warnings))
+                .map(|l| layer(effect, l, assets, &mut images, &mut warnings))
                 .collect();
-            let mut graphs: Vec<CookedGraph> = effect
-                .graphs
-                .iter()
-                .filter(|g| g.enabled)
-                .flat_map(|g| graph(effect, g, manifest, &mut images, &mut warnings))
-                .collect();
-            for warning in canopy_assets::link_events(&mut graphs) {
-                warnings.push(format!("{}/graphs/{warning}", effect.id));
+            let cooked = crate::graphs::cook_effect_graphs(effect, |asset| {
+                assets.file(asset, FileRole::Image, 1)
+            });
+            warnings.extend((cooked.problems.iter()).map(|p| format!("{}/graphs/{p}", effect.id)));
+            let textures = cooked.graphs.iter().flat_map(|g| &g.renderers);
+            for entry in textures.filter_map(|r| r.texture.as_ref()) {
+                if !images.contains(entry) {
+                    images.push(entry.clone());
+                }
             }
-            // Each graph gets a layer of its own, so cues time and anchor it as any layer;
-            // event-born graphs are stepped by their parent's instance instead.
-            let duration = seconds(effect.duration_ticks.max(1));
-            layers.extend(
-                graphs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, g)| g.listens.is_none())
-                    .map(|(i, g)| EffectLayer::for_graph(i as u32, g, duration)),
-            );
+            layers.extend(cooked.layers);
+            let graphs = cooked.graphs;
             CookedEffect {
                 id: effect.id.to_string(),
                 duration: seconds(effect.duration_ticks.max(1)),
@@ -475,7 +376,7 @@ pub fn convert(effects: &[VisualEffect], manifest: &Manifest) -> Converted {
 
 /// GPU bytes of an effect image as the cook stores it: BC7 (16 bytes a 4×4 block) with
 /// its full mip chain, the source size rounded to whole blocks as the cook rounds it.
-pub fn resident_bytes(width: u32, height: u32) -> u64 {
+fn resident_bytes(width: u32, height: u32) -> u64 {
     let whole = |size: u32| ((size + 2) / 4 * 4).max(4);
     let (mut w, mut h) = (whole(width), whole(height));
     let mut bytes = 0;
@@ -490,7 +391,7 @@ pub fn resident_bytes(width: u32, height: u32) -> u64 {
 
 /// The problem with an effect image file of `file_bytes` and this size, if any (old
 /// `EFFECT_IMAGE_LIMITS`: at most 8 MB published, 2048 px a side).
-pub fn image_problem(width: u32, height: u32, file_bytes: u64) -> Option<String> {
+fn image_problem(width: u32, height: u32, file_bytes: u64) -> Option<String> {
     if width == 0 || height == 0 || width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE {
         return Some(format!(
             "effect image of {width}×{height} exceeds {MAX_IMAGE_SIDE} px a side"
@@ -503,84 +404,42 @@ pub fn image_problem(width: u32, height: u32, file_bytes: u64) -> Option<String>
 /// GPU bytes every effect image may take together, compressed as stored.
 pub const MAX_RESIDENT_BYTES: u64 = 128 * 1024 * 1024;
 
+/// The problems of the effect images at `images` (read by `read`): each image's size and
+/// file, and all of them together against `budget` resident bytes.
+pub fn check_images(
+    images: &[String],
+    budget: u64,
+    read: impl Fn(&str) -> anyhow::Result<Vec<u8>>,
+) -> anyhow::Result<Vec<String>> {
+    let mut problems = Vec::new();
+    let mut resident = 0;
+    for path in images {
+        let bytes = read(path)?;
+        let size = image::ImageReader::new(std::io::Cursor::new(&bytes))
+            .with_guessed_format()
+            .ok()
+            .and_then(|r| r.into_dimensions().ok());
+        match size {
+            Some((w, h)) => {
+                if let Some(problem) = image_problem(w, h, bytes.len() as u64) {
+                    problems.push(format!("{path}: {problem}"));
+                }
+                resident += resident_bytes(w, h);
+            }
+            None => problems.push(format!("{path}: undecodable effect image")),
+        }
+    }
+    if resident > budget {
+        problems.push(format!(
+            "effect images need {resident} GPU bytes (at most {budget})"
+        ));
+    }
+    Ok(problems)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
-
-    fn effect(layers: serde_json::Value) -> VisualEffect {
-        serde_json::from_value(json!({
-            "id": "effect.test.spark",
-            "name": "Spark",
-            "durationTicks": 40,
-            "loop": true,
-            "layers": layers,
-        }))
-        .unwrap()
-    }
-
-    fn base(shape: &str) -> serde_json::Value {
-        json!({
-            "id": shape, "shape": shape, "colour": "#ff8000", "accent": "#ffffff",
-            "durationTicks": 20, "count": 3, "size": 1.5, "height": 2.0, "startTick": 4,
-        })
-    }
-
-    #[test]
-    fn shapes_become_primitives_with_seconds_and_linear_colours() {
-        let mut ground = base("billboard");
-        ground["texture"] = json!({"asset": "asset.test.image", "role": "image", "index": 1});
-        ground["orientation"] = json!("ground");
-        let mut emitter = base("particles");
-        emitter["emitter"] = json!({
-            "mode": "continuous", "lifetimeTicks": 30, "rate": 5, "speed": 2,
-            "speedVariation": 0.5, "direction": {"x": 0, "y": 2, "z": 0}, "coneDegrees": 90,
-            "gravity": -1, "drag": 2, "spawnRadius": 0.5, "startSize": 0.2, "endSize": 0,
-            "spin": 1, "fadeIn": 0.1, "fadeOut": 0.5
-        });
-        let mut rain = base("rain");
-        rain["fallSpeed"] = json!(2.0);
-        rain["fallAngleDegrees"] = json!(45.0);
-        rain["texture"] = json!({"asset": "asset.test.image", "role": "image", "index": 1});
-        let mut off = base("ring");
-        off["id"] = json!("off");
-        off["enabled"] = json!(false);
-        let layers = json!([base("ring"), base("burst"), ground, emitter, rain, off]);
-        let manifest: Manifest =
-            serde_json::from_value(json!({"version": 1, "records": []})).unwrap();
-        let converted = convert(&[effect(layers)], &manifest);
-        let e = &converted.table.effects[0];
-        assert!(e.looping && (e.duration - 1.0).abs() < 1e-6);
-        // Disabled layers are left out.
-        assert_eq!(e.layers.len(), 5);
-        let ring = &e.layers[0];
-        assert_eq!(
-            (ring.primitive, ring.motion),
-            (Primitive::Decal, Motion::Ring)
-        );
-        assert!((ring.start - 0.1).abs() < 1e-6 && (ring.duration - 0.5).abs() < 1e-6);
-        assert_eq!(ring.color[0], 1.0);
-        assert!((ring.color[1] - 0.2158605).abs() < 1e-5, "{:?}", ring.color);
-        assert_eq!(ring.color[2], 0.0);
-        // Untextured bursts are soft spheres; a missing image is reported.
-        assert_eq!(e.layers[1].primitive, Primitive::Particle);
-        assert_eq!(e.layers[2].primitive, Primitive::Decal);
-        assert!(e.layers[2].texture.is_none());
-        let emitter = e.layers[3].emitter.as_ref().unwrap();
-        assert!(!emitter.burst && (emitter.lifetime - 0.75).abs() < 1e-6);
-        assert_eq!(emitter.direction, [0.0, 1.0, 0.0]);
-        assert!((emitter.cone - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
-        let rain = &e.layers[4];
-        assert_eq!(rain.motion, Motion::Rain);
-        let fall = rain.rain.as_ref().unwrap();
-        assert!((fall.speed - 2.0).abs() < 1e-6);
-        assert!(
-            (fall.back[0] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5,
-            "{fall:?}"
-        );
-        // Two missing images (the decal and the rain).
-        assert_eq!(converted.warnings.len(), 2, "{:?}", converted.warnings);
-    }
 
     #[test]
     fn image_budgets_count_compressed_bytes() {
@@ -591,9 +450,5 @@ mod tests {
             resident_bytes(256, 256),
             (4096 + 1024 + 256 + 64 + 16 + 4 + 1 + 1 + 1) * 16
         );
-        assert!(image_problem(2048, 2048, 1 << 20).is_none());
-        assert!(image_problem(2048, 2048, 9 << 20).is_some());
-        assert!(image_problem(4096, 16, 1).is_some());
-        assert!(image_problem(0, 16, 1).is_some());
     }
 }

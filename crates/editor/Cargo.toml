@@ -15,14 +15,15 @@ flate2.workspace = true
 bzip2 = "0.6"
 # Poly Haven texture downloads are zips (Assets › Import Poly Haven ground texture).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
-# Outside ground textures tried in the editor are encoded as the pack's tiles (D171).
-block_compression.workspace = true
 base64.workspace = true
 canopy-assets = { path = "../assets" }
 # The assistant's HTTPS client (docs/editor.md, The assistant): the game's TLS setup.
 canopy-tls = { path = "../tls" }
 reqwest.workspace = true
 canopy-content = { path = "../content" }
+# Effect graphs and outside ground tiles cook as the cooker cooks them (previews match the game).
+canopy-cook = { path = "../cook" }
+canopy-colour = { path = "../colour" }
 canopy-fx = { path = "../fx" }
 canopy-render = { path = "../render" }
 canopy-scene = { path = "../scene" }

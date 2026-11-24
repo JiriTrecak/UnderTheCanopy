@@ -10,12 +10,9 @@
 
 use glam::Vec3;
 use serde::Deserialize;
-use std::path::Path;
 
 /// Folder of the configuration, relative to the data folder.
 pub const CONFIG_FOLDER: &str = "config";
-/// Biome files: `base/landscape/biomes/<biome id>.json` (the base package's).
-pub const BIOMES_FOLDER: &str = "base/landscape/biomes";
 
 /// A configuration problem: file and message.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -73,7 +70,7 @@ pub fn linear_to_srgb(c: f32) -> f32 {
     }
 }
 
-// --- base/landscape/biomes/<id>.json ---------------------------------------------------------
+// --- A biome, resolved ---------------------------------------------------------------------
 
 /// Everything a map's world looks like: a biome (what the world is made of) under an
 /// atmosphere (how it is lit), composed by [`crate::look`]; in this one shape for tests.
@@ -944,29 +941,11 @@ pub struct GroundCover {
     pub strength: f32,
 }
 
-pub(crate) fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, ConfigError> {
-    let file = path.display().to_string();
-    let error = |message: String| ConfigError {
-        file: file.clone(),
-        message,
-    };
-    let bytes = std::fs::read(path).map_err(|e| error(e.to_string()))?;
-    serde_json::from_slice(&bytes).map_err(|e| error(e.to_string()))
-}
-
 fn one() -> f32 {
     1.0
 }
 
 impl BiomeConfig {
-    /// Reads and checks `base/landscape/biomes/<biome>.json` under the data folder under
-    /// its default atmosphere (`base/landscape/atmospheres/`); [`crate::look`] for maps
-    /// of other packages, chosen atmospheres and a map's overrides.
-    pub fn load(data: &Path, biome: &str) -> Result<Self, ConfigError> {
-        let sources = crate::look::Sources::base(data);
-        crate::look::load(&sources, biome, None, None)
-    }
-
     /// The ranges of the light, the ground, the grass, the details, bloom and fog.
     pub fn validate(&self) -> Result<(), String> {
         let range = |name: &str, value: f32, min: f32, max: f32| {

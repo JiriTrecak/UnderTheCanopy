@@ -149,13 +149,13 @@ fn build_map() -> UtcMap {
     let span = (SIZE + 2 * HALO as u32) as usize;
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
     let terrain = json!({
-        "version": 1, "size": SIZE,
+        "size": SIZE,
         "heights": grid(0.0), "waterHeights": grid(-1.0),
-        "waterFlow": base64(&flow), "waterProfiles": [],
-        "grass": grid(0.0), "rock": grid(0.0), "paint": [],
+        "waterFlow": base64(&flow),
+        "paint": [],
     });
     let document = json!({
-        "v": 3, "size": SIZE, "name": "Lockstep fixture", "stamps": [],
+        "size": SIZE, "name": "Lockstep fixture",
         "initialExploration": "explored",
         "playerStarts": [
             {"player": 1, "x": 17.5, "z": 17.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
@@ -164,7 +164,7 @@ fn build_map() -> UtcMap {
             {"player": 4, "x": 49.5, "z": 17.5, "setup": "setup.test", "mainFort": "start.player.4/main-fort"},
         ],
         "entities": [], "camps": [],
-        "authoring": {"version": 1, "terrain": terrain, "objects": []},
+        "authoring": {"terrain": terrain, "objects": []},
     });
     UtcMap::from_value(document, "lockstep.utcmap").unwrap_or_else(|errors| panic!("{errors}"))
 }

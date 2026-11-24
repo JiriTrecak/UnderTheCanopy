@@ -2640,19 +2640,21 @@ mod tests {
     fn hud_art_follows_the_local_slot_and_resets_between_matches() {
         let world = fx::world(&fx::skirmish(vec![], vec![]), false);
         let mut content = (*world.catalog().content).clone();
+        // The fixture's two images, in a different order for each race.
+        let art = |name: &str| match name {
+            "wood" => ["asset.icon", "asset.spell-icon"],
+            _ => ["asset.spell-icon", "asset.icon"],
+        };
         for name in ["wood", "metal"] {
-            for piece in ["frame", "resources"] {
-                content.manifest.records.push(
-                    serde_json::from_value(canopy_content::testing::image(&format!(
-                        "test.{name}.{piece}"
-                    )))
-                    .unwrap(),
-                );
-            }
-            content.rules.races.insert(name.into(), serde_json::from_value(json!({
-                "name": name, "description": "Fixture", "roster": [],
-                "hud": {"frame": format!("test.{name}.frame"), "resources": format!("test.{name}.resources")}
-            })).unwrap());
+            let [frame, resources] = art(name);
+            content.rules.races.insert(
+                name.into(),
+                serde_json::from_value(json!({
+                    "name": name, "description": "Fixture", "roster": [],
+                    "hud": {"frame": frame, "resources": resources}
+                }))
+                .unwrap(),
+            );
         }
         content.rules.default_race = "wood".into();
         // Slot numbers deliberately differ from vector indices.
@@ -2663,10 +2665,8 @@ mod tests {
         .unwrap();
         let mut hud = Hud::new();
         hud.configure(&content, &setup, Some(7));
-        let expected = |name: &str| {
-            ["frame", "resources"]
-                .map(|piece| Some(format!("assets/library/test.{name}.{piece}/image.png")))
-        };
+        let expected = |name: &str| art(name).map(|id| content.image_path(id).map(str::to_owned));
+        assert!(expected("wood")[0].is_some());
         assert_eq!(hud.appearance, expected("metal"));
         hud.configure(&content, &setup, Some(3));
         assert_eq!(hud.appearance, expected("wood"));

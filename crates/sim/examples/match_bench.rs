@@ -254,12 +254,17 @@ fn play(
 
 fn main() -> Result<(), String> {
     let args = args()?;
-    let content = Arc::new(Content::load(&args.data).map_err(|e| format!("content: {e}"))?);
     let library = map::library(&args.data).map_err(|e| format!("maps: {e}"))?;
     let file = library
         .iter()
         .find(|m| m.id == args.map)
         .ok_or(format!("no map {}", args.map))?;
+    let packages = canopy_content::kinds::match_packages(&args.data, &file.path)
+        .map_err(|e| format!("{}: {e}", file.file))?;
+    let content = Arc::new(
+        Content::from_packages(&packages, canopy_content::assets::Files::Check)
+            .map_err(|e| format!("content: {e}"))?,
+    );
     let mut map = file.load().map_err(|e| format!("{}: {e}", file.file))?;
     let setup = match (args.crowd, args.ai) {
         (Some(n), _) => canopy_sim::crowd::crowd(&mut map, &content, n)?,
