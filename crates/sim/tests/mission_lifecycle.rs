@@ -1,8 +1,7 @@
 //! Map script lifecycle: run timing, transactions, limits, the cinematic pause, saves and
 //! determinism.
 
-mod mission_fixture;
-
+use crate::mission_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     Action, Queued, World,
@@ -14,7 +13,6 @@ use canopy_sim::{
     },
     state::FactKind,
 };
-use mission_fixture::*;
 
 const COUNTER: &str = r#"
 Event.On(Enum.Event.MatchStart, function() Store.Set("start", Match.GetTick()) end)

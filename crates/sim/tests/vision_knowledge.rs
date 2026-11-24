@@ -2,15 +2,13 @@
 //! hide what is out of sight, fog revisions, deaths and temporary sight. Test-owned
 //! content and testbeds only.
 
-mod vision_fixture;
-
+use crate::vision_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     catalog::Catalog,
     teams::Relation,
     vision::{self, EXPLORED, SpellVision, UNEXPLORED, VISIBLE},
 };
-use vision_fixture::*;
 
 const P0: Owner = Owner::Player(0);
 const P1: Owner = Owner::Player(1);

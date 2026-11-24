@@ -1,7 +1,7 @@
 //! Scene staging (docs/campaign.md "Scenes"): poses a scene holds until an order, effects
 //! and lights at points, the script's stock, and the bounty a kill pays.
 
-mod mission_fixture;
+use crate::mission_fixture;
 
 use canopy_content::placement::Owner;
 use canopy_sim::{

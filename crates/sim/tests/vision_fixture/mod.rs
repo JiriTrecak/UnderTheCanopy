@@ -3,9 +3,6 @@
 //! 256-cell testbeds with optional plateaus and a bridge. No shipped content.
 #![allow(dead_code)]
 
-#[path = "../terrain_fixture/mod.rs"]
-mod terrain_fixture;
-
 use canopy_content::{
     Content,
     map::UtcMap,
@@ -19,7 +16,7 @@ use canopy_sim::{
 use serde_json::{Value, json};
 use std::sync::{Arc, OnceLock};
 
-pub use terrain_fixture::terrain;
+pub use crate::terrain_fixture::terrain;
 
 pub const SIZE: u32 = 256;
 

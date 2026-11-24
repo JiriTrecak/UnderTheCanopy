@@ -2,15 +2,13 @@
 //! definition and walked along routes, deaths heard as events, heroes revived, verdicts for
 //! a player's team, vital buildings and skirmish rules on a map with a script.
 
-mod mission_fixture;
-
+use crate::mission_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     MatchSetup, Slot, SlotKind, World,
     entity::Milli,
     mission::sandbox::{Handle, Kind, Scalar},
 };
-use mission_fixture::*;
 use serde_json::json;
 
 fn cell(world: &World, placement: &str) -> (f64, f64) {

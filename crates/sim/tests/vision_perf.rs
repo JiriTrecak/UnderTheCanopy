@@ -1,7 +1,7 @@
 //! Vision cost on the largest shipped map: 8 players with 50 moving sensors each, moved by
 //! setting positions. A measurement, not a behaviour test; run it in release:
 //!
-//! `cargo test --release -p canopy-sim --test vision_perf -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim vision_perf:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
 use canopy_content::{

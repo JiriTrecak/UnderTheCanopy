@@ -2,10 +2,10 @@
 //! added on open ground) over a 20,000-tick match. A measurement, not a behaviour test;
 //! run it in release:
 //!
-//! `cargo test --release -p canopy-sim --test ai_perf -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim ai_perf:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
-mod span_timer;
+use crate::span_timer;
 
 use canopy_content::{Content, map, map::PlayerStart};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, catalog::Catalog, spawn, terrain::Terrain};

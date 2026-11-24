@@ -1,15 +1,13 @@
 //! What sensors see: radius, height filtering, flight, following moving units, allies and
 //! the starting exploration. Test-owned content and testbeds only.
 
-mod vision_fixture;
-
+use crate::vision_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     entity::Milli,
     teams::Relation,
     vision::{EXPLORED, UNEXPLORED, VISIBLE},
 };
-use vision_fixture::*;
 
 const P0: Owner = Owner::Player(0);
 const P1: Owner = Owner::Player(1);

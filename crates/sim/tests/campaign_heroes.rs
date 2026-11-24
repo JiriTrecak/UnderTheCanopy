@@ -4,9 +4,7 @@
 //! level cap. A campaign world saves, restores and replays like any other. Test-owned
 //! content only.
 
-mod ai_fixture;
-
-use ai_fixture::*;
+use crate::ai_fixture::*;
 use canopy_content::{Id, map::UtcMap};
 use canopy_sim::{
     MatchSetup, Slot, SlotKind, World,

@@ -2,11 +2,9 @@
 //! A human ally commands the away colony and pays from its stock; without a human ally
 //! playing on, the away player is defeated. Test-owned content only.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_content::{map::UtcMap, placement::Owner};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
-use economy_fixture::*;
 use serde_json::json;
 
 const P3: Owner = Owner::Player(2);

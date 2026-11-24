@@ -1,10 +1,8 @@
 //! Tunnels: units ordered far away travel underground between their owner's mounds when
 //! that is faster, one at a time through each mound, and come up where a fallen exit stood.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_sim::{World, entity::EntityId};
-use combat_fixture::*;
 use serde_json::json;
 
 fn underground(world: &World, placement: &str) -> bool {

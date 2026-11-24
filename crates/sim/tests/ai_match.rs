@@ -5,7 +5,7 @@
 //!
 //! The full matches take minutes and are ignored; run them in release:
 //!
-//! `cargo test --release -p canopy-sim --test ai_match -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim ai_match:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the long matches
 
 use canopy_content::{Content, map, map::UtcMap};

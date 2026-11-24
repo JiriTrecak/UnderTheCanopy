@@ -1,14 +1,12 @@
 //! Mission scenes (docs/campaign.md "Scenes"): statements and waits, cinematic mode,
 //! cameras, fades, lines and animations, the skip, saves and determinism.
 
-mod mission_fixture;
-
+use crate::mission_fixture::*;
 use canopy_sim::{
     Action, Queued, World,
     entity::Milli,
     mission::{self, sandbox, spec},
 };
-use mission_fixture::*;
 use serde_json::json;
 
 /// A hero walks in on a fade from black, the camera cuts to the road and blends to the

@@ -2,9 +2,7 @@
 //! and kill reactions; status-source executors; combat modifiers; every condition kind;
 //! the per-tick reaction budget. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::abilities::EventKind;
 use serde_json::{Value, json};
 

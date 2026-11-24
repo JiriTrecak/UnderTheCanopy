@@ -189,7 +189,7 @@ Built 2026-10-22 (`canopy_sim::mission::check`; `crates/sim/tests/mission_shippe
 - **Corridor spawns.** A scripted neutral building (a crate, rubble, a cache) spawns where the corridor is at least 7 cells wide.
 - **A dry run of every scene.** For each function of the script's `Scenes` table, the mission starts, its `MatchStart` handlers run (a scene they play is skipped) and no other handler is heard, every scripted placement spawns (a scene's own `Spawn` of one then passes), the objectives start afresh (a scene that ends one no earlier scene began here begins it first), and the scene plays skipped. A store key the script names (`Store.Get("<key>")`, `Store.Set("<key>", …)`) that nothing has set yet stands in as player 1's lead unit's x (keys ending in `x`), its y (ending in `y`) or true: what handlers store before they play a scene. It must end without a script error, with cinematic mode off (unless it won or lost), and leave nobody where it cannot take a step.
 
-Each finding is one sentence naming the map, the placement or region and the problem; a unit that cannot step names the nearest ground its body fits on. `cargo test -p canopy-sim --test mission_shipped -- --nocapture` prints every route with its width, the scripted buildings' corridors and the flags.
+Each finding is one sentence naming the map, the placement or region and the problem; a unit that cannot step names the nearest ground its body fits on. `cargo test -p canopy-sim --test sim mission_shipped:: -- --nocapture` prints every route with its width, the scripted buildings' corridors and the flags.
 
 ## Scenes
 

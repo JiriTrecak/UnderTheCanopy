@@ -1,9 +1,7 @@
 //! Move, stop, hold, patrol, follow and queued orders on test-owned content and maps.
 
-mod movement_fixture;
-
+use crate::movement_fixture::*;
 use canopy_sim::orders::Order;
-use movement_fixture::*;
 use serde_json::json;
 
 fn order(world: &canopy_sim::World, placement: &str) -> Option<Order> {

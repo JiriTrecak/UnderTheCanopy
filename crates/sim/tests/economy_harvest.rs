@@ -1,10 +1,8 @@
 //! Harvesting: the worker loop with its exact timing, the first-come queue at a source,
 //! felling, depletion and regrowth, and starting workers gathering.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::economy::{JobKind, Phase};
-use economy_fixture::*;
 use serde_json::json;
 
 /// (tick, phase, cargo, wallet) whenever any of them changes.

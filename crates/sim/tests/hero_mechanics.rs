@@ -4,9 +4,7 @@
 //! misses, innate and permanent statuses, released and expired triggers, damage
 //! thresholds, returning chains, walls and channel-bound summons. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::abilities::EventKind;
 use serde_json::{Value, json};
 

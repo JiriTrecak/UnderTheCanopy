@@ -4,7 +4,7 @@
 //! corridor, and every scene playing skipped without a script error and ending with
 //! cinematic mode off. No test here names a shipped map.
 //!
-//! `cargo test -p canopy-sim --test mission_shipped -- --nocapture` prints each mission's
+//! `cargo test -p canopy-sim --test sim mission_shipped:: -- --nocapture` prints each mission's
 //! routes with their narrowest width, and what is flagged.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the check, printed only
 

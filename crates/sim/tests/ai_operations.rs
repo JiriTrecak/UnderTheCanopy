@@ -1,9 +1,7 @@
 //! AI operations on test-owned content: scouting without cheating, assaults, camp
 //! clearing, retreats, and the command limits.
 
-mod ai_fixture;
-
-use ai_fixture::*;
+use crate::ai_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     Action, World,

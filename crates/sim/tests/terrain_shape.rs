@@ -2,13 +2,11 @@
 //! same twice, and exactly as on the flat level (the simulation keeps to the levels), and
 //! a building stands only where its footprint's sculpted ground varies by at most a metre.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_content::map::blocks::Blocks;
 use canopy_content::map::shape::MAX_SHAPE_RELIEF_CM;
 use canopy_sim::World;
 use canopy_sim::terrain::CellBounds;
-use combat_fixture::*;
 use serde_json::{Value, json};
 
 /// Level-1 blocks, with `shape` giving each corner (`i`, `j`) its centimetres when set.

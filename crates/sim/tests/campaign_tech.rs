@@ -4,8 +4,8 @@
 //! travel through `Campaign.Get` / `Campaign.Set`, and the difficulty through
 //! `Match.GetDifficulty()`. Test-owned content only.
 
-mod economy_fixture;
-mod mission_fixture;
+use crate::economy_fixture;
+use crate::mission_fixture;
 
 use canopy_content::{Id, map::Mission};
 use canopy_sim::{World, campaign::CampaignStart, mission::state::Variable};

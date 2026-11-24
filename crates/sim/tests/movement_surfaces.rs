@@ -1,8 +1,6 @@
 //! Bridges (layered walk surfaces) and flying units.
 
-mod movement_fixture;
-
-use movement_fixture::*;
+use crate::movement_fixture::*;
 use serde_json::json;
 
 /// A river across rows 60–72 with a bridge deck over it at x = 50.

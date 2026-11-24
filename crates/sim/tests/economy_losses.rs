@@ -1,9 +1,7 @@
 //! Deaths in combat settle the economy: a carrier's goods are lost and its trip ends.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::{economy::Cargo, entity::EntityId, state::FactKind};
-use economy_fixture::*;
 
 #[test]
 fn a_carrier_killed_on_its_way_loses_its_goods() {

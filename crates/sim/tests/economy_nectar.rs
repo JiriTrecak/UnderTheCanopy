@@ -4,7 +4,7 @@
 //! only waits, beside its spot. The races, their workers and the fruit kind are found in
 //! the content, not named.
 
-mod economy_fixture;
+use crate::economy_fixture;
 
 use canopy_content::{Content, Id, game::Creation, map::UtcMap, placement::Owner};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, entity::EntityId};

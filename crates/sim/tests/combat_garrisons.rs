@@ -1,9 +1,7 @@
 //! Single-slot lookouts: entering, height, shooting, immunity, leaving.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_sim::{World, entity::EntityId};
-use combat_fixture::*;
 use serde_json::json;
 
 fn lookout(world: &World, placement: &str) -> Option<EntityId> {

@@ -1,9 +1,7 @@
 //! The combat lab: a scenario runs in the real simulation, its closed cells closed and its
 //! orders given on their ticks, and what the groups did is measured.
 
-mod ai_fixture;
-
-use ai_fixture::*;
+use crate::ai_fixture::*;
 use canopy_content::{
     Id,
     lab::{Lab, LabOrder, LabUnit, OrderKind},

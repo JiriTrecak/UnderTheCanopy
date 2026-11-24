@@ -6,6 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+# The integration tests are one binary (tests/main.rs): one link, and the optimised
+# simulation's generic code compiled once instead of once a file.
+autotests = false
 
 [features]
 # The mission check (`mission::check`): a tool of tests and tools, not of the game.
@@ -25,6 +28,10 @@ tracing.workspace = true
 [dev-dependencies]
 canopy-content = { path = "../content", features = ["testing"] }
 canopy-sim = { path = ".", features = ["check"] }
+
+[[test]]
+name = "sim"
+path = "tests/main.rs"
 
 [lints]
 workspace = true

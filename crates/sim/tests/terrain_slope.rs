@@ -2,12 +2,10 @@
 //! to the plateau, units walk up it and over the top, the same every time; without it they
 //! cannot get up at all.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_content::map::MAP_HALO;
 use canopy_content::map::blocks::{Block, BlockKind, Blocks};
 use canopy_sim::World;
-use combat_fixture::*;
 use serde_json::{Value, json};
 
 /// The plateau's edge: block rows above it are level 2, the bank below level 1 (the edge
