@@ -1,8 +1,7 @@
-//! The map editor (docs/editor.md, M3): an open map is a [`Session`] over the map
-//! package's documents and grids in the store. The viewport draws an editor [`Scene`]
-//! built from the map (terrain, water, trees and props, mines,
-//! creeps and start halls); brushes change the grids directly, and a stroke becomes one
-//! undo step of grid patches when it ends.
+//! An open map (docs/editor.md): a [`Session`] over the map package's documents and grids
+//! in the store, reloaded as its documents change; the world built from it off the editor
+//! thread ([`WorldKey`] decides when it must be made again) and the [`Scene`] placed on
+//! it; new maps. Edits are the block editor's (`crate::world`).
 
 pub mod convert;
 pub mod picture;
@@ -66,7 +65,7 @@ pub struct WorldKey {
 
 /// `biome` without its ground layers' numbers and tiles (tiling, blend, edge, breakup,
 /// tint, rotation, offset, albedo and normal): the terrain takes those without being made again (the
-/// Ground textures window, D171), so a world made in one serves the other.
+/// Ground textures window, D172), so a world made in one serves the other.
 pub fn world_biome(
     biome: &canopy_render::environment::BiomeConfig,
 ) -> canopy_render::environment::BiomeConfig {

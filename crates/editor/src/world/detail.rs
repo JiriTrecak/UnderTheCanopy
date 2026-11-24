@@ -218,7 +218,6 @@ fn by_name(set: &DetailSet) -> HashMap<&str, (usize, &DetailPiece)> {
         .collect()
 }
 
-
 /// Where `set`'s details among `details` lie by group, for keeping new ones off them;
 /// `widest` is the largest reach to come.
 fn field(details: &[Detail], set: &DetailSet, widest: f32) -> Field {

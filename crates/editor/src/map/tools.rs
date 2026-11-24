@@ -1,6 +1,6 @@
 //! What maps are furnished with: bases (D167) and creep camps, placed as the block
 //! editor's Place and MCP's `map_place` do; a level pad as patches over the heights; the
-//! ground's height; the scenery that counts as trees and as props. (The brush editor of M3 was removed with D81: maps are made in blocks.)
+//! ground's height; the scenery that counts as trees and as props.
 
 use canopy_content::{
     Content,

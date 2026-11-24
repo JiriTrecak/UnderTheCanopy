@@ -403,7 +403,7 @@ fn map_settings(
             &[("atmosphere", chosen.map(Value::String))],
         ));
     }
-    // The biome's ground layers at their scale (D171), last: what the panel lays out
+    // The biome's ground layers at their scale (D172), last: what the panel lays out
     // above stays where it was.
     ui.add_space(6.0);
     if ui
@@ -737,7 +737,7 @@ pub(crate) fn environment_edit(
     edit
 }
 
-/// The water picker (D171): the biome's own water, or any water profile of the packages
+/// The water picker: the biome's own water, or any water profile of the packages
 /// (still pond, breezy lake), each with its preview. Returns the choice when it changed
 /// (`Some(None)`: back to the biome's own).
 fn water_picker(

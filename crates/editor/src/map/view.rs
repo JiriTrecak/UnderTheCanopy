@@ -1,6 +1,7 @@
-//! The map view: the tool panel, the viewport (the game renderer drawing the editor's
-//! scene of the map) with its camera, picking the ground under the pointer, the brush
-//! ring, and turning strokes and clicks into undo steps.
+//! The map viewport's camera and picking (the ground under the pointer, the nearest
+//! placement), the map's documents as the store holds them ([`Docs`]), and the undo steps
+//! the map tools share: a step on the map, a camp placed, what lies in an area removed.
+//! The block editor's tools and panel are `crate::world`'s.
 
 use super::tools::{self, Picked};
 use super::{Camera, Session};
