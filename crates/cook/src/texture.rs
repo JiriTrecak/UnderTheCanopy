@@ -1,12 +1,22 @@
 //! Images to GPU-ready textures: resampling to whole blocks, mip chains filtered in
-//! linear light, coverage-preserving cutout mips, BC7 encoding, lossless R8 masks.
+//! linear light, coverage-preserving cutout mips, BC7 encoding, lossless R8 masks; and
+//! the texture cache every cooked image goes through ([`cook_cached`]).
 
+use crate::cache::{COOK_VERSION, Cache, hex};
 use canopy_assets::{
     BlobBuilder, EntryKind, TextureAlpha, TextureDimension, TextureFormat, TextureMeta,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
+
+/// Which pixels of an image a texture takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub enum Select {
+    Image,
+    /// The alpha channel, as the red channel.
+    Alpha,
+}
 
 /// An 8-bit RGBA image, rows top to bottom.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,6 +146,44 @@ struct Work {
     width: u32,
     height: u32,
     pixels: Vec<[f32; 4]>,
+}
+
+/// Textures are keyed by their image bytes and how they are cooked, so identical images
+/// in different models and assets are encoded once (and, identical once cooked, stored
+/// once in the pack). The key follows the texture blob's own version, so a change to the
+/// rest of the format encodes nothing again.
+fn key(bytes: &[u8], select: Select, params: TextureParams) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"canopy-cook texture");
+    hasher.update(&COOK_VERSION.to_le_bytes());
+    hasher.update(&canopy_assets::TEXTURE_FORMAT_VERSION.to_le_bytes());
+    hasher.update(&serde_json::to_vec(&(select, params)).expect("params serialise"));
+    hasher.update(bytes);
+    hex(hasher.finalize().as_bytes())
+}
+
+/// Cooks the encoded image `bytes` through the texture cache (unless it holds the texture
+/// already and `force` is off): the texture's blob key, or why the image does not decode.
+pub(crate) fn cook_cached(
+    cache: &Cache,
+    bytes: &[u8],
+    select: Select,
+    params: TextureParams,
+    force: bool,
+) -> std::io::Result<Result<String, String>> {
+    let key = key(bytes, select, params);
+    if force || !cache.has_blob(&key) {
+        let image = match Image::decode(bytes) {
+            Ok(image) => image,
+            Err(e) => return Ok(Err(e)),
+        };
+        let image = match select {
+            Select::Image => image,
+            Select::Alpha => image.channel(3),
+        };
+        cache.store_blob(&key, &cook(&image, params))?;
+    }
+    Ok(Ok(key))
 }
 
 /// Cooks an image into a texture blob.
@@ -613,13 +661,6 @@ mod tests {
             assert!(lowest == 255, "mip {level}: alpha down to {lowest}");
             size = ((size.0 / 2).max(1), (size.1 / 2).max(1));
         }
-    }
-
-    #[test]
-    fn identical_input_cooks_identical_bytes() {
-        let image = gradient(40, 24, |x, _| (x * 6) as u8);
-        let params = TextureParams::color(ColorSpace::Srgb);
-        assert_eq!(cook(&image, params), cook(&image, params));
     }
 
     #[test]

@@ -481,23 +481,29 @@ fn read_source(data: &plan::Locator, path: &str) -> Result<Vec<u8>> {
     fs::read(data.path(path)).with_context(|| format!("cannot read {path}"))
 }
 
-/// Runs one job, storing its blobs in the cache.
-fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<JobRecord> {
-    let _span = tracing::debug_span!("job", source = job.label()).entered();
-    let mut diags = Diagnostics::new(job.label());
-    let mut entries = Vec::new();
-    let store = |name: String, kind: EntryKind, blob: Vec<u8>| -> Result<JobEntry> {
+/// Stores a job's blobs in the cache under their content hash.
+struct Store<'a>(&'a Cache);
+
+impl Store<'_> {
+    fn entry(&self, name: String, kind: EntryKind, blob: Vec<u8>) -> Result<JobEntry> {
         let key = hex(blake3::hash(&blob).as_bytes());
-        if !cache.has_blob(&key) {
-            cache.store_blob(&key, &blob)?;
+        if !self.0.has_blob(&key) {
+            self.0.store_blob(&key, &blob)?;
         }
         Ok(JobEntry {
             name,
             kind,
             blob: key,
         })
-    };
-    match job {
+    }
+}
+
+/// Runs one job, storing its blobs in the cache.
+fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<JobRecord> {
+    let _span = tracing::debug_span!("job", source = job.label()).entered();
+    let mut diags = Diagnostics::new(job.label());
+    let store = Store(cache);
+    let entries = match job {
         Job::Model {
             path,
             asset,
@@ -505,139 +511,32 @@ fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<Jo
             faction,
             published,
         } => {
-            let bytes = read_source(data, path)?;
-            let mut lods = Vec::new();
-            let mut images = BTreeMap::new();
-            if let Some(model) = published {
-                for lod in &model.lods {
-                    lods.push(model::LodSource {
-                        name: lod.geometry.clone(),
-                        glb: read_source(data, &lod.geometry)?,
-                        screen_size: lod.screen_size.map(|s| s as f32),
-                    });
-                }
-                for (_, image) in model.textures.iter().flat_map(|t| t.slots.iter()) {
-                    if !images.contains_key(image) {
-                        images.insert(image.clone(), read_source(data, image)?);
-                    }
-                }
-            }
-            let source = model::ModelSource {
-                name: path,
+            let source = ModelJob {
+                path,
                 asset,
                 profile,
                 faction: *faction,
                 published: published.as_deref(),
-                lods: &lods,
-                images: &images,
             };
-            if let Some(cooked) = model::cook(&source, &bytes, &mut diags) {
-                entries.push(store(path.clone(), EntryKind::Model, cooked.blob)?);
-                // A model's textures cook in parallel; their order stays the request order.
-                let textures: Vec<Result<Result<JobEntry, String>>> = cooked
-                    .textures
-                    .into_par_iter()
-                    .map(|request| {
-                        let key = texture_key(&request.bytes, request.select, request.params);
-                        if force || !cache.has_blob(&key) {
-                            let image = match Image::decode(&request.bytes) {
-                                Ok(image) => image,
-                                Err(e) => {
-                                    return Ok(Err(format!(
-                                        "{}: undecodable image: {e}",
-                                        request.name
-                                    )));
-                                }
-                            };
-                            let image = match request.select {
-                                model::Select::Image => image,
-                                model::Select::Alpha => image.channel(3),
-                            };
-                            cache.store_blob(&key, &texture::cook(&image, request.params))?;
-                        }
-                        Ok(Ok(JobEntry {
-                            name: request.name,
-                            kind: EntryKind::Texture,
-                            blob: key,
-                        }))
-                    })
-                    .collect();
-                for texture in textures {
-                    match texture? {
-                        Ok(entry) => entries.push(entry),
-                        Err(message) => diags.error(message),
-                    }
-                }
-            }
+            cook_model(&source, data, cache, force, &mut diags)?
         }
-        Job::Image { path, params } => {
-            // Through the texture cache, as a model's images: one image cooked alike for a
-            // model and on its own is encoded once and stored once.
-            let bytes = read_source(data, path)?;
-            let key = texture_key(&bytes, model::Select::Image, *params);
-            if force || !cache.has_blob(&key) {
-                match Image::decode(&bytes) {
-                    Ok(image) => cache.store_blob(&key, &texture::cook(&image, *params))?,
-                    Err(e) => diags.error(format!("undecodable image: {e}")),
-                }
-            }
-            if cache.has_blob(&key) {
-                entries.push(JobEntry {
-                    name: path.clone(),
-                    kind: EntryKind::Texture,
-                    blob: key,
-                });
-            }
-        }
-        Job::Tile { path, params } => {
-            let bytes = gunzip(&read_source(data, path)?)?;
-            let side = (bytes.len() / 4).isqrt();
-            if side * side * 4 != bytes.len() || side == 0 {
-                diags.error(format!(
-                    "terrain tile of {} bytes is not a square RGBA8 image",
-                    bytes.len()
-                ));
-            } else {
-                let image = Image {
-                    width: side as u32,
-                    height: side as u32,
-                    pixels: bytes,
-                };
-                entries.push(store(
-                    path.clone(),
-                    EntryKind::Texture,
-                    texture::cook(&image, *params),
-                )?);
-            }
-        }
-        Job::Data { path } => {
-            let raw = read_source(data, path)?;
-            let bytes = if raw.starts_with(&[0x1f, 0x8b]) {
-                gunzip(&raw)?
-            } else {
-                raw
-            };
-            let mut builder = BlobBuilder::new();
-            let meta = DataMeta {
-                bytes: builder.push_bytes(&bytes),
-            };
-            entries.push(store(
-                path.clone(),
-                EntryKind::Data,
-                builder.finish(EntryKind::Data, &meta),
-            )?);
-        }
+        Job::Image { path, params } => cook_image(path, *params, data, cache, force, &mut diags)?,
+        Job::Tile { path, params } => cook_tile(path, *params, data, &store, &mut diags)?,
+        Job::Data { path } => vec![cook_data(path, data, &store)?],
         Job::Sound { path } => match sound::cook(&read_source(data, path)?) {
-            Ok(blob) => entries.push(store(path.clone(), EntryKind::Sound, blob)?),
-            Err(e) => diags.error(format!("unreadable WAV: {e}")),
+            Ok(blob) => vec![store.entry(path.clone(), EntryKind::Sound, blob)?],
+            Err(e) => {
+                diags.error(format!("unreadable WAV: {e}"));
+                Vec::new()
+            }
         },
         Job::Scenery { table } => {
             let blob = BlobBuilder::new().finish(EntryKind::Scenery, table);
-            entries.push(store(
+            vec![store.entry(
                 canopy_assets::SCENERY_ENTRY.to_owned(),
                 EntryKind::Scenery,
                 blob,
-            )?);
+            )?]
         }
         Job::Effects {
             table,
@@ -648,54 +547,168 @@ fn run(job: &Job, data: &plan::Locator, cache: &Cache, force: bool) -> Result<Jo
             for warning in warnings {
                 diags.warn(warning.clone());
             }
-            let mut resident = 0;
-            for path in images {
-                let bytes = read_source(data, path)?;
-                let size = image::ImageReader::new(std::io::Cursor::new(&bytes))
-                    .with_guessed_format()
-                    .ok()
-                    .and_then(|r| r.into_dimensions().ok());
-                match size {
-                    Some((w, h)) => {
-                        if let Some(problem) = effects::image_problem(w, h, bytes.len() as u64) {
-                            diags.error(format!("{path}: {problem}"));
-                        }
-                        resident += effects::resident_bytes(w, h);
-                    }
-                    None => diags.error(format!("{path}: undecodable effect image")),
-                }
-            }
-            if resident > *budget {
-                diags.error(format!(
-                    "effect images need {resident} resident bytes (at most {budget})"
-                ));
+            for problem in effects::check_images(images, *budget, |path| read_source(data, path))? {
+                diags.error(problem);
             }
             let blob = BlobBuilder::new().finish(EntryKind::Effects, table);
-            entries.push(store(
+            vec![store.entry(
                 canopy_assets::EFFECTS_ENTRY.to_owned(),
                 EntryKind::Effects,
                 blob,
-            )?);
+            )?]
         }
-    }
+    };
     Ok(JobRecord {
         entries,
         diagnostics: diags.list,
     })
 }
 
-/// Textures are keyed by their image bytes and how they are cooked, so identical images
-/// in different models and assets are encoded once (and, identical once cooked, stored
-/// once in the pack). The key follows the texture blob's own version, so a change to the
-/// rest of the format encodes nothing again.
-fn texture_key(bytes: &[u8], select: model::Select, params: TextureParams) -> String {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(b"canopy-cook texture");
-    hasher.update(&COOK_VERSION.to_le_bytes());
-    hasher.update(&canopy_assets::TEXTURE_FORMAT_VERSION.to_le_bytes());
-    hasher.update(&serde_json::to_vec(&(select, params)).expect("params serialise"));
-    hasher.update(bytes);
-    hex(hasher.finalize().as_bytes())
+/// A model job's declaration.
+struct ModelJob<'a> {
+    path: &'a str,
+    asset: &'a str,
+    profile: &'a str,
+    faction: bool,
+    published: Option<&'a canopy_content::assets::models::PublishedModel>,
+}
+
+/// A model and the images its materials sample, each texture through the texture cache.
+fn cook_model(
+    job: &ModelJob,
+    data: &plan::Locator,
+    cache: &Cache,
+    force: bool,
+    diags: &mut Diagnostics,
+) -> Result<Vec<JobEntry>> {
+    let bytes = read_source(data, job.path)?;
+    let mut lods = Vec::new();
+    let mut images = BTreeMap::new();
+    if let Some(model) = job.published {
+        for lod in &model.lods {
+            lods.push(model::LodSource {
+                name: lod.geometry.clone(),
+                glb: read_source(data, &lod.geometry)?,
+                screen_size: lod.screen_size.map(|s| s as f32),
+            });
+        }
+        for (_, image) in model.textures.iter().flat_map(|t| t.slots.iter()) {
+            if !images.contains_key(image) {
+                images.insert(image.clone(), read_source(data, image)?);
+            }
+        }
+    }
+    let source = model::ModelSource {
+        name: job.path,
+        asset: job.asset,
+        profile: job.profile,
+        faction: job.faction,
+        published: job.published,
+        lods: &lods,
+        images: &images,
+    };
+    let Some(cooked) = model::cook(&source, &bytes, diags) else {
+        return Ok(Vec::new());
+    };
+    let mut entries =
+        vec![Store(cache).entry(job.path.to_owned(), EntryKind::Model, cooked.blob)?];
+    // A model's textures cook in parallel; their order stays the request order.
+    let textures: Vec<std::io::Result<Result<JobEntry, String>>> = cooked
+        .textures
+        .into_par_iter()
+        .map(|request| {
+            let cooked =
+                texture::cook_cached(cache, &request.bytes, request.select, request.params, force)?;
+            Ok(cooked
+                .map(|blob| JobEntry {
+                    name: request.name.clone(),
+                    kind: EntryKind::Texture,
+                    blob,
+                })
+                .map_err(|e| format!("{}: undecodable image: {e}", request.name)))
+        })
+        .collect();
+    for texture in textures {
+        match texture? {
+            Ok(entry) => entries.push(entry),
+            Err(message) => diags.error(message),
+        }
+    }
+    Ok(entries)
+}
+
+/// An image cooked on its own, through the texture cache as a model's images: one image
+/// cooked alike for a model and on its own is encoded once and stored once.
+fn cook_image(
+    path: &str,
+    params: TextureParams,
+    data: &plan::Locator,
+    cache: &Cache,
+    force: bool,
+    diags: &mut Diagnostics,
+) -> Result<Vec<JobEntry>> {
+    let bytes = read_source(data, path)?;
+    Ok(
+        match texture::cook_cached(cache, &bytes, texture::Select::Image, params, force)? {
+            Ok(blob) => vec![JobEntry {
+                name: path.to_owned(),
+                kind: EntryKind::Texture,
+                blob,
+            }],
+            Err(e) => {
+                diags.error(format!("undecodable image: {e}"));
+                Vec::new()
+            }
+        },
+    )
+}
+
+/// A terrain tile: a gzipped square RGBA8 image.
+fn cook_tile(
+    path: &str,
+    params: TextureParams,
+    data: &plan::Locator,
+    store: &Store,
+    diags: &mut Diagnostics,
+) -> Result<Vec<JobEntry>> {
+    let bytes = gunzip(&read_source(data, path)?)?;
+    let side = (bytes.len() / 4).isqrt();
+    if side * side * 4 != bytes.len() || side == 0 {
+        diags.error(format!(
+            "terrain tile of {} bytes is not a square RGBA8 image",
+            bytes.len()
+        ));
+        return Ok(Vec::new());
+    }
+    let image = Image {
+        width: side as u32,
+        height: side as u32,
+        pixels: bytes,
+    };
+    Ok(vec![store.entry(
+        path.to_owned(),
+        EntryKind::Texture,
+        texture::cook(&image, params),
+    )?])
+}
+
+/// Data the game reads as it is (gunzipped when gzipped).
+fn cook_data(path: &str, data: &plan::Locator, store: &Store) -> Result<JobEntry> {
+    let raw = read_source(data, path)?;
+    let bytes = if raw.starts_with(&[0x1f, 0x8b]) {
+        gunzip(&raw)?
+    } else {
+        raw
+    };
+    let mut builder = BlobBuilder::new();
+    let meta = DataMeta {
+        bytes: builder.push_bytes(&bytes),
+    };
+    store.entry(
+        path.to_owned(),
+        EntryKind::Data,
+        builder.finish(EntryKind::Data, &meta),
+    )
 }
 
 fn gunzip(bytes: &[u8]) -> Result<Vec<u8>> {

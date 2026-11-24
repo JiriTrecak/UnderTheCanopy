@@ -20,7 +20,7 @@ canopy-assets = { path = "../assets" }
 canopy-content = { path = "../content" }
 canopy-fx = { path = "../fx" }
 flate2.workspace = true
-gltf.workspace = true
+gltf = { workspace = true, features = ["extensions"] }
 hound.workspace = true
 image.workspace = true
 intel_tex_2.workspace = true
