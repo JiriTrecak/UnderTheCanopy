@@ -18,7 +18,7 @@ pub const SEQUENCE_BASE: u32 = 1_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum MissionKind {
+pub enum OperationKind {
     Scout,
     Camp,
     Raid,
@@ -27,7 +27,7 @@ pub enum MissionKind {
     Regroup,
 }
 
-impl MissionKind {
+impl OperationKind {
     pub fn name(self) -> &'static str {
         match self {
             Self::Scout => "scout",
@@ -52,8 +52,8 @@ pub enum Stage {
 /// The army's current operation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Mission {
-    pub kind: MissionKind,
+pub struct Operation {
+    pub kind: OperationKind,
     /// A camp id, a building id or a start key.
     pub key: String,
     pub point: Place,
@@ -197,7 +197,8 @@ pub struct Memory {
     pub next_economy: u32,
     pub next_strategy: u32,
     pub next_operation: u32,
-    pub mission: Option<Mission>,
+    #[serde(rename = "mission")]
+    pub operation: Option<Operation>,
     pub guards: Vec<u32>,
     pub scout: Option<u32>,
     pub next_scout: u32,
@@ -210,7 +211,7 @@ pub struct Memory {
     /// Timers by key (old `inspected`): `reject:<command>`, `start:<x>:<y>`, `item:<id>`,
     /// `replacement:<id>`, `economy:rebalance`, `economy:well`, `economy:expansion`,
     /// `economy:had-well` (when a well last stood), `economy:extend:<id>`,
-    /// `economy:nosite:<id>` and stalled mission keys.
+    /// `economy:nosite:<id>` and stalled operation keys.
     pub inspected: BTreeMap<String, u32>,
     /// Building sites refused by the simulation, until a tick.
     pub failed_sites: BTreeMap<String, u32>,
@@ -242,7 +243,7 @@ impl Memory {
             next_economy: 0,
             next_strategy: 0,
             next_operation: 0,
-            mission: None,
+            operation: None,
             guards: Vec::new(),
             scout: None,
             next_scout: 0,
@@ -277,7 +278,10 @@ impl Memory {
             || self.sightings.len() > MAX_SIGHTINGS
             || self.trace.len() > MAX_TRACE
             || self.guards.len() > 16
-            || self.mission.as_ref().is_some_and(|m| m.members.len() > 160)
+            || self
+                .operation
+                .as_ref()
+                .is_some_and(|m| m.members.len() > 160)
         {
             return Err(format!(
                 "AI memory of player {} is out of bounds",

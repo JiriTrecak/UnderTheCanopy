@@ -287,7 +287,7 @@ pub fn reactions(b: &mut Beat) {
         // Fight near the assigned operation; never chase bait across the map, but always
         // answer an enemy whose weapon reaches this fighter.
         let center =
-            b.s.mission
+            b.s.operation
                 .as_ref()
                 .map_or(f.home, |m| f.geo.from_place(&m.point));
         let pursuit = f64::from(rules.army.pursuit_radius);

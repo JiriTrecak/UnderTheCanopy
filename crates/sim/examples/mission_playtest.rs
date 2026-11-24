@@ -464,7 +464,7 @@ fn report(world: &World) {
         for s in world.ai_summaries().iter().filter(|s| s.player == 0) {
             println!(
                 "        ai {}: {} — plan {:?} {:?}",
-                s.player, s.mission, s.plan, s.metrics
+                s.player, s.operation, s.plan, s.metrics
             );
             for t in &s.trace {
                 println!(

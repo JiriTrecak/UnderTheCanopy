@@ -416,7 +416,12 @@ fn report(world: &World) {
     }
     if std::env::var_os("MAP_WATCH_AI").is_some() {
         for s in world.ai_summaries() {
-            println!("  ai {}: {} {:?}", s.player + 1, s.mission, s.trace.last());
+            println!(
+                "  ai {}: {} {:?}",
+                s.player + 1,
+                s.operation,
+                s.trace.last()
+            );
         }
         let mut cells: BTreeMap<(Owner, i32, i32), u32> = BTreeMap::new();
         for e in world.state().entities.iter() {

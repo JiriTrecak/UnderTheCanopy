@@ -71,7 +71,8 @@ pub struct Command {
 pub struct Summary {
     pub player: u8,
     /// `kind: key` of the current operation, or `planning`.
-    pub mission: String,
+    #[serde(rename = "mission")]
+    pub operation: String,
     pub plan: state::Plan,
     pub metrics: state::Metrics,
     /// The latest decisions.
@@ -583,7 +584,7 @@ impl Brains {
             .iter()
             .map(|s| Summary {
                 player: s.player,
-                mission: s.mission.as_ref().map_or_else(
+                operation: s.operation.as_ref().map_or_else(
                     || "planning".into(),
                     |m| format!("{}: {}", m.kind.name(), m.key),
                 ),

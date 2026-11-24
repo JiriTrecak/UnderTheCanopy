@@ -158,7 +158,7 @@ impl Play<'_, '_> {
                         break None;
                     };
                     let reach = (radius * f64::from(Milli::CELL)) as i64;
-                    if crate::ai::campaign::distance2(centre, at) <= reach * reach {
+                    if crate::abilities::actor::distance2(centre, at) <= reach * reach {
                         wave.leg += 1;
                         advanced = true;
                         continue;

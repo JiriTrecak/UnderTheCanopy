@@ -177,7 +177,7 @@ fn seven_ai_players_over_twenty_thousand_ticks() {
     for summary in world.ai_summaries() {
         println!(
             "player {}: {} | {} | {:?}",
-            summary.player, summary.mission, summary.plan.economy, summary.metrics
+            summary.player, summary.operation, summary.plan.economy, summary.metrics
         );
     }
     println!("ran {ran} ticks, outcome {:?}", world.state().outcome);
