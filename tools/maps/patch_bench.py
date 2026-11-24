@@ -72,7 +72,7 @@ def author():
     D = f'maps/test/{M}.utcm/map.json'
     for attempt in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='Patch Bench', size=SIZE, biome='wood-grave', folder='test')
+            c.call('create_map', id=M, name='Patch Bench', size=SIZE, biome='enchanted-forest', folder='test')
             break
         except RuntimeError as error:
             if 'already exists' in str(error):

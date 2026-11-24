@@ -1,7 +1,7 @@
 {
-  "name": "Wood Grave ground",
-  "albedo": "asset.texture.wood-grave-details/albedo.png",
-  "relief": "asset.texture.wood-grave-details/height.png",
+  "name": "Forest floor",
+  "albedo": "asset.texture.forest-floor-details/albedo.png",
+  "relief": "asset.texture.forest-floor-details/height.png",
   "cells": 32,
   "pieces": [
     {

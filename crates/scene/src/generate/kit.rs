@@ -1,55 +1,32 @@
-//! Cliff kits along the walls (the cliff piece contract, D125): the wall segments
-//! chained into runs, each run's corners found, and kit pieces stood along it, a pure
-//! function of the map and the biome. Render only.
+//! Rock kits along the walls (D193): the wall segments chained into runs along one wall
+//! look, each run's line smoothed into a curve and laid on the drawn curve it follows
+//! (D196), and the kit's face rocks, lip slabs and rubble laid along it, a pure function of
+//! the map and the biome. Render only.
 //!
-//! - **Runs**: segments joined end to start along one wall look (painted walls split
-//!   runs), open or closed; the cells' edge at the wall's top is the path pieces are laid
-//!   along (each on the chord of its stretch, `canopy_render::terrain::rocks::transform`),
-//!   mitred where it turns.
-//! - **Corners**: a right angle (a sharp corner, or the two 45° turns of a convex corner's
-//!   chamfer) takes one straight slab stack turned to the mean of its runs; a diagonal
-//!   turning back along the cells (135°) an `outer` or `inner` piece; at a 45° turn the
-//!   straight pieces fan round; other sharp turns break the run.
-//! - **Stretches** between corners take `straight` pieces fitted to their length (each
-//!   stretched at most 8 %), variants by a hash of where they stand, one- or two-level
-//!   pieces by the drop, stacked for three levels and more. A ramp's sides and a wall
-//!   dying into a slope take them too, their tops falling with the edge until the drop
-//!   is gone.
-//! - **Rounding** ([`round`]): the 45° turns of a rim are eased before pieces stand, so
-//!   a plateau's chain of pieces bends round it.
-//! - Whatever no piece covers (kits without a role, stretches nothing fits) keeps the
-//!   clean wall.
+//! - **Runs** ([`chains`]): segments joined end to start along one wall look (painted walls
+//!   split runs), open or closed; a run's line is its segments' faces ([`run_line`]).
+//! - **Rounding** ([`round`]): the 45° turns of a rim are eased before the rocks stand, so
+//!   the wall bends round a plateau.
+//! - **Rocks** ([`rocks_along`]): ZeroSpace's Canyon, measured: face rocks about a metre
+//!   apart, lip slabs along the top edge, rubble at the foot; a ramp's side is the same
+//!   wall, tilted.
 
-use super::{Segment, corner};
+use super::Segment;
 use canopy_content::map::outline::Stretches;
-use canopy_render::environment::{KitLook, KitPieceLook, KitRock, KitRocks, KitRole};
-use canopy_render::terrain::rocks::{
-    RockEdge, RockKit, RockLayout, RockPath, RockPiece, RockPlace, RockTops, Vary,
-};
+use canopy_render::environment::{KitLook, KitRock, KitRocks};
+use canopy_render::terrain::rocks::{RockEdge, RockKit, RockLayout, RockPiece, RockTops};
 use glam::Vec2;
 use std::collections::BTreeMap;
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
+use std::f32::consts::FRAC_PI_4;
 
 /// Metres a level drops.
 const LEVEL: f32 = canopy_content::map::blocks::LEVEL_HEIGHT;
-/// How far short of whole levels a drop may fall and still take that many (their height
-/// scales).
-const DROP_SLACK: f32 = 0.75;
-/// The lowest drop that still takes pieces (a ramp's side at its foot, a wall where a
-/// slope has all but swallowed it): they sink with the drop until nothing shows.
-const LOW_DROP: f32 = 0.05;
-/// How much a straight piece may stretch or shrink to fit its stretch.
-const STRETCH: f32 = 0.08;
-/// How far each straight piece reaches over its neighbours at either end (a 4 m piece
-/// advances 3.4 m), so one piece's bulge covers the next one's recessed end and a run
-/// reads as one mass, not a row of columns.
-const OVERLAP: f32 = 0.3;
 /// The longest chamfer a convex corner's two 45° turns enclose (a cell's diagonal and a
 /// little).
 const CHAMFER: f32 = 1.6;
 
 /// What the wall's segments are for the kits: the kit each segment's look has (none: the
-/// clean wall), and whether it can take pieces at all (not falling into a void).
+/// clean wall, or a wall falling into a void).
 pub(super) struct Input<'a> {
     pub segments: &'a [Segment],
     pub kit_of: Vec<Option<usize>>,
@@ -161,15 +138,11 @@ fn follow(line: Line, edges: &Edges) -> Line {
     Line::new(nodes)
 }
 
-/// The pieces of every kit, and which segments they cover (no clean wall there: every
-/// segment of a run that took pieces).
+/// The rocks of every kit, and which segments they cover (every segment of a run that took
+/// rocks: its wall's sheet stands behind them, its top is the ground's own).
 pub(super) struct Placed {
     pub layout: RockLayout,
     pub covered: Vec<bool>,
-    /// Per segment, how far in the top plates of the pieces near each end reach (0: a
-    /// piece with no plate, such as a corner, stands there), so the wall's top meets
-    /// whatever rock is there.
-    pub plates: Vec<[f32; 2]>,
 }
 
 /// One point of a run: on the cells' edge at the wall's top.
@@ -269,9 +242,9 @@ const ROUND_IN: f32 = 0.8;
 /// Rounds the kit walls' convex 45° turns (a cut block's, a rounded outline's): the
 /// faces either side of the turn move in from the cells' edge onto a curve from half way
 /// along one side to half way along the other, and the walls' tops with them, so a rim
-/// of pieces bends round a plateau instead of turning at a point. The cells' edge stays
+/// of rocks bends round a plateau instead of turning at a point. The cells' edge stays
 /// the rule edge: a face only ever moves in behind it (D125), which is why concave turns
-/// keep their corner, and a convex corner's chamfer keeps its corner piece.
+/// keep their corner, and so does a convex corner's chamfer.
 pub(super) fn round(segments: &mut [Segment], kit_of: &[Option<usize>]) {
     let _span = tracing::info_span!("blocks_kit_round").entered();
     struct Turn {
@@ -396,7 +369,6 @@ pub(super) fn round(segments: &mut [Segment], kit_of: &[Option<usize>]) {
         for (j, by) in moves {
             let s = &mut segments[run[j / 2]];
             s.faces[j % 2] += by;
-            s.fronts[j % 2] += by;
             s.backs[j % 2] += by;
         }
     }
@@ -480,10 +452,6 @@ impl Line {
         self.arc.last().copied().unwrap_or(0.0)
     }
 
-    fn direction(&self, segment: usize) -> Vec2 {
-        (self.nodes[segment + 1].p - self.nodes[segment].p).normalize_or(Vec2::X)
-    }
-
     /// The node values at arc length `s`.
     fn at(&self, s: f32) -> Node {
         let n = self.nodes.len();
@@ -499,138 +467,6 @@ impl Line {
             drop: a.drop + (b.drop - a.drop) * u,
         }
     }
-
-    /// The path pieces bend along: the points with their mitred outward vectors.
-    fn path(&self) -> RockPath {
-        let n = self.nodes.len();
-        let normal = |d: Vec2| Vec2::new(-d.y, d.x);
-        let outward = (0..n)
-            .map(|k| {
-                let before = (k > 0).then(|| normal(self.direction(k - 1)));
-                let after = (k + 1 < n).then(|| normal(self.direction(k)));
-                match (before, after) {
-                    (Some(a), Some(b)) => corner(a, 1.0, b, 1.0),
-                    (Some(a), None) | (None, Some(a)) => a,
-                    (None, None) => Vec2::Y,
-                }
-            })
-            .collect();
-        RockPath {
-            points: self.nodes.iter().map(|n| n.p).collect(),
-            outward,
-            top: self.nodes.iter().map(|n| n.top).collect(),
-            drop: self.nodes.iter().map(|n| n.drop).collect(),
-        }
-    }
-}
-
-/// One layer of a wall's pieces: `levels` tall, its top `below` levels under the wall's.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Layer {
-    levels: u8,
-    below: u8,
-}
-
-/// The pieces down a drop of `levels` levels, from the top.
-#[derive(Debug, Clone, PartialEq)]
-struct Stack {
-    levels: u8,
-    layers: Vec<Layer>,
-}
-
-/// The layers of a drop, stacked: on three levels and more a one-level piece along the
-/// top (the kit's rim) over two-level pieces, two-level pieces where the kit has them; a
-/// drop of one or two levels is one piece (or two). A kit with only two-level pieces
-/// stands one in for a single level too, its lower half under the foot's ground or water.
-/// None for a low step.
-fn layers(drop: f32, has_two: bool, has_one: bool) -> Option<Stack> {
-    // As many levels as the drop holds (a little short still counts); the pieces' height
-    // scales to the rest, so a wall into deep water reaches its bed and a lower drop (a
-    // ramp's side as it falls) sinks its feet, down to where only a low step is left.
-    if drop < LOW_DROP {
-        return None;
-    }
-    let levels = ((drop + DROP_SLACK) / LEVEL).floor().clamp(1.0, 250.0) as u8;
-    let mut layers = Vec::new();
-    let mut fill = |from: u8, count: u8| {
-        let mut below = from;
-        while below < from + count {
-            let take = if has_two && (from + count - below >= 2 || !has_one) {
-                2
-            } else {
-                1
-            };
-            layers.push(Layer {
-                levels: take,
-                below,
-            });
-            below += take;
-        }
-    };
-    if levels <= 2 || !has_one {
-        fill(0, levels);
-    } else {
-        fill(0, 1);
-        fill(1, levels - 1);
-    }
-    Some(Stack { levels, layers })
-}
-
-/// Something at a vertex of a run that straight pieces don't run through: a corner piece
-/// (its arms from `from` to `to`) or a break (the clean wall between `from` and `to`).
-struct Event {
-    from: f32,
-    to: f32,
-    pieces: Vec<RockPiece>,
-}
-
-impl Event {
-    fn broken(first: f32, last: f32) -> Self {
-        Self {
-            from: first,
-            to: last,
-            pieces: Vec::new(),
-        }
-    }
-}
-
-/// The kit pieces for a role at a level count, by variant.
-fn pieces(kit: &KitLook, role: KitRole, levels: u8, concave: bool) -> Vec<&KitPieceLook> {
-    kit.pieces
-        .iter()
-        .filter(|p| {
-            p.role == role
-                && p.levels == levels
-                && p.variants().next().is_some()
-                && (role != KitRole::Diagonal || p.concave() == concave)
-        })
-        .collect()
-}
-
-/// One model of `options` for a piece standing at `at`, by a hash of the place.
-/// Never `previous` while there is another model to take.
-fn choose<'a>(
-    options: &[&'a KitPieceLook],
-    at: Vec2,
-    salt: i64,
-    previous: Option<&str>,
-) -> (&'a KitPieceLook, &'a str) {
-    let h = hash(&[
-        (at.x * 4.0).round() as i64,
-        (at.y * 4.0).round() as i64,
-        salt,
-    ]);
-    let all: Vec<(&KitPieceLook, &str)> = options
-        .iter()
-        .flat_map(|p| p.variants().map(move |m| (*p, m)))
-        .collect();
-    let fresh: Vec<(&KitPieceLook, &str)> = all
-        .iter()
-        .copied()
-        .filter(|(_, m)| Some(*m) != previous)
-        .collect();
-    let from = if fresh.is_empty() { &all } else { &fresh };
-    from[(h % from.len() as u64) as usize]
 }
 
 /// A share in 0…1 from a hash's bits `shift`…`shift + 16`.
@@ -638,463 +474,7 @@ fn unit(h: u64, shift: u32) -> f32 {
     ((h >> shift) & 0xffff) as f32 / 65535.0
 }
 
-/// A piece's variation at `at`: its depth, how far it stands back, its turn,
-/// (where `mirrors`) whether it is mirrored, and (where `plated`: a slab lying on the
-/// plateau) how high it lies, so slabs overlap as laid stones do. A piece without a plate
-/// keeps its top level with the wall's top, which runs over it.
-fn vary(at: Vec2, salt: i64, mirrors: bool, plated: bool) -> Vary {
-    let h = hash(&[
-        (at.x * 8.0).round() as i64,
-        (at.y * 8.0).round() as i64,
-        salt,
-        7,
-    ]);
-    Vary {
-        mirror: mirrors && h & 1 == 1,
-        depth: 0.85 + 0.27 * unit(h, 8),
-        shift: -0.18 * unit(h, 24),
-        // ±3–5°, either way: small enough that no gap opens at a seam.
-        yaw: {
-            let degrees = 3.0 + 2.0 * unit(h, 16);
-            let sign = if h & 2 == 2 { 1.0 } else { -1.0 };
-            (sign * degrees).to_radians()
-        },
-        // A centimetre either way: neighbouring plates' tops meet flush, no step at a seam.
-        lift: if plated {
-            -0.01 + 0.02 * unit(h, 32)
-        } else {
-            0.0
-        },
-    }
-}
-
-/// A corner or diagonal piece stack standing at `origin`, or none when a layer lacks one.
-fn rigid(
-    kit: &KitLook,
-    role: KitRole,
-    node: Node,
-    origin: Vec2,
-    along: Vec2,
-    turn: f32,
-) -> Option<(f32, Vec<RockPiece>)> {
-    let has_two = !pieces(kit, role, 2, turn > 0.0).is_empty();
-    let has_one = !pieces(kit, role, 1, turn > 0.0).is_empty();
-    let stack = layers(node.drop, has_two, has_one)?;
-    let nominal = f32::from(stack.levels) * LEVEL;
-    let mut out = Vec::new();
-    let mut arm = 0.0f32;
-    for (layer, &Layer { levels, below }) in stack.layers.iter().enumerate() {
-        let options = pieces(kit, role, levels, turn > 0.0);
-        if options.is_empty() {
-            return None;
-        }
-        let (piece, model) = choose(&options, origin, layer as i64, None);
-        arm = arm.max(piece.length * 0.5);
-        out.push(RockPiece {
-            model: model.to_owned(),
-            length: piece.length,
-            place: RockPlace::Rigid {
-                origin,
-                along,
-                turn,
-                top: node.top,
-                drop: node.drop,
-                grade: Vec2::ZERO,
-            },
-            offset: -f32::from(below) * LEVEL,
-            height: f32::from(levels) * LEVEL,
-            nominal,
-            plate: piece.plate.unwrap_or(0.0),
-            vary: vary(origin, layer as i64, false, piece.plate.is_some()),
-            edge: None,
-        });
-    }
-    Some((arm, out))
-}
-
-/// One straight piece stack laid across a turn at `apex` from `d_in` to `d_out` (unit
-/// directions), along the mean of the two: on a concave turn its lip runs from one edge
-/// to the other, filling the corner; on a convex one it stands half as far back from the
-/// apex, so its ends reach a little past the edges and the apex is rock. With how far
-/// back along the incoming edge and on along the outgoing one the straight pieces stop
-/// (lapping it), or none when a layer has no straight piece.
-fn across(
-    kit: &KitLook,
-    node: Node,
-    apex: Vec2,
-    d_in: Vec2,
-    d_out: Vec2,
-) -> Option<(f32, f32, Vec<RockPiece>)> {
-    let along = (d_in + d_out).normalize_or_zero();
-    if along == Vec2::ZERO {
-        return None;
-    }
-    let out = Vec2::new(-along.y, along.x);
-    let convex = d_in.perp_dot(d_out) < 0.0;
-    let half_turn = d_in.angle_to(d_out).abs() * 0.5;
-    let (has_two, has_one) = straight_levels(kit);
-    let stack = layers(node.drop, has_two, has_one)?;
-    let nominal = f32::from(stack.levels) * LEVEL;
-    let (mut back, mut ahead) = (f32::MAX, f32::MAX);
-    let mut placed = Vec::new();
-    for (layer, &Layer { levels, below }) in stack.layers.iter().enumerate() {
-        let options = pieces(kit, KitRole::Straight, levels, false);
-        if options.is_empty() {
-            return None;
-        }
-        let (piece, model) = choose(&options, apex, layer as i64 + 50, None);
-        let half = piece.length * 0.5;
-        let reach = half * half_turn.tan();
-        let edge = apex + out * if convex { -0.5 * reach } else { reach };
-        let origin = edge - along * half;
-        // Where its ends stand along the two edges.
-        back = back.min((apex - origin).dot(d_in) - OVERLAP);
-        ahead = ahead.min((origin + along * piece.length - apex).dot(d_out) - OVERLAP);
-        placed.push(RockPiece {
-            model: model.to_owned(),
-            length: piece.length,
-            place: RockPlace::Rigid {
-                origin,
-                along,
-                turn: 0.0,
-                top: node.top,
-                drop: node.drop,
-                grade: Vec2::ZERO,
-            },
-            offset: -f32::from(below) * LEVEL,
-            height: f32::from(levels) * LEVEL,
-            nominal,
-            plate: piece.plate.unwrap_or(0.0),
-            vary: vary(apex, layer as i64 + 50, false, piece.plate.is_some()),
-            edge: None,
-        });
-    }
-    Some((back.max(0.0), ahead.max(0.0), placed))
-}
-
-/// The events of a line: its corners, diagonals and breaks, in order.
-fn events(kit: &KitLook, line: &Line) -> Vec<Event> {
-    let n = line.nodes.len();
-    let turn = |k: usize| {
-        let (a, b) = (line.direction(k - 1), line.direction(k));
-        a.perp_dot(b).atan2(a.dot(b))
-    };
-    let near = |angle: f32, target: f32, slack: f32| (angle - target).abs() <= slack;
-    let mut out: Vec<Event> = Vec::new();
-    let mut k = 1;
-    while k + 1 < n {
-        let t = turn(k);
-        let s = line.arc[k];
-        // A convex corner's chamfer: two 45° turns the same way round a short diagonal.
-        let chamfer = k + 2 < n
-            && near(t.abs(), FRAC_PI_4, 0.2)
-            && near(turn(k + 1), t, 0.2)
-            && line.arc[k + 1] - s <= CHAMFER;
-        let (role, origin, span, turned, along) = if chamfer {
-            let (a, b) = (line.nodes[k].p, line.nodes[k + 1].p);
-            let (d_in, d_out) = (line.direction(k - 1), line.direction(k + 1));
-            // Where the two edges meet: a + d_in · t = b − d_out · u.
-            let det = d_in.perp_dot(-d_out);
-            let t_in = if det.abs() > 1e-4 {
-                (b - a).perp_dot(-d_out) / det
-            } else {
-                0.0
-            };
-            let c = a + d_in * t_in;
-            let role = if t < 0.0 {
-                KitRole::Outer
-            } else {
-                KitRole::Inner
-            };
-            (
-                role,
-                c,
-                (s, line.arc[k + 1], (c - a).length(), (c - b).length()),
-                t * 2.0,
-                d_in,
-            )
-        } else {
-            // A right angle takes a corner, and so does a diagonal turning back along the
-            // cells (135°): the corner's arms meet the runs a little askew, but the rock
-            // runs on round it.
-            let role = if near(t.abs(), FRAC_PI_2, 0.26) || near(t.abs(), 3.0 * FRAC_PI_4, 0.2) {
-                Some(if t < 0.0 {
-                    KitRole::Outer
-                } else {
-                    KitRole::Inner
-                })
-            } else if near(t.abs(), FRAC_PI_4, 0.2) {
-                // A rounded outline: the straight segments fan round it, bent to the
-                // edge, their seams square to the rim.
-                None
-            } else {
-                None
-            };
-            match role {
-                Some(role) => (
-                    role,
-                    line.nodes[k].p,
-                    (s, s, 0.0, 0.0),
-                    t,
-                    line.direction(k - 1),
-                ),
-                // Gentle turns bend; other sharp ones break the run.
-                None if t.abs() < 0.6 => {
-                    k += 1;
-                    continue;
-                }
-                None => {
-                    out.push(Event::broken(s, s));
-                    k += 1;
-                    continue;
-                }
-            }
-        };
-        let (first, last, before, after) = span;
-        let snapped = if role == KitRole::Diagonal {
-            std::f32::consts::FRAC_PI_4.copysign(turned)
-        } else {
-            FRAC_PI_2.copysign(turned)
-        };
-        // The deepest drop round the corner: where a corner turns from a high wall to a
-        // lower one (a T), the taller piece's foot sinks into the higher ground.
-        let mut node = line.at((first + last) * 0.5);
-        node.drop = [first - 1.0, first, last, last + 1.0]
-            .iter()
-            .map(|&s| line.at(s).drop)
-            .fold(node.drop, f32::max);
-        // A right angle takes one slab along the mean of its two runs instead of a corner
-        // piece, so the rim rounds it as a run of slabs would, with no notch or shard where
-        // a corner model met the slabs: just behind a convex corner's apex, across a
-        // concave one from edge to edge.
-        let (d_in, d_out) = (
-            line.direction(k - 1),
-            line.direction(if chamfer { k + 1 } else { k }),
-        );
-        let slab = (near(turned.abs(), FRAC_PI_2, 0.26)
-            && (role == KitRole::Outer || role == KitRole::Inner))
-            .then(|| across(kit, node, origin, d_in, d_out))
-            .flatten();
-        if let Some((back, ahead, pieces)) = slab {
-            // Its reach is from the apex, which a chamfer's vertices stand short of.
-            out.push(Event {
-                from: first + before - back,
-                to: last - after + ahead,
-                pieces,
-            });
-            k += if chamfer { 2 } else { 1 };
-            continue;
-        }
-        match rigid(kit, role, node, origin, along, snapped) {
-            Some((arm, pieces)) => out.push(Event {
-                from: first - (arm - before).max(0.0),
-                to: last + (arm - after).max(0.0),
-                pieces,
-            }),
-            // Without a piece a diagonal bends; a corner keeps the clean wall.
-            None if role == KitRole::Diagonal => {}
-            None => out.push(Event::broken(first, last)),
-        }
-        k += if chamfer { 2 } else { 1 };
-    }
-    out
-}
-
-/// Straight pieces along `line` from `from` to `to`, layer by layer for the drop there:
-/// split where the drop changes its levels, fitted to each part's length.
-fn straights(
-    kit: &KitLook,
-    line: &Line,
-    path: usize,
-    from: f32,
-    to: f32,
-    out: &mut Vec<RockPiece>,
-) {
-    if to - from < 0.05 {
-        return;
-    }
-    let (has_two, has_one) = straight_levels(kit);
-    // The drop's layers every half metre; a part runs while they stay the same.
-    let steps = ((to - from) / 0.5).ceil().max(1.0) as usize;
-    let samples: Vec<(f32, Option<Stack>)> = (0..=steps)
-        .map(|i| {
-            let s = from + (to - from) * i as f32 / steps as f32;
-            (s, layers(line.at(s).drop, has_two, has_one))
-        })
-        .collect();
-    let mut start = from;
-    for pair in samples.windows(2) {
-        if pair[0].1 != pair[1].1 {
-            let cut = (pair[0].0 + pair[1].0) * 0.5;
-            if let Some(stack) = &pair[0].1 {
-                fit(kit, line, path, start, cut, stack, out);
-            }
-            start = cut;
-        }
-    }
-    if let Some(stack) = &samples[steps].1 {
-        fit(kit, line, path, start, to, stack, out);
-    }
-}
-
-/// Fills `from`…`to` with straight pieces of each layer of `stack`: the counts of the
-/// kit's lengths whose total is nearest the part's length within the stretch allowed.
-fn fit(
-    kit: &KitLook,
-    line: &Line,
-    path: usize,
-    from: f32,
-    to: f32,
-    stack: &Stack,
-    out: &mut Vec<RockPiece>,
-) {
-    let length = to - from;
-    let nominal = f32::from(stack.levels) * LEVEL;
-    let mut layers_out = Vec::new();
-    for (layer, &Layer { levels, below }) in stack.layers.iter().enumerate() {
-        let options = pieces(kit, KitRole::Straight, levels, false);
-        // Fitted by how far each piece advances (its length less the overlaps).
-        let mut lengths: Vec<f32> = options
-            .iter()
-            .map(|p| (p.length - 2.0 * OVERLAP).max(p.length * 0.5))
-            .collect();
-        lengths.sort_by(|a, b| b.total_cmp(a));
-        lengths.dedup();
-        // Every mix of up to three lengths that fits; of those near the fewest pieces,
-        // one chosen by where the part starts, so lengths vary along a run.
-        let mut fits: Vec<(usize, f32, Vec<f32>)> = Vec::new();
-        let max = |l: f32| (length / l / (1.0 - STRETCH)).floor() as usize + 1;
-        let a = lengths.first().copied();
-        let b = lengths.get(1).copied();
-        let c = lengths.get(2).copied();
-        for na in 0..=a.map_or(0, max) {
-            for nb in 0..=b.map_or(0, max) {
-                for nc in 0..=c.map_or(0, max) {
-                    let total = na as f32 * a.unwrap_or(0.0)
-                        + nb as f32 * b.unwrap_or(0.0)
-                        + nc as f32 * c.unwrap_or(0.0);
-                    if total <= 0.0 {
-                        continue;
-                    }
-                    let error = (length / total - 1.0).abs();
-                    if error > STRETCH {
-                        continue;
-                    }
-                    let mut list = vec![a.unwrap_or(0.0); na];
-                    list.extend(vec![b.unwrap_or(0.0); nb]);
-                    list.extend(vec![c.unwrap_or(0.0); nc]);
-                    fits.push((na + nb + nc, error, list));
-                }
-            }
-        }
-        // A part too short for any piece takes the shortest anyway, overlapping its
-        // neighbours (rock may overlap rock); none at all keeps the clean wall.
-        if fits.is_empty() {
-            let Some(&shortest) = lengths.last() else {
-                return;
-            };
-            if length < 0.3 {
-                return;
-            }
-            let count = (length / shortest).round().max(1.0);
-            fits.push((count as usize, 0.0, vec![shortest; count as usize]));
-        }
-        let fewest = fits.iter().map(|f| f.0).min().unwrap_or(1);
-        let easy: Vec<&(usize, f32, Vec<f32>)> = fits
-            .iter()
-            .filter(|f| f.0 <= fewest + 1 && f.1 <= STRETCH * 0.7)
-            .collect();
-        let start = line.at(from).p;
-        // By the layer too: a wall's top row and its foot row then often differ in their
-        // count of pieces, and their seams don't stand over each other.
-        let pick = hash(&[
-            (start.x * 4.0).round() as i64,
-            (start.y * 4.0).round() as i64,
-            11,
-            layer as i64,
-        ]);
-        let list = if easy.is_empty() {
-            fits.iter()
-                .min_by(|x, y| x.1.total_cmp(&y.1).then(x.0.cmp(&y.0)))
-                .map(|f| f.2.clone())
-                .unwrap_or_default()
-        } else {
-            easy[(pick % easy.len() as u64) as usize].2.clone()
-        };
-        // Mixed lengths in an order of their own, and each piece stretched a little
-        // differently (within the allowance), so seams never fall at even intervals and
-        // walls facing each other don't match.
-        let h = hash(&[
-            (line.at(from).p.x * 4.0).round() as i64,
-            (line.at(from).p.y * 4.0).round() as i64,
-            layer as i64,
-            path as i64,
-        ]);
-        let mut list = list;
-        for i in (1..list.len()).rev() {
-            let j = (hash(&[h as i64, i as i64]) % (i as u64 + 1)) as usize;
-            list.swap(i, j);
-        }
-        let base = length / list.iter().sum::<f32>();
-        let mut stretch: Vec<f32> = (0..list.len())
-            .map(|i| base * (0.86 + 0.28 * unit(hash(&[h as i64, i as i64, 3]), 0)))
-            .collect();
-        // Each within the allowance, together adding up.
-        for _ in 0..6 {
-            let total: f32 = list.iter().zip(&stretch).map(|(l, f)| l * f).sum();
-            let k = length / total;
-            for f in &mut stretch {
-                *f = (*f * k).clamp(1.0 - STRETCH, 1.0 + STRETCH);
-            }
-        }
-        // Centred on the part: what the allowance can't take overlaps both neighbours.
-        let total: f32 = list.iter().zip(&stretch).map(|(l, f)| l * f).sum();
-        let mut s = from + (length - total) * 0.5;
-        let mut previous: Option<String> = None;
-        for (i, &l) in list.iter().enumerate() {
-            let at = line.at(s).p;
-            let same: Vec<&KitPieceLook> = options
-                .iter()
-                .copied()
-                .filter(|p| ((p.length - 2.0 * OVERLAP).max(p.length * 0.5) - l).abs() < 1e-4)
-                .collect();
-            let salt = (layer * 1000 + i) as i64;
-            let (piece, model) = choose(&same, at, salt, previous.as_deref());
-            previous = Some(model.to_owned());
-            let f = stretch[i];
-            let end = s + l * f;
-            let reach = (piece.length - l) * 0.5 * f;
-            layers_out.push(RockPiece {
-                model: model.to_owned(),
-                length: piece.length,
-                place: RockPlace::Bent {
-                    path,
-                    from: s - reach,
-                    to: end + reach,
-                },
-                offset: -f32::from(below) * LEVEL,
-                height: f32::from(levels) * LEVEL,
-                nominal,
-                plate: piece.plate.unwrap_or(0.0),
-                vary: vary(at, salt, piece.mirrors, piece.plate.is_some()),
-                edge: None,
-            });
-            s = end;
-        }
-    }
-    out.extend(layers_out);
-}
-
-/// Whether a kit has two-level and one-level straight pieces.
-fn straight_levels(kit: &KitLook) -> (bool, bool) {
-    (
-        !pieces(kit, KitRole::Straight, 2, false).is_empty(),
-        !pieces(kit, KitRole::Straight, 1, false).is_empty(),
-    )
-}
-
-/// Stands the kits' pieces along the walls.
-/// The line a run's pieces are laid along: its segments' faces, straight stretches joined;
+/// The line a run's rocks are laid along: its segments' faces, straight stretches joined;
 /// a closed run starting in the middle of its longest side, so every corner lies inside
 /// it, walked round to that point again.
 fn run_line(segments: &[Segment], run: &[usize], closed: bool) -> Option<Line> {
@@ -1131,187 +511,43 @@ pub(super) fn place(input: &Input) -> Placed {
     let segments = input.segments;
     let mut covered = vec![false; segments.len()];
     let edges = Edges::new(input.curves, input.ground);
-    let mut plates = vec![[0.0f32; 2]; segments.len()];
-    let mut kits: Vec<RockKit> = input
-        .kits
-        .iter()
-        .map(|k| RockKit {
-            rock: k.rock.clone(),
-            paths: Vec::new(),
-            pieces: Vec::new(),
-            tops: if k.rocks.is_some() {
-                RockTops::Bare
-            } else {
-                RockTops::Kit
-            },
-        })
-        .collect();
-    // A rock kit's lip slabs, a kit of their own: their tops take the ground (D193).
-    let mut slabs: Vec<RockKit> = input
-        .kits
-        .iter()
-        .map(|k| RockKit {
-            rock: k.rock.clone(),
-            paths: Vec::new(),
-            pieces: Vec::new(),
-            tops: RockTops::Ground,
-        })
-        .collect();
+    let kit = |k: &KitLook, tops| RockKit {
+        rock: k.rock.clone(),
+        pieces: Vec::new(),
+        tops,
+    };
+    let mut faces: Vec<RockKit> = input.kits.iter().map(|k| kit(k, RockTops::Bare)).collect();
+    // The lip slabs, a kit of their own: their tops take the ground (D193).
+    let mut slabs: Vec<RockKit> = input.kits.iter().map(|k| kit(k, RockTops::Ground)).collect();
     for (kit_index, run, closed) in chains(segments, &input.kit_of) {
-        let kit = input.kits[kit_index];
-        // A rock kit lays its rocks itself (D193), ZeroSpace's way, along the run as one
-        // spline (a ramp's sides as much as a cliff's, and on along the tails where the
-        // drop gives out, sinking into the ground): every segment of the run is theirs.
-        if let Some(rocks) = &kit.rocks {
-            let rock = &mut kits[kit_index];
-            let before = rock.pieces.len();
-            if let Some(line) = run_line(segments, &run, closed) {
-                rocks_along(
-                    rocks,
-                    &line,
-                    &edges,
-                    input.ground,
-                    input.stretches,
-                    &mut rock.pieces,
-                    &mut slabs[kit_index].pieces,
-                );
-            }
-            if rock.pieces.len() > before {
-                for &i in &run {
-                    covered[i] = true;
-                }
-            }
-            continue;
+        // The rocks lie along the run as one spline (a ramp's sides as much as a cliff's, and
+        // on along the tails where the drop gives out, sinking into the ground): every
+        // segment of the run is theirs.
+        let rock = &mut faces[kit_index];
+        let before = rock.pieces.len();
+        if let Some(line) = run_line(segments, &run, closed) {
+            rocks_along(
+                &input.kits[kit_index].rocks,
+                &line,
+                &edges,
+                input.ground,
+                input.stretches,
+                &mut rock.pieces,
+                &mut slabs[kit_index].pieces,
+            );
         }
-        let mut points = simplify(nodes(segments, &run));
-        if points.len() < 2 {
-            continue;
-        }
-        // A closed run starts in the middle of its longest side, so every corner lies
-        // inside it; it is walked twice over so the stretch across the seam can bend on.
-        if closed {
-            points.pop();
-            let m = points.len();
-            let longest = (0..m)
-                .max_by(|&i, &j| {
-                    let l = |k: usize| (points[(k + 1) % m].p - points[k].p).length();
-                    l(i).total_cmp(&l(j)).then(j.cmp(&i))
-                })
-                .unwrap_or(0);
-            let (a, b) = (points[longest], points[(longest + 1) % m]);
-            let mid = Node {
-                p: (a.p + b.p) * 0.5,
-                top: (a.top + b.top) * 0.5,
-                drop: (a.drop + b.drop) * 0.5,
-            };
-            let mut ring = vec![mid];
-            ring.extend((1..=m).map(|k| points[(longest + k) % m]));
-            ring.push(mid);
-            points = ring;
-        }
-        let line = Line::new(points);
-        let length = line.length();
-        if length < 0.5 {
-            continue;
-        }
-        let found = events(kit, &line);
-        let rock = &mut kits[kit_index];
-        let path = rock.paths.len();
-        // Each span pieces cover, with how far in their plates reach (the least of them).
-        let mut spans: Vec<(f32, f32, f32)> = Vec::new();
-        let mut placed = Vec::new();
-        // Corner pieces, every one, even where it overlaps the one before or runs past
-        // the run's end (in a cove or round a bump a block wide): rock may overlap rock,
-        // and a gap would be a plain wall.
-        let kept: Vec<Event> = found;
-        for e in &kept {
-            placed.extend(e.pieces.iter().cloned());
-            // A corner's rock (a corner piece, or a slab turned across it) stands askew to
-            // both runs, so their tops keep to just behind the lips there, under it.
-            if !e.pieces.is_empty() {
-                spans.push((e.from, e.to, 0.0));
-            }
-        }
-        // The stretches between them (across the seam of a closed run).
-        let mut bounds: Vec<(f32, f32)> = Vec::new();
-        if kept.is_empty() {
-            bounds.push((0.0, length));
-        } else {
-            if !closed {
-                bounds.push((0.0, kept[0].from));
-            }
-            for pair in kept.windows(2) {
-                bounds.push((pair[0].to, pair[1].from));
-            }
-            let last = &kept[kept.len() - 1];
-            if closed {
-                bounds.push((last.to, kept[0].from + length));
-            } else {
-                bounds.push((last.to, length));
-            }
-        }
-        // Bent pieces of a closed run may run past its seam onto the second lap.
-        let bent_line = if closed {
-            let mut twice = line.nodes.clone();
-            twice.extend(line.nodes[1..].iter().copied());
-            Line::new(twice)
-        } else {
-            Line::new(line.nodes.clone())
-        };
-        let before = placed.len();
-        for (from, to) in bounds {
-            straights(kit, &bent_line, path, from, to, &mut placed);
-        }
-        for p in &placed[before..] {
-            if let RockPlace::Bent { from, to, .. } = p.place {
-                spans.push((from, to, p.plate));
-            }
-        }
-        if placed.is_empty() {
-            continue;
-        }
-        rock.paths.push(bent_line.path());
-        rock.pieces.extend(placed);
-        // The segments the pieces cover: those whose middle lies inside one.
-        let inside = |x: f32| {
-            spans
-                .iter()
-                .any(|&(f, t, _)| x >= f - 1e-3 && x <= t + 1e-3)
-        };
-        let plate = |x: f32| {
-            spans
-                .iter()
-                .filter(|&&(f, t, _)| {
-                    (x >= f - 1e-3 && x <= t + 1e-3)
-                        || (closed && x + length >= f - 1e-3 && x + length <= t + 1e-3)
-                })
-                .map(|s| s.2)
-                .fold(f32::MAX, f32::min)
-        };
-        for &i in &run {
-            let seg = &segments[i];
-            let (a, b) = (seg.face_at(0.0), seg.face_at(1.0));
-            let along = project(&line, (a + b) * 0.5, b - a);
-            // Every segment of a run that takes pieces is theirs: one no piece stands over
-            // (a stretch too short for any) shows the dark rock behind them, never the
-            // plain wall.
-            covered[i] = true;
-            if inside(along) || (closed && inside(along + length)) {
-                // Near each end, a little in, where the piece standing there is.
-                plates[i] = [0.15, 0.85].map(|u| {
-                    let p = plate(project(&line, a + (b - a) * u, b - a));
-                    if p == f32::MAX { 0.0 } else { p }
-                });
+        if rock.pieces.len() > before {
+            for &i in &run {
+                covered[i] = true;
             }
         }
     }
-    kits.extend(slabs);
+    faces.extend(slabs);
     Placed {
         layout: RockLayout {
-            kits: kits.into_iter().filter(|k| !k.pieces.is_empty()).collect(),
+            kits: faces.into_iter().filter(|k| !k.pieces.is_empty()).collect(),
         },
         covered,
-        plates,
     }
 }
 
@@ -1494,7 +730,7 @@ impl Footprint {
 
 /// One rock of a rock kit stood at `centre` (x, z), turned `yaw`, scaled `scale`, its top
 /// at `top` (its model's highest point there) and tilted with the wall's top where it rises
-/// `grade` metres a metre (a ramp's side), as a rigid piece; a lip slab with its wall line
+/// `grade` metres a metre (a ramp's side); a lip slab with its wall line
 /// (`RockPiece::edge`).
 #[allow(clippy::too_many_arguments)]
 fn rock_piece(
@@ -1514,24 +750,17 @@ fn rock_piece(
         (rock.min[2] + rock.max[2]) * 0.5,
     );
     let origin = centre - along * middle.x - out * middle.y;
-    let height = (rock.max[1] - rock.min[1]) * scale;
     RockPiece {
         model: rock.model.clone(),
-        length: 1.0,
-        place: RockPlace::Rigid {
-            origin,
-            along,
-            turn: 0.0,
-            top: top - grade.dot(centre - origin),
-            drop,
-            grade,
-        },
+        origin,
+        along,
+        top: top - grade.dot(centre - origin),
+        drop,
+        grade,
         // y = top + offset·k with k = scale: the model's highest point at `top`.
         offset: -rock.max[1],
-        height,
         nominal: (drop + canopy_render::terrain::rocks::FOOT_SINK) / scale,
-        plate: 0.0,
-        vary: Vary::default(),
+        lift: 0.0,
         edge,
     }
 }
@@ -1734,7 +963,7 @@ fn rocks_along(
                 slope,
                 None,
             );
-            slab.vary.lift = SLAB_RISE;
+            slab.lift = SLAB_RISE;
             let footprint = Footprint {
                 centre,
                 axis: Vec2::from_angle(yaw),
@@ -1863,7 +1092,7 @@ pub(super) mod tests {
     use super::*;
     use canopy_content::map::blocks::{Block, BlockKind, Blocks, Cut};
     use canopy_render::environment::BlockLook;
-    use canopy_render::terrain::rocks::{PieceModel, RockInstance, transform, triangles};
+    use canopy_render::terrain::rocks::{PieceModel, transform, triangles};
     use glam::Vec3;
 
     /// Flat level-1 ground of 4 m blocks for a 128-cell map: the scenes here are laid out a
@@ -1881,72 +1110,46 @@ pub(super) mod tests {
         }
     }
 
-    /// A kit of straight pieces (4 m and 3 m, one and two levels) and corners.
-    pub(in super::super) fn recipe() -> BlockLook {
-        let mut pieces = Vec::new();
-        for levels in [1, 2] {
-            for (length, name) in [(4.0, "a"), (4.0, "b"), (3.0, "c")] {
-                pieces.push(serde_json::json!({
-                    "role": "straight", "levels": levels, "length": length,
-                    "models": [format!("straight-{levels}{name}")]
-                }));
-            }
-            for role in ["outer", "inner"] {
-                pieces.push(serde_json::json!({
-                    "role": role, "levels": levels, "length": 4.0,
-                    "models": [format!("{role}-{levels}")]
-                }));
-            }
+    /// How tall each stand-in rock of [`recipe`] is: a box a metre across ([`model`]).
+    fn rock_height(name: &str) -> f32 {
+        match name {
+            "face" => 1.0,
+            "lip" => 0.2,
+            _ => 0.5,
         }
+    }
+
+    /// A rock kit of one face rock, one lip slab and one rubble rock.
+    pub(in super::super) fn recipe() -> BlockLook {
+        let rock = |model: &str| {
+            serde_json::json!({"model": model, "min": [-0.5, 0.0, -0.5], "max": [0.5, rock_height(model), 0.5]})
+        };
         serde_json::from_value(serde_json::json!({
             "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8},
-            "kit": {"pieces": pieces, "rock": {"albedo": "r", "band": 6, "tile": 6, "roughness": 0.8}}
+            "kit": {"rocks": {"face": [rock("face")], "lip": [rock("lip")], "rubble": [rock("rubble")]},
+                    "rock": {"albedo": "r", "band": 6, "tile": 6, "roughness": 0.8}}
         }))
         .unwrap()
     }
 
-    /// A piece's stand-in: its top back to z −2, the lip at the edge, the face bulging
-    /// out to 0.5 m below 1 m, down to its foot; corners as their two arms.
+    /// A rock's stand-in: a closed box a metre across, as tall as [`rock_height`] says.
     fn model(name: &str) -> PieceModel {
-        let levels: f32 = if name.contains('2') { 2.0 } else { 1.0 };
-        let length = if name.ends_with('c') { 3.0 } else { 4.0 };
-        let section = [
-            (-2.0, 0.0),
-            (-0.3, 0.0),
-            (0.0, -0.3),
-            (0.5, -1.2),
-            (0.2, -3.0 * levels),
-            (0.0, -3.0 * levels - 0.3),
+        let h = rock_height(name);
+        let positions: Vec<Vec3> = (0..8)
+            .map(|i| {
+                Vec3::new(
+                    if i & 1 == 0 { -0.5 } else { 0.5 },
+                    if i & 2 == 0 { 0.0 } else { h },
+                    if i & 4 == 0 { -0.5 } else { 0.5 },
+                )
+            })
+            .collect();
+        let indices = vec![
+            0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6,
+            4, 1, 5, 7, 1, 7, 3,
         ];
-        // Along x, or round a corner's two arms (−2…0 on x, then 0…2 along the second).
-        let path: Vec<(f32, f32, f32, f32)> = if name.starts_with("straight") {
-            (0..=8)
-                .map(|i| (length * i as f32 / 8.0, 0.0, 0.0, 1.0))
-                .collect()
-        } else {
-            let second = if name.starts_with("outer") { -1.0 } else { 1.0 };
-            let mut p: Vec<(f32, f32, f32, f32)> = (0..=4)
-                .map(|i| (-2.0 + i as f32 * 0.5, 0.0, 0.0, 1.0))
-                .collect();
-            p.extend((1..=4).map(|i| (0.0, second * i as f32 * 0.5, -second, 0.0)));
-            p
-        };
-        let mut positions = Vec::new();
-        for &(z, y) in &section {
-            for &(x, zz, nx, nz) in &path {
-                positions.push(Vec3::new(x + nx * z, y, zz + nz * z));
-            }
-        }
-        let cols = path.len() as u32;
-        let mut indices = Vec::new();
-        for r in 0..section.len() as u32 - 1 {
-            for c in 0..cols - 1 {
-                let (i, j) = (r * cols + c, (r + 1) * cols + c);
-                indices.extend([i, j, i + 1, i + 1, j, j + 1]);
-            }
-        }
         PieceModel {
-            normals: vec![Vec3::Z; positions.len()],
+            normals: vec![Vec3::Y; positions.len()],
             colors: vec![Vec3::ONE; positions.len()],
             positions,
             indices,
@@ -1963,7 +1166,7 @@ pub(super) mod tests {
             side,
         };
         let cells = classify(blocks, terrain.span() as usize);
-        let (meshes, _, _, rocks, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe());
+        let (meshes, _, _, rocks, _, _) = cliffs(&heights, &heights, &cells, None, &recipe());
         let clean = meshes.iter().map(|m| m.indices.len() / 3).sum();
         (clean, rocks.unwrap_or_default())
     }
@@ -2063,17 +1266,15 @@ pub(super) mod tests {
                 side: terrain.vertices() as usize,
             };
             let cells = classify(&blocks, terrain.span() as usize);
-            let (_, _, _, rocks, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+            let (_, _, _, rocks, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
             let mut rocks: Vec<(String, [f32; 4], [f32; 4])> = rocks
                 .unwrap_or_default()
                 .kits
                 .into_iter()
-                .flat_map(|k| {
-                    let paths = k.paths;
-                    k.pieces.into_iter().filter_map(move |p| {
-                        let rows = transform(&p, &paths)?;
-                        Some((p.model, rows[0], rows[2]))
-                    })
+                .flat_map(|k| k.pieces)
+                .map(|p| {
+                    let rows = transform(&p);
+                    (p.model, rows[0], rows[2])
                 })
                 .collect();
             rocks.sort_by(|a, b| a.1[3].total_cmp(&b.1[3]).then(a.2[3].total_cmp(&b.2[3])));
@@ -2125,13 +1326,7 @@ pub(super) mod tests {
     /// sheet straight down from its top edge.
     #[test]
     fn a_rock_kit_lays_face_rocks_lip_slabs_and_rubble() {
-        let rock = |model: &str, top: f32| serde_json::json!({"model": model, "min": [-0.5, 0.0, -0.5], "max": [0.5, top, 0.5]});
-        let recipe: BlockLook = serde_json::from_value(serde_json::json!({
-            "cliff": {"albedo": "a", "tile": 4, "roughness": 0.8},
-            "kit": {"rocks": {"face": [rock("face", 1.0)], "lip": [rock("lip", 0.2)], "rubble": [rock("rubble", 0.5)]},
-                    "rock": {"albedo": "r", "band": 6, "tile": 6, "roughness": 0.8}}
-        }))
-        .unwrap();
+        let recipe = recipe();
         let mut blocks = Blocks::flat(128);
         plateau(&mut blocks, 40, 40, 83, 83, 3);
         let terrain = blocks.terrain(128);
@@ -2141,15 +1336,14 @@ pub(super) mod tests {
             side,
         };
         let cells = classify(&blocks, terrain.span() as usize);
-        let (meshes, caps, steep, rocks, lips, _, rocky) =
-            cliffs(&heights, &heights, &cells, None, &recipe);
+        let (meshes, caps, steep, rocks, _, rocky) = cliffs(&heights, &heights, &cells, None, &recipe);
         assert!(
             meshes.iter().any(|m| !m.indices.is_empty()),
             "a sheet straight down under the rocks"
         );
         assert!(
-            caps.indices.is_empty() && lips.is_empty(),
-            "no top strip (its top is the ground's own, `ground_tops`), no lips"
+            caps.indices.is_empty(),
+            "no top strip: its top is the ground's own (`ground_tops`)"
         );
         assert!(!steep.is_empty() && rocky.iter().all(|&r| r));
         let layout = rocks.expect("rocks laid");
@@ -2189,10 +1383,8 @@ pub(super) mod tests {
                 .all(|p| p.model == "lip" && p.edge.is_some())
         );
         for piece in &slabs.pieces {
-            let rows = transform(piece, &slabs.paths).expect("rigid");
-            let RockPlace::Rigid { top, .. } = piece.place else {
-                panic!("rigid")
-            };
+            let rows = transform(piece);
+            let top = piece.top;
             let highest = rows[1][3] + rows[1][1] * 0.2;
             assert!(
                 (highest - (top + SLAB_RISE)).abs() < 1e-3,
@@ -2224,184 +1416,36 @@ pub(super) mod tests {
             .collect()
     }
 
-    /// Every piece laid with the stand-ins: no point of a lip or top stands out past the
-    /// cells' edge. (Not the slabs laid across convex corners: they round the corner off,
-    /// their ends reaching a little past both edges by design.)
-    fn assert_behind_the_edge(blocks: &Blocks, layout: &RockLayout) {
-        for kit in &layout.kits {
-            let mut points = Vec::new();
-            for piece in &kit.pieces {
-                if matches!(piece.place, RockPlace::Rigid { turn, .. } if turn == 0.0) {
-                    continue;
-                }
-                let rows = transform(piece, &kit.paths).expect("its path");
-                let laid = RockInstance {
-                    rows,
-                    params: [0.0; 4],
-                    layers: 0,
-                    line: [[0.0; 4]; 2],
-                    reach: [0.0; 4],
-                    tops: [0.0; 4],
-                };
-                // Its top and lip: model points within 0.6 m of its top.
-                for p in model(&piece.model).positions.iter().filter(|p| p.y > -0.6) {
-                    let at = laid.apply(*p);
-                    let top = laid.apply(Vec3::new(p.x, 0.0, p.z)).y;
-                    points.push((at, top));
-                }
-            }
-            assert!(!points.is_empty());
-            for (at, top) in points {
-                let [x, y, z] = at.to_array();
-                // The cells' edge: a wall stands on the far edge of the high column's
-                // neighbouring cell (D125), so within a cell of the high ground.
-                let reach = [-1.05, 0.0, 1.05];
-                let on_plateau = reach.iter().any(|&dx| {
-                    reach.iter().any(|&dz| {
-                        let (cx, cz) = blocks.column_at(x + dx, z + dz);
-                        f32::from(blocks.at(cx, cz).level) * 3.0 >= top - 0.01
-                    })
-                });
-                assert!(
-                    on_plateau,
-                    "lip at ({x}, {y}, {z}) stands past the edge (top {top})"
-                );
-            }
-        }
-    }
-
     /// A mesa (outer corners), notched (inner corners), with a higher half (three-level
-    /// walls, stacked, meeting two-level ones): every wall takes pieces, each stretch of the path
-    /// once, and no lip stands out past the cells' edge.
+    /// walls meeting two-level ones): every wall takes rock, face rocks stacked down the
+    /// taller drops.
     #[test]
-    fn kits_cover_every_wall_once_behind_the_edge() {
+    fn kits_cover_every_wall() {
         let mut blocks = coarse();
         plateau(&mut blocks, 8, 8, 15, 13, 2);
         plateau(&mut blocks, 11, 8, 12, 9, 1);
         plateau(&mut blocks, 8, 11, 11, 13, 4);
         let blocks = blocks.refined(4);
-        let (clean, layout) = walls(&blocks);
-        assert_eq!(clean, 0, "every wall takes pieces");
-        assert_eq!(layout.kits.len(), 1);
-        let kit = &layout.kits[0];
-        let corners = kit
+        let (segments, placed) = laid(&blocks);
+        for (i, s) in segments.iter().enumerate().filter(|(_, s)| !s.tail) {
+            assert!(placed.covered[i], "wall {i} at {} takes no rock", s.a);
+        }
+        let faces = &placed.layout.kits[0];
+        assert_eq!(faces.tops, RockTops::Bare);
+        // A face rock's top stands under its wall's top: on the nine-metre walls some stand
+        // a row further down.
+        let low = faces
             .pieces
             .iter()
-            .filter(|p| matches!(p.place, RockPlace::Rigid { .. }))
-            .count();
-        assert!(corners >= 8, "outer and inner corners: {corners}");
-        // Bent pieces of one layer overlap only by their designed reach.
-        let mut spans: BTreeMap<(usize, i32), Vec<(f32, f32)>> = BTreeMap::new();
-        for p in &kit.pieces {
-            if let RockPlace::Bent { path, from, to } = p.place {
-                let stretch = (to - from) / p.length;
-                assert!(
-                    (stretch - 1.0).abs() <= STRETCH + 1e-3,
-                    "stretched {stretch}"
-                );
-                spans
-                    .entry((path, p.offset as i32))
-                    .or_default()
-                    .push((from, to));
-            }
-        }
-        for list in spans.values_mut() {
-            list.sort_by(|a, b| a.0.total_cmp(&b.0));
-            for pair in list.windows(2) {
-                let reach = 2.0 * OVERLAP * (1.0 + STRETCH) + 1e-3;
-                assert!(pair[1].0 >= pair[0].1 - reach, "{pair:?} overlap");
-                assert!(pair[1].0 > pair[0].0, "{pair:?} in order");
-            }
-        }
-        assert!(
-            kit.pieces.iter().any(|p| p.offset < 0.0),
-            "three levels stack"
-        );
-        assert_behind_the_edge(&blocks, &layout);
-    }
-
-    /// Cut corners (45°) and a ramp: pieces bend through the diagonals, the ramp's sides
-    /// take pieces falling with the ramp, and the layout comes out the same every time.
-    #[test]
-    fn diagonals_bend_ramps_take_pieces_and_layouts_repeat() {
-        let mut blocks = coarse();
-        plateau(&mut blocks, 8, 8, 15, 15, 2);
-        for (x, z, cut) in [
-            (8, 8, Cut::NorthWest),
-            (15, 8, Cut::NorthEast),
-            (15, 15, Cut::SouthEast),
-            (8, 15, Cut::SouthWest),
-        ] {
-            blocks.set(
-                x,
-                z,
-                Block {
-                    cut,
-                    ..Block::ground(2)
-                },
-            );
-        }
-        // A ramp two blocks long (a level over two blocks, as the editor makes them).
-        for x in [16, 17] {
-            blocks.set(
-                x,
-                11,
-                Block {
-                    kind: BlockKind::Ramp,
-                    ramp: 1,
-                    ..Block::ground(2)
-                },
-            );
-        }
-        let blocks = blocks.refined(4);
-        let (_, layout) = walls(&blocks);
-        let kit = &layout.kits[0];
-        let sloped = kit.paths.iter().any(|p| {
-            let (lo, hi) = p
-                .top
-                .iter()
-                .fold((f32::MAX, f32::MIN), |(l, h), &t| (l.min(t), h.max(t)));
-            hi - lo > 1.0
-        });
-        assert!(
-            sloped,
-            "the ramp's sides take pieces, falling with the ramp"
-        );
-        let bent = kit
-            .pieces
-            .iter()
-            .filter(|p| matches!(p.place, RockPlace::Bent { .. }))
-            .count();
-        assert!(bent >= 12, "{bent} straight pieces");
-        // The cut corners are rounded: no path turns 45° at a point any more.
-        let turns = kit.paths.iter().flat_map(|p| {
-            p.points.windows(3).map(|w| {
-                let (a, b) = (
-                    (w[1] - w[0]).normalize_or_zero(),
-                    (w[2] - w[1]).normalize_or_zero(),
-                );
-                a.perp_dot(b).atan2(a.dot(b)).abs()
-            })
-        });
-        assert!(
-            !turns.into_iter().any(|t| (0.5..1.0).contains(&t)),
-            "a cut corner still turns at a point"
-        );
-        // The ramp's sides run on to where their drop is gone (a tail), sinking there.
-        let sunk = tails_sunk(&blocks);
-        assert!(
-            sunk.iter().any(|&d| d > 0.2),
-            "the ramp's sides end before its foot: tails sunk {sunk:?}"
-        );
-        assert_unsheared(&layout);
-        assert_behind_the_edge(&blocks, &layout);
-        let (_, again) = walls(&blocks);
-        assert_eq!(layout, again, "the same blocks give the same pieces");
+            .filter(|p| p.model == "face" && p.drop > 8.0)
+            .map(|p| transform(p)[1][3])
+            .fold(f32::MAX, f32::min);
+        assert!(low < 4.0 * LEVEL - 2.0, "rows stack down the drop: {low}");
     }
 
     /// A placed ramp (D160) standing before a cliff, glued to its face or half cut into
-    /// it: each of its sides takes the cliff on round it as one run of rock, from the
-    /// plateau's edge to the ramp's foot, pieces standing along the side's whole length.
+    /// it: each of its sides takes the cliff on round it as one wall of rock, from the
+    /// plateau's edge to the ramp's foot, rocks standing along the side's whole length.
     #[test]
     fn ramps_before_a_cliff_take_its_rock_round_onto_their_sides() {
         use canopy_content::map::ramp::{self, Edges, Fall, Ramp};
@@ -2433,61 +1477,34 @@ pub(super) mod tests {
             blocks.ramps.push(r);
         }
         let (_, placed) = laid(&blocks);
-        let kit = &placed.layout.kits[0];
+        // Where the rocks stand: a stand-in's origin is its middle.
+        let rocks: Vec<Vec2> = placed
+            .layout
+            .kits
+            .iter()
+            .flat_map(|k| &k.pieces)
+            .map(|p| p.origin)
+            .collect();
         for (z, cut, foot) in cases {
             // Each side's face, a cell outside the ramp.
             for face in [z as f32 - 7.0, z as f32 + 7.0] {
-                let along = |p: Vec2| (p.y - face).abs() < 0.3;
-                let joined = kit.paths.iter().enumerate().find_map(|(i, path)| {
-                    let line = Line::new(
-                        (0..path.points.len())
-                            .map(|k| Node {
-                                p: path.points[k],
-                                top: path.top[k],
-                                drop: path.drop[k],
-                            })
-                            .collect(),
-                    );
-                    // The corner where the side leaves the cliff (its face a cell before
-                    // the plateau's edge, its whole drop beside it), and the side's foot.
-                    let face_x = |n: &Node| (n.p.x - 63.0).abs() < 0.3;
-                    let corner = (0..line.nodes.len()).find(|&k| {
-                        let n = line.nodes[k];
-                        along(n.p)
-                            && face_x(&n)
-                            && line
-                                .nodes
-                                .iter()
-                                .any(|c| face_x(c) && c.drop > 5.5 && (c.p - n.p).length() < 1.5)
-                    })?;
-                    let end = (0..line.nodes.len())
-                        .find(|&k| along(line.nodes[k].p) && line.nodes[k].p.x <= foot + 0.3)?;
-                    Some((i, line.arc[corner], line.arc[end]))
-                });
-                let Some((path, corner, end)) = joined else {
-                    panic!("ramp {z} (cut {cut}): its side at z {face} is no run with the cliff");
-                };
-                // Rock along the side's whole length, from past the corner's slab (a 4 m
-                // piece's half, and its reach) to the foot.
-                let way = (end - corner).signum();
-                let mut s = corner + way * 2.5;
-                while (end - s) * way > 1.0 {
-                    let stands = kit.pieces.iter().any(|p| {
-                        matches!(p.place, RockPlace::Bent { path: q, from: f, to: t }
-                            if q == path && s >= f && s <= t)
-                    });
+                let mut x = foot + 1.0;
+                while x < 63.0 {
+                    let stands = rocks
+                        .iter()
+                        .any(|p| (p.x - x).abs() < 1.5 && (p.y - face).abs() < 3.0);
                     assert!(
                         stands,
-                        "ramp {z} (cut {cut}): no rock along its side at {s}"
+                        "ramp {z} (cut {cut}): no rock along its side at x {x}"
                     );
-                    s += way * 0.5;
+                    x += 0.5;
                 }
             }
         }
     }
 
-    /// A cliff meeting a slope (D128): its pieces run on into the slope's rows, sinking
-    /// as the drop across them gives out, instead of ending in a cut where it begins.
+    /// A cliff meeting a slope (D128): its rocks run on into the slope's rows, sinking as
+    /// the drop across them gives out, instead of ending in a cut where it begins.
     #[test]
     fn a_cliff_dies_into_the_slope_it_meets() {
         let mut blocks = coarse();
@@ -2501,9 +1518,9 @@ pub(super) mod tests {
         let rows = 10.0 * 4.0 - halo..20.0 * 4.0 - halo;
         let reach = |layout: &RockLayout| {
             layout.kits[0]
-                .paths
+                .pieces
                 .iter()
-                .flat_map(|p| &p.points)
+                .map(|p| p.origin)
                 .filter(|p| rows.contains(&p.y))
                 .map(|p| (p.y - rows.start).min(rows.end - p.y))
                 .fold(0.0f32, f32::max)
@@ -2528,42 +1545,10 @@ pub(super) mod tests {
         let sunk = tails_sunk(&blocks);
         assert!(
             sunk.iter().any(|&d| d > 0.2),
-            "its pieces sink into the slope: tails sunk {sunk:?}"
+            "its rocks sink into the slope: tails sunk {sunk:?}"
         );
-        assert_unsheared(&layout);
         let (_, again) = walls(&blocks);
-        assert_eq!(layout, again, "the same blocks give the same pieces");
-    }
-
-    /// A hill (D128) cut into a plateau's edge, reaching in past it as well as out: where
-    /// the edge's walls give way to it, the ground beside their ends falls away as the
-    /// hill's flank. The walls end against it whole, no piece sheared down the flank.
-    #[test]
-    fn walls_end_whole_against_a_hills_flank() {
-        let mut blocks = coarse();
-        let side = blocks.side as i32;
-        for z in 0..side {
-            for x in 20..side {
-                blocks.set(x, z, Block::ground(3));
-            }
-        }
-        for z in 10..16 {
-            for x in 16..24 {
-                blocks.set(
-                    x,
-                    z,
-                    Block {
-                        kind: BlockKind::Slope,
-                        ..Block::ground(1)
-                    },
-                );
-            }
-        }
-        let blocks = blocks.refined(4);
-        let (_, layout) = walls(&blocks);
-        assert!(!layout.kits.is_empty(), "the edge takes pieces");
-        assert_unsheared(&layout);
-        assert_behind_the_edge(&blocks, &layout);
+        assert_eq!(layout, again, "the same blocks give the same rocks");
     }
 
     /// How far each tail's far end has sunk under the ground there (metres), with its drop
@@ -2598,45 +1583,9 @@ pub(super) mod tests {
             .collect()
     }
 
-    /// No straight piece's top falls more steeply along it than its own length: a piece
-    /// sheared down a flank reads as a sliver.
-    fn assert_unsheared(layout: &RockLayout) {
-        for kit in &layout.kits {
-            for piece in &kit.pieces {
-                let RockPlace::Bent { path, from, to } = piece.place else {
-                    continue;
-                };
-                let p = &kit.paths[path];
-                let at = |s: f32, values: &[f32]| {
-                    let mut arc = 0.0;
-                    for k in 1..p.points.len() {
-                        let l = (p.points[k] - p.points[k - 1]).length();
-                        if s <= arc + l || k + 1 == p.points.len() {
-                            let u = ((s - arc) / l.max(1e-4)).clamp(0.0, 1.0);
-                            return values[k - 1] + (values[k] - values[k - 1]) * u;
-                        }
-                        arc += l;
-                    }
-                    values[0]
-                };
-                let fall = (at(from, &p.top) - at(to, &p.top)).abs();
-                assert!(
-                    fall <= to - from,
-                    "{} from {from} to {to} falls {fall} m",
-                    piece.model
-                );
-            }
-        }
-    }
-
-    /// The segments as [`cliffs`] lays them (mitred, tailed, rounded) and the kit's pieces
-    /// on them.
+    /// The segments as [`cliffs`] lays them (mitred, tailed, rounded) and the kit's rocks on
+    /// them.
     fn laid(blocks: &Blocks) -> (Vec<Segment>, Placed) {
-        laid_as(blocks, false)
-    }
-
-    /// [`laid`], the walls a rock kit's or not.
-    fn laid_as(blocks: &Blocks, rocky: bool) -> (Vec<Segment>, Placed) {
         let terrain = blocks.terrain(128);
         let side = terrain.vertices() as usize;
         let heights = Heights {
@@ -2645,7 +1594,7 @@ pub(super) mod tests {
         };
         let cells = classify(blocks, terrain.span() as usize);
         let recipe = recipe();
-        let mut segments = contours(&heights, &heights, &cells, side, &|_| rocky);
+        let mut segments = contours(&heights, &heights, &cells, side, &|_| true);
         mitre(&mut segments);
         let mut looks = vec![0; segments.len()];
         let stands = vec![true; segments.len()];
@@ -2706,21 +1655,12 @@ pub(super) mod tests {
         }
         let blocks = blocks.refined(4);
         let (segments, placed) = laid(&blocks);
-        let kit = &placed.layout.kits[0];
-        // The mesa's wall (thirteen levels, twelve over the notch): stacked, a one-level
-        // rim over two-level pieces down to the foot.
-        let tall: Vec<&RockPiece> = kit.pieces.iter().filter(|p| p.nominal > 30.0).collect();
-        assert!(tall.len() > 20, "the mesa takes pieces");
-        assert!(
-            tall.iter().any(|p| p.offset == 0.0 && p.height == 3.0),
-            "a one-level rim"
-        );
-        assert!(
-            tall.iter()
-                .any(|p| p.offset + p.nominal <= 6.0 && p.height == 6.0),
-            "two-level pieces down to the foot"
-        );
-        let triangles = triangles(kit, &models(&placed.layout));
+        let triangles: Vec<[Vec3; 3]> = placed
+            .layout
+            .kits
+            .iter()
+            .flat_map(|kit| triangles(kit, &models(&placed.layout)))
+            .collect();
         // By half-metre rows of height.
         let mut rows: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
         for (i, t) in triangles.iter().enumerate() {
@@ -2744,10 +1684,6 @@ pub(super) mod tests {
                 next.down
             );
         }
-        assert!(
-            kit.paths.iter().all(|p| p.points.len() > 2),
-            "no stem lies apart from its wall"
-        );
         // A point of another wall's face (one turned away from this one) within reach:
         // a ray there starts inside that wall's rock.
         let apart = |p: Vec2, a: Vec2, b: Vec2| {
@@ -2817,7 +1753,7 @@ pub(super) mod tests {
             cut: 4,
             edges: Edges::Straight,
         });
-        let segments = laid_as(&blocks, true).0;
+        let segments = laid(&blocks).0;
         let kit_of = vec![Some(0); segments.len()];
         let mut notch = false;
         for (_, run, closed) in chains(&segments, &kit_of) {
@@ -2864,7 +1800,7 @@ pub(super) mod tests {
             cut: 0,
             edges: Edges::Natural,
         });
-        let (segments, _) = laid_as(&blocks, true);
+        let (segments, _) = laid(&blocks);
         let across = |p: Vec2| p.x > 58.0 && p.x < 66.0 && p.y > 70.5 && p.y < 77.5;
         for s in &segments {
             let middle = (s.a + s.b) * 0.5;

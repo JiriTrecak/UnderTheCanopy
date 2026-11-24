@@ -200,26 +200,21 @@ pub struct CliffLook {
     pub kit: Option<KitLook>,
 }
 
-/// A cliff kit (the cliff piece contract, D125): rock pieces the generator stands
-/// along every wall run that takes it, bent along the run and stretched to fit, in one
-/// rock material whose strata follow world height.
+/// A cliff kit (D193): a few rocks the generator lays along every wall run that takes it,
+/// in one rock material whose strata follow world height.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct KitLook {
     /// Shown in the editor's Walls tool.
     #[serde(default)]
     pub name: String,
-    /// A kit manifest (`landscape/kits/<id>.json`, `{"kit": id, "pieces": […]}`) whose
-    /// pieces the kit takes when it lists none itself (resolved as the biome loads).
+    /// The kit manifest (`landscape/kits/<id>.json`) its `rocks` came from (resolved as the
+    /// biome loads).
     #[serde(default)]
     pub manifest: Option<String>,
-    #[serde(default)]
-    pub pieces: Vec<KitPieceLook>,
-    /// Rocks the generator lays itself along every wall's curve, ZeroSpace's way, in place
-    /// of `pieces`: face rocks overlapping along the face, flat lip slabs on its top edge,
-    /// rubble at its foot (D193). From the manifest's `rocks` when the kit sets none.
-    #[serde(default)]
-    pub rocks: Option<KitRocks>,
+    /// Face rocks overlapping along the face, flat lip slabs on its top edge, rubble at its
+    /// foot (D193).
+    pub rocks: KitRocks,
     pub rock: RockLook,
 }
 
@@ -282,81 +277,8 @@ fn lip_width() -> f32 {
     3.0
 }
 
-/// What a kit piece is for: a straight stretch, a convex 90° corner (`outer`), a concave
-/// one (`inner`), or a 45° turn (`diagonal`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum KitRole {
-    Straight,
-    Outer,
-    Inner,
-    Diagonal,
-}
-
-/// One piece of a kit, with its variants. Model space: origin on the cells' edge at the
-/// wall's top, +X along the wall, +Z out over the drop, −Z the plateau. A straight piece
-/// spans x 0…`length`; a corner's two arms, `length` together, meet at the origin (outer:
-/// x −2…0 facing +Z, then z 0…−2 facing +X; inner: then z 0…+2 facing −X); a diagonal's
-/// turn by 45° (towards −Z for an outer `turn`, +Z for an inner one).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct KitPieceLook {
-    pub role: KitRole,
-    /// Levels it drops (3 m each): 1 or 2. Taller drops stack pieces.
-    #[serde(default = "one_level")]
-    pub levels: u8,
-    /// Nominal length in metres (a corner's or diagonal's: both arms together).
-    pub length: f32,
-    /// The model asset id (a kit manifest's form), and more variants in `models` (chosen
-    /// by a hash of where the piece stands, never the same twice in a row).
-    #[serde(default)]
-    pub model: Option<String>,
-    #[serde(default)]
-    pub models: Vec<String>,
-    /// Whether a straight piece may stand mirrored along the wall (its ends alike).
-    #[serde(default = "yes")]
-    pub mirrors: bool,
-    /// A diagonal piece's turn.
-    #[serde(default)]
-    pub turn: Option<KitTurn>,
-    /// Metres the piece's top plate reaches in behind the edge; the wall's top and the
-    /// grass stop a metre short of it, so the ground's paint runs over its inner end.
-    /// Absent: a lip only (the wall's top stops 1.3 m in).
-    #[serde(default)]
-    pub plate: Option<f32>,
-}
-
-impl KitPieceLook {
-    /// Every model of the piece: `model`, then `models`.
-    pub fn variants(&self) -> impl Iterator<Item = &str> {
-        self.model.iter().chain(&self.models).map(String::as_str)
-    }
-
-    /// Whether a diagonal turns inward (concave).
-    pub fn concave(&self) -> bool {
-        self.turn == Some(KitTurn::Inner)
-    }
-}
-
-/// Which way a diagonal piece turns: towards the plateau (`outer`, convex) or away.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum KitTurn {
-    Outer,
-    Inner,
-}
-
-fn yes() -> bool {
-    true
-}
-
-fn one_level() -> u8 {
-    1
-}
-
-/// A kit's rock: strata textures mapped by world height (bands follow world Y, so pieces
-/// read as one formation) and across the wall's horizontal, triplanar; up-facing surfaces
-/// near the wall's top take the ground's paint.
+/// A kit's rock: strata textures mapped by world height (bands follow world Y, so rocks
+/// read as one formation) and across the wall's horizontal, triplanar.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RockLook {
@@ -369,24 +291,8 @@ pub struct RockLook {
     /// Metres one texture tile covers along the wall.
     pub tile: f32,
     pub roughness: f32,
-    /// How far below the wall's top up-facing rock takes the ground's paint, metres.
-    #[serde(default = "default_paint_depth")]
-    pub paint_depth: f32,
-    /// Metres the lips sink at the most, wandering along every run, so no top line is
-    /// level.
-    #[serde(default = "default_lip_sink")]
-    pub lip_sink: f32,
-    /// Metres the lips bite back from the edge at the most (never out over the drop), so
-    /// no top line runs straight.
-    #[serde(default = "default_lip_bite")]
-    pub lip_bite: f32,
-    /// The colour its up-facing rock takes over the rock's own, its cracks and light kept
-    /// (a lighter "top" layer, D144); from the kit manifest's `top` unless the biome sets
-    /// one. None: a little lighter than the rock.
-    #[serde(default)]
-    pub top: Option<RockTop>,
-    /// A grade of its own colour (its faces, and what the top colour leaves), from the kit
-    /// manifest's `face` unless the biome sets one. None: as the pieces are.
+    /// A grade of its own colour, from the kit manifest's `face` unless the biome sets one.
+    /// None: as the rocks are.
     #[serde(default)]
     pub face: Option<RockFace>,
 }
@@ -401,28 +307,6 @@ pub struct RockFace {
     /// Saturation factor (0 grey, 1 as it is).
     #[serde(default = "one")]
     pub saturation: f32,
-}
-
-/// A kit rock's top colour.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RockTop {
-    pub tint: Hex,
-    /// How much of the top colour up-facing rock takes (0–1).
-    #[serde(default = "one")]
-    pub strength: f32,
-}
-
-fn default_lip_bite() -> f32 {
-    0.55
-}
-
-fn default_lip_sink() -> f32 {
-    0.45
-}
-
-fn default_paint_depth() -> f32 {
-    0.8
 }
 
 /// A set of ground details (D133, `landscape/details/<id>.json`): flat cut-outs of one

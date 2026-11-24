@@ -1079,7 +1079,7 @@ mod tests {
             "fresh",
             "Fresh",
             256,
-            "wood-grave",
+            "enchanted-forest",
         )
         .unwrap();
         let context = Context {

@@ -264,7 +264,7 @@
   ],
   "ground": [
     {
-      "set": "wood-grave",
+      "set": "forest-floor",
       "group": "Stains",
       "cover": 1.0,
       "size": [
@@ -273,7 +273,7 @@
       ]
     },
     {
-      "set": "wood-grave",
+      "set": "forest-floor",
       "group": "Moss",
       "from": 2,
       "cover": 0.7,
@@ -283,7 +283,7 @@
       ]
     },
     {
-      "set": "wood-grave",
+      "set": "forest-floor",
       "group": "Litter",
       "to": 14,
       "cover": 0.1

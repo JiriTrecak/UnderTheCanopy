@@ -2,7 +2,6 @@
   "id": "atmosphere.enchanted-forest",
   "name": "Enchanted Forest",
   "description": "Cold cyan dusk, mist low over the ground.",
-  "base": "atmosphere.wood-grave",
   "light": {
     "sunDirection": [
       0.42057,
@@ -27,6 +26,43 @@
       0.09
     ],
     "exposure": 1.0,
+    "reflectionAverage": 0.5,
+    "ambientOcclusion": {
+      "intensity": 0.6,
+      "radius": 90.0,
+      "power": 4.0,
+      "bias": 3.0,
+      "fadeDistance": 20000.0,
+      "fadeRadius": 0.0,
+      "mipBlend": 0.6,
+      "mipScale": 1.7,
+      "mipThreshold": 0.01,
+      "quality": 60.0
+    },
+    "dynamicShadowDistance": 140.0,
+    "shadowCascades": {
+      "resolution": 4096,
+      "exponent": 3.0,
+      "transition": 0.1
+    },
+    "fogOfWar": {
+      "color": [
+        0.05,
+        0.05,
+        0.06
+      ],
+      "ring": 0.09,
+      "noiseTile": 10.0,
+      "strengthMultiplier": 1.0,
+      "strengthSum": 0.0
+    },
+    "finish": {
+      "sharpenIntensity": 3.0,
+      "sharpenClamp": 1.0,
+      "sharpenRelaxation": 0.06,
+      "sharpenDepthThreshold": 0.2
+    },
+    "shadowCeiling": 30.0,
     "vignette": 0.5
   },
   "bloom": {

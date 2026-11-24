@@ -184,7 +184,6 @@ fn soil_weight(map: &UtcMap, side: usize) -> Option<Vec<f32>> {
 pub fn grass(
     map: &UtcMap,
     standing: Option<&[f32]>,
-    lips: &[crate::generate::Lip],
     biome: &BiomeConfig,
 ) -> Option<canopy_render::terrain::grass::GrassDesc> {
     use canopy_render::terrain::grass::{FLAT, KIND_MASK};
@@ -272,7 +271,6 @@ pub fn grass(
             *w = (f32::from(*w) * (SOIL_FLOOR + (1.0 - SOIL_FLOOR) * s)).round() as u8;
         }
     }
-    clear_lips(&mut weight, lips, side);
     for (c, w) in weight.iter_mut().enumerate() {
         if drowned(c) {
             *w = 0;
@@ -295,25 +293,6 @@ pub fn grass(
         kinds: biome.grass.clone(),
     })
 }
-
-/// Grass painted behind an edge kit pieces stand on grows over their tops (they take the
-/// cells' paint too), thinning out towards the lip: none within half a metre of the edge,
-/// full a metre further in.
-fn clear_lips(weight: &mut [u8], lips: &[crate::generate::Lip], side: usize) {
-    let halo = MAP_HALO as f32;
-    for lip in lips {
-        for i in lip.vertices(lip.reach, side) {
-            let p = glam::Vec2::new((i % side) as f32 - halo, (i / side) as f32 - halo);
-            let back = (lip.a - p).dot(lip.down);
-            let keep = ((back - LIP_BARE) / 1.0).clamp(0.0, 1.0);
-            let keep = keep * keep * (3.0 - 2.0 * keep);
-            weight[i] = (f32::from(weight[i]) * keep).round() as u8;
-        }
-    }
-}
-
-/// How far behind a kit's edge no grass grows, metres.
-const LIP_BARE: f32 = 0.5;
 
 /// Builds the render terrain and its water (D182: Single Layer Water, the map's chosen
 /// profile or else its biome's). `standing`: the ground before the walls sank behind

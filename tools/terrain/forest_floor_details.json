@@ -1,7 +1,7 @@
 {
-  "id": "wood-grave",
-  "name": "Wood Grave ground",
-  "texture": "wood-grave-details",
+  "id": "forest-floor",
+  "name": "Forest floor",
+  "texture": "forest-floor-details",
   "size": 2048,
   "cells": 32,
   "sheets": {

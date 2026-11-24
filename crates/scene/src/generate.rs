@@ -17,7 +17,7 @@ use canopy_content::map::blocks::{BlockKind, Blocks, LEVEL_HEIGHT};
 use canopy_content::map::{MAP_HALO, PaintLayer, TerrainData, UtcMap, grid::Grid, paint};
 use canopy_render::dressing::{CliffMesh, CliffVertex, DressingDesc};
 use canopy_render::environment::{BiomeConfig, BlockLook, CliffLook};
-use canopy_render::terrain::rocks::{PLATE_TILT, RockLayout};
+use canopy_render::terrain::rocks::RockLayout;
 use canopy_render::terrain::{CapVertex, WallCaps};
 use glam::{Vec2, Vec3};
 
@@ -97,9 +97,6 @@ pub struct Generated {
     pub surface: Option<Vec<i16>>,
     /// The ground per vertex before the walls sink behind them: what grass stands on.
     pub standing: Vec<f32>,
-    /// Where cliff kit pieces stand: each covered wall's edge, so grass keeps back from
-    /// the pieces' tops.
-    pub lips: Vec<Lip>,
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -219,7 +216,6 @@ pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
         rocks: shaped.rocks,
         surface: shaped.surface,
         standing: shaped.standing,
-        lips: shaped.lips,
     })
 }
 
@@ -228,7 +224,6 @@ struct Shaped {
     cliffs: Vec<CliffMesh>,
     caps: WallCaps,
     rocks: Option<RockLayout>,
-    lips: Vec<Lip>,
     surface: Option<Vec<i16>>,
     standing: Vec<f32>,
     /// Per terrain cell, how high the top of the rock before its ground stands (−∞: none,
@@ -239,8 +234,8 @@ struct Shaped {
 
 /// The ground's shape and the walls on it, in one pass from one decision (D159): the
 /// abyss, the sculpted surface, the walls and where their rock stands ([`cliffs`]), the
-/// drop behind that rock, under its top ([`behind_walls`], [`under_plates`]), and the
-/// ground no wall stands on never sheer ([`ease_bare_ground`]).
+/// drop behind that rock, under its top ([`behind_walls`]), and the ground no wall stands
+/// on never sheer ([`ease_bare_ground`]).
 fn shape(
     terrain: &mut canopy_content::map::TerrainData,
     blocks: &Blocks,
@@ -286,7 +281,7 @@ fn shape(
         .chunks_exact(4)
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
-    let (cliffs, mut caps, steep, rocks, lips, rock, rocky) =
+    let (cliffs, mut caps, steep, rocks, rock, rocky) =
         cliffs(&heights, &levels, cells, terrain.walls.as_ref(), recipe);
     let (lowered, mut walled) = behind_walls(&mut terrain.heights, &base, vertices, &steep);
     // Where no wall stands the ground is never sheer; the voids fall into the abyss.
@@ -316,26 +311,10 @@ fn shape(
     for ((h, d), e) in standing.iter_mut().zip(lowered).zip(eased) {
         *h += e - d;
     }
-    let (sunk, over) = under_plates(&mut terrain.heights, &lips, vertices);
-    // The walls' tops sink with the ground round the plates, so no step shows at their
-    // edges.
-    for v in &mut caps.vertices {
-        v.position[1] -= sample(&sunk, vertices, v.position[0], v.position[2]);
-    }
-    // What stands where kit pieces stand (grass, ground details) stands on their tops as
-    // they lean back, never under them; elsewhere on the ground as it sinks round them.
-    for ((h, &s), &o) in standing.iter_mut().zip(&sunk).zip(&over) {
-        *h = if o.is_nan() {
-            *h - (s - UNDER_PLATE).max(0.0) / PLATE_LEAN
-        } else {
-            *h + o
-        };
-    }
     Shaped {
         cliffs,
         caps,
         rocks,
-        lips,
         surface,
         standing,
         rock,
@@ -346,6 +325,11 @@ fn shape(
 /// than 60° (the shader's backing) that show with no rock before them: in a cell no
 /// wall's rock stands before, or standing higher than that rock's top (past its own
 /// [`ROCK_TOP`]); a void's cells (the abyss) aside. Zero, by [`shape`].
+/// How far over its wall's top the rock before a cell may reach and still count as before it
+/// ([`bare_sheer`]): a rock's top stands just under the plateau, its slab's just over it.
+#[cfg(test)]
+const ROCK_TOP: f32 = 0.1;
+
 #[cfg(test)]
 fn bare_sheer(heights: &Grid, rock: &[f32], void: &[bool], side: usize) -> Vec<(usize, usize)> {
     let read = |x: usize, z: usize| {
@@ -374,60 +358,17 @@ fn bare_sheer(heights: &Grid, rock: &[f32], void: &[bool], side: usize) -> Vec<(
     out
 }
 
-/// An edge cliff kit pieces stand on: its ends at the wall's top (x z), its way down,
-/// and how far in behind it the pieces' tops reach (the wall's top and the grass stop
-/// there).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Lip {
-    pub a: Vec2,
-    pub b: Vec2,
-    pub down: Vec2,
-    pub reach: f32,
-    /// On a tail (where a wall's drop gives out): no wall's top lies over the ground
-    /// behind it.
-    pub tail: bool,
-}
-
-impl Lip {
-    /// Whether world point `p` lies behind the edge within `depth`.
-    pub fn behind(&self, p: Vec2, depth: f32) -> bool {
-        let along = (self.b - self.a).normalize_or_zero();
-        let t = (p - self.a).dot(along);
-        let back = (self.a - p).dot(self.down);
-        (-0.5..=(self.b - self.a).length() + 0.5).contains(&t) && (-0.2..=depth).contains(&back)
-    }
-
-    /// The grid vertices (x, z in the terrain's grid, `side` per row) within `depth`
-    /// behind the edge.
-    pub fn vertices(&self, depth: f32, side: usize) -> impl Iterator<Item = usize> + '_ {
-        let halo = MAP_HALO as f32;
-        let lo = self.a.min(self.b) - Vec2::splat(depth + 1.0);
-        let hi = self.a.max(self.b) + Vec2::splat(depth + 1.0);
-        let range = move |l: f32, h: f32| {
-            ((l + halo).floor().max(0.0) as usize)
-                ..=((h + halo).ceil().max(0.0) as usize).min(side - 1)
-        };
-        range(lo.y, hi.y).flat_map(move |z| {
-            range(lo.x, hi.x).filter_map(move |x| {
-                let p = Vec2::new(x as f32 - halo, z as f32 - halo);
-                self.behind(p, depth).then_some(z * side + x)
-            })
-        })
-    }
-}
-
-/// How far below the plateau the drawn ground lies under a kit piece's top plate (the look
-/// only), so it never pokes through the plate.
-const UNDER_PLATE: f32 = 0.06;
+/// How far under the plateau the ground stays where three heights meet at a wall's top
+/// corner (a T): a touch under the lower wall's rock.
+const UNDER_ROCK: f32 = 0.06;
 
 /// What [`cliffs`] makes: the clean walls by look, their tops, the cells they cross, the
-/// kits' pieces and the edges those stand on ([`Generated::lips`]).
+/// kits' rocks.
 type Walls = (
     Vec<CliffMesh>,
     WallCaps,
     Vec<SteepCell>,
     Option<RockLayout>,
-    Vec<Lip>,
     Vec<f32>,
     Vec<bool>,
 );
@@ -470,125 +411,6 @@ fn mark_rock(rock: &mut [f32], span: usize, s: &Segment) {
     }
 }
 
-/// Under kit pieces whose plates reach in past their lips, and under a tail's pieces (no
-/// wall's top covers the ground there), the drawn ground sinks a few centimetres (the
-/// look only), so it never shows through the rock. Past the pieces it rises back over
-/// [`PLATE_FADE`], so no step runs along the rim behind them.
-/// With how far the sunk ground lies under the plateau per vertex, and how high over the
-/// plateau the rock's top stands where pieces stand (NaN elsewhere).
-fn under_plates(heights: &mut Grid, lips: &[Lip], side: usize) -> (Vec<f32>, Vec<f32>) {
-    let halo = MAP_HALO as f32;
-    let mut sink = vec![0.0f32; side * side];
-    let mut over = vec![f32::NAN; side * side];
-    for lip in lips.iter().filter(|l| !l.tail) {
-        let plated = lip.reach > LIP;
-        let depth = if plated { lip.reach + 1.0 } else { CORNER_TOP };
-        let along = (lip.b - lip.a).normalize_or_zero();
-        let length = (lip.b - lip.a).length();
-        for i in lip.vertices(depth, side) {
-            let p = Vec2::new((i % side) as f32 - halo, (i / side) as f32 - halo);
-            let t = (p - lip.a).dot(along);
-            if t < -0.5 || t > length + 0.5 {
-                continue;
-            }
-            let back = (lip.a - p).dot(lip.down);
-            let lean = if plated {
-                PLATE_TILT * (back / depth).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let top = ROCK_TOP - lean;
-            over[i] = if over[i].is_nan() {
-                top
-            } else {
-                over[i].max(top)
-            };
-        }
-    }
-    for lip in lips.iter().filter(|l| l.reach > LIP || l.tail) {
-        let depth = if lip.reach > LIP {
-            lip.reach + 1.0
-        } else {
-            lip.reach
-        };
-        let along = (lip.b - lip.a).normalize_or_zero();
-        let length = (lip.b - lip.a).length();
-        let reach = depth + PLATE_FADE + 1.0;
-        let lo = lip.a.min(lip.b) - Vec2::splat(reach);
-        let hi = lip.a.max(lip.b) + Vec2::splat(reach);
-        let range = |l: f32, h: f32| {
-            ((l + halo).floor().max(0.0) as usize)
-                ..=((h + halo).ceil().max(0.0) as usize).min(side - 1)
-        };
-        for z in range(lo.y, hi.y) {
-            for x in range(lo.x, hi.x) {
-                let p = Vec2::new(x as f32 - halo, z as f32 - halo);
-                let t = (p - lip.a).dot(along);
-                let back = (lip.a - p).dot(lip.down);
-                if back < -0.2 {
-                    continue;
-                }
-                let past_ends = (-0.5 - t).max(t - length - 0.5).max(0.0);
-                let past_back = (back - depth).max(0.0);
-                let f =
-                    smoothstep(PLATE_FADE, 0.0, past_ends) * smoothstep(PLATE_FADE, 0.0, past_back);
-                // Under a plate the ground leans back with it (`PLATE_TILT`), a little slower
-                // than the shortest plate does, so it stays under the rock and meets its
-                // back; past the plates' backs it rises again, over the longer ones' ends.
-                let lean = if lip.reach > LIP {
-                    PLATE_LEAN * PLATE_TILT * (back / depth).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
-                let i = z * side + x;
-                sink[i] = sink[i].max(f * (UNDER_PLATE + lean));
-            }
-        }
-    }
-    for (i, &s) in sink.iter().enumerate().filter(|(_, s)| **s > 0.0) {
-        let at = i * 4;
-        let h = f32::from_le_bytes([
-            heights.0[at],
-            heights.0[at + 1],
-            heights.0[at + 2],
-            heights.0[at + 3],
-        ]) - s;
-        heights.0[at..at + 4].copy_from_slice(&h.to_le_bytes());
-    }
-    (sink, over)
-}
-
-/// How high over the plateau a kit piece's top stands at its lip (its plate's own height,
-/// and its lift at the most), metres: what stands on it stands this high, less its lean.
-const ROCK_TOP: f32 = 0.1;
-
-/// How far behind the edge a corner's piece, with no plate, keeps its top, metres.
-const CORNER_TOP: f32 = 2.5;
-
-/// A grid of per-vertex values (`side` per row, the map's halo included) at world (x, z),
-/// bilinear.
-fn sample(grid: &[f32], side: usize, x: f32, z: f32) -> f32 {
-    let halo = MAP_HALO as f32;
-    let (gx, gz) = (
-        (x + halo).clamp(0.0, (side - 1) as f32),
-        (z + halo).clamp(0.0, (side - 1) as f32),
-    );
-    let (x0, z0) = (gx.floor() as usize, gz.floor() as usize);
-    let (x1, z1) = ((x0 + 1).min(side - 1), (z0 + 1).min(side - 1));
-    let (fx, fz) = (gx - x0 as f32, gz - z0 as f32);
-    let at = |x: usize, z: usize| grid.get(z * side + x).copied().unwrap_or(0.0);
-    let top = at(x0, z0) + (at(x1, z0) - at(x0, z0)) * fx;
-    let bottom = at(x0, z1) + (at(x1, z1) - at(x0, z1)) * fx;
-    top + (bottom - top) * fz
-}
-
-/// Over how many metres the ground sunk under the kit's plates rises back to its level.
-const PLATE_FADE: f32 = 2.5;
-
-/// How fast the ground under the plates leans back, as a share of their own tilt
-/// (`PLATE_TILT`): a little slower, so it stays under them and meets their backs.
-const PLATE_LEAN: f32 = 0.6;
-
 /// How many cells out from a rock kit's steep cells its tops follow the disturbed ground.
 const TOP_REACH: usize = 6;
 /// The most a cell's ground may rise across it to take a top where no wall of the kit falls
@@ -608,8 +430,7 @@ const TOP_STEEPEST: f32 = 1.0;
 ///   their corners, stands as it stood.
 ///
 /// So no dent shows where the kit's lip slabs are not drawn (they are the ground there), and
-/// a wall's end runs out into the ground over the cell past it. A pieces kit's own tops lie
-/// on its sunk ground, so its walls take none of this.
+/// a wall's end runs out into the ground over the cell past it.
 fn ground_tops(
     caps: &mut WallCaps,
     standing: &[f32],
@@ -874,7 +695,7 @@ fn behind_walls(
                     inward,
                 });
             } else {
-                sunk[i] = sunk[i].min(drawn[i] - UNDER_PLATE);
+                sunk[i] = sunk[i].min(drawn[i] - UNDER_ROCK);
             }
         }
     }
@@ -889,7 +710,7 @@ fn behind_walls(
     for s in &sinks {
         let (cx, cz) = ((s.i % side) as i32, (s.i / side) as i32);
         // Along the cells only: along a diagonal the steep cell already reaches a diagonal
-        // back, and a cell more would stand past the plates' ragged backs, seen from above.
+        // back.
         let steps: &[(i32, i32)] = match s.inward {
             (dx, 0) if dx != 0 => &[(dx, 0)][..],
             (0, dz) if dz != 0 => &[(0, dz)][..],
@@ -1534,9 +1355,6 @@ struct Segment {
     /// segment joined there so neighbouring walls meet in a corner.
     faces: [Vec2; 2],
     backs: [Vec2; 2],
-    /// From each end to where the top's front stops when kit pieces stand there: [`LIP`]
-    /// behind the face, so the pieces' lips show.
-    fronts: [Vec2; 2],
     /// The vertex cell (x, z, in the terrain's grid) the segment crosses, and the drop
     /// that made it a wall there.
     cell: (usize, usize),
@@ -1566,22 +1384,12 @@ impl Segment {
         let at = self.a + (self.b - self.a) * u;
         at + self.backs[0] + (self.backs[1] - self.backs[0]) * u
     }
-
-    fn front_at(&self, u: f32) -> Vec2 {
-        let at = self.a + (self.b - self.a) * u;
-        at + self.fronts[0] + (self.fronts[1] - self.fronts[0]) * u
-    }
 }
 
 /// How far behind the cells' edge a wall's top reaches: over the steep cell, the one
 /// behind it (the drop moves there, [`behind_walls`]) and the next, whose ground is still
 /// lit as leaning towards the drop, and a little more along a diagonal.
 const BACK: f32 = 3.4;
-
-/// Where kit pieces stand, how far behind the cells' edge a wall's top stops: past where
-/// their lips round over and bite back (the piece contract, `RockLook::lip_bite`), over
-/// their flat tops, so the lips' broken outline shows.
-const LIP: f32 = 1.3;
 
 /// How far a lower wall's end runs in past the line of the higher wall it meets (a T), so
 /// its rock ends inside the higher one's.
@@ -1618,20 +1426,15 @@ fn mitre(segments: &mut [Segment]) {
                 .iter()
                 .copied()
                 .find(|&j| j != i && segments[j].down.dot(own) > -0.1);
-            let (face, back, front) = match joined {
+            let (face, back) = match joined {
                 Some(j) => {
                     let (n, o) = (segments[j].down, segments[j].edge());
-                    (
-                        corner(own, edge, n, o),
-                        corner(own, edge - BACK, n, o - BACK),
-                        corner(own, edge - LIP, n, o - LIP),
-                    )
+                    (corner(own, edge, n, o), corner(own, edge - BACK, n, o - BACK))
                 }
-                None => (own * edge, own * (edge - BACK), own * (edge - LIP)),
+                None => (own * edge, own * (edge - BACK)),
             };
             segments[i].faces[e] = face;
             segments[i].backs[e] = back;
-            segments[i].fronts[e] = front;
         }
     }
 }
@@ -1808,7 +1611,6 @@ fn contours(
                     down,
                     faces: [down * 0.5; 2],
                     backs: [down * (0.5 - BACK); 2],
-                    fronts: [down * (0.5 - LIP); 2],
                     cell: (x, z),
                     step,
                     stem,
@@ -1892,7 +1694,6 @@ fn tails(segments: &mut Vec<Segment>, looks: &mut Vec<usize>, kit: &[bool], heig
                     down: s.down,
                     faces: [offset; 2],
                     backs: [offset - s.down * BACK; 2],
-                    fronts: [offset - s.down * LIP; 2],
                     cell: s.cell,
                     step: s.step,
                     stem: false,
@@ -1922,17 +1723,17 @@ const CAP_PAINT: f32 = 1.1;
 const LIFT: f32 = 0.01;
 
 /// One stretch of wall (D125, as StarCraft's cliffs): its face straight down from the
-/// plateau's height past its foot, lit a little darker towards the foot, and its top: a
-/// flat strip of the plateau's ground reaching back over the drop's steep cell. Where
-/// kit pieces stand (`mesh` none) only the top, stopping short of their lips.
-fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
+/// plateau's height past its foot, lit a little darker towards the foot, and (with `caps`)
+/// its top: a flat strip of the plateau's ground reaching back over the drop's steep cell.
+/// A rock kit's wall takes no top: its top is the ground's own ([`ground_tops`]).
+fn wall(mesh: &mut MeshBuilder, mut caps: Option<&mut WallCaps>, s: &Segment) {
     let length = (s.b - s.a).length();
     let cols = ((length / 0.33).ceil() as usize).max(1) + 1;
     let drop = (s.top[0] - s.bottom[0]).max(0.5);
     let rows = ((drop / 0.33).ceil() as usize).max(2) + 1;
     let mut points = Vec::with_capacity(rows * cols);
     let mut bands = Vec::with_capacity(rows * cols);
-    let first = caps.vertices.len() as u32;
+    let first = caps.as_ref().map_or(0, |c| c.vertices.len() as u32);
     // Where the face turns on one point (a corner between a level wall and a ramp's side,
     // whose tops differ there), the top's front keeps one height, the lower: two heights at
     // one point would stand the top up in a sliver.
@@ -1943,23 +1744,16 @@ fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
             let face = s.face_at(u);
             let bottom = s.bottom[0] + (s.bottom[1] - s.bottom[0]) * u;
             let top = s.top[0] + (s.top[1] - s.top[0]) * u;
-            let front_top = if turns { s.top[0].min(s.top[1]) } else { top };
             let f = r as f32 / (rows - 1) as f32;
             let y = top + LIFT + (bottom - 0.3 - top - LIFT) * f;
             points.push(Vec3::new(face.x, y, face.y));
             bands.push([(top + LIFT - y) / (top - bottom).max(0.5), drop]);
-            if r == 0 {
-                let inward = s.down.normalize_or_zero() * CAP_PAINT;
+            if let Some(caps) = caps.as_deref_mut().filter(|_| r == 0) {
+                // The top runs to the face and reads its ground behind the cell it crosses.
+                let front_top = if turns { s.top[0].min(s.top[1]) } else { top };
+                let sample = face - s.down.normalize_or_zero() * CAP_PAINT;
                 let back = s.back_at(u);
-                // A clean wall's top runs to the face and reads its ground behind the
-                // cell it crosses; one stopping short of kit pieces reads where it lies, as their own
-                // tops do, so the ground's paint runs on across its front edge.
-                let (front, sample) = if mesh.is_some() {
-                    (face, face - inward)
-                } else {
-                    (s.front_at(u), s.front_at(u))
-                };
-                for (p, sample, y) in [(back, back, top), (front, sample, front_top)] {
+                for (p, sample, y) in [(back, back, top), (face, sample, front_top)] {
                     caps.vertices.push(CapVertex {
                         position: [p.x, y + LIFT, p.y],
                         sample: sample.to_array(),
@@ -1968,14 +1762,13 @@ fn wall(mesh: Option<&mut MeshBuilder>, caps: &mut WallCaps, s: &Segment) {
             }
         }
     }
-    for c in 0..cols as u32 - 1 {
-        let (i, j) = (first + 2 * c, first + 2 * c + 2);
-        caps.indices
-            .extend_from_slice(&[i, j, i + 1, i + 1, j, j + 1]);
+    if let Some(caps) = caps {
+        for c in 0..cols as u32 - 1 {
+            let (i, j) = (first + 2 * c, first + 2 * c + 2);
+            caps.indices
+                .extend_from_slice(&[i, j, i + 1, i + 1, j, j + 1]);
+        }
     }
-    let Some(mesh) = mesh else {
-        return;
-    };
     let base = mesh.vertices.len();
     mesh.grid(&points, rows, cols);
     for (k, (v, band)) in mesh.vertices[base..].iter_mut().zip(bands).enumerate() {
@@ -1999,17 +1792,8 @@ fn cliffs(
     let span = heights.side - 1;
     let mut rock = vec![f32::NEG_INFINITY; span * span];
     let Some(own) = recipe.cliff.as_ref() else {
-        return (
-            Vec::new(),
-            caps,
-            Vec::new(),
-            None,
-            Vec::new(),
-            rock,
-            Vec::new(),
-        );
+        return (Vec::new(), caps, Vec::new(), None, rock, Vec::new());
     };
-    let mut lips = Vec::new();
     let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
     let mut meshes: Vec<MeshBuilder> = looks
         .iter()
@@ -2036,7 +1820,7 @@ fn cliffs(
         let value = painted
             .zip(cells.at(p.x, p.y))
             .map_or(0, |(g, i)| g.0[i] as usize);
-        kit_looks[if value < looks.len() { value } else { 0 }].is_some_and(|k| k.rocks.is_some())
+        kit_looks[if value < looks.len() { value } else { 0 }].is_some()
     };
     let mut segments = contours(heights, base, cells, heights.side, &rocky_at);
     mitre(&mut segments);
@@ -2077,11 +1861,8 @@ fn cliffs(
         .map(|(i, (s, &look))| kit_index[look].filter(|_| s.tail || stands[i]))
         .collect();
     kit::round(&mut segments, &kit_of);
-    // The segments a rock kit stands on (D193): a plain wall's sheet and top, no lip.
-    let rocky: Vec<bool> = kit_of
-        .iter()
-        .map(|k| k.is_some_and(|k| kits[k].rocks.is_some()))
-        .collect();
+    // The segments a rock kit stands on (D193).
+    let rocky: Vec<bool> = kit_of.iter().map(Option::is_some).collect();
     let placed = (!kits.is_empty()).then(|| {
         kit::place(&kit::Input {
             segments: &segments,
@@ -2102,31 +1883,8 @@ fn cliffs(
             mark_rock(&mut rock, span, s);
             if !s.tail {
                 // The sheet only: its top is the ground's own, cell by cell (`ground_tops`).
-                wall(Some(&mut meshes[looks_of[i]]), &mut WallCaps::default(), s);
+                wall(&mut meshes[looks_of[i]], None, s);
             }
-            continue;
-        }
-        if let Some(placed) = placed.as_ref().filter(|p| p.covered[i]) {
-            // The top stops short of the plates of the pieces at each end (a metre
-            // before their inner end), or just behind the lips of pieces with none
-            // (corners), so it meets the rock there with no gap.
-            let reach = placed.plates[i].map(|p| (p - 1.0).max(LIP));
-            lips.push(Lip {
-                a: s.face_at(0.0),
-                b: s.face_at(1.0),
-                down: s.down.normalize_or_zero(),
-                reach: reach[0].max(reach[1]),
-                tail: s.tail,
-            });
-            mark_rock(&mut rock, span, s);
-            if s.tail {
-                continue;
-            }
-            let cut = Segment {
-                fronts: [0, 1].map(|e| s.faces[e] + (s.fronts[e] - s.faces[e]) * (reach[e] / LIP)),
-                ..s.clone()
-            };
-            wall(None, &mut caps, &cut);
             continue;
         }
         if s.tail {
@@ -2144,9 +1902,9 @@ fn cliffs(
                 ],
                 ..s.clone()
             };
-            wall(Some(mesh), &mut caps, &shallow);
+            wall(mesh, Some(&mut caps), &shallow);
         } else {
-            wall(Some(mesh), &mut caps, s);
+            wall(mesh, Some(&mut caps), s);
         }
     }
     let meshes = meshes
@@ -2169,7 +1927,7 @@ fn cliffs(
         .map(|(s, &r)| ((s.cell, s.step), r))
         .unzip();
     let rocks = placed.map(|p| p.layout).filter(|l| !l.kits.is_empty());
-    (meshes, caps, steep, rocks, lips, rock, rocky)
+    (meshes, caps, steep, rocks, rock, rocky)
 }
 
 #[cfg(test)]
@@ -2691,7 +2449,7 @@ mod tests {
             water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
             "no water in a void"
         );
-        let (meshes, _, _, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+        let (meshes, _, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
         let lowest = meshes[0]
             .vertices
             .iter()
