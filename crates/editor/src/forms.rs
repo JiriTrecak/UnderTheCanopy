@@ -744,7 +744,7 @@ impl<'a> Form<'a> {
                 let is_id = format == Some("canopy-id");
                 // A `#rrggbb` colour: a swatch that opens a picker, beside its text.
                 if format == Some("color")
-                    && let Some(mut rgb) = hex_rgb(text)
+                    && let Some(mut rgb) = canopy_colour::parse_hex(text)
                     && ui
                         .color_edit_button_srgb(&mut rgb)
                         .on_hover_text("Pick the colour")
@@ -860,16 +860,6 @@ impl<'a> Form<'a> {
             self.set(pointer, &format!("Set {label}"), Value::String(id), false);
         }
     }
-}
-
-/// The bytes of a `#rrggbb` colour.
-fn hex_rgb(text: &str) -> Option<[u8; 3]> {
-    let digits = text.strip_prefix('#')?;
-    if digits.len() != 6 {
-        return None;
-    }
-    let byte = |i: usize| u8::from_str_radix(digits.get(i..i + 2)?, 16).ok();
-    Some([byte(0)?, byte(2)?, byte(4)?])
 }
 
 fn type_of(schema: &Value) -> Option<&str> {
