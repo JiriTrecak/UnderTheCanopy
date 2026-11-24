@@ -191,11 +191,13 @@ pub trait Host {
     }
 }
 
-/// The API's shape: its namespaces' functions (qualified `Namespace.Function`) and the
-/// `Enum` table's values.
+/// The API's shape: its namespaces' functions (qualified `Namespace.Function`), the
+/// `Enum` table's values, and the events handlers may listen for with their payloads'
+/// fields (a signature, `unit: Unit, owner: Player`).
 pub struct Shape<'a> {
     pub functions: &'a [&'static str],
     pub enums: &'a [(&'static str, &'static [&'static str])],
+    pub events: &'a [(&'static str, &'static str)],
 }
 
 /// A handle in Lua: userdata, one object per handle within a run (so `==` and table keys
@@ -351,12 +353,7 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
         {
             let handlers = &handlers;
             let active = &active;
-            let declared: Vec<&str> = shape
-                .enums
-                .iter()
-                .find(|(n, _)| *n == "Event")
-                .map(|(_, v)| v.to_vec())
-                .unwrap_or_default();
+            let events = shape.events;
             let on = scope.create_function(
                 move |lua, (name, function, filter): (Value, Value, Value)| {
                     let Value::Function(function) = function else {
@@ -371,9 +368,11 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
                             location(lua)
                         )));
                     }
-                    let known = match &name {
-                        Value::String(n) => n.to_str().is_ok_and(|n| declared.contains(&&*n)),
-                        _ => false,
+                    let payload = match &name {
+                        Value::String(n) => n.to_str().ok().and_then(|n| {
+                            events.iter().find(|(e, _)| *e == &*n).map(|(_, p)| *p)
+                        }),
+                        _ => None,
                     };
                     let Value::String(name) = name.clone() else {
                         return Err(mlua::Error::runtime(format!(
@@ -381,18 +380,27 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
                             location(lua)
                         )));
                     };
-                    if !known {
+                    let Some(payload) = payload else {
                         return Err(mlua::Error::runtime(format!(
                             "{}Event.On: no event {} (Enum.Event lists them)",
                             location(lua),
                             name.to_string_lossy()
                         )));
-                    }
+                    };
                     let filter = scalar(filter, 0).map_err(mlua::Error::runtime)?;
                     if !matches!(filter, Scalar::Nil | Scalar::Table(_)) {
                         return Err(mlua::Error::runtime(format!(
                             "{}Event.On's filter is a table of named fields",
                             location(lua)
+                        )));
+                    }
+                    // A filter's fields are checked now, not when the event first happens.
+                    if let Some(key) = unfilterable(&filter, payload) {
+                        return Err(mlua::Error::runtime(format!(
+                            "{}Event.On: {} has no {} to filter by ({key})",
+                            location(lua),
+                            name.to_string_lossy(),
+                            singular(&key)
                         )));
                     }
                     let mut list = handlers.borrow_mut();
@@ -514,6 +522,23 @@ pub fn matches(filter: &Scalar, payload: &Scalar) -> Result<bool, String> {
         }
     }
     Ok(true)
+}
+
+/// The first key of a filter whose field the event's payload (a signature) lacks.
+fn unfilterable(filter: &Scalar, payload: &str) -> Option<String> {
+    let Scalar::Table(entries) = filter else {
+        return None;
+    };
+    let fields: Vec<&str> = payload
+        .split(", ")
+        .filter_map(|f| f.split(':').next())
+        .map(|f| f.trim_end_matches('?'))
+        .collect();
+    entries
+        .iter()
+        .map(|(key, _)| key)
+        .find(|key| !fields.contains(&singular(key).as_str()))
+        .cloned()
 }
 
 fn singular(key: &str) -> String {
@@ -1144,6 +1169,10 @@ mod tests {
     const SHAPE: Shape = Shape {
         functions: &["Test.Echo", "Unit.Get", "Unit.GetHealth"],
         enums: &[("Event", &["MatchStart", "UnitDied"])],
+        events: &[
+            ("MatchStart", ""),
+            ("UnitDied", "unit: Unit, owner: Player"),
+        ],
     };
 
     type Calls = Vec<(String, Vec<Scalar>)>;
@@ -1393,6 +1422,17 @@ mod tests {
                 vec![Scalar::String("a".into()), Scalar::Integer(2)],
                 vec![Scalar::String("b".into()), Scalar::Integer(2)],
             ]
+        );
+        // A field the event does not carry is refused when the handler registers, before
+        // the event ever happens.
+        let (result, _) = run(
+            "Event.On(Enum.Event.UnitDied, function() end, {regions = {}})",
+            Vec::new(),
+        );
+        assert!(
+            result
+                .unwrap_err()
+                .ends_with(":1: Event.On: UnitDied has no region to filter by (regions)")
         );
     }
 

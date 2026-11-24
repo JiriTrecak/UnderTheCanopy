@@ -50,6 +50,7 @@ pub fn shape() -> sandbox::Shape<'static> {
     sandbox::Shape {
         functions: &FUNCTIONS,
         enums: spec::ENUMS,
+        events: spec::EVENTS,
     }
 }
 
