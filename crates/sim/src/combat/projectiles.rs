@@ -447,10 +447,7 @@ pub fn land_missiles(senses: &Senses, state: &mut State, hits: &mut Vec<Hit>) {
             continue;
         }
         let target = state.combat.missiles[index].target;
-        let living = state
-            .entities
-            .get(target)
-            .filter(|t| t.hp.is_none_or(|hp| hp > 0));
+        let living = state.entities.get(target).filter(|t| t.alive());
         if let Some(t) = living
             && !state.combat.missiles[index].blocked
         {

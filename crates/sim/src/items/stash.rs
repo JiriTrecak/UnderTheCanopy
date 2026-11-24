@@ -89,11 +89,7 @@ pub fn collect(catalog: &Catalog, state: &mut State) {
     let mut takers: Vec<(Owner, EntityId)> = Vec::new();
     for e in state.entities.iter() {
         if !state.stashes.get(&e.owner).is_some_and(|s| !s.is_empty())
-            || e.unit.is_none()
-            || e.fallen
-            || e.ready_tick > tick
-            || !crate::spatial::present(e)
-            || !e.alive()
+            || !e.active(tick)
             || crate::abilities::actor::illusion(e).is_some()
             || catalog.get(e.definition).behaviors.inventory.is_none()
         {

@@ -123,7 +123,7 @@ fn pickers(state: &State) -> Vec<(EntityId, EntityId)> {
     state
         .entities
         .iter()
-        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.active(tick))
         .filter_map(|e| match e.unit.as_ref()?.order.as_ref()? {
             Order::Pickup { target } => Some((e.id, *target)),
             _ => None,
@@ -634,7 +634,7 @@ fn deliverers(state: &State) -> Vec<(EntityId, u8, Def, Handover)> {
     state
         .entities
         .iter()
-        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.active(tick))
         .filter_map(|e| match e.unit.as_ref()?.order.as_ref()? {
             Order::Deliver { slot, item, to } => Some((e.id, *slot, *item, to.clone())),
             _ => None,

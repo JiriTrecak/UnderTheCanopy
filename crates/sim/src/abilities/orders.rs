@@ -226,8 +226,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State, plan: bool) {
         .entities
         .iter()
         .filter(|e| {
-            e.ready_tick <= tick
-                && crate::spatial::present(e)
+            e.active(tick)
                 && matches!(
                     e.unit.as_ref().and_then(|u| u.order.as_ref()),
                     Some(Order::CastAbility { .. })

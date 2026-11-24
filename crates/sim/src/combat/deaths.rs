@@ -122,7 +122,7 @@ fn credited(
     let Some(e) = state.entities.get(id) else {
         return;
     };
-    if e.fallen || e.hp.is_none_or(|hp| hp > 0) {
+    if e.fallen || e.alive() {
         return;
     }
     ctx.events.fallen(crate::abilities::events::Fallen {

@@ -4,7 +4,7 @@
 //! says so. Under way it keeps attacking until its units are gone; its heroes then walk
 //! home.
 
-use super::{Memory, Play, Purpose, Wave, living, seconds, within};
+use super::{Memory, Play, Purpose, Wave, seconds, within};
 use crate::{catalog::Def, entity::Milli};
 use canopy_content::map::{Behaviour, WaveSource};
 
@@ -218,7 +218,7 @@ impl Play<'_, '_> {
             .filter_map(|&id| self.ctx.state.entities.get(id))
             .filter(|e| {
                 e.owner == self.me
-                    && living(e)
+                    && e.alive()
                     && catalog.get(e.definition).is_hero()
                     && e.unit.as_ref().is_some_and(|u| u.contained.is_none())
                     && !busy.contains(&e.id)

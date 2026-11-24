@@ -219,7 +219,7 @@ pub fn evict(state: &mut State, spatial: &mut Spatial, host: EntityId) {
         .entities
         .iter()
         .filter(|e| {
-            e.hp.is_none_or(|hp| hp > 0)
+            e.alive()
                 && e.unit
                     .as_ref()
                     .and_then(|u| u.garrison.as_ref())

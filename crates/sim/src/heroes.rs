@@ -36,11 +36,6 @@ pub fn initial(definition: &Definition, experience: Option<u32>) -> Option<Progr
         })
 }
 
-/// A hero waiting for revival.
-pub fn fallen(e: &Entity) -> bool {
-    e.fallen
-}
-
 /// Keeps a dead hero as a fallen entity (old `Revival.retain`): no health, a fresh unit,
 /// nothing carried. It stays in the entity table with its id and experience but takes part
 /// in nothing until revived.

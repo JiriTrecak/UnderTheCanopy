@@ -117,7 +117,7 @@ pub fn tick(catalog: &Catalog, state: &mut State) {
     for e in state.entities.iter() {
         if let Some(r) = &catalog.get(e.definition).restoration
             && e.ready_tick <= tick
-            && e.hp.is_none_or(|hp| hp > 0)
+            && e.alive()
             && e.construction.is_none()
             && tick.is_multiple_of(r.interval_ticks)
         {
@@ -143,9 +143,7 @@ fn restore(catalog: &Catalog, state: &mut State, spring: EntityId) {
         .entities
         .iter()
         .filter(|e| {
-            e.ready_tick <= tick
-                && !e.fallen
-                && crate::spatial::present(e)
+            e.active(tick)
                 && e.unit.as_ref().is_some_and(|u| u.garrison.is_none())
                 && footprint_distance2(catalog, s, e.position) <= reach
         })

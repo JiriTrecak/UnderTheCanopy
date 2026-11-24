@@ -450,7 +450,7 @@ impl Play<'_, '_> {
             .state
             .entities
             .get(id)
-            .filter(|e| e.owner == self.me && e.unit.is_some() && living(e))
+            .filter(|e| e.owner == self.me && e.unit.is_some() && e.alive())
     }
 
     fn enemy(&self, owner: Owner) -> bool {
@@ -555,7 +555,7 @@ impl Play<'_, '_> {
                     .state
                     .entities
                     .iter()
-                    .find(|e| e.placement.as_deref() == Some(placement.as_str()) && living(e))
+                    .find(|e| e.placement.as_deref() == Some(placement.as_str()) && e.alive())
             })
             .filter(|e| self.enemy(e.owner))
             .min_by_key(|e| (distance2(e.position, from), e.id));
@@ -618,7 +618,7 @@ impl Play<'_, '_> {
             .filter_map(|&id| self.ctx.state.entities.get(id))
             .filter(|e| {
                 self.enemy(e.owner)
-                    && living(e)
+                    && e.alive()
                     && e.hp.is_some_and(|hp| hp > 0)
                     && e.ready_tick <= self.tick
                     && e.unit.as_ref().is_none_or(|u| u.contained.is_none())
@@ -626,11 +626,6 @@ impl Play<'_, '_> {
             })
             .min_by_key(|e| (distance2(e.position, from), e.id))
     }
-}
-
-/// Alive and not a fallen hero.
-fn living(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0) && !crate::heroes::fallen(e)
 }
 
 fn distance2(a: Milli, b: Milli) -> i64 {

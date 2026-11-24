@@ -112,14 +112,6 @@ fn inside_disc(
     dx * dx + dy * dy <= 1.0
 }
 
-/// Whether a unit is alive and physically present on the map.
-pub fn present(e: &Entity) -> bool {
-    e.alive()
-        && e.unit
-            .as_ref()
-            .is_some_and(|u| u.contained.is_none() && u.release.is_none())
-}
-
 struct Ground<'a> {
     walk: &'a [bool],
     heights: &'a [i16],
@@ -875,7 +867,7 @@ impl Spatial {
             },
             air: crate::abilities::forms::air(profile.body.air, e),
             ignores,
-            active: present(e),
+            active: e.present(),
             ready_tick: e.ready_tick,
             has_route: !u.route.is_empty(),
             goal: u.goal,

@@ -928,10 +928,7 @@ pub fn ambient(ctx: &mut Ctx, state: &mut State) {
         {
             continue;
         }
-        let neutral = e.owner == Owner::Nobody
-            && e.ready_tick <= tick
-            && crate::spatial::present(e)
-            && e.alive();
+        let neutral = e.owner == Owner::Nobody && e.active(tick);
         let Some(policy) = ctx.catalog().spells.caster(e.definition) else {
             continue;
         };
