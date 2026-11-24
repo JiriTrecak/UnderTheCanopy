@@ -8,24 +8,20 @@
 //! `cargo test --release -p canopy-sim --test sim ai_match:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the long matches
 
-use canopy_content::{Content, map, map::UtcMap};
+use crate::shipped;
+use canopy_content::{Content, map::UtcMap};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, state::Outcome};
-use std::{path::Path, sync::Arc, time::Instant};
-
-fn data() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
+use std::{sync::Arc, time::Instant};
 
 fn content() -> Arc<Content> {
-    Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}")))
+    shipped::base().clone()
 }
 
 /// The shipped maps that can hold a match (not testbeds or missions), fewest starts first.
 fn maps() -> Vec<UtcMap> {
-    let mut maps: Vec<UtcMap> = map::library(data())
-        .unwrap_or_else(|errors| panic!("{errors}"))
+    let mut maps: Vec<UtcMap> = shipped::maps()
         .iter()
-        .map(|file| file.load().unwrap_or_else(|errors| panic!("{errors}")))
+        .map(|s| s.map.clone())
         .filter(|map| !map.sandbox && map.mission.is_none())
         .collect();
     maps.sort_by(|a, b| (a.player_starts.len(), &a.name).cmp(&(b.player_starts.len(), &b.name)));

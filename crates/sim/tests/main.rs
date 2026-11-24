@@ -10,6 +10,7 @@ mod combat_fixture;
 mod economy_fixture;
 mod mission_fixture;
 mod movement_fixture;
+mod shipped;
 mod span_timer;
 mod terrain_fixture;
 mod vision_fixture;

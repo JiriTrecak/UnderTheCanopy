@@ -4,17 +4,16 @@
 //! only waits, beside its spot. The races, their workers and the fruit kind are found in
 //! the content, not named.
 
-use crate::economy_fixture;
+use crate::{economy_fixture, shipped};
 
 use canopy_content::{Content, Id, game::Creation, map::UtcMap, placement::Owner};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, entity::EntityId};
 use economy_fixture::{command_for, flat, run, wallet};
 use serde_json::json;
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 fn content() -> Arc<Content> {
-    let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
-    Arc::new(Content::load(data).unwrap_or_else(|errors| panic!("{errors}")))
+    shipped::base().clone()
 }
 
 /// The first fruit kind and the good gathered from it.
