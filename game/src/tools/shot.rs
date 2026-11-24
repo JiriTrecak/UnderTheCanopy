@@ -194,6 +194,9 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         .fold(0, |bits, term| bits | term.apply(&mut environment));
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
     renderer.shadows = options.shadows;
+    // A picture (one frame, the default) draws the same pixels on every run; frames that
+    // are measured (`--frames`, `bench-render`) cull as the game does.
+    renderer.repeatable = options.frames <= 1;
     renderer.set_without(&gpu, without);
     renderer.set_pass_timing(true);
     renderer.set_quality(&gpu, options.quality);

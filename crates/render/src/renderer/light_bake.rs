@@ -343,7 +343,7 @@ impl Renderer {
                 label: Some("light bake cull"),
                 timestamp_writes: None,
             });
-            statics.cull(&mut compute);
+            statics.cull(&mut compute, self.repeatable);
         }
     }
 

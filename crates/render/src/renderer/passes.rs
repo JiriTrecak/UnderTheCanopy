@@ -170,10 +170,10 @@ impl Renderer {
             timestamp_writes: stamps.compute,
         });
         if let Some(statics) = &self.world.statics {
-            statics.cull(&mut compute);
+            statics.cull(&mut compute, self.repeatable);
         }
         if let Some(grass) = self.world.terrain.as_ref().and_then(|t| t.grass()) {
-            grass.place(&mut compute);
+            grass.place(&mut compute, self.repeatable);
         }
         if frame.joins_next
             && let Some(actors) = &self.world.actors

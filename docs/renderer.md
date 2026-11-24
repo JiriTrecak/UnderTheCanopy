@@ -364,7 +364,7 @@ Beside `light` an atmosphere holds `bloom` (added before the exposure), the worl
 
 **Placed models**: tangents and painted vertex colours are kept by the cook (pack format 12).
 
-**Shots** (`just shot`): `--without` measures a term's share (below); `--sight <png>` (a square greyscale sight picture over the map) and `--sight-noise <png>` stand in for a viewer's fog of war; the shot prints its camera (`camera eye … view-projection …`).
+**Shots** (`just shot`): a picture (one frame, the default) draws the same pixels on every run of the same build and data, so two shots compare pixel by pixel: it culls placed models and lays grass in their order (`Renderer::repeatable`, one workgroup each, tens of milliseconds) where the game's culling appends them in whatever order the GPU's threads finish; shots that measure (`--frames` above 1, `bench-render`) cull as the game does. `--without` measures a term's share (below); `--sight <png>` (a square greyscale sight picture over the map) and `--sight-noise <png>` stand in for a viewer's fog of war; the shot prints its camera (`camera eye … view-projection …`).
 
 **Not ported or not exact**: wind (grass tips 1–3 cm, plants sway), reflection captures, the fog cards' distortion, the moon's shadow in the translucency volume, bloom's exact chain, a coloured outline pass; the dynamic shadow distance and the soft comparison's depth are native values (assumed).
 

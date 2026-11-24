@@ -158,6 +158,9 @@ pub struct Renderer {
     /// Submit every pass alone and wait for it (benchmarks: per-pass submit-to-idle
     /// times where Apple GPUs' timestamps attribute work to neighbouring passes).
     pub isolate_passes: bool,
+    /// Cull placed models and lay grass in their order, so every run of a frame draws
+    /// them alike (captures compared pixel by pixel; a slower cull).
+    pub repeatable: bool,
     /// Measure the next frame's GPU time ([`FrameReport::gpu_frame_ms`]); cleared by
     /// `render`. Without timestamp queries the frame stalls the CPU until the GPU is
     /// done, so sample rarely (the game: once per stats interval).
@@ -241,6 +244,7 @@ impl Renderer {
             timestamps: gpu.features.timestamps,
             pass_timing: false,
             isolate_passes: false,
+            repeatable: false,
             sample_gpu_time: false,
             shadows: true,
             without: 0,

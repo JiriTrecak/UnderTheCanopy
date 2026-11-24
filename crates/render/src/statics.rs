@@ -396,6 +396,7 @@ pub struct StaticsGpu {
     instance_group: wgpu::BindGroup,
     cull_group: wgpu::BindGroup,
     cull_pipeline: wgpu::ComputePipeline,
+    ordered_cull_pipeline: wgpu::ComputePipeline,
     finish_pipeline: wgpu::ComputePipeline,
     params: wgpu::Buffer,
     counters: wgpu::Buffer,
@@ -1172,27 +1173,32 @@ impl StaticsGpu {
                 },
             ],
         });
-        let (cull_pipeline, finish_pipeline) = kept.get("statics cull", || {
-            let cull_module =
-                crate::shader::module(device, "cull", &[], include_str!("../shaders/cull.wgsl"));
-            let cull_pipeline_layout =
-                device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("cull"),
-                    bind_group_layouts: &[Some(&cull_layout)],
-                    immediate_size: 0,
-                });
-            let compute = |entry| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(entry),
-                    layout: Some(&cull_pipeline_layout),
-                    module: &cull_module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
-            };
-            (compute("cull"), compute("finish"))
-        });
+        let (cull_pipeline, ordered_cull_pipeline, finish_pipeline) =
+            kept.get("statics cull", || {
+                let cull_module = crate::shader::module(
+                    device,
+                    "cull",
+                    &[],
+                    include_str!("../shaders/cull.wgsl"),
+                );
+                let cull_pipeline_layout =
+                    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("cull"),
+                        bind_group_layouts: &[Some(&cull_layout)],
+                        immediate_size: 0,
+                    });
+                let compute = |entry| {
+                    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                        label: Some(entry),
+                        layout: Some(&cull_pipeline_layout),
+                        module: &cull_module,
+                        entry_point: Some(entry),
+                        compilation_options: Default::default(),
+                        cache: None,
+                    })
+                };
+                (compute("cull"), compute("cull_ordered"), compute("finish"))
+            });
 
         // Drawing.
         let (
@@ -1671,6 +1677,7 @@ impl StaticsGpu {
             instance_group,
             cull_group,
             cull_pipeline,
+            ordered_cull_pipeline,
             finish_pipeline,
             params,
             counters,
@@ -1792,13 +1799,20 @@ impl StaticsGpu {
         encoder.clear_buffer(&self.counters, 0, None);
     }
 
-    pub fn cull(&self, pass: &mut wgpu::ComputePass<'_>) {
+    /// Culls the instances into their lists; `ordered` keeps every list in the instances'
+    /// order (one workgroup, slower) where the default's order varies from run to run.
+    pub fn cull(&self, pass: &mut wgpu::ComputePass<'_>, ordered: bool) {
         if self.items == 0 {
             return;
         }
         pass.set_bind_group(0, &self.cull_group, &[]);
-        pass.set_pipeline(&self.cull_pipeline);
-        pass.dispatch_workgroups(self.items.div_ceil(64), 1, 1);
+        if ordered {
+            pass.set_pipeline(&self.ordered_cull_pipeline);
+            pass.dispatch_workgroups(1, 1, 1);
+        } else {
+            pass.set_pipeline(&self.cull_pipeline);
+            pass.dispatch_workgroups(self.items.div_ceil(64), 1, 1);
+        }
         pass.set_pipeline(&self.finish_pipeline);
         pass.dispatch_workgroups(self.draws.div_ceil(64), 1, 1);
     }

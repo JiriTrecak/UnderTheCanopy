@@ -356,6 +356,7 @@ pub struct GrassGpu {
     place_group: wgpu::BindGroup,
     draw_group: wgpu::BindGroup,
     place: wgpu::ComputePipeline,
+    place_ordered: wgpu::ComputePipeline,
     finish: wgpu::ComputePipeline,
     draw: wgpu::RenderPipeline,
     // Scratch, reused every frame.
@@ -593,7 +594,11 @@ impl GrassGpu {
                 cache: None,
             })
         };
-        let (place, finish) = (compute_pipeline("place"), compute_pipeline("finish"));
+        let (place, place_ordered, finish) = (
+            compute_pipeline("place"),
+            compute_pipeline("place_ordered"),
+            compute_pipeline("finish"),
+        );
 
         let vertex = wgpu::ShaderStages::VERTEX;
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -655,6 +660,7 @@ impl GrassGpu {
             place_group,
             draw_group,
             place,
+            place_ordered,
             finish,
             draw,
             visible: Vec::new(),
@@ -713,14 +719,20 @@ impl GrassGpu {
         );
     }
 
-    /// Places this frame's blades (in the culling's compute pass).
-    pub fn place(&self, pass: &mut wgpu::ComputePass<'_>) {
+    /// Places this frame's blades (in the culling's compute pass); `ordered` lays them in
+    /// the same order on every run (one workgroup, slower) where the default's varies.
+    pub fn place(&self, pass: &mut wgpu::ComputePass<'_>, ordered: bool) {
         if self.shown == 0 {
             return;
         }
         pass.set_bind_group(0, &self.place_group, &[]);
-        pass.set_pipeline(&self.place);
-        pass.dispatch_workgroups(self.shown, 1, 1);
+        if ordered {
+            pass.set_pipeline(&self.place_ordered);
+            pass.dispatch_workgroups(1, 1, 1);
+        } else {
+            pass.set_pipeline(&self.place);
+            pass.dispatch_workgroups(self.shown, 1, 1);
+        }
         pass.set_pipeline(&self.finish);
         pass.dispatch_workgroups(1, 1, 1);
     }
