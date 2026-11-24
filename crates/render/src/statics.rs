@@ -415,6 +415,13 @@ pub struct StaticsGpu {
     /// The depth stream of models no shadow ceiling cuts: no fragment stage.
     plain_depth_pipeline: wgpu::RenderPipeline,
     masked_pipeline: wgpu::RenderPipeline,
+    /// Water drops (D227): their pipeline, the layout and sampler of the scene and depth they
+    /// look through ([`Self::set_behind`]), and that group once the renderer has given them.
+    drop_pipeline: wgpu::RenderPipeline,
+    behind_layout: wgpu::BindGroupLayout,
+    behind_sampler: wgpu::Sampler,
+    behind: Option<wgpu::BindGroup>,
+    has_drops: bool,
     instance_group: wgpu::BindGroup,
     cull_group: wgpu::BindGroup,
     cull_pipeline: wgpu::ComputePipeline,
@@ -940,7 +947,9 @@ impl StaticsGpu {
                         }
                     }
                 }
-                if lod.depth[1] > 0 {
+                // A drop (D227) casts no solid shadow.
+                let all_drops = model.materials.iter().all(|m| m.variant == Variant::Drop);
+                if lod.depth[1] > 0 && !all_drops {
                     shadow_draws.push(DrawRecord {
                         model: m,
                         section: None,
@@ -1606,6 +1615,120 @@ impl StaticsGpu {
             )
         });
 
+        // Water drops (D227): `fs_drop` over the scene and depth the opaque pass left (the
+        // copies the water reads), in a fourth group; drawn with the blended sections.
+        let (drop_pipeline, behind_layout, behind_sampler) = kept.get("statics drop", || {
+            let module = crate::shader::module(
+                device,
+                "statics drop",
+                crate::shader::MODEL,
+                include_str!("../shaders/statics.wgsl"),
+            );
+            let frag = wgpu::ShaderStages::FRAGMENT;
+            let texture = |binding| wgpu::BindGroupLayoutEntry {
+                binding,
+                visibility: frag,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            };
+            let behind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("statics drop behind"),
+                entries: &[
+                    texture(0),
+                    texture(1),
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility: frag,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            });
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("statics drop"),
+                bind_group_layouts: &[
+                    Some(frame_layout),
+                    Some(textures.layout()),
+                    Some(&instance_layout),
+                    Some(&behind_layout),
+                ],
+                immediate_size: 0,
+            });
+            let main_attributes =
+                wgpu::vertex_attr_array![0 => Unorm16x4, 1 => Snorm16x2, 2 => Unorm16x2];
+            let color_attributes = wgpu::vertex_attr_array![3 => Unorm8x4];
+            let leaf_attributes = wgpu::vertex_attr_array![4 => Unorm16x4];
+            let lightmap_attributes = wgpu::vertex_attr_array![5 => Float32x2];
+            let tangent_attributes = wgpu::vertex_attr_array![6 => Snorm16x4];
+            let buffers = [
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: 16,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &main_attributes,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: 4,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &color_attributes,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: 8,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &leaf_attributes,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: 8,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &lightmap_attributes,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: 8,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &tangent_attributes,
+                }),
+            ];
+            let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("statics drop"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: Default::default(),
+                    buffers: &buffers,
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: Some(wgpu::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(targets::scene_depth(true)),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_drop"),
+                    compilation_options: Default::default(),
+                    targets: &targets::forward_targets(None, true),
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
+            let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("statics drop behind"),
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                ..Default::default()
+            });
+            (pipeline, behind_layout, sampler)
+        });
+        let has_drops = blend_draws.iter().any(|d| {
+            let model = &models[d.model];
+            let section = model.sections[d.section.unwrap_or(0)];
+            model.materials[section.material as usize].variant == Variant::Drop
+        });
+
         let stats = StaticsStats {
             models: models.len() as u32,
             instances: items.len() as u32,
@@ -1663,6 +1786,11 @@ impl StaticsGpu {
             depth_pipeline,
             plain_depth_pipeline,
             masked_pipeline,
+            drop_pipeline,
+            behind_layout,
+            behind_sampler,
+            behind: None,
+            has_drops,
             instance_group,
             cull_group,
             cull_pipeline,
@@ -1845,6 +1973,14 @@ impl StaticsGpu {
                     Variant::Opaque { double_sided } if cut => {
                         pass.set_pipeline(&self.cut_pipelines[&double_sided]);
                     }
+                    Variant::Drop => {
+                        let Some(behind) = &self.behind else {
+                            count -= 1;
+                            continue;
+                        };
+                        pass.set_pipeline(&self.drop_pipeline);
+                        pass.set_bind_group(3, behind, &[]);
+                    }
                     variant => pass.set_pipeline(&self.pipelines[&variant]),
                 }
                 current = Some((material.variant, cut, rock));
@@ -1987,6 +2123,42 @@ impl StaticsGpu {
     ) -> u32 {
         pass.set_bind_group(0, frame, &[]);
         self.draw_sections(pass, self.forward_draws.iter(), cutaway)
+    }
+
+    /// Whether any placed model has a drop's material (D227): the renderer then copies the
+    /// scene for it after the opaque pass, as for water.
+    pub fn has_drops(&self) -> bool {
+        self.has_drops
+    }
+
+    /// Hands the drops the scene and depth copies they look through.
+    pub fn set_behind(
+        &mut self,
+        device: &wgpu::Device,
+        scene: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+    ) {
+        if !self.has_drops {
+            return;
+        }
+        self.behind = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("statics drop behind"),
+            layout: &self.behind_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(scene),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(depth),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self.behind_sampler),
+                },
+            ],
+        }));
     }
 
     pub fn draw_transparent(

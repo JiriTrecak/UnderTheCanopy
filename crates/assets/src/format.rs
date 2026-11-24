@@ -267,12 +267,17 @@ pub enum AlphaMode {
     Additive,
     /// Unlit, multiplies the scene by its colour faded to white by alpha (order-independent).
     Modulate,
+    /// A water drop (D227): refracts the scene the opaque pass left, after the water.
+    Drop,
 }
 
 impl AlphaMode {
     /// Drawn after the opaque scene, over it, writing no depth.
     pub fn is_blended(self) -> bool {
-        matches!(self, Self::Blend | Self::Additive | Self::Modulate)
+        matches!(
+            self,
+            Self::Blend | Self::Additive | Self::Modulate | Self::Drop
+        )
     }
 }
 
