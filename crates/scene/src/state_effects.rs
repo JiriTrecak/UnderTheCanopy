@@ -66,7 +66,26 @@ pub struct Mount<'a> {
     pub aim: Option<f32>,
 }
 
-impl Mount<'_> {
+impl<'a> Mount<'a> {
+    /// The model `info` posed as `actor` is, in `clip` (index, seconds), with the asset's
+    /// declared `sockets`.
+    pub fn of(
+        info: &'a ModelInfo,
+        sockets: Option<&'a [Socket]>,
+        clip: (u16, f32),
+        actor: &crate::live::Actor,
+    ) -> Self {
+        Self {
+            info,
+            sockets,
+            clip,
+            position: actor.position,
+            rotation: actor.rotation,
+            scale: actor.scale,
+            aim: actor.aim,
+        }
+    }
+
     /// Where `socket` stands in the world: a declared socket name resolves to its node,
     /// anything else names a node; the model's origin without a socket or such a node.
     pub fn point(&self, socket: Option<&str>) -> Vec3 {
