@@ -101,11 +101,13 @@ impl WorldKey {
         biome: &canopy_render::environment::BiomeConfig,
     ) -> Self {
         let mut map = map.clone();
-        map.authoring.details.clear();
+        // What `fits` ignores.
         map.name.clear();
         map.description = None;
         map.music = None;
-        // Where ground units can walk depends on what stands there too.
+        map.bases.clear();
+        map.authoring.details.clear();
+        map.authoring.patches.clear();
         if view != crate::world::View::Pathing {
             map.entities.clear();
             map.player_starts.clear();
@@ -127,26 +129,54 @@ impl WorldKey {
         map: &UtcMap,
         view: crate::world::View,
         outside: u64,
-        biome: &canopy_render::environment::BiomeConfig,
+        biome_config: &canopy_render::environment::BiomeConfig,
     ) -> bool {
         let _span = tracing::info_span!("world_key").entered();
-        let (a, b) = (&self.map, map);
+        // Every field is either compared or ignored here, so a new one fails to compile
+        // until it is classed.
+        let UtcMap {
+            size,
+            biome,
+            sandbox,
+            initial_exploration,
+            landscape,
+            playable,
+            authoring,
+            // Where ground units can walk depends on what stands there too.
+            mission,
+            player_starts,
+            entities,
+            camps,
+            // Names and music change no world; bases draw their decals by themselves.
+            name: _,
+            description: _,
+            music: _,
+            bases: _,
+        } = map;
+        let canopy_content::map::SavedScene {
+            terrain,
+            objects,
+            // Details are laid again by themselves; patches made scenery, compared above.
+            details: _,
+            patches: _,
+        } = authoring;
+        let a = &self.map;
         self.view == view
             && self.outside == outside
-            && self.biome == world_biome(biome)
-            && a.size == b.size
-            && a.biome == b.biome
-            && a.sandbox == b.sandbox
-            && a.initial_exploration == b.initial_exploration
-            && a.landscape == b.landscape
-            && a.playable == b.playable
-            && a.authoring.objects == b.authoring.objects
-            && a.authoring.terrain == b.authoring.terrain
+            && self.biome == world_biome(biome_config)
+            && a.size == *size
+            && a.biome == *biome
+            && a.sandbox == *sandbox
+            && a.initial_exploration == *initial_exploration
+            && a.landscape == *landscape
+            && a.playable == *playable
+            && a.authoring.objects == *objects
+            && a.authoring.terrain == *terrain
             && (view != crate::world::View::Pathing
-                || (a.entities == b.entities
-                    && a.player_starts == b.player_starts
-                    && a.camps == b.camps
-                    && a.mission == b.mission))
+                || (a.entities == *entities
+                    && a.player_starts == *player_starts
+                    && a.camps == *camps
+                    && a.mission == *mission))
     }
 }
 
