@@ -78,9 +78,11 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     out.text(&p, "blend", &blend);
     let soft = out.number(node, "soft");
     out.feed(&p, "soft", Val::Lit(vec![soft]));
-    let core = out.number(node, "core");
-    if core > 0.0 {
-        out.feed(&p, "core", Val::Lit(vec![core]));
+    for name in ["core", "aspect"] {
+        if out.setting(node, name).is_some() {
+            let v = out.number(node, name);
+            out.feed(&p, name, Val::Lit(vec![v]));
+        }
     }
     let facing = out.choice(node, "facing");
     let (mode, axis) = match facing.as_str() {
@@ -88,8 +90,16 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
         "axis" => ("axis", Some(out.plain(node, "axis"))),
         "velocity" => {
             let v = out.out(owner, "velocity", &[]);
-            let k = look.stretch.clone().unwrap_or(Val::Lit(vec![0.05]));
-            ("spheroid", Some(out.mul(owner, v, k)))
+            let aspect = out.number(node, "aspect");
+            if look.stretch.is_none() && aspect != 1.0 {
+                // As long as `aspect` times its width, along its velocity.
+                let along = out.out(owner, "normalize", &[("x", v)]);
+                let reach = out.mul(owner, size_of(look), Val::Lit(vec![aspect - 1.0]));
+                ("spheroid", Some(out.mul(owner, along, reach)))
+            } else {
+                let k = look.stretch.clone().unwrap_or(Val::Lit(vec![0.05]));
+                ("spheroid", Some(out.mul(owner, v, k)))
+            }
         }
         _ => match look.stretch.clone() {
             Some(k) => {
@@ -103,6 +113,11 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     if let Some(a) = axis {
         out.feed(&p, "axis", a);
     }
+}
+
+/// The size the chain hands down (the small white dots' when unset).
+fn size_of(look: &Look) -> Val {
+    look.size.clone().unwrap_or(Val::Lit(vec![0.3]))
 }
 
 /// Feeds renderer primitive `p` the chain's shading: additivity (below 0: the renderer's

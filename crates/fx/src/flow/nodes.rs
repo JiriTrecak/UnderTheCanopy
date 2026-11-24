@@ -360,8 +360,9 @@ pub static NODES: &[FlowDef] = &[
             vector("axis", &[0.0, 1.0, 0.0]),
             number("soft", 0.0),
             number("core", 0.0),
+            number("aspect", 1.0),
         ],
-        help: "Textured sprites with the particles' size, colour, spin and frame: facing the camera, flat on the ground, along `axis` or along their velocity; `soft` metres fade where they meet the scene; `core` (0–1) burns their densest part white.",
+        help: "Textured sprites with the particles' size, colour, spin and frame: facing the camera, flat on the ground, along `axis` or along their velocity; `soft` metres fade where they meet the scene; `core` (0–1) burns their densest part white; `aspect` is their height as a share of their width.",
     },
     FlowDef {
         kind: "ribbon",
@@ -393,13 +394,14 @@ pub static NODES: &[FlowDef] = &[
         expand: None,
         settings: &[
             text("model", ""),
+            number("index", 1.0),
             vector("rotation", &[0.0, 0.0, 0.0]),
             text("clip", ""),
             number("speed", 1.0),
             choice("loop", "on", &["on", "off"]),
             choice("facing", "fixed", &["fixed", "travel"]),
         ],
-        help: "A model at each particle: scaled by Size over life, tinted by Colour over life (its alpha the model's opacity), turned by `rotation` (degrees) and Spin about its up axis, or along its travel; playing `clip` at `speed`.",
+        help: "A model at each particle (model `index` of the asset): scaled by Size over life, tinted by Colour over life (its alpha the model's opacity), turned by `rotation` (degrees) and Spin about its up axis, or along its travel; playing `clip` at `speed`.",
     },
     FlowDef {
         kind: "sound",

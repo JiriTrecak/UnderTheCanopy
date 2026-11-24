@@ -130,7 +130,7 @@ impl Preview {
         let graphs = canopy_cook::graphs::cook_effect_graphs(
             effect,
             |asset| content.image_path(asset).map(str::to_string),
-            |asset| content.asset(asset).and_then(|a| a.file.clone()),
+            |asset, _| content.asset(asset).and_then(|a| a.file.clone()),
         );
         self.problems.extend(graphs.problems);
         cooked.layers.extend(graphs.layers);

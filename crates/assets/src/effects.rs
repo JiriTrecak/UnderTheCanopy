@@ -190,6 +190,9 @@ pub struct CookedRenderer {
     /// Width of the eroding edge.
     #[serde(default)]
     pub softness: f32,
+    /// The sprite's height as a share of its width.
+    #[serde(default)]
+    pub aspect: f32,
 }
 
 /// The runtime primitive a layer draws with.

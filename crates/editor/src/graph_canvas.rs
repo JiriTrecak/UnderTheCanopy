@@ -38,9 +38,10 @@ const EFFECT_ASPECT: f32 = 184.0 / 115.0;
 const EFFECT_GAP: f32 = 160.0;
 
 /// Nodes whose preview would show nothing new: they decide when and how long particles
-/// live, not how they look.
+/// live, not how they look, or they light, place models or sound, which the previews'
+/// particles do not show.
 fn previewed(kind: &str) -> bool {
-    !matches!(kind, "spawner" | "emit")
+    !matches!(kind, "spawner" | "emit" | "light" | "mesh" | "sound")
 }
 
 /// Where the palette opened (on screen), the lane, the node to insert after (`None`: the
@@ -187,6 +188,9 @@ fn shown(def: &FlowDef, node: &Node, graph: &Graph) -> Vec<&'static Setting> {
                 }
                 ("spawner", Some("event")) => matches!(s.name, "mode" | "layer" | "life"),
                 ("billboard" | "ribbon", _) => s.name == "texture",
+                ("light", _) => s.name == "strength",
+                ("mesh", _) => s.name == "model",
+                ("sound", _) => s.name == "sound",
                 _ => false,
             };
             always
@@ -683,7 +687,7 @@ fn drive(graph: &Graph, target: &str, setting: &Setting, kind: &str) -> Graph {
             };
             json!({"min": lo, "max": hi})
         }
-        "curveOverLife" if setting.kind == Kind::Curve => {
+        "curveOverLife" | "curveOverTime" if setting.kind == Kind::Curve => {
             json!({"curve": serde_json::to_value(keys_of(setting, node_now)).unwrap_or(Value::Null)})
         }
         "gradientOverLife" if setting.kind == Kind::Gradient => {
@@ -1687,9 +1691,9 @@ impl Canvas {
 /// The value nodes that can drive a setting.
 fn drivers(s: &Setting) -> &'static [&'static str] {
     match s.kind {
-        Kind::Curve => &["curveOverLife", "randomRange", "particleValue"],
+        Kind::Curve => &["curveOverLife", "curveOverTime", "randomRange", "particleValue"],
         Kind::Gradient => &["gradientOverLife"],
-        _ => &["randomRange", "curveOverLife", "particleValue"],
+        _ => &["randomRange", "curveOverLife", "curveOverTime", "particleValue"],
     }
 }
 

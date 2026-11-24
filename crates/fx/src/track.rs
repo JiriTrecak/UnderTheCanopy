@@ -13,7 +13,7 @@ use crate::{
     Graph, Node, Problem, Value, Wire,
     compile::{RATE_SAMPLES, Spawner},
     flow::{self, Default, Kind},
-    graph::{Curve, CurveKey},
+    graph::{self, CurveKey},
 };
 use serde::{Deserialize, Serialize};
 
@@ -24,8 +24,10 @@ pub enum Output {
     Light { strength: f32 },
     /// A model scaled by the size, tinted by the colour (alpha: opacity).
     Mesh {
-        /// The model's asset id (the cooker turns it into a pack entry).
+        /// The model's asset id and which of its models (the cooker turns them into a
+        /// pack entry).
         model: String,
+        index: u32,
         /// Euler XYZ, radians.
         rotation: [f32; 3],
         clip: Option<String>,
@@ -65,6 +67,49 @@ pub struct Path {
     pub to_offset: [f32; 3],
     pub progress: Curve,
     pub arc: f32,
+}
+
+/// A curve as the pack stores it (the graph's own form skips absent tangents, which a
+/// packed table cannot).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Curve {
+    /// Position, values, and the incoming and outgoing tangents.
+    pub keys: Vec<(f64, Vec<f64>, Option<Vec<f64>>, Option<Vec<f64>>)>,
+}
+
+impl Curve {
+    pub fn sample(&self, t: f64) -> Vec<f64> {
+        graph::Curve::from(self).sample(t)
+    }
+}
+
+impl From<graph::Curve> for Curve {
+    fn from(c: graph::Curve) -> Self {
+        Self {
+            keys: c
+                .keys
+                .into_iter()
+                .map(|k| (k.t, k.v, k.tangent_in, k.tangent_out))
+                .collect(),
+        }
+    }
+}
+
+impl From<&Curve> for graph::Curve {
+    fn from(c: &Curve) -> Self {
+        Self {
+            keys: c
+                .keys
+                .iter()
+                .map(|(t, v, i, o)| CurveKey {
+                    t: *t,
+                    v: v.clone(),
+                    tangent_in: i.clone(),
+                    tangent_out: o.clone(),
+                })
+                .collect(),
+        }
+    }
 }
 
 /// A number over a particle's life: fixed, or a curve of its life share, or a curve
@@ -358,6 +403,7 @@ pub fn track(graph: &Graph) -> Result<Option<Track>, Vec<Problem>> {
             }),
             "mesh" => Some(Output::Mesh {
                 model: reader.text(n, "model"),
+                index: reader.number(n, "index").max(1.0) as u32,
                 rotation: reader.vector(n, "rotation").map(f32::to_radians),
                 clip: Some(reader.text(n, "clip")).filter(|c| !c.is_empty()),
                 speed: reader.number(n, "speed") as f32,
@@ -398,22 +444,13 @@ pub fn track(graph: &Graph) -> Result<Option<Track>, Vec<Problem>> {
 
 fn flat() -> Curve {
     Curve {
-        keys: vec![key(0.0, vec![1.0]), key(1.0, vec![1.0])],
+        keys: vec![(0.0, vec![1.0], None, None), (1.0, vec![1.0], None, None)],
     }
 }
 
 fn white() -> Curve {
     Curve {
-        keys: vec![key(0.0, vec![1.0; 4]), key(1.0, vec![1.0; 4])],
-    }
-}
-
-fn key(t: f64, v: Vec<f64>) -> CurveKey {
-    CurveKey {
-        t,
-        v,
-        tangent_in: None,
-        tangent_out: None,
+        keys: vec![(0.0, vec![1.0; 4], None, None), (1.0, vec![1.0; 4], None, None)],
     }
 }
 
@@ -478,11 +515,14 @@ impl Reader<'_> {
 
     fn curve(&self, node: &Node, name: &str) -> Curve {
         if let Some(Value::Curve(c)) = self.given(node, name) {
-            return c.clone();
+            return c.clone().into();
         }
         match self.default(node, name) {
             Some(Default::Keys(keys)) => Curve {
-                keys: keys.iter().map(|(t, v)| key(*t, v.to_vec())).collect(),
+                keys: keys
+                    .iter()
+                    .map(|(t, v)| (*t, v.to_vec(), None, None))
+                    .collect(),
             },
             _ => flat(),
         }

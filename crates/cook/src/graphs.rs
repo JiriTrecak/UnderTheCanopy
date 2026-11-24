@@ -145,6 +145,7 @@ pub fn cook_program(
                 core: r.core,
                 ramp: r.ramp.clone(),
                 softness: r.softness,
+                aspect: r.aspect,
             }
         })
         .collect();
@@ -256,7 +257,7 @@ fn placement(g: &GraphLayer, id: String) -> GraphPlacement {
 pub fn cook_effect_graphs(
     effect: &VisualEffect,
     texture: impl Fn(&str) -> Option<String>,
-    model: impl Fn(&str) -> Option<String>,
+    model: impl Fn(&str, u32) -> Option<String>,
 ) -> EffectGraphs {
     let _span = tracing::info_span!("cook_effect_graphs").entered();
     let duration = seconds(effect.duration_ticks.max(1));
@@ -303,13 +304,18 @@ pub fn cook_effect_graphs(
 /// `track` with its Mesh outputs' asset ids turned into pack entries.
 fn models(
     mut track: canopy_fx::track::Track,
-    model: impl Fn(&str) -> Option<String>,
+    model: impl Fn(&str, u32) -> Option<String>,
     problems: &mut Vec<String>,
     layer: &str,
 ) -> canopy_fx::track::Track {
     for output in &mut track.outputs {
-        if let canopy_fx::track::Output::Mesh { model: asset, .. } = output {
-            match model(asset) {
+        if let canopy_fx::track::Output::Mesh {
+            model: asset,
+            index,
+            ..
+        } = output
+        {
+            match model(asset, *index) {
                 Some(entry) => *asset = entry,
                 None => problems.push(format!("{layer}: no model in asset {asset}")),
             }

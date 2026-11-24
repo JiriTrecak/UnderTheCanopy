@@ -16,7 +16,7 @@ struct GraphDraw {
     flip: vec4u,
     // Additivity (1 adds light), soft fade (m), distortion (0/1), white-hot core (0–1).
     look: vec4f,
-    // Erosion softness, ramp keys (0: no ramp), 0, 0.
+    // Erosion softness, ramp keys (0: no ramp), height as a share of width, 0.
     shade: vec4f,
     // The ramp's keys: position, then linear rgb.
     ramp: array<vec4f, 8>,
@@ -122,6 +122,8 @@ fn part_corner(vertex: u32, instance: u32, camera: PartCamera) -> PartCorner {
     let half = a.w * 0.5;
     let axis = b.xyz;
     let rotation = radians(b.w);
+    // A sprite taller or shorter than it is wide.
+    let shaped = corner * vec2f(1.0, draw.shade.z);
     var world = center;
     switch draw.ints.w {
         case MODE_AXIS, MODE_SPHEROID: {
@@ -144,11 +146,11 @@ fn part_corner(vertex: u32, instance: u32, camera: PartCamera) -> PartCorner {
             let helper = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(normal.x) > 0.9);
             let t = normalize(cross(normal, helper));
             let bt = cross(normal, t);
-            let q = rotate2(corner, rotation) * half;
+            let q = rotate2(shaped, rotation) * half;
             world = center + t * q.x + bt * q.y;
         }
         default: {
-            let q = rotate2(corner, rotation) * half;
+            let q = rotate2(shaped, rotation) * half;
             world = center + camera.right * q.x + camera.up * q.y;
         }
     }

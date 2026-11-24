@@ -494,6 +494,8 @@ pub struct EffectDirector {
     blades: BTreeMap<u32, (u32, Vec<BladeSample>)>,
     hit_dust: VecDeque<HitDust>,
     fires: Vec<Fire>,
+    /// What the effects' Sound nodes ask to be heard this tick ([`Self::take_sounds`]).
+    sounds: Vec<crate::sounds::SoundCue>,
     /// Effect models by entry name, resolved when the director is made.
     models: BTreeMap<String, ModelRef>,
     /// Light cues of looping state effects ([`EffectDirector::play_ambient`]).
@@ -630,6 +632,7 @@ impl EffectDirector {
             blades: BTreeMap::new(),
             hit_dust: VecDeque::new(),
             fires: Vec::new(),
+            sounds: Vec::new(),
             models,
             ambient: BTreeSet::new(),
             scenery: None,
@@ -1293,6 +1296,7 @@ impl EffectDirector {
         self.expire(f64::from(tick));
         self.place(tick, scene);
         self.cues.sort_by_key(|c| c.view.id);
+        self.hear(tick);
         let now = f64::from(tick);
         self.sparks
             .retain(|s| now >= s.tick && now - s.tick < SPARK_TICKS);
@@ -1316,6 +1320,58 @@ impl EffectDirector {
             lights: Vec::new(),
             scenery: self.scenery.clone(),
         }
+    }
+
+    /// What the cues' Sound nodes ask to be heard at `tick`: the sound of every particle
+    /// alive now, held by its cue and particle (started as it is born, fading when it
+    /// dies).
+    fn hear(&mut self, tick: u32) {
+        use canopy_fx::track::Output;
+        let table = &self.table;
+        for c in &self.cues {
+            let v = &c.view;
+            let effect = &table.effects[usize::from(v.effect)];
+            let Some(track) = effect.layers[usize::from(v.layer)]
+                .graph
+                .and_then(|g| effect.graphs[g as usize].track.as_ref())
+            else {
+                continue;
+            };
+            let sounds = track.outputs.iter().filter_map(|o| match o {
+                Output::Sound { sound } => Some(sound),
+                _ => None,
+            });
+            let now = tick_seconds(f64::from(tick) - v.start);
+            if now < 0.0 || v.hidden {
+                continue;
+            }
+            let end = if effect.looping || v.status_lifetime || track.ends_with_effect {
+                f64::INFINITY
+            } else {
+                f64::from(effect.duration)
+            };
+            let life = if track.ends_with_effect {
+                now + 1.0
+            } else {
+                f64::from(track.life)
+            };
+            let at = [v.root.x, v.root.z];
+            for sound in sounds {
+                for (index, _) in graphs::track_births(&track.spawners, now, life, end) {
+                    self.sounds.push(crate::sounds::SoundCue {
+                        sound: sound.clone(),
+                        at,
+                        // Effect loops apart from bodies' (their keys are below 2⁶³).
+                        hold: Some((1 << 63) | (u64::from(v.id) << 24) | u64::from(index & 0xff_ffff)),
+                    });
+                }
+            }
+        }
+    }
+
+    /// The sounds the effects asked for since the last call ([`crate::sounds::SoundCue`]).
+    pub fn take_sounds(&mut self) -> Vec<crate::sounds::SoundCue> {
+        std::mem::take(&mut self.sounds)
     }
 
     fn events(&mut self, events: &[AbilityEvent]) {

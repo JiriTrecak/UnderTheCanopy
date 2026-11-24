@@ -944,10 +944,9 @@ impl InMatch {
             self.last_tick = None;
         }
         if let Some(s) = &newest {
-            // Effect sounds hear every tick once, in order.
+            // One-shots of every tick, once, in order.
             for snap in self.live.snapshots() {
                 if self.last_tick.is_none_or(|t| snap.tick() > t) {
-                    host.audio.observe(&snap.view);
                     super::sounds::bodies(host.audio, &snap.presentation.sounds, false);
                 }
             }

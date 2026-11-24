@@ -202,6 +202,23 @@ fn loops_are_held_moved_and_let_go() {
 }
 
 #[test]
+fn a_held_one_shot_plays_once() {
+    use canopy_audio::{At, LoopGroup};
+    let mut audio = audio();
+    let knock = audio.event("sound.test.knock").unwrap();
+    // Held for five seconds (an effect particle's life): its two- or three-second clip
+    // plays out once and is not started again.
+    for tick in 0..200 {
+        audio.hold(LoopGroup::Bodies, [(1, knock, At::ground(0.0, 0.0))]);
+        frame(&mut audio, f64::from(tick));
+        if tick == 1 {
+            assert_eq!(audio.stats().sources, 1);
+        }
+    }
+    assert_eq!(audio.stats().sources, 0);
+}
+
+#[test]
 fn a_new_answer_cuts_the_one_before_and_a_hush_ends_it() {
     use canopy_audio::{At, Category};
     let mut audio = audio();

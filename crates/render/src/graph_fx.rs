@@ -118,6 +118,8 @@ pub struct GraphDraw {
     pub ramp_keys: u32,
     /// Width of the eroding edge.
     pub softness: f32,
+    /// The sprite's height as a share of its width.
+    pub aspect: f32,
     /// The instance's first part record in vec4s ([`PART_VEC4S`] per record), this renderer's
     /// index among its renderers, renderers per particle, and particles (the instance's
     /// capacity).
@@ -183,7 +185,7 @@ impl DrawUniform {
             shade: [
                 d.softness,
                 d.ramp_keys.min(RAMP_KEYS as u32) as f32,
-                0.0,
+                d.aspect,
                 0.0,
             ],
             ramp: d.ramp,

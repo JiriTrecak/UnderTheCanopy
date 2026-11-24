@@ -2322,6 +2322,7 @@ impl Presenter {
             catalog,
         );
         effects.lights = self.point_lights(view);
+        self.sound_cues.extend(self.effects.take_sounds());
         self.scratch.anchors = anchors;
         self.scratch.teams = teams;
         posed.clear();

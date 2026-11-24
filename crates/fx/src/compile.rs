@@ -115,6 +115,8 @@ pub struct Renderer {
     pub ramp: Option<Vec<(f32, [f32; 3])>>,
     /// Width of the eroding edge (0–1).
     pub softness: f32,
+    /// The sprite's height as a share of its width.
+    pub aspect: f32,
 }
 
 /// A compiled layer.
@@ -1175,6 +1177,7 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
                     _ => None,
                 },
                 softness: if ribbon { 0.1 } else { first(n, "softness") },
+                aspect: if ribbon { 1.0 } else { first(n, "aspect") },
             }
         })
         .collect();

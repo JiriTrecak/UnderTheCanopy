@@ -654,6 +654,7 @@ impl GraphRuntime {
                             .as_ref()
                             .map_or(0, |r| r.len().min(RAMP_KEYS) as u32),
                         softness: renderer.softness,
+                        aspect: renderer.aspect,
                         render_base: i.parts * PART_VEC4S,
                         renderer: r as u32,
                         renderers,

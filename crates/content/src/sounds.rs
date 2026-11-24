@@ -38,7 +38,8 @@ pub struct SoundEvent {
     pub cooldown: f64,
     /// Most copies heard at once; the category's default without it.
     pub limit: Option<u32>,
-    /// Seconds a loop fades in and out (default 0.25).
+    /// Seconds a loop fades in, and any of its sounds fades out when what plays it stops
+    /// (default 0.25).
     pub fade: Option<f64>,
 }
 
@@ -49,6 +50,9 @@ pub struct SoundEvent {
 pub enum SoundCategory {
     /// Placed in the world: steps, blows, buildings at work, deaths (game time).
     World,
+    /// Played by an effect's Sound node: spells, impacts, auras (placed, game time; its
+    /// own voices, which start late rather than not at all).
+    Effect,
     /// A unit answering its commanding player: not placed, one at a time (game time).
     Voice,
     /// The interface and a race's spoken alerts (wall clock).
@@ -64,7 +68,7 @@ pub enum SoundCategory {
 impl SoundCategory {
     /// Whether its sounds have a place in the world (and fall off with distance).
     pub fn placed(self) -> bool {
-        matches!(self, Self::World | Self::Ambience)
+        matches!(self, Self::World | Self::Effect | Self::Ambience)
     }
 
     /// Whether its clips are long enough to stream rather than sit decoded in memory.

@@ -347,7 +347,7 @@ pub fn convert(effects: &[VisualEffect], assets: &AssetIndex) -> Converted {
             let cooked = crate::graphs::cook_effect_graphs(
                 effect,
                 |asset| assets.file(asset, FileRole::Image, 1),
-                |asset| assets.file(asset, FileRole::Geometry, 1),
+                |asset, index| assets.file(asset, FileRole::Geometry, index),
             );
             warnings.extend((cooked.problems.iter()).map(|p| format!("{}/graphs/{p}", effect.id)));
             let textures = cooked.graphs.iter().flat_map(|g| &g.renderers);

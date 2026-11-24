@@ -217,7 +217,7 @@ fn follow(out: &mut Out, id: &str, with: &str, look: &Look) {
     };
     let offset = look.birth.clone().unwrap_or(Val::Lit(vec![0.0, 0.0, 0.0]));
     let at = out.add(id, base, offset);
-    out.prim(id, "setPosition", &[("position", at)]);
+    out.prim(id, "keepAt", &[("position", at)]);
 }
 
 /// Particles end with the effect: at once, or fading out over `fade` seconds (the

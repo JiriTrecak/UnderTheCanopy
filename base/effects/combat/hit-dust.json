@@ -1,0 +1,203 @@
+{
+  "id": "effect.combat.hit-dust",
+  "name": "Hit dust",
+  "description": "Dust where a melee blow lands.",
+  "durationTicks": 22,
+  "loop": false,
+  "graphs": [
+    {
+      "id": "dust",
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 14,
+              "life": [
+                0.55,
+                0.55
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "sphere",
+              "radius": 0.15
+            }
+          },
+          {
+            "id": "blow",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0,
+                0.25,
+                1
+              ],
+              "angle": 120,
+              "speed": [
+                1.0,
+                3.2
+              ]
+            }
+          },
+          {
+            "id": "slow",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                -1.2,
+                0
+              ],
+              "drag": 4,
+              "dragGravity": "off"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                0.75,
+                1.25
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.22
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.47
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.57
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.72
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0,
+                    "v": [
+                      0.21,
+                      0.13,
+                      0.06,
+                      0
+                    ]
+                  },
+                  {
+                    "t": 0.05,
+                    "v": [
+                      0.21,
+                      0.13,
+                      0.06,
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.21,
+                      0.13,
+                      0.06,
+                      0.35
+                    ]
+                  },
+                  {
+                    "t": 1,
+                    "v": [
+                      0.21,
+                      0.13,
+                      0.06,
+                      0
+                    ]
+                  }
+                ]
+              },
+              "brightness": [
+                0.85,
+                1.15
+              ]
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "speed": [
+                34,
+                34
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.fx.mask-glow",
+              "blend": "alpha",
+              "soft": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "blow.in"
+          },
+          {
+            "from": "blow.out",
+            "to": "slow.in"
+          },
+          {
+            "from": "slow.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
+      }
+    }
+  ]
+}

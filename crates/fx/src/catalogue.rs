@@ -525,6 +525,19 @@ pub static NODES: &[NodeDef] = &[
         help: "At birth: where the particle starts. Wired to something that changes: where it is.",
     },
     NodeDef {
+        kind: "keepAt",
+        title: "Keep at",
+        group: Group::Particle,
+        role: Role::Writer,
+        inputs: &[input("position", F3, Required)],
+        outputs: NONE,
+        var: Var::Step,
+        code: Code::Stmt(
+            "p.velocity = ({position} - moved_from) / max(dt, 1e-6); p.position = {position};",
+        ),
+        help: "Every step: where the particle is, even when what places it is the same for every particle (the emitter as it travels); its velocity is how fast it was moved.",
+    },
+    NodeDef {
         kind: "setVelocity",
         title: "Set velocity",
         group: Group::Particle,
@@ -1091,6 +1104,7 @@ pub static NODES: &[NodeDef] = &[
             setting("core", F1, Numbers(&[0.0])),
             setting("ramp", Ty::Curve, Numbers(&[])),
             setting("softness", F1, Numbers(&[0.1])),
+            setting("aspect", F1, Numbers(&[1.0])),
         ],
         outputs: NONE,
         var: Var::Step,

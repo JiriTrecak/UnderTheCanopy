@@ -441,6 +441,7 @@ impl DrawUniform {
             ramp: [[0.0; 4]; crate::graph_fx::RAMP_KEYS],
             ramp_keys: 0,
             softness: 0.1,
+            aspect: 1.0,
             render_base: 0,
             renderer: 0,
             renderers: 1,
