@@ -676,6 +676,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
                     origin: holder
                         .as_ref()
                         .map_or_else(Default::default, |h| h.position),
+                    item_charges: None,
                 };
                 damage = super::program::scaled(
                     &sc,

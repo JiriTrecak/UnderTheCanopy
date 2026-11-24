@@ -157,9 +157,6 @@ pub(crate) fn result_of(results: &[(String, Record)], id: &str, stat: ResultStat
 
 const MILLION: i64 = 1_000_000;
 
-/// The record an item's use carries its charges in; no authored record can take the name.
-const ITEM_RECORD: &str = "@item";
-
 fn bounded(n: i64) -> i64 {
     n.clamp(0, MILLION)
 }
@@ -195,6 +192,8 @@ pub(crate) struct Scaling<'s> {
     pub catalog: &'s crate::catalog::Catalog,
     pub ability: AbilityId,
     pub origin: Milli,
+    /// The charges of the item whose use runs, as it was released (D213).
+    pub item_charges: Option<u32>,
 }
 
 fn unit_stat(
@@ -312,10 +311,7 @@ pub(crate) fn scaled(
             map_stat(sc.state, unit, stat)
         }
         AmountScale::Result { id, stat, .. } => result_of(results, id, *stat),
-        AmountScale::Item { .. } => results
-            .iter()
-            .find(|(n, _)| n == ITEM_RECORD)
-            .map_or(0, |(_, r)| r.count),
+        AmountScale::Item { .. } => sc.item_charges.map_or(0, i64::from),
         AmountScale::Caster { stat, ticks, .. } => {
             unit_stat(sc, spell, rank, caster, *stat, ticks.as_ref())
         }
@@ -807,16 +803,6 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
     let caster = run.caster.clone();
     let origin = run.origin.unwrap_or(caster.position);
     let mut results: Vec<(String, Record)> = Vec::new();
-    // An item's use reads its charges through `scale.source: item` (D213).
-    if let Some(charges) = run.item_charges {
-        results.push((
-            ITEM_RECORD.to_string(),
-            Record {
-                count: i64::from(charges),
-                ..Record::default()
-            },
-        ));
-    }
     let take_target = |ctx: &Ctx, state: &State| {
         run.aim
             .id()
@@ -992,6 +978,7 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                         catalog: ctx.catalog(),
                         ability: run.ability,
                         origin,
+                        item_charges: run.item_charges,
                     },
                     spell,
                     rank,

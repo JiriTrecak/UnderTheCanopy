@@ -346,6 +346,7 @@ fn score(
                         catalog: w.ctx.catalog(),
                         ability: w.ability,
                         origin: caster.position,
+                        item_charges: None,
                     },
                     spell,
                     rank,

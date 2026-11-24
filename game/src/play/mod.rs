@@ -524,10 +524,7 @@ impl Play {
             Mode::Target { source, .. } | Mode::Place { source, .. } => Some(source.clone()),
         };
         if let Some((id, actors)) = source {
-            let alive = match id
-                .strip_prefix("item-")
-                .and_then(|n| n.parse::<usize>().ok())
-            {
+            let alive = match canopy_sim::abilities::bound::item_slot(&id) {
                 // An item's aimed use stays armed while the item is in its slot (D207).
                 Some(slot) => actors
                     .first()
@@ -2275,10 +2272,7 @@ pub fn cast_binding(
     caster: &canopy_sim::view::EntityView,
     binding: &str,
 ) -> Option<(canopy_sim::abilities::AbilityId, u8)> {
-    if let Some(slot) = binding
-        .strip_prefix("item-")
-        .and_then(|n| n.parse::<usize>().ok())
-    {
+    if let Some(slot) = canopy_sim::abilities::bound::item_slot(binding) {
         let item = caster
             .magic
             .as_ref()?
