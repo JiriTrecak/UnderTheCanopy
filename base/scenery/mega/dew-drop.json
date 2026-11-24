@@ -1,0 +1,7 @@
+{
+  "id": "scenery.mega.dew-drop",
+  "name": "Dew drop",
+  "category": "water",
+  "type": "ground",
+  "model": "asset.models.mega.dew-drop"
+}

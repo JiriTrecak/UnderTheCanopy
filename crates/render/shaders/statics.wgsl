@@ -342,6 +342,72 @@ fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
     return material_out(shaded, in.world);
 }
 
+// Water drops (D227): the scene and its depth as the opaque pass left them (the copies
+// the water reads), drawn after the water.
+@group(3) @binding(0) var drop_scene: texture_2d<f32>;
+@group(3) @binding(1) var drop_depth: texture_2d<f32>;
+@group(3) @binding(2) var drop_sampler: sampler;
+
+// How far a drop shifts what shows through it, in its own radii: a ball of water flips and
+// magnifies the world behind it like a lens.
+const DROP_LENS: f32 = 1.4;
+// Water's reflectance head on (index 1.33).
+const DROP_F0: f32 = 0.02;
+
+fn drop_depth_at(uv: vec2f) -> f32 {
+    let d = textureSampleLevel(drop_depth, drop_sampler, uv, 0.0);
+    return d.r + d.g;
+}
+
+// A drop of water: the scene behind it seen through it, bent the other way (a drop is a
+// lens) and tinted by its colour; the sky reflected at its rim by Fresnel; the sun's
+// sharp highlight; its own glow (the material's emission) strongest at the rim.
+@fragment
+fn fs_drop(in: VsOut) -> SceneOut {
+    let n = normalize(in.normal);
+    let view = normalize(frame.eye.xyz - in.world);
+    let nv = clamp(dot(n, view), 0.0, 1.0);
+    let inst = instances[in.instance];
+    // its radius: half the model's width, as placed
+    let radius = 0.5 * model.position_extent.x * length(inst.r0.xyz);
+    let lo = 0.5 * frame.viewport.zw;
+    let hi = vec2f(1.0) - lo;
+    let uv = clamp(in.clip.xy * frame.viewport.zw, lo, hi);
+    // the normal across the view, carried to the screen at the drop's distance
+    let across = n - view * dot(n, view);
+    let here = frame.view_proj * vec4f(in.world, 1.0);
+    let there = frame.view_proj * vec4f(in.world - across * radius * DROP_LENS, 1.0);
+    let shift = (there.xy / there.w - here.xy / here.w) * vec2f(0.5, -0.5);
+    let depth = view_depth(in.world);
+    var ruv = clamp(uv + shift, lo, hi);
+    // what the lens would show stands in front of the drop: what lies straight behind it
+    if (drop_depth_at(ruv) < depth) {
+        ruv = uv;
+    }
+    let tint = material.base_color.rgb;
+    let seen = textureSampleLevel(drop_scene, drop_sampler, ruv, 0.0).rgb * tint;
+    let fresnel = DROP_F0 + (1.0 - DROP_F0) * pow(1.0 - nv, 5.0);
+    let r = reflect(-view, n);
+    let sky = environment_irradiance(r);
+    let h = normalize(view + frame.sun_direction.xyz);
+    let sun = frame.sun.rgb * pow(max(dot(n, h), 0.0), 2500.0) * 4.0
+        * sun_visibility(in.world, n, in.clip.xy);
+    // its glow lives in the rim, where a real drop catches the light round it
+    let rim = pow(1.0 - nv, 3.0);
+    let glow = material.emissive.rgb * rim;
+    // What shows through is fogged already (the copy is the finished opaque scene): only
+    // the drop's own light takes the fog, added as an additive surface's is.
+    let own = sky * fresnel + sun + glow;
+    let fogged_own = max(fogged(in.world, own) - fogged(in.world, vec3f(0.0)), vec3f(0.0));
+    var out: SceneOut;
+    // toward the edge a drop turns light back inside it (total internal reflection), so
+    // its outline reads dark round a clear middle
+    let clear = mix(0.45, 1.0, smoothstep(0.05, 0.6, nv));
+    out.color = vec4f(seen * (1.0 - fresnel) * clear + fogged_own, 1.0);
+    out.depth = encode_depth(depth);
+    return out;
+}
+
 // The occlusion prepass (occlusion.rs): what `fs_main` will shade, its shading normal and
 // depth: a masked texel counts as `fs_main` counts it.
 @fragment

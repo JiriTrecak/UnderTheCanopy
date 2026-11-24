@@ -1,0 +1,16 @@
+{
+  "id": "scenery.mega.acorn",
+  "name": "Acorn",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.mega.acorn",
+  "blockers": [
+    {
+      "width": 4.43,
+      "depth": 6.8,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": 0.0
+    }
+  ]
+}

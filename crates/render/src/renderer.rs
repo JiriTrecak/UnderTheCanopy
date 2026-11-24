@@ -1039,10 +1039,13 @@ impl Renderer {
         draws
     }
 
-    /// Hands the water the scene and depth copies it reads.
+    /// Hands the water, and the drops (D227), the scene and depth copies they read.
     fn bind_water_behind(&mut self, device: &wgpu::Device) {
         if let Some(water) = &mut self.water {
             water.set_behind(device, &self.targets.scene_copy, &self.targets.linear_copy);
+        }
+        if let Some(statics) = &mut self.statics {
+            statics.set_behind(device, &self.targets.scene_copy, &self.targets.linear_copy);
         }
     }
 
@@ -1111,12 +1114,12 @@ impl Renderer {
         self.terrain = upload.terrain;
         self.landscape = upload.landscape;
         self.water = upload.water;
-        self.bind_water_behind(&gpu.device);
         self.motes = upload.motes;
         self.dressing = upload.dressing;
         self.details = upload.details;
         self.blockout = upload.blockout;
         self.statics = Some(upload.statics);
+        self.bind_water_behind(&gpu.device);
         self.actors = Some(upload.actors);
         self.model_textures = Some(upload.textures);
         self.world_bytes = upload.bytes;
@@ -2610,8 +2613,11 @@ impl Renderer {
                     // The water (Unreal's Single Layer Water) reads the scene and its depth as
                     // the opaque pass leaves them: the pass ends before the water, they are
                     // copied, and a second pass draws the water and what comes after it.
-                    let split_water =
+                    // Water drops (D227) look through the same copies.
+                    let show_water =
                         self.without & crate::audit::NO_WATER == 0 && self.water.is_some();
+                    let split_water =
+                        show_water || self.statics.as_ref().is_some_and(StaticsGpu::has_drops);
                     let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: Some(passes::FORWARD),
                         color_attachments: &[
@@ -2746,7 +2752,7 @@ impl Renderer {
                             occlusion_query_set: None,
                             multiview_mask: None,
                         });
-                        if let Some(water) = &self.water {
+                        if let Some(water) = self.water.as_ref().filter(|_| show_water) {
                             report.draws += water.draw(&mut rp, &self.frame_group);
                         }
                         report.draws += self.draw_after_water(&mut rp);

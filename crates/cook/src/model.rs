@@ -1645,8 +1645,9 @@ fn cook_material(
         None => {}
         Some("additive") => alpha = AlphaMode::Additive,
         Some("modulate") => alpha = AlphaMode::Modulate,
+        Some("drop") => alpha = AlphaMode::Drop,
         Some(other) => diags.warn(format!(
-            "{what}: extras blend {other:?} is not additive or modulate; ignored"
+            "{what}: extras blend {other:?} is not additive, modulate or drop; ignored"
         )),
     }
     if let Some(blend) = overridden.and_then(|o| o.blend) {
@@ -1656,6 +1657,7 @@ fn cook_material(
             models::MaterialBlend::Alpha => AlphaMode::Blend,
             models::MaterialBlend::Additive => AlphaMode::Additive,
             models::MaterialBlend::Modulate => AlphaMode::Modulate,
+            models::MaterialBlend::Drop => AlphaMode::Drop,
         };
     }
     let alpha_cutoff = overridden
@@ -1764,7 +1766,9 @@ fn cook_material(
             _ if is_team && mask_in_alpha => AlphaPolicy::Opaque,
             AlphaMode::Opaque => AlphaPolicy::Opaque,
             AlphaMode::Mask => AlphaPolicy::Cutout(alpha_cutoff),
-            AlphaMode::Blend | AlphaMode::Additive | AlphaMode::Modulate => AlphaPolicy::Auto,
+            AlphaMode::Blend | AlphaMode::Additive | AlphaMode::Modulate | AlphaMode::Drop => {
+                AlphaPolicy::Auto
+            }
         };
         let params = TextureParams {
             color: ColorSpace::Srgb,

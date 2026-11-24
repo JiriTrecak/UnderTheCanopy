@@ -1,0 +1,250 @@
+{
+  "out": "base/assets/mega/models",
+  "tags": [
+    "megapiece",
+    "enchanted-forest",
+    "tripo"
+  ],
+  "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy; made game-ready by tools/props/import_tripo.py (tools/props/megapieces.json).",
+  "sceneryOut": "base/scenery/mega",
+  "items": [
+    {
+      "name": "glow-toadstool",
+      "id": "asset.models.mega.glow-toadstool",
+      "title": "Glowing toadstool",
+      "glb": "toadstool.glb",
+      "kind": "foliage",
+      "height": 24,
+      "sink": 0.01,
+      "weld": true,
+      "triangles": 10000,
+      "texture": 2048,
+      "tone": 0.9,
+      "saturation": 0.9,
+      "glow": {
+        "hue": "cyan",
+        "color": [
+          0.3,
+          0.92,
+          1.0
+        ],
+        "strength": 3.0
+      },
+      "tags": [
+        "mushroom",
+        "glow"
+      ],
+      "scenery": {
+        "id": "scenery.mega.glow-toadstool",
+        "label": "Glowing toadstool",
+        "blocker": "foot",
+        "light": {
+          "x": 0,
+          "y": 9,
+          "z": 0,
+          "color": "#5fd8ff",
+          "intensity": 1.4,
+          "range": 22,
+          "falloff": "linear",
+          "flicker": {
+            "amount": 0.12,
+            "rate": 0.4
+          }
+        },
+        "effects": [
+          {
+            "effect": "effect.environment.glow-spores",
+            "y": 4
+          }
+        ]
+      }
+    },
+    {
+      "name": "glow-mushroom-bent",
+      "id": "asset.models.mega.glow-mushroom-bent",
+      "title": "Bent glowing mushroom",
+      "glb": "bent.glb",
+      "kind": "foliage",
+      "height": 15,
+      "sink": 0.01,
+      "weld": true,
+      "triangles": 8000,
+      "texture": 2048,
+      "tone": 0.9,
+      "saturation": 0.9,
+      "glow": {
+        "hue": "cyan",
+        "color": [
+          0.3,
+          0.92,
+          1.0
+        ],
+        "strength": 3.0
+      },
+      "tags": [
+        "mushroom",
+        "glow"
+      ],
+      "scenery": {
+        "id": "scenery.mega.glow-mushroom-bent",
+        "label": "Bent glowing mushroom",
+        "blocker": "foot",
+        "light": {
+          "x": 0,
+          "y": 6,
+          "z": 0,
+          "color": "#5fd8ff",
+          "intensity": 1.2,
+          "range": 14,
+          "falloff": "linear",
+          "flicker": {
+            "amount": 0.12,
+            "rate": 0.45
+          }
+        }
+      }
+    },
+    {
+      "name": "glow-mushrooms",
+      "id": "asset.models.mega.glow-mushrooms",
+      "title": "Glowing mushroom group",
+      "glb": "trio.glb",
+      "kind": "foliage",
+      "height": 9,
+      "sink": 0.02,
+      "weld": true,
+      "triangles": 8200,
+      "texture": 2048,
+      "tone": 0.9,
+      "saturation": 0.9,
+      "glow": {
+        "hue": "cyan",
+        "color": [
+          0.3,
+          0.92,
+          1.0
+        ],
+        "strength": 3.0
+      },
+      "tags": [
+        "mushroom",
+        "glow"
+      ],
+      "scenery": {
+        "id": "scenery.mega.glow-mushrooms",
+        "label": "Glowing mushroom group",
+        "blocker": "foot"
+      }
+    },
+    {
+      "name": "ancient-trunk",
+      "id": "asset.models.mega.ancient-trunk",
+      "title": "Ancient trunk",
+      "glb": "trunk.glb",
+      "kind": "prop",
+      "width": 56,
+      "stretch": {
+        "above": 0.45,
+        "by": 5.5
+      },
+      "sink": 0.01,
+      "weld": true,
+      "triangles": 22500,
+      "texture": 4096,
+      "tone": 0.88,
+      "saturation": 0.85,
+      "tags": [
+        "trunk",
+        "giant"
+      ],
+      "scenery": {
+        "id": "scenery.mega.ancient-trunk",
+        "label": "Ancient trunk",
+        "category": "landmark",
+        "blocker": "trunk",
+        "at": 14
+      }
+    },
+    {
+      "name": "acorn",
+      "id": "asset.models.mega.acorn",
+      "title": "Acorn",
+      "glb": "acorn.glb",
+      "kind": "prop",
+      "width": 8,
+      "sink": 0.04,
+      "weld": true,
+      "triangles": 8600,
+      "texture": 2048,
+      "tone": 0.9,
+      "saturation": 0.9,
+      "materials": {
+        "glossy": {
+          "tripoRoughness": 0.5
+        }
+      },
+      "tags": [
+        "acorn",
+        "seed"
+      ],
+      "scenery": {
+        "id": "scenery.mega.acorn",
+        "label": "Acorn",
+        "category": "landmark",
+        "blocker": "body",
+        "share": 0.85
+      }
+    },
+    {
+      "name": "acorn-cup",
+      "id": "asset.models.mega.acorn-cup",
+      "title": "Acorn cup",
+      "glb": "cup.glb",
+      "kind": "prop",
+      "width": 6.5,
+      "sink": 0.03,
+      "weld": true,
+      "triangles": 6200,
+      "texture": 2048,
+      "tone": 0.9,
+      "saturation": 0.9,
+      "tags": [
+        "acorn",
+        "seed"
+      ],
+      "scenery": {
+        "id": "scenery.mega.acorn-cup",
+        "label": "Acorn cup",
+        "category": "landmark",
+        "blocker": "body",
+        "share": 0.85
+      }
+    },
+    {
+      "name": "oak-leaf",
+      "id": "asset.models.mega.oak-leaf",
+      "title": "Fallen oak leaf",
+      "glb": "leaf.glb",
+      "flat": true,
+      "kind": "prop",
+      "width": 26,
+      "sink": 0.02,
+      "weld": true,
+      "triangles": 5500,
+      "texture": 2048,
+      "tone": 0.9,
+      "saturation": 0.9,
+      "tags": [
+        "leaf",
+        "litter"
+      ],
+      "scenery": {
+        "id": "scenery.mega.oak-leaf",
+        "label": "Fallen oak leaf",
+        "category": "landmark",
+        "blocker": "body",
+        "share": 0.7
+      }
+    }
+  ]
+}

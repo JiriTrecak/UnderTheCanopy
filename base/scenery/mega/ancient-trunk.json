@@ -1,0 +1,16 @@
+{
+  "id": "scenery.mega.ancient-trunk",
+  "name": "Ancient trunk",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.mega.ancient-trunk",
+  "blockers": [
+    {
+      "width": 28.16,
+      "depth": 27.4,
+      "shape": "ellipse",
+      "x": -1.1,
+      "z": -0.49
+    }
+  ]
+}

@@ -31,7 +31,7 @@ Optional per item, applied in this order before sizing:
   Tripo's full detail, whose few slits lie across UV seams: a filled one would stretch its
   texture into a dark mark);
 - "sway": metres the top of a piece with `capabilities.wind` sways (default 0.5);
-- "glow": {"color": [r, g, b], "strength", "hue": "violet" | "amber" | "blue", "threshold"}:
+- "glow": {"color": [r, g, b], "strength", "hue": "violet" | "amber" | "blue" | "cyan", "threshold"}:
   makes the texels of that hue self-lit (bioluminescent gills, a burning lantern), the rest
   stays unlit; "blue" (a painted liquid: the substance) keeps the texture's light in the
   glow's colour and turns its palest texels `core` ([r, g, b]), base colour included;
@@ -114,6 +114,15 @@ def glow_image(mat, node, img, glow):
     if glow.get('hue') == 'amber':
         # Warm gold to amber: red leads blue by far, bright; sand and bone stay unlit.
         hue = np.clip((r - b - glow.get('threshold', 0.35)) / 0.2, 0.0, 1.0) * np.clip((r - 0.6) / 0.25, 0.0, 1.0)
+    elif glow.get('hue') == 'cyan':
+        # Bioluminescent cyan painted on a natural surface (gills, cap rims, freckles): green
+        # and blue both lead red by far; tan caps, cream stems and moss stay unlit. The glow
+        # keeps the texture's own light, so painted gill stripes stay in it.
+        hue = np.clip((np.minimum(g, b) - r - glow.get('threshold', 0.3)) / 0.2, 0.0, 1.0) \
+            * np.clip((b - 0.45) / 0.25, 0.0, 1.0)
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        top = float(np.percentile(lum[hue > 0.5], 90)) if (hue > 0.5).any() else 1.0
+        colour = colour * np.clip(0.35 + 0.65 * lum / max(top, 1e-3), 0.0, 1.0)[:, :, None]
     elif glow.get('hue') == 'blue':
         # A painted blue liquid, azure to cyan with a pale core: blue leads red (green may come
         # near it). The glow keeps the texture's light (deep edges, bright middle) in the
