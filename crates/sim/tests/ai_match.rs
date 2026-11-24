@@ -156,8 +156,11 @@ fn a_match_plays_the_same_on_one_worker_thread_and_on_many() {
             .expect("thread pool")
             .install(|| play(&content, &map, 400, None))
     };
-    let (alone, alone_world) = on(1);
-    let (many, many_world) = on(4);
+    // The two pools play side by side.
+    let ((alone, alone_world), (many, many_world)) = std::thread::scope(|scope| {
+        let many = scope.spawn(|| on(4));
+        (on(1), many.join().expect("the match on four threads"))
+    });
     assert_eq!(alone, many, "{}: thread count changes the match", map.name);
     assert_eq!(alone_world.state(), many_world.state());
 }
