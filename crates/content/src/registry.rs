@@ -393,7 +393,7 @@ fn render_assets(check: &mut Checker) {
     let content = check.content;
     for asset in &content.render_assets {
         let location = format!("assets/{}", asset.id);
-        if asset.character.is_some() && (asset.file.is_none() || asset.carry_asset.is_some()) {
+        if asset.character && (asset.file.is_none() || asset.carry_asset.is_some()) {
             check.fail(
                 &location,
                 "animated characters require a file and use carry animation instead of carryAsset",

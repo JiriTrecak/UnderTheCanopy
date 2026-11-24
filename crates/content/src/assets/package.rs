@@ -196,16 +196,19 @@ impl AssetFile {
     }
 }
 
-/// How a model is shown: scale, animation profile, health bar height and, when the
-/// automatic framing misses its face, what its close dialogue portrait shows. A
-/// definition may override the health bar height and profile for its own use (the
-/// placeholder model stands in for many).
+/// How a model is shown: scale, whether it is an animated character, health bar height
+/// and, when the automatic framing misses its face, what its close dialogue portrait
+/// shows. A definition may override the health bar height and the character for its own
+/// use (the placeholder model stands in for many).
 #[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Display {
     pub scale: Option<f64>,
-    pub character: Option<crate::Id>,
+    /// An animated character: gameplay states drive its clips (gaits, attacks, casts,
+    /// work poses).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub character: bool,
     pub health_height: Option<f64>,
     pub portrait: Option<crate::game::PortraitFrame>,
 }
@@ -412,7 +415,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                 id: crate::Id::new(id).unwrap_or_else(|_| crate::Id::new("invalid").unwrap()),
                 file: Some(file.clone()),
                 scale: display.scale,
-                character: display.character.clone(),
+                character: display.character,
                 health_height: display.health_height,
                 portrait: display.portrait,
                 ..RenderAsset::empty()

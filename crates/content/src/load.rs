@@ -481,8 +481,8 @@ fn look(model: Option<&RenderAsset>, d: &Definition, rules: Option<&Rules>) -> R
     let mut look = model.cloned().unwrap_or_else(RenderAsset::empty);
     look.id = d.model.clone();
     if let Some(p) = &d.presentation {
-        if p.character.is_some() {
-            look.character = p.character.clone();
+        if let Some(character) = p.character {
+            look.character = character;
         }
         if p.health_height.is_some() {
             look.health_height = p.health_height;

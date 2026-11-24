@@ -10,7 +10,7 @@ use canopy_assets::Pack;
 use canopy_content::Content;
 use canopy_render::{
     CameraView,
-    water::WaterField,
+    water::SurfaceField,
     world_ui::{AtlasImage, GroundVertex, OverlayVertex, WorldUiFrame, overlay},
 };
 use canopy_sim::teams::Relation;
@@ -577,7 +577,7 @@ impl WorldUi {
         input: &WorldUiInput,
         camera: &CameraView,
         size: [u32; 2],
-        field: &dyn WaterField,
+        field: &dyn SurfaceField,
         seconds: f32,
         out: &mut WorldUiFrame,
     ) {
@@ -964,7 +964,7 @@ fn contact_shadow(
     grid: &mut Vec<GroundVertex>,
     [w, d]: [f32; 2],
     at: Vec3,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
 ) {
     let reach = (w.min(d) * CONTACT_REACH.0).clamp(CONTACT_REACH.1, CONTACT_REACH.2);
     let (hw, hd) = (w / 2.0, d / 2.0);
@@ -1057,7 +1057,7 @@ impl ContactShadows {
     fn update(
         &mut self,
         buildings: impl Iterator<Item = (u32, [f32; 2], Vec3)> + Clone,
-        field: &dyn WaterField,
+        field: &dyn SurfaceField,
         ground: Option<u64>,
     ) {
         let kept = ground.is_some() && ground == self.ground;
@@ -1180,7 +1180,7 @@ fn hero_glow(
     radius: f32,
     surface: u32,
     at: Vec3,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     color: [f32; 3],
 ) {
     let vertex = |x: f32, z: f32, across: f32| GroundVertex {
@@ -1207,7 +1207,7 @@ fn circle(
     radius: f32,
     surface: u32,
     at: Vec3,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     hex: u32,
     hover: bool,
 ) {
@@ -1264,7 +1264,7 @@ pub fn network_depth(discs: &[[f32; 3]], x: f32, z: f32) -> f32 {
 /// over the discs' bounds whose vertices carry the distance to the union's edge, so the
 /// fragment shader draws an even fill, a bright rim and a glow inside it without the
 /// discs' overlaps stacking.
-fn network(out: &mut WorldUiFrame, discs: &[[f32; 3]], field: &dyn WaterField) {
+fn network(out: &mut WorldUiFrame, discs: &[[f32; 3]], field: &dyn SurfaceField) {
     let _span = tracing::trace_span!("network field").entered();
     let (mut x0, mut z0, mut x1, mut z1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     let mut area = 0.0;
@@ -1376,7 +1376,7 @@ fn unpowered_badge(out: &mut WorldUiFrame, at: [f32; 2], s: f32) {
 fn placement(
     out: &mut WorldUiFrame,
     mark: &PlacementMark,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     camera: &CameraView,
     size: [u32; 2],
     scale: f32,
@@ -1504,7 +1504,7 @@ pub fn aim_outline(a: &AimMark) -> Vec<[f32; 2]> {
 fn aim(
     out: &mut WorldUiFrame,
     a: &AimMark,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     camera: &CameraView,
     size: [u32; 2],
     scale: f32,
@@ -1591,7 +1591,7 @@ fn aim(
 fn marker(
     out: &mut WorldUiFrame,
     m: &GroundMarker,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     camera: &CameraView,
     size: [u32; 2],
 ) {
@@ -1643,7 +1643,7 @@ fn rally_marker(
     from: Vec3,
     from_surface: u32,
     (tx, tz, to_surface): (f32, f32, u32),
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     color: [f32; 3],
     camera: &CameraView,
     size: [u32; 2],

@@ -143,7 +143,7 @@ pub struct SceneWater<'a> {
     pub terrain: &'a Terrain,
 }
 
-impl canopy_render::water::WaterField for SceneWater<'_> {
+impl canopy_render::water::SurfaceField for SceneWater<'_> {
     fn water(&self, x: f32, z: f32) -> f32 {
         self.desc.water(x, z)
     }
@@ -376,7 +376,7 @@ pub fn foundations(
 /// Walking heights with the foundations' mounds: ground marks of the world UI (rings,
 /// rally routes) drape over a mound instead of vanishing under it (D44).
 pub struct FoundationGround<'a> {
-    pub ground: &'a dyn canopy_render::water::WaterField,
+    pub ground: &'a dyn canopy_render::water::SurfaceField,
     pub foundations: &'a [canopy_render::terrain::foundations::Foundation],
     /// Where each foundation's mound may lie ([`FoundationIndex::build`] of `foundations`).
     pub index: &'a FoundationIndex,
@@ -483,7 +483,7 @@ impl FoundationIndex {
     }
 }
 
-impl canopy_render::water::WaterField for FoundationGround<'_> {
+impl canopy_render::water::SurfaceField for FoundationGround<'_> {
     fn water(&self, x: f32, z: f32) -> f32 {
         self.ground.water(x, z)
     }
@@ -1651,10 +1651,7 @@ impl Presenter {
                             cast,
                             carrying: work.is_some_and(|w| w.cargo.is_some()),
                             work: work_state.map(|(s, c, _)| (s, c)),
-                            works: asset
-                                .character
-                                .as_ref()
-                                .is_some_and(|c| c.as_str() == "base"),
+                            works: asset.character,
                             cast_contact: asset.cast_contact.map(|c| c as f32),
                             speed: tracked.speed.map(|s| s / scale.max(1e-3)),
                             scripted: scripted
@@ -3467,9 +3464,9 @@ mod tests {
     /// The bucketed foundation lookup drapes exactly as looking at every foundation.
     #[test]
     fn the_foundation_index_finds_what_a_full_scan_does() {
-        use canopy_render::{terrain::foundations::Foundation, water::WaterField};
+        use canopy_render::{terrain::foundations::Foundation, water::SurfaceField};
         struct Slope;
-        impl WaterField for Slope {
+        impl SurfaceField for Slope {
             fn water(&self, _: f32, _: f32) -> f32 {
                 f32::NEG_INFINITY
             }

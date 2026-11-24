@@ -377,7 +377,7 @@ asset = {
                     {'name': 'beetle', 'node': 'socket_beetle', 'offset': [0, 0, 0]}],
         'groundContact': {'mode': 'pivot'},
     },
-    'display': {'scale': 2, 'character': 'base', 'healthHeight': round(HEIGHT + 0.4, 1)},
+    'display': {'scale': 2, 'character': True, 'healthHeight': round(HEIGHT + 0.4, 1)},
     'license': 'Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for '
                'Under the Canopy; grounded and animated by tools/units/supply_cart.py.',
 }

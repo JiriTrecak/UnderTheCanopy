@@ -538,8 +538,8 @@ impl<'a> Overview<'a> {
         if let Some(scale) = number(value, "/display/scale") {
             rows.push(("Scale in game", format!("{scale}")));
         }
-        if let Some(profile) = text(value, "/display/character") {
-            rows.push(("Animation profile", profile.to_string()));
+        if value.pointer("/display/character").and_then(Value::as_bool) == Some(true) {
+            rows.push(("Animated", "character".to_string()));
         }
         if let Some(mode) = text(value, "/capabilities/teamColor/mode") {
             rows.push(("Team colour", mode.to_string()));

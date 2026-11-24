@@ -804,12 +804,13 @@ pub struct Definition {
 }
 
 /// What a definition adds to its model's display: weapon visuals, cast timing, effects,
-/// sounds, and the model's health bar height or animation profile when they differ for this use.
+/// sounds, and the model's health bar height or whether it is an animated character when
+/// they differ for this use.
 #[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DefinitionPresentation {
-    pub character: Option<Id>,
+    pub character: Option<bool>,
     pub health_height: Option<f64>,
     /// Visual effect of its missiles.
     pub projectile: Option<Id>,
@@ -1253,7 +1254,9 @@ pub struct RenderAsset {
     pub harvest_animation: Option<String>,
     pub dimensions: Option<Dimensions>,
     pub carry_asset: Option<Id>,
-    pub character: Option<Id>,
+    /// An animated character: gameplay states drive its clips (`display.character`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub character: bool,
     pub scale: Option<f64>,
     pub health_height: Option<f64>,
     pub stack_height: Option<f64>,
@@ -1290,7 +1293,7 @@ impl RenderAsset {
             harvest_animation: None,
             dimensions: None,
             carry_asset: None,
-            character: None,
+            character: false,
             scale: None,
             health_height: None,
             stack_height: None,

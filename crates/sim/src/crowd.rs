@@ -86,9 +86,7 @@ pub fn crowd_of(
                     && !d.is_hero()
                     && d.behaviors.combat.is_some()
                     && d.behaviors.work.is_none()
-                    && content
-                        .look(d.id.as_str())
-                        .is_some_and(|a| a.character.is_some())
+                    && content.look(d.id.as_str()).is_some_and(|a| a.character)
             })
             .collect();
         if fighters.is_empty() {

@@ -421,7 +421,7 @@ pub struct UnitInputs<'a> {
     pub carrying: bool,
     /// The work pose: state name and the strike cycle `(ticks, progress)`.
     pub work: Option<(&'a str, Option<(u32, u32)>)>,
-    /// The model's variant takes work poses (the old `variant === "base"`).
+    /// An animated character takes work poses (the old `variant === "base"`).
     pub works: bool,
     /// Fallback contact of casts (`castContact` of the render asset).
     pub cast_contact: Option<f32>,

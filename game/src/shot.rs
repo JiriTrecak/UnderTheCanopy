@@ -21,7 +21,7 @@ use std::path::Path;
 /// started `age` ticks before the captured tick, travelling layers from 6 m west; flights
 /// (`--flight`) fly a weapon's launch effect from the west in rows 4 m apart.
 fn play_effects(options: &Options, loaded: &world::Loaded, game: &mut world::Match) -> Result<()> {
-    use canopy_render::water::WaterField;
+    use canopy_render::water::SurfaceField;
     if options.effects.is_empty() {
         return Ok(());
     }

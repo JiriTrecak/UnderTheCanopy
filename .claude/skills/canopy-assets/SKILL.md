@@ -43,7 +43,7 @@ Authority: `crates/content/src/assets/package.rs` (formats and the registries bu
     "sockets": [{"name": "projectile", "node": "socket_projectile", "offset": [0, 0, 0]}],
     "groundContact": {"mode": "pivot"}
   },
-  "display": {"scale": 2, "character": "base", "healthHeight": 2.2},
+  "display": {"scale": 2, "character": true, "healthHeight": 2.2},
   "license": "Original artwork for Under the Canopy."
 }
 ```
@@ -58,7 +58,7 @@ Authority: `crates/content/src/assets/package.rs` (formats and the registries bu
 
 **Model fields:**
 - `transform` is applied when cooking.
-- `display` is how the model is shown everywhere: runtime scale, animation profile (`character`), health bar height. A definition may override the health bar height and profile in its own `presentation`.
+- `display` is how the model is shown everywhere: runtime scale, `character` (`true` for an animated character: gameplay states drive its clips, work poses included), health bar height. A definition may override the health bar height and `character` in its own `presentation`.
 - `display.portrait` (optional): `{"focus": [x, y, z], "size": s, "turn": degrees}` in the model's own space. A model whose close dialogue portrait (a speaker's, in a scene) misses its face says what to frame: a cube of side `size` round `focus`, the model turned `turn` degrees (default −18) so a face hidden behind gear from the front shows. Scene singles favour that side too. Check it with a scene capture of the speaker's line.
 - `capabilities`:
   - `teamColor`: which material slots take the player colour, through a mask or a whole slot;

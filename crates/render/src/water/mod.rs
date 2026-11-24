@@ -14,8 +14,8 @@ pub mod medium;
 
 use crate::terrain::{CHUNK, TerrainDesc};
 
-/// Water and walking heights.
-pub trait WaterField {
+/// The surface things lie on: water and walking heights (the ground, or a deck).
+pub trait SurfaceField {
     /// Water surface at a world position (below the ground where dry).
     fn water(&self, x: f32, z: f32) -> f32;
     /// Height of `surface` at a world position (0: the ground; other values are the
@@ -193,7 +193,7 @@ pub fn f16_bits(v: f32) -> u16 {
     sign | half as u16
 }
 
-impl WaterField for TerrainDesc {
+impl SurfaceField for TerrainDesc {
     /// Bilinear water surface (old `cellWaterAt`).
     fn water(&self, x: f32, z: f32) -> f32 {
         let fx = (x - self.origin).clamp(0.0, self.span as f32);

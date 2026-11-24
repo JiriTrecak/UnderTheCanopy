@@ -171,7 +171,7 @@ Settled from a full read of today's data and every consumer (2026-10-16). Each k
 | Render field | New home |
 |---|---|
 | `file`, `image` | the asset's files, by role |
-| `scale`, `character` (animation profile), `healthHeight` | the model's `asset.json` (`display`): the same for every use of a model today. A definition may override `healthHeight` (the placeholder model stands in for many units). |
+| `scale`, `character` (an animated character), `healthHeight` | the model's `asset.json` (`display`): the same for every use of a model today. A definition may override `healthHeight` (the placeholder model stands in for many units). |
 | `projectile`, `projectileSocket`, `impactEffect`, `castContact` | the unit definition's `presentation` |
 | `cameraAnchor` | deleted (the unit cameras are gone: the RTS camera only) |
 | `harvestAnimation` | implied: the model's own clips |

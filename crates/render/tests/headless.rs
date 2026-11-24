@@ -15,7 +15,7 @@ use canopy_render::{
     environment::BiomeConfig,
     statics::StaticInstance,
     terrain::{LayerKind, PAINT_PER_CELL, TerrainDesc, TerrainLayer},
-    water::{UnrealWater, WaterDesc, WaterField},
+    water::{SurfaceField, UnrealWater, WaterDesc},
 };
 use glam::{Mat4, Vec3};
 use std::path::PathBuf;
