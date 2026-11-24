@@ -244,7 +244,7 @@ pub(crate) use assert_mirrors;
 /// Every shader of the renderer with the modules it is assembled from.
 pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
     vec![
-        ("terrain", LIT, include_str!("../shaders/terrain.wgsl")),
+        ("terrain", LIT, crate::terrain::gpu::TERRAIN_WGSL),
         ("statics", MODEL, include_str!("../shaders/statics.wgsl")),
         (
             "statics rock",

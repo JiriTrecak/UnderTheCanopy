@@ -19,6 +19,16 @@ const NONE: u32 = 0xffff;
 const KIND_BASE: u32 = 0;
 const KIND_TILED: u32 = 1;
 
+/// The terrain's shader: the ground, then the foundations and the kits' rock, which share
+/// its bindings.
+pub(crate) const TERRAIN_WGSL: &str = concat!(
+    include_str!("../../shaders/terrain.wgsl"),
+    "\n",
+    include_str!("../../shaders/foundations.wgsl"),
+    "\n",
+    include_str!("../../shaders/rocks.wgsl"),
+);
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct LayerUniform {
@@ -983,12 +993,7 @@ impl TerrainGpu {
         });
         bytes += (indices.len() * 4) as u64 + capacity * 2;
 
-        let shader = crate::shader::module(
-            device,
-            "terrain",
-            crate::shader::LIT,
-            include_str!("../../shaders/terrain.wgsl"),
-        );
+        let shader = crate::shader::module(device, "terrain", crate::shader::LIT, TERRAIN_WGSL);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("terrain"),
             bind_group_layouts: &[Some(frame_layout), Some(&layout), Some(&chunk_layout)],
@@ -1750,7 +1755,7 @@ mod tests {
 
     #[test]
     fn the_terrain_uniform_mirrors_its_wgsl() {
-        let body = include_str!("../../shaders/terrain.wgsl");
+        let body = TERRAIN_WGSL;
         crate::shader::assert_mirrors!(crate::shader::LIT, body, "TerrainInfo", TerrainUniform, {
             grid: grid, paint: paint, counts: counts, under: under, layers: layers,
         });

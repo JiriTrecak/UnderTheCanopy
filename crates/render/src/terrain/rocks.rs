@@ -9,7 +9,7 @@
 //!   down the drop. Nothing is baked: a map's rock is its rocks' models once each, plus one
 //!   small record per rock, so an edit only rebuilds the list (D144).
 //! - **Drawing**: one draw per model per run of visible chunks, in the terrain's shader
-//!   (`vs_rock` / `fs_rock`): a lip slab's top takes the ground's own material up to its
+//!   (`rocks.wgsl` `vs_rock` / `fs_rock`): a lip slab's top takes the ground's own material up to its
 //!   ground line (`ground_at`, as the terrain draws it there), so the ground runs on over the
 //!   slab and the stone shows past it; face rocks and rubble keep their own stone; culled by
 //!   chunks of instances for the camera and for the sun's map.
@@ -86,7 +86,7 @@ pub struct RockKit {
 }
 
 /// How a kit's up-facing rock is coloured (`RockKit::tops`; the numbers are the shader's,
-/// `terrain.wgsl` `rock.tiles.z`).
+/// `rocks.wgsl` `rock.tiles.z`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RockTops {
     /// Lip slabs (D193): whatever ground lies there, the base ground too, up to each slab's
