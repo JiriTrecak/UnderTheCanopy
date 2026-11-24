@@ -30,6 +30,7 @@ pub mod presets;
 pub mod ramp;
 pub mod ramps;
 pub mod reference;
+pub mod resize;
 pub mod rivers;
 pub mod scatter;
 pub mod script;
