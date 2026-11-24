@@ -11,6 +11,7 @@ pub mod anim;
 mod cache;
 pub mod diag;
 pub mod effects;
+pub mod graphs;
 mod inspect;
 mod lod;
 pub mod math;

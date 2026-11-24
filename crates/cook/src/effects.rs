@@ -11,9 +11,8 @@
 
 use canopy_assets::{
     ColourCurve, CookedAttachment, CookedCueMotion, CookedEffect, CookedEmitter, CookedFlipbook,
-    CookedGraph, CookedImpact, CookedModel, CookedPulse, CookedRain, CookedRibbon, CookedTrail,
-    Curve, Easing, EffectBlend, EffectLayer, EffectTable, FlipbookPlay, GraphPlacement, Motion,
-    Primitive, cook_graph,
+    CookedImpact, CookedModel, CookedPulse, CookedRain, CookedRibbon, CookedTrail, Curve, Easing,
+    EffectBlend, EffectLayer, EffectTable, FlipbookPlay, Motion, Primitive,
 };
 use canopy_content::{
     assets::{FileRole, package::AssetIndex},
@@ -27,7 +26,7 @@ pub const MAX_IMAGE_SIDE: u32 = 2048;
 pub const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Seconds of a duration in authored 25 ms ticks.
-fn seconds(ticks: u32) -> f32 {
+pub fn seconds(ticks: u32) -> f32 {
     (f64::from(ticks) * f64::from(AUTHORED_TICK_MS) / 1000.0) as f32
 }
 
@@ -344,68 +343,6 @@ fn rain(l: &VisualLayer) -> CookedRain {
     }
 }
 
-/// A graph layer compiled for the GPU (D113), with the hidden parts it needs
-/// (`canopy_fx::flow::parts`); none (with a warning) when its graph has problems, which
-/// the content check reports too.
-fn graph(
-    effect: &VisualEffect,
-    g: &fx::GraphLayer,
-    assets: &AssetIndex,
-    images: &mut Vec<String>,
-    warnings: &mut Vec<String>,
-) -> Vec<CookedGraph> {
-    canopy_fx::flow::parts(&g.id, &g.graph)
-        .into_iter()
-        .filter_map(|(id, part)| graph_part(effect, g, id, &part, assets, images, warnings))
-        .collect()
-}
-
-fn graph_part(
-    effect: &VisualEffect,
-    g: &fx::GraphLayer,
-    id: String,
-    part: &canopy_fx::Graph,
-    assets: &AssetIndex,
-    images: &mut Vec<String>,
-    warnings: &mut Vec<String>,
-) -> Option<CookedGraph> {
-    let placement = GraphPlacement {
-        id,
-        start: seconds(g.start_tick),
-        at_source: g.anchor == fx::LayerAnchor::Source,
-        follow: g.follow.unwrap_or(true),
-        offset: g
-            .offset
-            .as_ref()
-            .map_or([0.0; 3], |o| [o.x as f32, o.y as f32, o.z as f32]),
-    };
-    let duration = seconds(effect.duration_ticks.max(1));
-    match cook_graph(placement, part, duration, |asset| {
-        assets.file(asset, FileRole::Image, 1)
-    }) {
-        Ok((cooked, missing)) => {
-            for asset in missing {
-                warnings.push(format!(
-                    "{}/graphs/{}: no image in asset {asset}",
-                    effect.id, g.id
-                ));
-            }
-            for entry in cooked.renderers.iter().filter_map(|r| r.texture.as_ref()) {
-                if !images.contains(entry) {
-                    images.push(entry.clone());
-                }
-            }
-            Some(cooked)
-        }
-        Err(problems) => {
-            for problem in problems {
-                warnings.push(format!("{}/graphs/{}: {problem}", effect.id, g.id));
-            }
-            None
-        }
-    }
-}
-
 /// Converts every effect (enabled layers only), sorted by id.
 pub fn convert(effects: &[VisualEffect], assets: &AssetIndex) -> Converted {
     let mut images = Vec::new();
@@ -419,25 +356,18 @@ pub fn convert(effects: &[VisualEffect], assets: &AssetIndex) -> Converted {
                 .filter(|l| l.enabled)
                 .map(|l| layer(effect, l, assets, &mut images, &mut warnings))
                 .collect();
-            let mut graphs: Vec<CookedGraph> = effect
-                .graphs
-                .iter()
-                .filter(|g| g.enabled)
-                .flat_map(|g| graph(effect, g, assets, &mut images, &mut warnings))
-                .collect();
-            for warning in canopy_assets::link_events(&mut graphs) {
-                warnings.push(format!("{}/graphs/{warning}", effect.id));
+            let cooked = crate::graphs::cook_effect_graphs(effect, |asset| {
+                assets.file(asset, FileRole::Image, 1)
+            });
+            warnings.extend((cooked.problems.iter()).map(|p| format!("{}/graphs/{p}", effect.id)));
+            let textures = cooked.graphs.iter().flat_map(|g| &g.renderers);
+            for entry in textures.filter_map(|r| r.texture.as_ref()) {
+                if !images.contains(entry) {
+                    images.push(entry.clone());
+                }
             }
-            // Each graph gets a layer of its own, so cues time and anchor it as any layer;
-            // event-born graphs are stepped by their parent's instance instead.
-            let duration = seconds(effect.duration_ticks.max(1));
-            layers.extend(
-                graphs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, g)| g.listens.is_none())
-                    .map(|(i, g)| EffectLayer::for_graph(i as u32, g, duration)),
-            );
+            layers.extend(cooked.layers);
+            let graphs = cooked.graphs;
             CookedEffect {
                 id: effect.id.to_string(),
                 duration: seconds(effect.duration_ticks.max(1)),

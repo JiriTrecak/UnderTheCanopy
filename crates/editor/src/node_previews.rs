@@ -7,8 +7,9 @@
 //! the layers it is born of), and drawn into a cell of the thumbnail atlas
 //! (`canopy_render::graph_thumbs`); finished layers take cells first.
 
-use canopy_assets::{CookedEffect, EffectLayer, EffectTable, GraphPlacement, cook_program};
+use canopy_assets::{CookedEffect, EffectLayer, EffectTable};
 use canopy_content::Content;
+use canopy_cook::graphs::{GraphPlacement, cook_graph, cook_program, link_events};
 use canopy_render::graph_fx::GraphFrame;
 use canopy_render::graph_thumbs::{CELLS, ThumbCamera, ThumbFrame};
 use canopy_scene::effects::graphs::{CueEnds, GraphRuntime};
@@ -200,7 +201,7 @@ impl NodePreviews {
             let mut out: Vec<canopy_assets::CookedGraph> = Vec::new();
             let sprayer = |k: usize| {
                 sprayers[k].as_ref().and_then(|(id, g)| {
-                    canopy_assets::cook_graph(
+                    cook_graph(
                         GraphPlacement {
                             id: id.clone(),
                             ..placement.clone()
@@ -225,7 +226,7 @@ impl NodePreviews {
                     break;
                 };
                 let Some(graph) = &graphs[k] else { break };
-                let Ok((cooked, _)) = canopy_assets::cook_graph(
+                let Ok((cooked, _)) = cook_graph(
                     GraphPlacement {
                         id: layer_id.clone(),
                         ..placement.clone()
@@ -259,7 +260,7 @@ impl NodePreviews {
                 .cloned()
                 .chain(std::iter::once((id_of(layers[l]), graph.clone())))
             {
-                if let Ok((cooked, _)) = canopy_assets::cook_graph(
+                if let Ok((cooked, _)) = cook_graph(
                     GraphPlacement {
                         id,
                         ..placement.clone()
@@ -272,7 +273,7 @@ impl NodePreviews {
                 }
             }
         }
-        canopy_assets::link_events(&mut whole);
+        link_events(&mut whole);
         let mut effect_cell = None;
         if !whole.is_empty() {
             texture_of.push(
@@ -338,7 +339,7 @@ impl NodePreviews {
                 .or_insert_with(|| ancestors_of(l))
                 .clone();
             chain.push(cooked);
-            canopy_assets::link_events(&mut chain);
+            link_events(&mut chain);
             longest = longest.max(chain.iter().map(|g| g.max_life).sum());
             for spawner in &chain[0].spawners {
                 let end = match *spawner {

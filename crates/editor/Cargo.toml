@@ -23,6 +23,8 @@ canopy-assets = { path = "../assets" }
 canopy-net = { path = "../net" }
 reqwest.workspace = true
 canopy-content = { path = "../content" }
+# Effect graphs and outside ground tiles cook as the cooker cooks them (previews match the game).
+canopy-cook = { path = "../cook" }
 canopy-fx = { path = "../fx" }
 canopy-render = { path = "../render" }
 canopy-scene = { path = "../scene" }

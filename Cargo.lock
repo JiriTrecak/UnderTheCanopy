@@ -550,6 +550,7 @@ dependencies = [
  "bzip2",
  "canopy-assets",
  "canopy-content",
+ "canopy-cook",
  "canopy-fx",
  "canopy-net",
  "canopy-render",
