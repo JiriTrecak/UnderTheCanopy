@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.emberwing.sunlance-blast.boom",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.shell-3"
+  ],
+  "volume": 0.9,
+  "pitch": 0.8,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

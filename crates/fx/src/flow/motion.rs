@@ -12,10 +12,16 @@ pub(super) fn physics(out: &mut Out, node: &Node, _look: &mut Look) {
         out.numbers(node, "wind"),
         out.number(node, "drag"),
     );
+    let undragged = drag > 0.0 && out.choice(node, "dragGravity") == "off";
     // Drag eases velocity to the wind: dv = −k(v − w) = −kv + kw.
     let push: Vec<f64> = (0..3)
         .map(|i| {
-            gravity.get(i).copied().unwrap_or(0.0) + drag * wind.get(i).copied().unwrap_or(0.0)
+            let g = if undragged {
+                0.0
+            } else {
+                gravity.get(i).copied().unwrap_or(0.0)
+            };
+            g + drag * wind.get(i).copied().unwrap_or(0.0)
         })
         .collect();
     if push.iter().any(|&x| x != 0.0) {
@@ -23,6 +29,16 @@ pub(super) fn physics(out: &mut Out, node: &Node, _look: &mut Look) {
     }
     if drag > 0.0 {
         out.prim(id, "drag", &[("strength", Val::Lit(vec![drag]))]);
+    }
+    if undragged && gravity.iter().any(|&g| g != 0.0) {
+        out.prim(
+            id,
+            "fall",
+            &[
+                ("gravity", Val::Lit(gravity.clone())),
+                ("drag", Val::Lit(vec![drag])),
+            ],
+        );
     }
 }
 

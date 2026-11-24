@@ -12,7 +12,7 @@ use crate::{
         landscape::LandscapeAsset,
         package::{AssetDefinition, SceneryDefinition},
     },
-    effects::{self, VisualEffect},
+    effects::{self, Effect},
     error::{Error, Errors, parse},
     game::{Actions, Definition, Kind, RenderAsset, Rules},
     kinds::SCRIPTS_DIR,
@@ -67,7 +67,7 @@ pub struct Content {
     /// Sorted by id.
     pub abilities: AbilityLibrary,
     /// Sorted by id.
-    pub effects: Vec<VisualEffect>,
+    pub effects: Vec<Effect>,
     /// Sound events (D97).
     pub sounds: crate::sounds::Sounds,
     /// Every player-facing string in the source language (D96); definitions' names and

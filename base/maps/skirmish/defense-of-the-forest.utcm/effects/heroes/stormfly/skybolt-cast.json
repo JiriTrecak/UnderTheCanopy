@@ -4,8 +4,7 @@
   "description": "His staff flares as he calls the bolt.",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "flash",
       "name": "Flash",

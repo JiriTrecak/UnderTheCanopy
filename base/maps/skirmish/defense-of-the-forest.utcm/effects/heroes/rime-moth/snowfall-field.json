@@ -7,44 +7,150 @@
   "layers": [
     {
       "id": "light",
-      "enabled": true,
-      "shape": "light",
-      "startTick": 0,
-      "colour": "#a8dcff",
-      "accent": "#a8dcff",
-      "durationTicks": 400,
-      "count": 1,
-      "size": 18.0,
-      "height": 4.0,
-      "intensity": 10.0,
-      "sustain": true
+      "follow": false,
+      "sustain": true,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                4.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                18.0,
+                18.0
+              ]
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.391572,
+                      0.715694,
+                      1.0,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.391572,
+                      0.715694,
+                      1.0,
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "light",
+            "kind": "light",
+            "inputs": {
+              "strength": 10.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "light.in"
+          }
+        ]
+      }
     },
     {
       "id": "gust",
-      "enabled": true,
-      "startTick": 0,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.spells.frost-impact",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.6,
-        "pitch": 0.7,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 4,
-        "referenceDistance": 8,
-        "maxDistance": 50
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
-    }
-  ],
-  "graphs": [
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.4,
+                1.4
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.rime-moth.snowfall-field.gust"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
+    },
     {
       "id": "shade",
       "name": "Cold shadow",

@@ -7,20 +7,101 @@
   "layers": [
     {
       "id": "light",
-      "enabled": true,
-      "shape": "light",
-      "startTick": 0,
-      "colour": "#ff3828",
-      "accent": "#ff3828",
-      "durationTicks": 240,
-      "count": 1,
-      "size": 9.0,
-      "height": 1.5,
-      "intensity": 10.0,
-      "sustain": true
-    }
-  ],
-  "graphs": [
+      "follow": false,
+      "sustain": true,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                1.5,
+                0
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                9.0,
+                9.0
+              ]
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.0395462,
+                      0.021219,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.0395462,
+                      0.021219,
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "light",
+            "kind": "light",
+            "inputs": {
+              "strength": 10.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "light.in"
+          }
+        ]
+      }
+    },
     {
       "id": "pit",
       "name": "Dark maw",

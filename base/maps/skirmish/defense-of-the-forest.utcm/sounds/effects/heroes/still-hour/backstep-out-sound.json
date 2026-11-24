@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.still-hour.backstep-out.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.4,
+  "pitch": 1.2,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

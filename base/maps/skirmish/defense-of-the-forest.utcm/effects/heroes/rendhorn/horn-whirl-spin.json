@@ -7,30 +7,53 @@
   "layers": [
     {
       "id": "swish",
-      "enabled": true,
-      "startTick": 0,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.combat.blade-3",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.7,
-        "pitch": 0.75,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 4,
-        "referenceDistance": 8,
-        "maxDistance": 50
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
-    }
-  ],
-  "graphs": [
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.4,
+                1.4
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.rendhorn.horn-whirl-spin.swish"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
+    },
     {
       "id": "sweep",
       "name": "Sweep",

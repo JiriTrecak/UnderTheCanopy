@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 36,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "puff",
       "name": "Puff",

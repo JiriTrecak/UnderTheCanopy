@@ -119,7 +119,7 @@ fn the_shipped_data_cooks_cleanly() {
                 }
             }
             EntryKind::Effects => {
-                // Every converted layer samples cooked textures and draws cooked models.
+                // Every layer samples cooked textures and draws cooked models.
                 for layer in blob
                     .effects()
                     .unwrap()
@@ -127,17 +127,14 @@ fn the_shipped_data_cooks_cleanly() {
                     .iter()
                     .flat_map(|e| &e.layers)
                 {
-                    if let Some(texture) = &layer.texture {
+                    for texture in layer.renderers.iter().filter_map(|r| r.texture.as_ref()) {
                         assert_eq!(
                             pack.entry(texture).map(|e| e.kind),
                             Some(EntryKind::Texture)
                         );
                     }
-                    if let Some(model) = &layer.model {
-                        assert_eq!(
-                            pack.entry(&model.model).map(|e| e.kind),
-                            Some(EntryKind::Model)
-                        );
+                    if let Some((model, _)) = layer.model() {
+                        assert_eq!(pack.entry(model).map(|e| e.kind), Some(EntryKind::Model));
                     }
                 }
             }
@@ -152,21 +149,11 @@ fn the_shipped_data_cooks_cleanly() {
             .unwrap_or_else(|| panic!("{asset} has no {role:?} {index}"))
     };
     for layer in content.effects.iter().flat_map(|e| &e.layers) {
-        let resources = [
-            layer
-                .texture
-                .as_ref()
-                .map(|t| file(t.asset.as_str(), FileRole::Image, t.index)),
-            layer
-                .model
-                .as_ref()
-                .map(|m| file(m.asset.as_str(), FileRole::Geometry, m.index)),
-            layer
-                .sound
-                .as_ref()
-                .map(|s| file(s.asset.as_str(), FileRole::Audio, s.index)),
-        ];
-        for path in resources.into_iter().flatten() {
+        let textures = layer.textures().map(|t| file(t, FileRole::Image, 1));
+        let models = layer
+            .models()
+            .map(|(m, index)| file(m, FileRole::Geometry, index));
+        for path in textures.chain(models) {
             assert!(
                 pack.entry(&path).is_some(),
                 "effect resource {path} is not cooked"

@@ -4,7 +4,7 @@
   "description": "Low violet mist creeping over the ground where substance seeps.",
   "durationTicks": 360,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "shade",
       "name": "Dark under-mist",

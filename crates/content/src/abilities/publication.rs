@@ -1,12 +1,12 @@
 //! Every resource a presentation plays must be a runtime file of an asset: the icon image
-//! and the textures, sounds and models of each enabled layer of its bound effects.
+//! and the textures and models of each enabled layer of its bound effects.
 
 use super::Presentation;
 
 use crate::{
     Content,
     assets::FileRole,
-    effects::{VisualEffect, VisualLayer},
+    effects::{Effect, Layer},
     error::Error,
 };
 use std::collections::BTreeSet;
@@ -61,7 +61,7 @@ pub(crate) fn check_resources(content: &Content, errors: &mut Vec<Error>) {
 /// unknown effect id.
 pub(crate) fn presentation_resources<'a>(
     presentation: &'a Presentation,
-    effects: &'a [VisualEffect],
+    effects: &'a [Effect],
 ) -> Result<Vec<ResourceRef<'a>>, &'a str> {
     let mut refs: Vec<ResourceRef> = presentation
         .icon
@@ -80,32 +80,20 @@ pub(crate) fn presentation_resources<'a>(
         for layer in effect.layers.iter().filter(|l| l.enabled) {
             refs.extend(layer_resources(layer));
         }
-        for graph in effect.graphs.iter().filter(|g| g.enabled) {
-            refs.extend(graph.textures().map(|asset| ResourceRef {
-                asset,
-                role: FileRole::Image,
-                index: 1,
-            }));
-        }
     }
     Ok(refs)
 }
 
-fn layer_resources(layer: &VisualLayer) -> impl Iterator<Item = ResourceRef<'_>> {
-    let texture = layer.texture.as_ref().map(|t| ResourceRef {
-        asset: t.asset.as_str(),
+fn layer_resources(layer: &Layer) -> impl Iterator<Item = ResourceRef<'_>> {
+    let textures = layer.textures().map(|asset| ResourceRef {
+        asset,
         role: FileRole::Image,
-        index: t.index,
+        index: 1,
     });
-    let sound = layer.sound.as_ref().map(|s| ResourceRef {
-        asset: s.asset.as_str(),
-        role: FileRole::Audio,
-        index: s.index,
-    });
-    let model = layer.model.as_ref().map(|m| ResourceRef {
-        asset: m.asset.as_str(),
+    let models = layer.models().map(|(asset, index)| ResourceRef {
+        asset,
         role: FileRole::Geometry,
-        index: m.index,
+        index,
     });
-    texture.into_iter().chain(sound).chain(model)
+    textures.chain(models)
 }

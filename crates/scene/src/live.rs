@@ -43,7 +43,7 @@ use canopy_assets::{Matrix3x4, Pack};
 use canopy_content::map::UtcMap;
 use canopy_content::{
     Content,
-    effects::VisualLayer,
+    effects::Layer as EffectLayer,
     game::{
         ConstructionPresentation, Creation, Definition, Kind, RenderAsset, Socket, StateEffect,
         WorkAnimation,
@@ -1169,23 +1169,36 @@ impl Presenter {
         layers
     }
 
-    fn layer(&mut self, content: &Content, layer: &VisualLayer) -> Option<Layer> {
-        let model = layer.model.as_ref()?;
-        let path = layer_model_path(content, model.asset.as_str(), model.index)?;
-        let r = &model.rotation;
+    /// A projectile effect layer's model as drawn: the model its Mesh draws, turned and
+    /// sized as the layer says, where its Shape places it, arcing as it travels.
+    fn layer(&mut self, content: &Content, layer: &EffectLayer) -> Option<Layer> {
+        let track = canopy_fx::track::track(&layer.graph).ok()??;
+        let (asset, index, rotation) = track.outputs.iter().find_map(|o| match o {
+            canopy_fx::track::Output::Mesh {
+                model,
+                index,
+                rotation,
+                ..
+            } => Some((model.as_str(), *index, *rotation)),
+            _ => None,
+        })?;
+        let path = layer_model_path(content, asset, index)?;
         let offset = layer.offset.as_ref().map_or(Vec3::ZERO, |o| {
             Vec3::new(o.x as f32, o.y as f32, o.z as f32)
-        }) + Vec3::Y * layer.height as f32;
+        }) + Vec3::from_array(track.offset);
+        let size = match track.size {
+            canopy_fx::track::Scalar::Fixed(size) => size,
+            _ => 1.0,
+        };
         Some(Layer {
             model: self.catalog.index(self.pack.as_deref(), &path),
-            arc: layer.arc_height.unwrap_or(0.0) as f32,
-            local: Quat::from_euler(
-                EulerRot::XYZ,
-                (r.x as f32).to_radians(),
-                (r.y as f32).to_radians(),
-                (r.z as f32).to_radians(),
-            ),
-            size: layer.size as f32,
+            arc: layer
+                .travel
+                .as_ref()
+                .and_then(|t| t.arc_height)
+                .unwrap_or(0.0) as f32,
+            local: Quat::from_euler(EulerRot::XYZ, rotation[0], rotation[1], rotation[2]),
+            size,
             offset,
         })
     }
@@ -1524,7 +1537,6 @@ impl Presenter {
                                     seed: blow.seed,
                                     at,
                                     from: Some(at - blow.direction),
-                                    radius: None,
                                 });
                             }
                         }
@@ -2322,6 +2334,7 @@ impl Presenter {
             catalog,
         );
         effects.lights = self.point_lights(view);
+        self.sound_cues.extend(self.effects.take_sounds());
         self.scratch.anchors = anchors;
         self.scratch.teams = teams;
         posed.clear();
@@ -2424,7 +2437,6 @@ impl Presenter {
                 seed: hero.0.wrapping_mul(0x9e37_79b1) ^ tick,
                 at,
                 from: None,
-                radius: None,
             });
             let length = self
                 .content
@@ -2549,7 +2561,6 @@ impl Presenter {
                 seed: e.start ^ (e.position.x as u32).wrapping_mul(0x9e37_79b9),
                 at,
                 from: None,
-                radius: None,
             });
             self.point_effects.insert(key.to_string(), (e.start, cues));
         }
@@ -2978,7 +2989,6 @@ impl Presenter {
                     seed: seed.wrapping_add((i + 1).wrapping_mul(7919)),
                     at: position + rotation * root,
                     from: None,
-                    radius: None,
                 }));
             }
             let dust = self.dust.get_mut(&e.id()).expect("inserted");
@@ -3434,7 +3444,6 @@ impl Presenter {
                 seed: id.wrapping_mul(0x9e37_79b1) ^ at_tick,
                 at,
                 from: Some(from),
-                radius: None,
             };
             if launch {
                 self.effects.play_flight(play, flight, target);

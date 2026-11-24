@@ -7,30 +7,236 @@
   "layers": [
     {
       "id": "flask",
-      "enabled": true,
-      "shape": "missile",
-      "colour": "#b49cff",
-      "accent": "#c9b8ff",
-      "durationTicks": 40,
-      "count": 1,
-      "size": 0.3,
-      "height": 0,
-      "arcHeight": 1.5,
-      "blend": "additive",
-      "texture": {
-        "asset": "asset.effects.beetles.spark",
-        "role": "image",
-        "index": 1
+      "follow": false,
+      "travel": {
+        "durationTicks": 40,
+        "arcHeight": 1.5
       },
-      "intensity": 4.0,
-      "core": 1.0,
-      "trail": {
-        "durationTicks": 10,
-        "maxPoints": 16,
-        "width": 0.125,
-        "colour": "#8a5cff",
-        "opacity": 0.9,
-        "breakDistance": 3
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ],
+              "follow": "emitter"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                0.3,
+                0.3
+              ]
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.456411,
+                      0.332452,
+                      1.0,
+                      4.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.456411,
+                      0.332452,
+                      1.0,
+                      4.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "speed": [
+                458.366,
+                458.366
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.beetles.spark",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 1.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flask-trail",
+      "follow": false,
+      "travel": {
+        "durationTicks": 40,
+        "arcHeight": 1.5
+      },
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "stream",
+              "rate": 64.0,
+              "duration": 1.0,
+              "life": [
+                0.25,
+                0.25
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                0.125,
+                0.125
+              ],
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.254152,
+                      0.107023,
+                      1.0,
+                      0.9
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.9
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "ribbon",
+            "inputs": {
+              "texture": "asset.effects.fx.mask-line",
+              "tiling": 1
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "draw.in"
+          }
+        ]
       }
     }
   ]

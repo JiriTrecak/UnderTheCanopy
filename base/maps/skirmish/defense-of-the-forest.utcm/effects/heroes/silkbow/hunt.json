@@ -4,8 +4,7 @@
   "description": "Cold glints circle the huntress while no hero is near.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "eyes",
       "name": "Watching glints",

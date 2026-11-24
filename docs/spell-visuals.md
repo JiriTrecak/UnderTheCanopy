@@ -6,8 +6,8 @@ pulse; Resurrection an angel and light; Blizzard falling shards. Generic pieces 
 debris, sparks) only support the idea; a disc or ring is used only where the mechanic is a ring.
 
 Each entry: **what it does** → **the idea** (its signature) · supporting layers · reference.
-Effects are generated (`tools/content/<race>/…`); the field reference is the canopy-abilities
-skill's `presentation.md`.
+Effects are graph layers ([effect-graph.md](effect-graph.md), D113): how to build a look is
+skill canopy-effect-design, the file format the canopy-abilities skill's `presentation.md`.
 
 ## Beetles
 

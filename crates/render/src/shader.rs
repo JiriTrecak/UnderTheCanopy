@@ -25,6 +25,9 @@ pub enum Module {
     /// Group 1 of post passes: the view uniform, the resolved linear depth, surface
     /// reconstruction and the full-screen vertex shader.
     View,
+    /// Effect graph part records: their quads and their shading (the game's effects and
+    /// the editor's node previews).
+    Parts,
 }
 
 impl Module {
@@ -41,6 +44,7 @@ impl Module {
             Self::RockProgram => include_str!("../shaders/lib/program_rock.wgsl"),
             Self::Material => include_str!("../shaders/lib/material.wgsl"),
             Self::View => include_str!("../shaders/lib/view.wgsl"),
+            Self::Parts => include_str!("../shaders/lib/parts.wgsl"),
         }
     }
 }
@@ -121,18 +125,13 @@ pub fn all() -> Vec<(&'static str, &'static [Module], &'static str)> {
         ("water", LIT, include_str!("../shaders/water.wgsl")),
         ("actors", MODEL, include_str!("../shaders/actors.wgsl")),
         (
-            "effects",
-            &[Module::Frame, Module::Dither, Module::Lighting],
-            include_str!("../shaders/effects.wgsl"),
-        ),
-        (
             "graph_parts",
-            &[Module::Frame],
+            &[Module::Frame, Module::Parts],
             include_str!("../shaders/graph_parts.wgsl"),
         ),
         (
             "graph_thumbs",
-            &[],
+            &[Module::Parts],
             include_str!("../shaders/graph_thumbs.wgsl"),
         ),
         ("minimap", &[], include_str!("../shaders/minimap.wgsl")),

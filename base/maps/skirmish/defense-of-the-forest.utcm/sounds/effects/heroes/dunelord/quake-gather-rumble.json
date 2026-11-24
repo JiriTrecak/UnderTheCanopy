@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.dunelord.quake-gather.rumble",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.building-collapse-2"
+  ],
+  "volume": 0.5,
+  "pitch": 0.6,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.2
+}

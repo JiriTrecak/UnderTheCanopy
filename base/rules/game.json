@@ -34,5 +34,11 @@
   },
   "levelUp": {
     "effect": "effect.heroes.level-up"
+  },
+  "fightEffects": {
+    "hitSpark": "effect.combat.hit-spark",
+    "hitDust": "effect.combat.hit-dust",
+    "bladeTrail": "effect.combat.blade-trail",
+    "burning": "effect.combat.burning"
   }
 }

@@ -33,7 +33,7 @@ TWINKLE = curve((0, 0.0), (0.12, 1.0), (0.3, 0.45), (0.48, 1.0), (0.66, 0.5), (0
 
 def effect(id, name, description, graphs, ticks=240):
     return {'id': f'effect.environment.{id}', 'name': name, 'description': description,
-            'durationTicks': ticks, 'loop': True, 'graphs': graphs}
+            'durationTicks': ticks, 'loop': True, 'layers': graphs}
 
 
 def fireflies():

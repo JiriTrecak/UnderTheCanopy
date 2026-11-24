@@ -442,7 +442,7 @@ def main():
         if ship and make.__name__ not in SHIPPED:
             continue
         head, layers = make()
-        doc = dict(head, description='', graphs=layers)
+        doc = dict(head, description='', layers=layers)
         doc.setdefault('layers', [])
         name = head['id'].split('.')[-1]
         path = os.path.join(package, 'effects', 'ours', name + '.json')

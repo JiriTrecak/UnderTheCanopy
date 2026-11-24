@@ -49,7 +49,6 @@ fn play_effects(options: &Options, loaded: &world::Loaded, game: &mut world::Mat
                 seed: 1 + i as u32,
                 at: glam::Vec3::new(fx, y, z),
                 from: Some(glam::Vec3::new(fx - metres, y + 0.5, z)),
-                radius: None,
             };
             game.presenter
                 .effects
@@ -64,7 +63,6 @@ fn play_effects(options: &Options, loaded: &world::Loaded, game: &mut world::Mat
             seed: 1 + i as u32,
             at: glam::Vec3::new(x, y, fz),
             from: Some(glam::Vec3::new(x - 6.0, y + 1.0, fz)),
-            radius: spec.radius,
         });
     }
     Ok(())
@@ -749,7 +747,7 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
             "visible_models": last.actors.visible,
             "shadow_casters": last.actors.shadow_casters,
             "joints": last.actors.joints,
-            "particles": last.effects.parts,
+            "particles": last.effects.particles,
             "scene": renderer.scene_size(),
             "gpu": gpu.name(),
         });

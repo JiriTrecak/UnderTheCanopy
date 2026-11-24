@@ -704,7 +704,6 @@ impl Stage {
             let evaluator = EffectEvaluator::new(shot.effects.clone());
             self.renderer
                 .load_effect_textures(gpu, &self.pack, evaluator.textures());
-            self.renderer.load_effect_curves(gpu, evaluator.curves());
             self.renderer
                 .load_effect_programs(&evaluator.graph_programs());
             live.evaluator = Some((shot.effects.clone(), evaluator));

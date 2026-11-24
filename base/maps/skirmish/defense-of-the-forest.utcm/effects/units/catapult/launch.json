@@ -4,8 +4,7 @@
   "description": "The arm whips over: bark dust puffs from the bucket and leaves and chips fly after the shot.",
   "durationTicks": 60,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "dust",
       "name": "Dust puff",

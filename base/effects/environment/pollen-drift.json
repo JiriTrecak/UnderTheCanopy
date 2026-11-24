@@ -4,7 +4,7 @@
   "description": "Pollen and dandelion fluff drifting lazily over the flowers, catching the sun.",
   "durationTicks": 240,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "haze",
       "name": "Golden air",

@@ -1,18 +1,18 @@
 # Audio
 
-`canopy-audio` (`crates/audio`) plays every sound of the game: the sound layers of ability effects, the sound events content names (D97: units, buildings, voices, alerts, ambience, music, dialogue), interface sounds and music. Decisions: [D29](decisions.md), [D97](decisions.md). Content and authoring: skill `canopy-sounds`.
+`canopy-audio` (`crates/audio`) plays every sound of the game: the sound events content names (D97: effects, units, buildings, voices, alerts, ambience, music, dialogue), interface sounds and music. Decisions: [D29](decisions.md), [D97](decisions.md). Content and authoring: skill `canopy-sounds`.
 
 ## Sound events (D97)
 
 Content names **sound events** (`sounds/<folders>/<name>.json`, `canopy_content::sounds`), never clips. `Audio::bind` compiles them into a `SoundBank` (`events.rs`): each event's clips found in the library (`<asset>/audio.wav|mp3|ogg`), its volume and pitch ranges, distances, cooldown, limit and fade. `play_event(event, at)` picks a clip (never the previous one again when the event has more), a volume and a pitch in its ranges (a generator of its own: presentation only), honours the cooldown and plays it in the event's category. Events bound later replace those of the same id, so a match's layered content binds over the game's (the base's and every campaign's, bound when the menus first need a sound).
 
-- **Held loops** (`hold(group, [(key, event, at)])`): a group (`Bodies`, `Ambience`) is named whole every tick; new keys start, named ones move, the rest fade out with their event's fade.
+- **Held sounds** (`hold(group, [(key, event, at)])`): a group (`Bodies`, `Ambience`) is named whole every tick; new keys start, named ones move, the rest fade out with their event's fade. A held one-shot plays once (it is not started again when it ends) and is cut, fading, when its key goes.
 - **One at a time**: a `voice` (a unit answering) or `dialogue` sound ends the one before it with a short fade.
-- **What plays them** (game side): the scene reports units' and buildings' `presentation.sounds` per tick (`canopy_scene::sounds`: state loops, clip events, and the moments spawn, complete, death, impact); `game/src/play/sounds.rs` plays them, the answers and alerts `Play` raises (selection, orders, annoyance after four quick selections; every fact by its text key, and "under attack" when an own unit or building is hurt off screen, at most every 20 s), the map's or race's music, the biome's ambience by the hour, a mission line's voice (`sound.<line key>`; the simulation keeps the line up at least as long as its clip, from the `seconds` its `asset.json` records) and the victory or defeat sting. The menus play `rules/sounds.json` (menu music, `click` on every click), campaign step music and page narration.
+- **What plays them** (game side): the scene reports units' and buildings' `presentation.sounds` per tick (`canopy_scene::sounds`: state loops, clip events, and the moments spawn, complete, death, impact) and the effects' Sound nodes (docs/effect-graph.md: each particle of a layer ending in a Sound holds its sound event while it lives, keyed by its cue and particle; the effect director that times every effect cue times them, D113); `game/src/play/sounds.rs` plays them, the answers and alerts `Play` raises (selection, orders, annoyance after four quick selections; every fact by its text key, and "under attack" when an own unit or building is hurt off screen, at most every 20 s), the map's or race's music, the biome's ambience by the hour, a mission line's voice (`sound.<line key>`; the simulation keeps the line up at least as long as its clip, from the `seconds` its `asset.json` records) and the victory or defeat sting. The menus play `rules/sounds.json` (menu music, `click` on every click), campaign step music and page narration.
 
 ## What the old game does
 
-The behaviour reference is `src/render/audio/effectSound.ts`, `src/render/abilities/effectPlayer.ts`, `abilityEffects.ts` and `src/shared/settings/audio.ts` in the old repository.
+The old game's only sounds were effect sound layers; since 2026-11-24 effects sound through their graphs' Sound nodes and sound events of category `effect`, converted from those layers (their volume, pitch, distances and fade-out kept). The behaviour reference is `src/render/audio/effectSound.ts`, `src/render/abilities/effectPlayer.ts`, `abilityEffects.ts` and `src/shared/settings/audio.ts` in the old repository.
 
 - **Only effect sounds.** The only sounds are `shape: "sound"` layers of ability effects (two shipped clips, used by four effects). No music, no interface, unit, combat or building sounds.
 - **One setting**: "Spell effect volume", 0–1, default 0.65, a linear gain.
@@ -23,7 +23,6 @@ The behaviour reference is `src/render/audio/effectSound.ts`, `src/render/abilit
 - **Timeline**: every frame the sound is *sampled* from the game tick: offset `= age × pitch`, rate `= pitch × game speed`; a voice more than 0.12 s off its timeline restarts at the right offset. One-shots never replay after their sample ends; `sound.loop` loops the sample; a looping parent effect repeats one-shots each period.
 - **Pause** (or game speed 0) stops effect sounds; a hidden tab suspends audio.
 - **24 voices** in total, first come, first served.
-- **Cue lifecycle** (shared with the visual layers): see [Effect sounds](#effect-sounds).
 
 ## Library: kira
 
@@ -44,16 +43,15 @@ kira's own spatial tracks are not used: their model differs from the old game's,
 ## Architecture
 
 ```
-EffectSounds (cues from views) ─┐
-Sources (play / play_with)      ├─ requests ─▶ Selector (budgets) ─▶ Output (kira)
-Music (playlist)                ┘   offset, rate, gain, pan          granted voices
+Sources (play / play_event / hold) ─┬─ requests ─▶ Selector (budgets) ─▶ Output (kira)
+Music (playlist)                    ┘   offset, rate, gain, pan          granted voices
 ```
 
 Each frame `Audio::update` asks every source what it wants to be heard: the offset into the sound, the rate, the gain (volume, fades, distance) and the pan. The selector grants voices; the output reconciles kira's playing sounds with the granted requests: new voices start at their offset with a 12 ms fade-in, kept voices glide to the new gain, pan and rate over 20 ms and seek back to their timeline when they drift more than 0.12 s, lost voices fade out over 30 ms. Sources without a voice are *virtual*: their timeline continues, so a voice won later starts at the right offset.
 
 Two clocks: effect and world sounds follow game time (`render_tick`, scaled by game speed, silent while paused); interface sounds and music follow the wall clock.
 
-Sounds come from the pack as 16-bit PCM ([D26](decisions.md)) and are converted once to kira's stereo frames (`SoundLibrary::from_pack`). Effect layers find their clip through the manifest: asset record `asset`, output `audio.<ext>` for index 1 and `audio_<index>.<ext>` after that, exactly as the old game resolved them; the pack entry is that output's path.
+Sounds come from the pack as 16-bit PCM ([D26](decisions.md)) and are converted once to kira's stereo frames (`SoundLibrary::from_pack`); sound events find their clips by asset id.
 
 ## Wiring it into the game
 
@@ -81,20 +79,7 @@ audio.clear_game();
 
 ## Effect sounds
 
-`EffectSounds::bind` compiles every enabled `sound` layer of every effect bound in an ability's presentation into a recipe. `observe(&View)` feeds it:
-
-- **Ability events** the viewer may see (`view.spells.events`), each once (by event id). `ability_event` takes single events for callers that read `World::drain_events` and filter them by viewer themselves.
-- **Statuses** on live units in the view: a status binding (`lifetime: status`) without a cue starts one (also when the status was applied before the player saw it); status cues end when their status is gone or the unit dies. Finite layers on an aura status pulse every 5 seconds (old: 200 ticks).
-- **Deliveries in flight** first seen after their launch event start their `projectile` sound once.
-- **Heroes returning** through an ability keep their `revivalStarted` cues until the return completes or is cancelled.
-
-Cue rules, as in the old effect player: a cue starts `startTick` after its event at the event's point (the caster's origin for caster-anchored layers) plus the layer offset; with `follow` it tracks its anchored unit. It ends after the layer's `durationTicks` (the event's duration with `durationFrom: delivery`); finite bindings of sustained or looping layers end after one effect period (or the delivery's duration); a `cancelled` event ends the cast's cues. Pitch is the playback rate and scales with game speed; fades and attenuation shape the gain; nothing plays while paused.
-
-Deliberate differences, all presentation only:
-
-- Projectile sounds start once per cast. The old renderer re-emitted the `projectile` event for every delivery without a missile layer each frame, which would have stacked copies of such a sound.
-- Status cues are keyed by the unit holding the status (and the status), not by the cue's anchor: a caster-anchored `statusApplied` layer no longer restarts every frame, and re-applying a status does not restart its loop. (Views do not carry the status's cast id.)
-- Sound layers ignore model sockets (`attachment`): their position is the anchor's ground point, which is what is heard at RTS distances.
+Effects sound like everything else: a layer ending in a **Sound** node names a sound event (category `effect`: placed, game time, 24 voices that start late rather than not at all, as the old effect player's). The scene's effect director (`canopy_scene::effects`) times every cue, sounds included, from the ability events, statuses, deliveries and returns it sees; for each live cue it reports, every tick, the sound of each particle of its Sound layers alive then, keyed by cue and particle (`EffectDirector::take_sounds`, into `presentation.sounds`). The game holds them in the `Bodies` group: a sound starts as its particle is born and fades out with its event's `fade` when it dies, so a layer as long as the old one cuts its sound where the old layer ended. Aura statuses pulse their cues every 5 seconds, sounds with them; a `cancelled` event ends the cast's cues. Scripted and standalone effects sound too; the scenery's looping effects do not (they play only on screen, on the render thread).
 
 ## Voice limiting
 
@@ -102,7 +87,7 @@ Requests compete within their **category**; the most audible win (gain × priori
 
 | Category | Bus | Clock | Voices | Per sound | Retrigger merge | Late start |
 |---|---|---|---|---|---|---|
-| Effect (ability effect layers) | effects | game | 24 (old cap) | 6 | none | any time (old behaviour) |
+| Effect (effects' Sound nodes) | effects | game | 24 (old cap) | 6 | none | any time (old behaviour) |
 | World (sounds the game plays) | effects | game | 16 | 4 | 40 ms | until 0.15 s in |
 | Interface | interface | wall | 8 | 2 | 30 ms | until 0.1 s in |
 | Music | music | wall | 2 (crossfades) | 2 | none | any time |
@@ -139,7 +124,7 @@ Volumes are linear amplitudes multiplied together (master × bus × sound), as t
 
 ## Tests
 
-Without an audio device (CI): attenuation and pan maths, the pan law against Web Audio's, settings, the selector (crowds, budgets, hold, mute, late starts), sources (clocks, pause, retriggers, fades, stops), music (crossfade power, playlist end and repeat, shuffle), effect cue rules against the old player (one-shots, delays, anchors, offsets, follow, speed, fades, distance, status loops, aura pulses, cancel, looping effects, delivery durations, projectiles, returns, missing clips), the headless pipeline on kira's mock backend (pack loading, crowd voice counts, pause, bus and background mute, music, stops), a real simulation casting a spell whose release and status play test-owned sound layers, and a check that kira's renderer never allocates while sounds start, play, move, fade and stop.
+Without an audio device (CI): attenuation and pan maths, the pan law against Web Audio's, settings, the selector (crowds, budgets, hold, mute, late starts), sources (clocks, pause, retriggers, fades, stops), music (crossfade power, playlist end and repeat, shuffle), held sounds (loops kept, one-shots not restarted), the headless pipeline on kira's mock backend (pack loading, crowd voice counts, pause, bus and background mute, music, stops), and a check that kira's renderer never allocates while sounds start, play, move, fade and stop.
 
 Manual: `cargo run -p canopy-audio --example play_pack` plays every sound of the cooked pack centred, swept left to right and moving out of range (`--volume`, `--headless`).
 

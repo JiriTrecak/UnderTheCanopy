@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 44,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "core",
       "name": "White core",

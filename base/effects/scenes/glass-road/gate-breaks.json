@@ -4,7 +4,7 @@
   "description": "A timber gate bursting: splinters and planks, a wall of dust, violet sparks off its brass.",
   "durationTicks": 60,
   "loop": false,
-  "graphs": [
+  "layers": [
     {
       "id": "thump",
       "name": "Thump ring",

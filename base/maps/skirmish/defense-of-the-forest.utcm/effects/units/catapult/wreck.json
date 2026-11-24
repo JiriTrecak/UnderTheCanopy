@@ -4,8 +4,7 @@
   "description": "The machine breaks up: a burst of splinters and bark, a cloud of dust, leaves drifting down.",
   "durationTicks": 100,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "cloud",
       "name": "Dust puff",

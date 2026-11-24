@@ -4,8 +4,7 @@
   "description": "Cold light gathers at the hands.",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "glow",
       "name": "Orb glow",

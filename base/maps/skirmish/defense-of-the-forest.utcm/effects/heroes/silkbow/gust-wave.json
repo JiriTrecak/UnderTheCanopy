@@ -4,8 +4,7 @@
   "description": "A wide wave of silk and wind rolling forward.",
   "durationTicks": 40,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "veil",
       "name": "Silk veil",

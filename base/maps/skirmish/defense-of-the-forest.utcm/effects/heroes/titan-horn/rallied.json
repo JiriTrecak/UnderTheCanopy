@@ -4,8 +4,7 @@
   "description": "Gold glints on a rallied ally.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "ring",
       "name": "Rally ring",

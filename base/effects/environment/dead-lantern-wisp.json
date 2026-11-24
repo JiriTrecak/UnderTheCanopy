@@ -4,7 +4,7 @@
   "description": "A thin cold wisp of smoke from a lantern gone out.",
   "durationTicks": 160,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "wisp",
       "name": "Wisp",

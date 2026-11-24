@@ -7,464 +7,5033 @@
   "layers": [
     {
       "id": "shade",
-      "enabled": true,
-      "shape": "billboard",
-      "colour": "#1a1208",
-      "accent": "#1a1208",
-      "durationTicks": 44,
-      "count": 1,
-      "size": 3.0,
-      "height": 0.03,
-      "startTick": 0,
-      "orientation": "ground",
-      "blend": "normal",
-      "intensity": 0.45,
-      "texture": {
-        "asset": "asset.effects.vfx.mote",
-        "role": "image",
-        "index": 1
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.1,
+                1.1
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.03,
+                0
+              ]
+            }
+          },
+          {
+            "id": "rise",
+            "kind": "launch",
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                0.136364,
+                0.136364
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      3.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.09
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.193258
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.249077
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.291371
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.395641
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.414244
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.399862
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.383374
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.367003
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.350752
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.334627
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.31863
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.302765
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.287038
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.271454
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.256017
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.240734
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.225611
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.210655
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.195874
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.181277
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.166873
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.152674
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.138692
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.124941
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.111438
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0982027
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0852591
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0726357
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.060369
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0485061
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0371112
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0262771
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0161536
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0094555
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.00703125
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.00411575
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.00179148
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.0103298,
+                      0.00604883,
+                      0.00242822,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                -90.0,
+                -90.0
+              ],
+              "speed": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.vfx.mote",
+              "blend": "alpha",
+              "facing": "ground",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "rise.in"
+          },
+          {
+            "from": "rise.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "plates",
-      "enabled": true,
-      "shape": "particles",
-      "colour": "#f0c878",
-      "accent": "#8a6a3a",
-      "durationTicks": 12,
-      "count": 16,
-      "size": 0.45,
-      "height": 1.2,
-      "blend": "normal",
-      "texture": {
-        "asset": "asset.effects.vfx.chunk",
-        "role": "image",
-        "index": 1
-      },
-      "flipbook": {
-        "columns": 2,
-        "rows": 2,
-        "firstFrame": 0,
-        "frames": 4,
-        "frameTicks": 400,
-        "mode": "once",
-        "randomStart": true
-      },
-      "intensity": 1.4,
-      "emitter": {
-        "mode": "burst",
-        "lifetimeTicks": 12,
-        "rate": 16,
-        "speed": 0.0,
-        "speedVariation": 0.4,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 0,
-        "gravity": 7.0,
-        "drag": 0.0,
-        "spawnRadius": 2.75,
-        "startSize": 0.45,
-        "endSize": 0.3,
-        "spin": 10,
-        "fadeIn": 0.0,
-        "fadeOut": 0.5,
-        "spawnInner": 0.7,
-        "orbit": 200,
-        "pull": 1.0,
-        "opacityOverLife": [
+      "follow": false,
+      "graph": {
+        "nodes": [
           {
-            "at": 0,
-            "value": 0
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 16,
+              "life": [
+                0.3,
+                0.3
+              ]
+            }
           },
           {
-            "at": 0.2,
-            "value": 1
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 2.75,
+              "offset": [
+                0,
+                1.2,
+                0
+              ],
+              "inner": 0.7
+            }
           },
           {
-            "at": 0.92,
-            "value": 1
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                -7.0,
+                0
+              ],
+              "drag": 0.0
+            }
           },
           {
-            "at": 1,
-            "value": 0
+            "id": "orbit",
+            "kind": "orbit",
+            "inputs": {
+              "speed": [
+                11459.2,
+                11459.2
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.45
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.3
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.871367,
+                      0.57758,
+                      0.187821,
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.2,
+                    "v": [
+                      0.747924,
+                      0.49089,
+                      0.158719,
+                      1.4
+                    ]
+                  },
+                  {
+                    "t": 0.92,
+                    "v": [
+                      0.303529,
+                      0.178805,
+                      0.0539522,
+                      1.4
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.254152,
+                      0.144128,
+                      0.0423114,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                572.958,
+                572.958
+              ]
+            }
+          },
+          {
+            "id": "frames",
+            "kind": "flipbook",
+            "inputs": {
+              "columns": 2,
+              "rows": 2,
+              "first": 0,
+              "last": 3,
+              "play": "rate",
+              "fps": 0.1,
+              "repeat": "once",
+              "start": "random"
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.vfx.chunk",
+              "blend": "alpha",
+              "soft": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "orbit.in"
+          },
+          {
+            "from": "orbit.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "frames.in"
+          },
+          {
+            "from": "frames.out",
+            "to": "draw.in"
           }
         ]
       }
     },
     {
       "id": "sparks-in",
-      "enabled": true,
-      "shape": "particles",
-      "colour": "#fff0b0",
-      "accent": "#ffc65a",
-      "durationTicks": 12,
-      "count": 40,
-      "size": 0.1,
-      "height": 0.7,
-      "blend": "additive",
-      "texture": {
-        "asset": "asset.effects.vfx.mote",
-        "role": "image",
-        "index": 1
-      },
-      "intensity": 3.2,
-      "core": 0.8,
-      "emitter": {
-        "mode": "burst",
-        "lifetimeTicks": 12,
-        "rate": 40,
-        "speed": 0.0,
-        "speedVariation": 0.4,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 0,
-        "gravity": 0.0,
-        "drag": 0.5,
-        "spawnRadius": 3.25,
-        "startSize": 0.1,
-        "endSize": 0.06,
-        "spin": 0,
-        "fadeIn": 0.0,
-        "fadeOut": 0.5,
-        "spawnInner": 0.75,
-        "orbit": 320,
-        "pull": 1.0,
-        "stretch": 0.05,
-        "opacityOverLife": [
+      "follow": false,
+      "graph": {
+        "nodes": [
           {
-            "at": 0,
-            "value": 0
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 40,
+              "life": [
+                0.3,
+                0.3
+              ]
+            }
           },
           {
-            "at": 0.2,
-            "value": 1
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 3.25,
+              "offset": [
+                0,
+                0.7,
+                0
+              ],
+              "inner": 0.75
+            }
           },
           {
-            "at": 1,
-            "value": 0.7
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                -0.0,
+                0
+              ],
+              "drag": 0.5
+            }
+          },
+          {
+            "id": "orbit",
+            "kind": "orbit",
+            "inputs": {
+              "speed": [
+                18334.6,
+                18334.6
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.1
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.06
+                    ]
+                  }
+                ]
+              },
+              "stretch": 0.05
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.2,
+                    "v": [
+                      1.0,
+                      0.810036,
+                      0.367771,
+                      3.2
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      2.24
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.vfx.mote",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.8
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "orbit.in"
+          },
+          {
+            "from": "orbit.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
           }
         ]
       }
     },
     {
       "id": "weld",
-      "enabled": true,
-      "shape": "particles",
-      "colour": "#fff0b0",
-      "accent": "#ffc65a",
-      "durationTicks": 12,
-      "count": 30,
-      "size": 0.055,
-      "height": 0.15,
-      "blend": "additive",
-      "texture": {
-        "asset": "asset.effects.vfx.mote",
-        "role": "image",
-        "index": 1
-      },
-      "intensity": 4.0,
-      "core": 0.9,
-      "emitter": {
-        "mode": "continuous",
-        "lifetimeTicks": 14,
-        "rate": 70,
-        "speed": 3.5,
-        "speedVariation": 0.4,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 25,
-        "gravity": 9.0,
-        "drag": 0.4,
-        "spawnRadius": 0.15,
-        "startSize": 0.055,
-        "endSize": 0.025,
-        "spin": 0,
-        "fadeIn": 0.0,
-        "fadeOut": 0.5,
-        "stretch": 0.05
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "stream",
+              "rate": 70.0,
+              "duration": 0.3,
+              "life": [
+                0.35,
+                0.35
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 0.15,
+              "offset": [
+                0,
+                0.15,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 50.0,
+              "speed": [
+                2.1,
+                4.9
+              ]
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                -9.0,
+                0
+              ],
+              "drag": 0.4,
+              "dragGravity": "off"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.055
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.025
+                    ]
+                  }
+                ]
+              },
+              "stretch": 0.05
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      4.0
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.0,
+                      0.718039,
+                      0.268198,
+                      4.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.vfx.mote",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.9
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "weld-point",
-      "enabled": true,
-      "shape": "billboard",
-      "colour": "#fff0b0",
-      "accent": "#ffffff",
-      "durationTicks": 12,
-      "count": 1,
-      "size": 0.8,
-      "height": 0.25,
-      "startTick": 0,
-      "blend": "additive",
-      "intensity": 3.2,
-      "core": 0.9,
-      "texture": {
-        "asset": "asset.effects.beetles.glint",
-        "role": "image",
-        "index": 1
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.30000000000000004,
+                0.30000000000000004
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.25,
+                0
+              ]
+            }
+          },
+          {
+            "id": "rise",
+            "kind": "launch",
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                0.5,
+                0.5
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      0.8
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.8
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.64
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.37428
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.77122
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.07197
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.81345
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.94574
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.84346
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.72621
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.6098
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.49424
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.37957
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.26581
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.153
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.04116
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.93034
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.82056
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.71188
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.60434
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.49799
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.39288
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.28908
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.18665
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.08568
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.986251
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.888467
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.792447
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.698331
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.606287
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.516521
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.429291
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.344932
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.263902
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.18686
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.11487
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0672391
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.05
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0292675
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0127394
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.beetles.glint",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.9
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "rise.in"
+          },
+          {
+            "from": "rise.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "dust",
-      "enabled": true,
-      "shape": "particles",
-      "colour": "#5e5040",
-      "accent": "#8a7656",
-      "durationTicks": 3,
-      "count": 22,
-      "size": 0.65,
-      "height": 0.15,
       "startTick": 11,
-      "blend": "normal",
-      "texture": {
-        "asset": "asset.effects.vfx.puff",
-        "role": "image",
-        "index": 1
-      },
-      "flipbook": {
-        "columns": 2,
-        "rows": 2,
-        "firstFrame": 0,
-        "frames": 4,
-        "frameTicks": 400,
-        "mode": "once",
-        "randomStart": true
-      },
-      "soft": 0.4,
-      "emitter": {
-        "mode": "burst",
-        "lifetimeTicks": 40,
-        "rate": 22,
-        "speed": 4.5,
-        "speedVariation": 0.35,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 89,
-        "gravity": -0.1,
-        "drag": 2.6,
-        "spawnRadius": 0.5,
-        "startSize": 0.65,
-        "endSize": 1.95,
-        "spin": 0,
-        "fadeIn": 0.0,
-        "fadeOut": 0.5,
-        "coneInnerDegrees": 82,
-        "spawnInner": 0.5,
-        "sizeOverLife": [
+      "follow": false,
+      "graph": {
+        "nodes": [
           {
-            "at": 0,
-            "value": 1.3
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 22,
+              "life": [
+                1.0,
+                1.0
+              ]
+            }
           },
           {
-            "at": 1,
-            "value": 4.16
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 0.5,
+              "offset": [
+                0,
+                0.15,
+                0
+              ],
+              "inner": 0.5
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 178.0,
+              "speed": [
+                2.925,
+                6.075
+              ],
+              "inner": 164.0
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                0.1,
+                0
+              ],
+              "drag": 2.6,
+              "dragGravity": "off"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.3
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      4.16
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.111932,
+                      0.0802198,
+                      0.0512695,
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.1,
+                    "v": [
+                      0.126154,
+                      0.0903143,
+                      0.0554484,
+                      0.55
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.254152,
+                      0.181164,
+                      0.093059,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "frames",
+            "kind": "flipbook",
+            "inputs": {
+              "columns": 2,
+              "rows": 2,
+              "first": 0,
+              "last": 3,
+              "play": "rate",
+              "fps": 0.1,
+              "repeat": "once",
+              "start": "random"
+            }
+          },
+          {
+            "id": "shading",
+            "kind": "shading",
+            "inputs": {
+              "erosion": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.7
+                    ]
+                  }
+                ]
+              },
+              "softness": 0.1
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.vfx.puff",
+              "blend": "alpha",
+              "soft": 0.4
+            }
           }
         ],
-        "opacityOverLife": [
+        "wires": [
           {
-            "at": 0,
-            "value": 0
+            "from": "spawn.out",
+            "to": "at.in"
           },
           {
-            "at": 0.1,
-            "value": 0.55
+            "from": "at.out",
+            "to": "launch.in"
           },
           {
-            "at": 1,
-            "value": 0
-          }
-        ],
-        "erosionOverLife": [
-          {
-            "at": 0,
-            "value": 0
+            "from": "launch.out",
+            "to": "physics.in"
           },
           {
-            "at": 1,
-            "value": 0.7
+            "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "frames.in"
+          },
+          {
+            "from": "frames.out",
+            "to": "shading.in"
+          },
+          {
+            "from": "shading.out",
+            "to": "draw.in"
           }
         ]
       }
     },
     {
       "id": "steam",
-      "enabled": true,
-      "shape": "billboard",
-      "colour": "#e8ecf2",
-      "accent": "#ffffff",
-      "durationTicks": 24,
-      "count": 1,
-      "size": 3.375,
-      "height": 0.45,
       "startTick": 11,
-      "blend": "additive",
-      "intensity": 1.1199999999999999,
-      "core": 0.4,
-      "texture": {
-        "asset": "asset.effects.beetles.steam-burst",
-        "role": "image",
-        "index": 1
-      },
-      "motion": {
-        "scale": {
-          "periodTicks": 48,
-          "min": 0.4,
-          "max": 1.1,
-          "easing": "smoothstep"
-        },
-        "opacity": {
-          "periodTicks": 48,
-          "min": 0.0,
-          "max": 1.0,
-          "easing": "sine",
-          "phase": 0.5
-        }
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.6000000000000001,
+                0.6000000000000001
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.45,
+                0
+              ]
+            }
+          },
+          {
+            "id": "rise",
+            "kind": "launch",
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                0.25,
+                0.25
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.35
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      1.3528
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      1.35678
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      1.36104
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      1.37653
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      1.3801
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      1.4084
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      1.45151
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      1.50501
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      1.56802
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      1.63969
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      1.71914
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      1.80551
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      1.89794
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      1.99556
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      2.09751
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      2.20292
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      2.31092
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      2.42065
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      2.53125
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      2.64185
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      2.75158
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      2.85958
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      2.96499
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      3.06694
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      3.16456
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      3.25699
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      3.34336
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      3.42281
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      3.49448
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      3.55749
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      3.61099
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      3.6541
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      3.68597
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      3.70146
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      3.70572
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      3.7097
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      3.7118
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      3.7125
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.224
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.480522
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.618434
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.722332
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.975247
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      1.01974
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.973785
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.917858
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.8595
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.799421
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.738325
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.676896
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.615798
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.555655
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.497051
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.440521
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.386543
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.335533
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.287843
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.243754
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.203477
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.167151
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.134842
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.106545
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.0821881
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.0616327
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.04468
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.031076
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.0205178
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.012661
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.00712761
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.00351545
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.00140807
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.000386259
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.0000927851
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.0000421336
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.0000101067
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      1.10007e-6
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.806952,
+                      0.838799,
+                      0.887923,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.beetles.steam-burst",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "rise.in"
+          },
+          {
+            "from": "rise.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "gear",
-      "enabled": true,
-      "shape": "billboard",
-      "colour": "#c8902a",
-      "accent": "#fff0b0",
-      "durationTicks": 32,
-      "count": 1,
-      "size": 1.7,
-      "height": 0.04,
       "startTick": 12,
-      "orientation": "ground",
-      "blend": "additive",
-      "intensity": 0.9,
-      "texture": {
-        "asset": "asset.effects.beetles.gear-sigil",
-        "role": "image",
-        "index": 1
-      },
-      "scaleOverLife": [
-        {
-          "at": 0,
-          "value": 1.4
-        },
-        {
-          "at": 0.06,
-          "value": 1.0
-        },
-        {
-          "at": 1,
-          "value": 1.0
-        }
-      ],
-      "opacityOverLife": [
-        {
-          "at": 0,
-          "value": 0
-        },
-        {
-          "at": 0.05,
-          "value": 1
-        },
-        {
-          "at": 0.6,
-          "value": 0.7
-        },
-        {
-          "at": 1,
-          "value": 0
-        }
-      ],
-      "motion": {
-        "rotation": {
-          "periodTicks": 120,
-          "direction": "clockwise"
-        }
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.8,
+                0.8
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.04,
+                0
+              ]
+            }
+          },
+          {
+            "id": "rise",
+            "kind": "launch",
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                0.1875,
+                0.1875
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      2.38
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      2.15333
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      2.02583
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      1.92667
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      1.7
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.7
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.36
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.5625
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.72
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.893864
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.891818
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.878523
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.863182
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.847841
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.8325
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.817159
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.801818
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.786477
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.771136
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.755795
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.740455
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.725114
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.709773
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.694432
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.679091
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.66375
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.648409
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.633068
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.590625
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.541406
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.492187
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.442969
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.39375
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.344531
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.295313
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.246094
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.196875
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.147656
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.0984375
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.063
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.0492187
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.0315
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.01575
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.57758,
+                      0.278894,
+                      0.0231534,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                -90.0,
+                -90.0
+              ],
+              "speed": [
+                -120.0,
+                -120.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.beetles.gear-sigil",
+              "blend": "additive",
+              "facing": "ground",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "rise.in"
+          },
+          {
+            "from": "rise.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "rivets",
-      "enabled": true,
-      "shape": "particles",
-      "colour": "#ffc65a",
-      "accent": "#fff0b0",
-      "durationTicks": 18,
-      "count": 26,
-      "size": 0.05,
-      "height": 0.0,
       "startTick": 11,
-      "blend": "additive",
-      "intensity": 4.5,
-      "core": 0.35,
-      "texture": {
-        "asset": "asset.effects.beetles.spark",
-        "role": "image",
-        "index": 1
-      },
-      "emitter": {
-        "mode": "burst",
-        "lifetimeTicks": 16,
-        "rate": 26,
-        "speed": 5.5,
-        "speedVariation": 0.5,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 70,
-        "gravity": 9,
-        "drag": 0.7,
-        "spawnRadius": 0.075,
-        "startSize": 0.05,
-        "endSize": 0.0225,
-        "spin": 0,
-        "fadeIn": 0.0,
-        "fadeOut": 0.55,
-        "stretch": 0.05
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 26,
+              "life": [
+                0.4,
+                0.4
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 0.075,
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 140.0,
+              "speed": [
+                2.75,
+                8.25
+              ]
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                -9.0,
+                0
+              ],
+              "drag": 0.7,
+              "dragGravity": "off"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.05
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.0225
+                    ]
+                  }
+                ]
+              },
+              "stretch": 0.05
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      4.5
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      1.0,
+                      0.702707,
+                      0.251602,
+                      4.5
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.beetles.spark",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.35
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "slam",
-      "enabled": true,
-      "shape": "billboard",
-      "colour": "#fff0b0",
-      "accent": "#ffffff",
-      "durationTicks": 6,
-      "count": 1,
-      "size": 1.5,
-      "height": 0.5,
       "startTick": 11,
-      "blend": "additive",
-      "intensity": 3.0,
-      "core": 0.9,
-      "texture": {
-        "asset": "asset.effects.beetles.glint",
-        "role": "image",
-        "index": 1
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.15000000000000002,
+                0.15000000000000002
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.5,
+                0
+              ]
+            }
+          },
+          {
+            "id": "rise",
+            "kind": "launch",
+            "inputs": {
+              "direction": "up",
+              "speed": [
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      1.5
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.5
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.6
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.28838
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.66052
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.94248
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.63761
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.76163
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.66575
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.55582
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.44668
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.33835
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.23084
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.1242
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      2.01843
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.91359
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.80969
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.70678
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.60489
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.50407
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.40436
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.30583
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.20851
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.11249
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      1.01783
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.92461
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.832938
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.742919
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.654685
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.568394
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.484238
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.40246
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.323374
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.247408
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.175181
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.10769
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0630367
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.046875
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0274383
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0119432
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.871367,
+                      0.434154,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.beetles.glint",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.9
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "rise.in"
+          },
+          {
+            "from": "rise.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "flash",
-      "enabled": true,
-      "shape": "light",
-      "colour": "#ffc65a",
-      "accent": "#fff0b0",
-      "durationTicks": 10,
-      "count": 1,
-      "size": 3.0,
-      "height": 0.6,
-      "intensity": 4.0,
-      "startTick": 11
+      "startTick": 11,
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.25,
+                0.25
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.6,
+                0
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      3.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      3.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.2
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.429461
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.553505
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.647492
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.879203
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.920543
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.888582
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.851941
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.815561
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.77945
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.743615
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.708066
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.672812
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.637863
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.60323
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.568926
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.534964
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.501357
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.468122
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.435275
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.402837
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.370829
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.339275
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.308203
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.277646
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.24764
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.218228
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.189465
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.161413
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.134153
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.107791
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.0824692
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.0583936
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.0358968
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.0210122
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.015625
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.0091461
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.00398107
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.564712,
+                      0.102242,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "light",
+            "kind": "light",
+            "inputs": {
+              "strength": 4.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "light.in"
+          }
+        ]
+      }
     }
   ]
 }

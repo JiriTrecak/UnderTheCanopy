@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "sparks",
       "name": "Sparks",

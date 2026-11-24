@@ -7,86 +7,373 @@
   "layers": [
     {
       "id": "mist",
+      "follow": false,
       "sustain": true,
-      "enabled": true,
-      "startTick": 0,
-      "emitter": {
-        "mode": "continuous",
-        "lifetimeTicks": 130,
-        "rate": 5,
-        "speed": 0.15,
-        "speedVariation": 0.4,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 20,
-        "gravity": 0.0,
-        "drag": 0.3,
-        "spawnRadius": 1.235,
-        "startSize": 0.435,
-        "endSize": 1.135,
-        "spin": 0.2,
-        "fadeIn": 0.25,
-        "fadeOut": 0.7
-      },
-      "anchor": "target",
-      "shape": "particles",
-      "colour": "#6c4cd6",
-      "accent": "#a58cf0",
-      "durationTicks": 80,
-      "count": 22,
-      "size": 0.4,
-      "height": 0,
-      "blend": "additive",
-      "intensity": 0.32,
-      "texture": {
-        "asset": "asset.effects.construction-dust",
-        "role": "image",
-        "index": 1
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "stream",
+              "rate": 5.0,
+              "duration": 0,
+              "life": [
+                3.25,
+                3.25
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 1.235,
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 40.0,
+              "speed": [
+                0.09,
+                0.21
+              ]
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                -0.0,
+                0
+              ],
+              "drag": 0.3
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.435
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.135
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.14996,
+                      0.0722719,
+                      0.672443,
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.206535,
+                      0.119767,
+                      0.722174,
+                      0.32
+                    ]
+                  },
+                  {
+                    "t": 0.3,
+                    "v": [
+                      0.21785,
+                      0.129265,
+                      0.73212,
+                      0.32
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.376262,
+                      0.262251,
+                      0.871367,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                11.4592,
+                11.4592
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.construction-dust",
+              "blend": "additive",
+              "soft": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     },
     {
       "id": "motes",
+      "follow": false,
       "sustain": true,
-      "enabled": true,
-      "startTick": 0,
-      "emitter": {
-        "mode": "continuous",
-        "lifetimeTicks": 84,
-        "rate": 11,
-        "speed": 0.3,
-        "speedVariation": 0.5,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 18,
-        "gravity": -0.1,
-        "drag": 0.15,
-        "spawnRadius": 1.265,
-        "startSize": 0.08,
-        "endSize": 0.015,
-        "spin": 1.2,
-        "fadeIn": 0.15,
-        "fadeOut": 0.55
-      },
-      "anchor": "target",
-      "shape": "particles",
-      "colour": "#a07cff",
-      "accent": "#e6dcff",
-      "durationTicks": 80,
-      "count": 32,
-      "size": 0.065,
-      "height": 0,
-      "blend": "additive",
-      "intensity": 2.2,
-      "texture": {
-        "asset": "asset.effects.holy-light-spark",
-        "role": "image",
-        "index": 1
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "stream",
+              "rate": 11.0,
+              "duration": 0,
+              "life": [
+                2.1,
+                2.1
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 1.265,
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 36.0,
+              "speed": [
+                0.15,
+                0.45
+              ]
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                0.1,
+                0
+              ],
+              "drag": 0.15,
+              "dragGravity": "off"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.08
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.015
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.351533,
+                      0.201556,
+                      1.0,
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      0.417497,
+                      0.278677,
+                      1.0,
+                      2.2
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      0.549427,
+                      0.432918,
+                      1.0,
+                      2.2
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.791298,
+                      0.715694,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ],
+              "speed": [
+                68.7549,
+                68.7549
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.holy-light-spark",
+              "blend": "additive",
+              "soft": 0.4
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     }
   ]

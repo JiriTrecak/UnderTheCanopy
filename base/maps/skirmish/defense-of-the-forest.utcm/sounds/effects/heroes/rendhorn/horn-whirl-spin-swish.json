@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.rendhorn.horn-whirl-spin.swish",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-3"
+  ],
+  "volume": 0.7,
+  "pitch": 0.75,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

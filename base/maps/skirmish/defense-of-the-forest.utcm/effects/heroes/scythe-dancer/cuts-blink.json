@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 16,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "flash",
       "name": "Flash",

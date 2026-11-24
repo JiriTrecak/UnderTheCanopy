@@ -4,8 +4,7 @@
   "description": "Wisps of violet haze drift off her.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "wisps",
       "name": "Haze wisps",

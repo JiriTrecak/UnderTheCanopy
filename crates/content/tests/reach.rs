@@ -54,10 +54,10 @@ fn ability(id: &str, release: Value, effect: Option<&str>) -> (Value, Value) {
 }
 
 fn effect(id: &str) -> Value {
-    json!({"schemaVersion": 1, "id": id, "name": id, "durationTicks": 10, "layers": [
-        {"id": "flash", "shape": "billboard", "colour": "#ffffff", "accent": "#ffcc00",
-            "durationTicks": 10, "count": 1, "size": 1, "height": 1,
-            "texture": {"asset": "asset.test.spark", "role": "image", "index": 1}}]})
+    json!({"schemaVersion": 1, "id": id, "name": id, "durationTicks": 10, "layers": [{"id": "flash", "graph": {"nodes": [
+            {"id": "spawn", "kind": "spawner", "inputs": {"count": 1}},
+            {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.test.spark"}}
+        ], "wires": [{"from": "spawn.out", "to": "draw.in"}]}}]})
 }
 
 fn setup(id: &str, unit: &str) -> Value {

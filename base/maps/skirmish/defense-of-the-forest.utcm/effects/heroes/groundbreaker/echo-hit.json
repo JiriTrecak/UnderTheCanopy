@@ -7,30 +7,53 @@
   "layers": [
     {
       "id": "sound",
-      "enabled": true,
-      "startTick": 0,
-      "shape": "sound",
-      "sound": {
-        "asset": "asset.audio.combat.blunt-4",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.35,
-        "pitch": 1.2,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 4,
-        "referenceDistance": 8,
-        "maxDistance": 60
-      },
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 40,
-      "count": 1,
-      "size": 0.5,
-      "height": 0
-    }
-  ],
-  "graphs": [
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.9,
+                0.9
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.groundbreaker.echo-hit.sound"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
+    },
     {
       "id": "flash",
       "name": "Flash",

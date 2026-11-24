@@ -195,10 +195,12 @@ impl GraphThumbs {
                 },
             ],
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("graph_thumbs"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("../shaders/graph_thumbs.wgsl").into()),
-        });
+        let module = crate::shader::module(
+            device,
+            "graph_thumbs",
+            &[crate::shader::Module::Parts],
+            include_str!("../shaders/graph_thumbs.wgsl"),
+        );
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("graph thumbs"),
             bind_group_layouts: &[
@@ -434,6 +436,12 @@ impl DrawUniform {
             distort: false,
             soft: 0.0,
             flipbook: [1, 1],
+            crossfade: false,
+            core: 0.0,
+            ramp: [[0.0; 4]; crate::graph_fx::RAMP_KEYS],
+            ramp_keys: 0,
+            softness: 0.1,
+            aspect: 1.0,
             render_base: 0,
             renderer: 0,
             renderers: 1,

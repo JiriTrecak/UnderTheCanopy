@@ -4,8 +4,7 @@
   "description": "Violet venom drips from a slowed foe.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "drips",
       "name": "Drips",
