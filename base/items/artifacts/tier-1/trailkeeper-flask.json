@@ -7,14 +7,13 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 70,
-    "active": {
-      "target": "self",
-      "radius": 0,
-      "cooldownTicks": 400,
-      "charges": 3,
-      "heal": 70,
-      "mana": 25
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "charges": 3,
+    "abilities": [
+      "ability.items.trailkeeper-flask"
+    ]
   }
 }

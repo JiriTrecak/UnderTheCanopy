@@ -88,7 +88,7 @@ fn items_that_stack_join_one_slot() {
     let mut s = Spec::default();
     s.definitions.push(item(
         "item.berries",
-        json!({"type": "consumable", "heal": 5, "charges": 3, "stacks": true}),
+        json!({"type": "consumable", "charges": 3, "stacks": true}),
     ));
     let played = Script::new(
         "stack",

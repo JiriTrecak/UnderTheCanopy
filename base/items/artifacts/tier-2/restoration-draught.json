@@ -7,14 +7,13 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 300,
-    "active": {
-      "target": "self",
-      "radius": 0,
-      "cooldownTicks": 400,
-      "charges": 2,
-      "heal": 300,
-      "mana": 120
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "charges": 2,
+    "abilities": [
+      "ability.items.restoration-draught"
+    ]
   }
 }

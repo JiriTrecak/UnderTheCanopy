@@ -25,6 +25,7 @@ mod waves;
 pub use setup::mission_setup;
 
 use crate::{
+    abilities::actor::distance2,
     catalog::Def,
     economy::Ctx,
     entity::{Entity, EntityId, Milli, Place},
@@ -178,9 +179,10 @@ fn is_zero(n: &u32) -> bool {
 }
 
 impl Memory {
+    /// `plan`'s player is zero-based ([`Campaign::new`]).
     fn new(plan: &MissionPlayer) -> Self {
         Self {
-            player: plan.player.saturating_sub(1),
+            player: plan.player,
             behaviour: plan.ai.behaviour,
             dormant: plan.ai.dormant,
             activated: false,
@@ -217,7 +219,11 @@ impl Campaign {
         let Some(mission) = &map.mission else {
             return Self::default();
         };
+        // The map numbers its players from one; from here on they count from zero.
         let mut players = mission.players.clone();
+        for p in &mut players {
+            p.player = p.player.saturating_sub(1);
+        }
         players.sort_by_key(|p| p.player);
         Self {
             players,
@@ -237,13 +243,11 @@ impl Campaign {
 
     /// The listed players, zero-based.
     pub fn players(&self) -> impl Iterator<Item = u8> + '_ {
-        self.players.iter().map(|p| p.player.saturating_sub(1))
+        self.players.iter().map(|p| p.player)
     }
 
     fn plan(&self, player: u8) -> Option<&MissionPlayer> {
-        self.players
-            .iter()
-            .find(|p| p.player.saturating_sub(1) == player)
+        self.players.iter().find(|p| p.player == player)
     }
 
     /// Allies that keep their vision to themselves, zero-based.
@@ -251,7 +255,7 @@ impl Campaign {
         self.players
             .iter()
             .filter(|p| p.team == canopy_content::map::Team::Ally && !p.shares_vision())
-            .map(|p| p.player.saturating_sub(1))
+            .map(|p| p.player)
             .collect()
     }
 
@@ -259,12 +263,7 @@ impl Campaign {
     pub fn skirmish_limits(&self) -> Vec<(u8, SkirmishLimits)> {
         self.players
             .iter()
-            .map(|p| {
-                (
-                    p.player.saturating_sub(1),
-                    p.ai.skirmish.clone().unwrap_or_default(),
-                )
-            })
+            .map(|p| (p.player, p.ai.skirmish.clone().unwrap_or_default()))
             .collect()
     }
 
@@ -276,9 +275,10 @@ impl Campaign {
     /// Checks restored memories against the map's players.
     pub fn check(&self, memories: &[Memory]) -> Result<(), String> {
         let fits = memories.len() == self.players.len()
-            && memories.iter().zip(&self.players).all(|(m, p)| {
-                m.player == p.player.saturating_sub(1) && m.lines.len() == p.ai.waves.len()
-            });
+            && memories
+                .iter()
+                .zip(&self.players)
+                .all(|(m, p)| m.player == p.player && m.lines.len() == p.ai.waves.len());
         if fits {
             Ok(())
         } else {
@@ -450,7 +450,7 @@ impl Play<'_, '_> {
             .state
             .entities
             .get(id)
-            .filter(|e| e.owner == self.me && e.unit.is_some() && living(e))
+            .filter(|e| e.owner == self.me && e.unit.is_some() && e.alive())
     }
 
     fn enemy(&self, owner: Owner) -> bool {
@@ -555,7 +555,7 @@ impl Play<'_, '_> {
                     .state
                     .entities
                     .iter()
-                    .find(|e| e.placement.as_deref() == Some(placement.as_str()) && living(e))
+                    .find(|e| e.placement.as_deref() == Some(placement.as_str()) && e.alive())
             })
             .filter(|e| self.enemy(e.owner))
             .min_by_key(|e| (distance2(e.position, from), e.id));
@@ -618,7 +618,7 @@ impl Play<'_, '_> {
             .filter_map(|&id| self.ctx.state.entities.get(id))
             .filter(|e| {
                 self.enemy(e.owner)
-                    && living(e)
+                    && e.alive()
                     && e.hp.is_some_and(|hp| hp > 0)
                     && e.ready_tick <= self.tick
                     && e.unit.as_ref().is_none_or(|u| u.contained.is_none())
@@ -628,18 +628,9 @@ impl Play<'_, '_> {
     }
 }
 
-/// Alive and not a fallen hero.
-fn living(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0) && !crate::heroes::fallen(e)
-}
-
-fn distance2(a: Milli, b: Milli) -> i64 {
-    let (dx, dy) = (i64::from(a.x - b.x), i64::from(a.y - b.y));
-    dx * dx + dy * dy
-}
-
+/// Whether `a` is within `cells` of `b`.
 fn within(a: Milli, b: Milli, cells: i64) -> bool {
-    distance2(a, b) <= (cells * i64::from(Milli::CELL)).pow(2)
+    crate::abilities::actor::within(a, b, cells * i64::from(Milli::CELL))
 }
 
 /// How far from a closed region centre a wave looks for open ground (cells).

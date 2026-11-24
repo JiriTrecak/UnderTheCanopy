@@ -3,7 +3,7 @@
 //! `content/prerequisites.ts`). Everything is derived from entities and queues, so no
 //! saved counter can drift.
 
-use super::{Ctx, revival};
+use super::Ctx;
 use crate::{
     catalog::{Catalog, Def},
     entity::Entity,
@@ -72,7 +72,7 @@ pub fn colony(state: &State, catalog: &Catalog, index: &super::Index, owner: Own
             .filter(|e| e.owner == owner)
     };
     for e in members() {
-        if !e.alive() || revival::fallen(e) {
+        if !e.alive() || e.fallen {
             continue;
         }
         let d = catalog.get(e.definition);
@@ -102,16 +102,14 @@ pub fn colony(state: &State, catalog: &Catalog, index: &super::Index, owner: Own
             if q.progress > 0
                 && let Some(hero) = state.entities.get(q.hero)
                 && hero.owner == owner
-                && revival::fallen(hero)
+                && hero.fallen
             {
                 s.training += cost(catalog, hero.definition);
             }
         }
     }
     for e in members() {
-        if revival::fallen(e)
-            && (reviving.contains(&e.id) || crate::abilities::world_ops::returning(e))
-        {
+        if e.fallen && (reviving.contains(&e.id) || crate::abilities::world_ops::returning(e)) {
             s.reserved += cost(catalog, e.definition);
             s.queued_units += 1;
         }

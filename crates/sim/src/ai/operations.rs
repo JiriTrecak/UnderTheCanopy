@@ -8,7 +8,7 @@ use super::{
     frame::{Frame, Ix, Known},
     geography::{Pt, dist},
     powers,
-    state::{CampStatus, Memory, Mission, MissionKind, Spotted, Stage},
+    state::{CampStatus, Memory, Operation, OperationKind, Spotted, Stage},
 };
 use crate::{action::Action, teams::Relation};
 use canopy_content::{game::Kind, placement::Owner};
@@ -127,7 +127,7 @@ pub fn observe(f: &Frame, s: &mut Memory) {
         .chain(search_ring(f))
     {
         if dist(p, f.home) > 20.0 && f.visible(p) {
-            s.inspected.insert(start_key(p), tick);
+            s.timers.seen.insert(start_key(p), tick);
         }
     }
     // Every memory is bounded or expires; debug history is never unbounded match state.
@@ -143,21 +143,19 @@ pub fn observe(f: &Frame, s: &mut Memory) {
         s.worker_returns.remove(&id);
     }
     s.failed_sites.retain(|_, until| *until > tick);
-    s.inspected.retain(|key, value| {
-        !((key.starts_with("reject:")
-            || key.starts_with("item:")
-            || key.starts_with("replacement:")
-            || key.starts_with("stalled:"))
-            && *value <= tick)
-    });
+    let timers = &mut s.timers;
+    timers.rejected.retain(|_, until| *until > tick);
+    timers.items.retain(|_, until| *until > tick);
+    timers.stalled.retain(|_, until| *until > tick);
     let sightings = &s.sightings;
     s.contacts
         .retain(|id, _| f.get(*id).is_some() || sightings.iter().any(|e| e.id == *id));
 }
 
-fn mission(f: &Frame, s: &mut Memory, kind: MissionKind, key: String, point: Pt, duration: u32) {
+/// Starts an operation of `kind` on `key` at `point`, given up after `duration` ticks.
+fn begin(f: &Frame, s: &mut Memory, kind: OperationKind, key: String, point: Pt, duration: u32) {
     let place = f.geo.place(point);
-    s.mission = Some(Mission {
+    s.operation = Some(Operation {
         kind,
         key,
         point: place.clone(),
@@ -216,11 +214,6 @@ const STALL_TICKS: u32 = 600;
 /// A given-up target is not chosen again for this long.
 const STALL_RETRY_TICKS: u32 = 2400;
 
-/// The memory key of a given-up operation target (`inspected`, until a tick).
-fn stalled_key(key: &str) -> String {
-    format!("stalled:{key}")
-}
-
 /// How far around a start a search for a hidden enemy looks: two rings of points.
 const SEARCH_RINGS: [f64; 2] = [40.0, 72.0];
 /// Points per search ring.
@@ -270,20 +263,20 @@ pub fn strategy(b: &mut Beat) {
         .and_then(|p| p.levels.get(level as usize))
         .map_or(xp, |l| l.experience)
         .saturating_sub(xp);
-    if let Some(m) = &s.mission
+    if let Some(m) = &s.operation
         && tick < m.until
     {
         let point = f.geo.from_place(&m.point);
         let done = match m.kind {
-            // A camp found empty before the mission began is worth another look: counting
+            // A camp found empty before the operation began is worth another look: counting
             // it as done would choose it again at once, every strategy beat, and the army
             // would assemble at home for good.
-            MissionKind::Camp => s.camps.get(&m.key).is_some_and(|c| {
+            OperationKind::Camp => s.camps.get(&m.key).is_some_and(|c| {
                 c.status == CampStatus::Cleared
                     || (c.status == CampStatus::Empty && c.seen > m.started)
             }),
-            MissionKind::Scout => f.visible(point),
-            MissionKind::Assault => {
+            OperationKind::Scout => f.visible(point),
+            OperationKind::Assault => {
                 f.visible(point) && !f.hostiles.iter().any(|&i| dist(f.at(i).p, point) < 7.5)
             }
             _ => false,
@@ -291,17 +284,13 @@ pub fn strategy(b: &mut Beat) {
         if !done {
             return;
         }
-        s.mission = None;
+        s.operation = None;
     }
     let rules = f.rules;
     let power: f64 = f.army.iter().map(|&i| f.power(f.at(i))).sum();
     // Targets the army could not get closer to lately wait, and ground the army cannot
     // walk to is no target.
-    let stalled = |key: &str| {
-        s.inspected
-            .get(&stalled_key(key))
-            .is_some_and(|&t| t > tick)
-    };
+    let stalled = |key: &str| s.timers.stalled.get(key).is_some_and(|&t| t > tick);
     let mut buildings: Vec<&Known> = f
         .all
         .iter()
@@ -478,10 +467,10 @@ pub fn strategy(b: &mut Beat) {
     camps.sort_by(|a, b| a.score.total_cmp(&b.score).then(a.site.id.cmp(&b.site.id)));
     let best = camps.first();
     let assault = |s: &mut Memory, target: &Known| {
-        mission(
+        begin(
             f,
             s,
-            MissionKind::Assault,
+            OperationKind::Assault,
             target.id.to_string(),
             target.p,
             2400,
@@ -509,7 +498,7 @@ pub fn strategy(b: &mut Beat) {
                     .then(a.id.cmp(&b.id))
             })
     {
-        mission(f, s, MissionKind::Camp, c.id.clone(), c.point, 2400);
+        begin(f, s, OperationKind::Camp, c.id.clone(), c.point, 2400);
         s.plan.reason = format!("Clear {} from the next field", c.id);
         return;
     }
@@ -600,10 +589,10 @@ pub fn strategy(b: &mut Beat) {
         && let Some(c) = best
         && ((c.unlocks && !rushing) || (xp_needed > 0 && !search))
     {
-        mission(
+        begin(
             f,
             s,
-            MissionKind::Camp,
+            OperationKind::Camp,
             c.site.id.clone(),
             c.site.point,
             2400,
@@ -629,7 +618,8 @@ pub fn strategy(b: &mut Beat) {
         .filter(|&p| dist(p, f.home) > 24.0 && f.geo.connected(f.home, p))
         .collect();
     let inspected = |p: &Pt| {
-        s.inspected
+        s.timers
+            .seen
             .get(&start_key(*p))
             .map_or(-1, |&t| i64::from(t))
     };
@@ -657,17 +647,17 @@ pub fn strategy(b: &mut Beat) {
     if let Some(&p) = starts.first() {
         if search {
             // The whole army searches, so what it finds it also finishes.
-            mission(f, s, MissionKind::Assault, start_key(p), p, 2400);
+            begin(f, s, OperationKind::Assault, start_key(p), p, 2400);
             s.plan.reason = "Search for the hidden enemy with the army".into();
         } else {
-            mission(f, s, MissionKind::Scout, start_key(p), p, 2400);
+            begin(f, s, OperationKind::Scout, start_key(p), p, 2400);
             s.plan.reason = "Locate the opponent using possible starting sites".into();
         }
     } else {
-        mission(
+        begin(
             f,
             s,
-            MissionKind::Regroup,
+            OperationKind::Regroup,
             "home".into(),
             staging(f, STAGING),
             400,
@@ -689,7 +679,7 @@ fn indices(f: &Frame, group: &[&Known]) -> Vec<Ix> {
     group.iter().filter_map(|e| f.index_of(e.id)).collect()
 }
 
-/// Carries out the operation: scouting, the home guard, defence, then the mission
+/// Carries out the operation: scouting, the home guard, defence, then the operation
 /// (old `operations`).
 pub fn operations(b: &mut Beat) {
     let _span = tracing::trace_span!("ai operations").entered();
@@ -766,7 +756,8 @@ pub fn operations(b: &mut Beat) {
     if let Some(scout) = b.s.scout.and_then(|id| f.get(id)) {
         let s = &*b.s;
         let inspected = |p: &Pt| {
-            s.inspected
+            s.timers
+                .seen
                 .get(&start_key(*p))
                 .map_or(-1, |&t| i64::from(t))
         };
@@ -907,7 +898,7 @@ pub fn operations(b: &mut Beat) {
             return;
         }
     }
-    let Some(mut m) = b.s.mission.clone() else {
+    let Some(mut m) = b.s.operation.clone() else {
         return;
     };
     let available: Vec<&Known> = healthy
@@ -941,7 +932,7 @@ pub fn operations(b: &mut Beat) {
         .filter(|e| m.members.contains(&e.id))
         .collect();
     if squad.is_empty() {
-        b.s.mission = Some(m);
+        b.s.operation = Some(m);
         return;
     }
     let leader = *squad
@@ -970,7 +961,7 @@ pub fn operations(b: &mut Beat) {
                 && !near(e, 7.0)
         })
         .collect();
-    b.s.mission = Some(m.clone());
+    b.s.operation = Some(m.clone());
     if !joining.is_empty() {
         // New units go out together, three or more at a time, unless the army fights near
         // home; alone they would be picked off on the way.
@@ -1006,23 +997,24 @@ pub fn operations(b: &mut Beat) {
         m.progress_point = f.geo.place(center);
         m.progress_tick = tick;
     } else if tick - m.progress_tick > STALL_TICKS && dist(center, point) > 6.0 {
-        if m.kind == MissionKind::Camp
+        if m.kind == OperationKind::Camp
             && let Some(camp) = b.s.camps.get_mut(&m.key)
         {
             camp.retry = tick + 1600;
         }
-        if m.kind == MissionKind::Scout {
+        if m.kind == OperationKind::Scout {
             // Scouting moves on to the start inspected longest ago.
-            b.s.inspected.insert(m.key.clone(), tick);
+            b.s.timers.seen.insert(m.key.clone(), tick);
         }
-        b.s.inspected
-            .insert(stalled_key(&m.key), tick + STALL_RETRY_TICKS);
-        b.s.mission = None;
+        b.s.timers
+            .stalled
+            .insert(m.key.clone(), tick + STALL_RETRY_TICKS);
+        b.s.operation = None;
         b.s.next_strategy = tick;
         return;
     }
-    b.s.mission = Some(m.clone());
-    if m.kind == MissionKind::Scout && squad.len() > 3 {
+    b.s.operation = Some(m.clone());
+    if m.kind == OperationKind::Scout && squad.len() > 3 {
         let scout = squad
             .iter()
             .copied()
@@ -1070,15 +1062,15 @@ pub fn operations(b: &mut Beat) {
             move_to(f, &squad, destination, None),
             "Withdraw from a visibly unfavorable fight",
         );
-        if m.kind == MissionKind::Camp
+        if m.kind == OperationKind::Camp
             && let Some(camp) = b.s.camps.get_mut(&m.key)
         {
             camp.retry = tick + 1200;
         }
-        mission(
+        begin(
             f,
             b.s,
-            MissionKind::Regroup,
+            OperationKind::Regroup,
             "home".into(),
             staging(f, STAGING),
             400,
@@ -1104,12 +1096,12 @@ pub fn operations(b: &mut Beat) {
     } else {
         Stage::Engage
     };
-    b.s.mission = Some(m.clone());
+    b.s.operation = Some(m.clone());
     let travelers: Vec<&Known> = squad.iter().copied().filter(|e| !near(e, 7.0)).collect();
     if !travelers.is_empty() {
         b.emit(
             move_to(f, &travelers, destination, Some(true)),
-            if m.kind == MissionKind::Camp {
+            if m.kind == OperationKind::Camp {
                 "Approach the selected camp as a group"
             } else {
                 "Advance the operation as a group"

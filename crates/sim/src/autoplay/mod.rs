@@ -872,13 +872,19 @@ fn hero_turn(world: &World, plan: &HeroPlan, out: &mut Vec<Action>) {
     if health < plan.potion_below
         && let Some(equipment) = &hero.equipment
     {
-        let slot = equipment.slots.iter().enumerate().find(|(i, item)| {
-            item.is_some_and(|d| plan.potions.iter().any(|p| p == catalog.id(d).as_str()))
-                && equipment
-                    .runtime
-                    .get(*i)
-                    .and_then(Option::as_ref)
-                    .is_none_or(|r| r.ready_tick <= world.tick())
+        // A potion's use is its ability (D207), cooling down on the hero.
+        let cooling = |d: crate::catalog::Def| {
+            catalog.spells.item(d).iter().any(|b| {
+                hero.caster
+                    .as_ref()
+                    .and_then(|c| c.cooldowns.get(&b.ability))
+                    .is_some_and(|&t| t > world.tick())
+            })
+        };
+        let slot = equipment.slots.iter().enumerate().find(|(_, item)| {
+            item.is_some_and(|d| {
+                plan.potions.iter().any(|p| p == catalog.id(d).as_str()) && !cooling(d)
+            })
         });
         if let Some((slot, _)) = slot {
             out.push(Action::UseItem {

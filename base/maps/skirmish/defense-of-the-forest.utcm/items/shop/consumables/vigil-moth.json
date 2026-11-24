@@ -6,7 +6,6 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 0,
     "stacks": true,
     "abilities": [
       "ability.lanes.item-vigil-moth"

@@ -7,7 +7,7 @@ use ai_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     Action, World,
-    ai::state::{CampStatus, Mission, MissionKind, Stage},
+    ai::state::{CampStatus, Operation, OperationKind, Stage},
     entity::{EntityId, Place},
     orders::Order,
 };
@@ -44,10 +44,10 @@ fn an_unseen_enemy_base_is_scouted_not_assaulted() {
         })
         .collect();
     run(&mut world, 30);
-    let m = memory(&world, 0).mission.clone().expect("an operation");
+    let m = memory(&world, 0).operation.clone().expect("an operation");
     assert_eq!(
         m.kind,
-        MissionKind::Scout,
+        OperationKind::Scout,
         "it knows only the possible starts"
     );
     assert!(soldiers.iter().all(|&s| alive(&world, s)));
@@ -70,10 +70,10 @@ fn a_seen_enemy_building_is_assaulted_and_attacked() {
         .collect();
     let hall = enemy_hall(&world);
     run(&mut world, 30);
-    let m = memory(&world, 0).mission.clone().expect("an operation");
+    let m = memory(&world, 0).operation.clone().expect("an operation");
     assert_eq!(
         (m.kind, m.key.clone()),
-        (MissionKind::Assault, hall.to_string())
+        (OperationKind::Assault, hall.to_string())
     );
     let full = get(&world, hall).hp.expect("hp");
     run_until(&mut world, 3000, |w| {
@@ -115,8 +115,8 @@ fn a_camp_is_cleared_for_hero_experience_and_remembered() {
     ];
     let hero = all_of(&world, P1, HERO)[0];
     run(&mut world, 30);
-    let m = memory(&world, 0).mission.clone().expect("an operation");
-    assert_eq!((m.kind, m.key.as_str()), (MissionKind::Camp, "camp-east"));
+    let m = memory(&world, 0).operation.clone().expect("an operation");
+    assert_eq!((m.kind, m.key.as_str()), (OperationKind::Camp, "camp-east"));
     run_until(&mut world, 6000, |w| {
         memory(w, 0)
             .camps
@@ -136,7 +136,7 @@ fn a_camp_is_cleared_for_hero_experience_and_remembered() {
 #[test]
 fn a_camp_found_empty_long_ago_is_visited_again() {
     // The defenders were away when the camp was last seen. Counting the old sighting as
-    // the mission's end chose the camp again every strategy beat, and the army only ever
+    // the operation's end chose the camp again every strategy beat, and the army only ever
     // assembled at home.
     let map = skirmish(
         vec![
@@ -159,11 +159,11 @@ fn a_camp_found_empty_long_ago_is_visited_again() {
     let hero = all_of(&world, P1, HERO)[0];
     run_until(&mut world, 400, |w| {
         memory(w, 0)
-            .mission
+            .operation
             .as_ref()
-            .is_some_and(|m| m.kind == MissionKind::Camp)
+            .is_some_and(|m| m.kind == OperationKind::Camp)
     });
-    let started = memory(&world, 0).mission.as_ref().unwrap().started;
+    let started = memory(&world, 0).operation.as_ref().unwrap().started;
     let before = distance_to(&world, hero, (75.0, 37.0));
     run_until(&mut world, 1200, |w| {
         memory(w, 0)
@@ -171,7 +171,7 @@ fn a_camp_found_empty_long_ago_is_visited_again() {
             .get("camp-east")
             .is_some_and(|c| c.status == CampStatus::Active)
     });
-    let m = memory(&world, 0).mission.clone().expect("an operation");
+    let m = memory(&world, 0).operation.clone().expect("an operation");
     assert_eq!((m.key.as_str(), m.started), ("camp-east", started));
     assert!(distance_to(&world, hero, (75.0, 37.0)) < before - 10.0);
 }
@@ -203,8 +203,8 @@ fn a_squad_withdraws_from_a_visibly_stronger_force() {
     }
     let tick = world.tick();
     let target = Place::new(211, 211);
-    memory_mut(&mut world, 0).mission = Some(Mission {
-        kind: MissionKind::Assault,
+    memory_mut(&mut world, 0).operation = Some(Operation {
+        kind: OperationKind::Assault,
         key: enemy_hall(&world).to_string(),
         point: target.clone(),
         started: tick,
@@ -218,9 +218,9 @@ fn a_squad_withdraws_from_a_visibly_stronger_force() {
     memory_mut(&mut world, 0).next_strategy = tick + 1000;
     run_until(&mut world, 60, |w| {
         memory(w, 0)
-            .mission
+            .operation
             .as_ref()
-            .is_some_and(|m| m.kind == MissionKind::Regroup)
+            .is_some_and(|m| m.kind == OperationKind::Regroup)
     });
     // The survivors head home rather than towards the enemy.
     run(&mut world, 60);
@@ -296,8 +296,8 @@ fn a_member_that_cannot_get_out_does_not_hold_the_squad() {
     squad.push(boxed);
     let tick = world.tick();
     let target = Place::new(AWAY.0 as i32, AWAY.1 as i32);
-    memory_mut(&mut world, 0).mission = Some(Mission {
-        kind: MissionKind::Assault,
+    memory_mut(&mut world, 0).operation = Some(Operation {
+        kind: OperationKind::Assault,
         key: enemy_hall(&world).to_string(),
         point: target.clone(),
         started: tick,
@@ -463,7 +463,7 @@ fn the_observer_view_shows_what_each_ai_is_doing() {
     assert!(
         view.ai
             .iter()
-            .all(|s| !s.mission.is_empty() && !s.trace.is_empty())
+            .all(|s| !s.operation.is_empty() && !s.trace.is_empty())
     );
     assert!(
         world.view(P1).ai.is_empty(),

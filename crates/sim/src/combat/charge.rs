@@ -27,7 +27,7 @@ pub fn maintain(senses: &Senses, state: &mut State, id: EntityId) {
     let victim_alive = state
         .entities
         .get(target)
-        .is_some_and(|t| t.hp.is_none_or(|hp| hp > 0));
+        .is_some_and(crate::entity::Entity::alive);
     let catalog = senses.catalog;
     let ends = charge.expires <= tick
         || crate::abilities::statuses::stunned(catalog, e)

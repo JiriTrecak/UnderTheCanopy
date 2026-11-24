@@ -12,20 +12,14 @@
     "modifiers": {
       "healthRegenPerSecond": 12
     },
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "healthRegenPerSecond": 2.0
-      }
-    },
     "ai": {
       "preference": "wounded-ally",
       "intervalTicks": 20
     },
     "abilities": [
       "ability.lanes.item-elmbark-pipe-passive",
-      "ability.lanes.item-elmbark-pipe"
+      "ability.lanes.item-elmbark-pipe",
+      "ability.lanes.item-elmbark-pipe-aura"
     ]
   },
   "recipe": [

@@ -13,11 +13,12 @@
     "modifiers": {
       "healthRegenPerSecond": 4
     },
-    "active": {
-      "cooldownTicks": 2800,
-      "target": "self",
-      "radius": 0,
-      "healMaxPermille": 200
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.items.worldroot-heart"
+    ]
   }
 }

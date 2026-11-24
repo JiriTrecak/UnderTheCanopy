@@ -995,8 +995,9 @@ pub struct RemoveStatus {
 pub enum CooldownsOf {
     /// This ability's.
     Ability,
-    /// Every ability and item use of the recipient.
-    All,
+    /// Every other ability and item use of the recipient (a refresher never refreshes
+    /// itself).
+    Others,
 }
 
 /// Takes `amount` ticks off the recipients' cooldowns (D215): 144000 resets them.

@@ -123,7 +123,7 @@ fn pickers(state: &State) -> Vec<(EntityId, EntityId)> {
     state
         .entities
         .iter()
-        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.active(tick))
         .filter_map(|e| match e.unit.as_ref()?.order.as_ref()? {
             Order::Pickup { target } => Some((e.id, *target)),
             _ => None,
@@ -239,6 +239,7 @@ pub fn combine(catalog: &crate::catalog::Catalog, state: &mut State) {
         .filter(|e| e.equipment.is_some() && e.unit.is_some() && !e.fallen)
         .map(|e| e.id)
         .collect();
+    let mut free = Vec::new();
     for hero in holders {
         // Each combination takes at least two items out, so this ends.
         for _ in 0..8 {
@@ -246,10 +247,10 @@ pub fn combine(catalog: &crate::catalog::Catalog, state: &mut State) {
                 .entities
                 .get(hero)
                 .and_then(|e| e.equipment.as_ref())
-                .map(|q| q.slots.clone())
-                .unwrap_or_default();
+                .map_or(&[][..], |q| q.slots.as_slice());
             let found = catalog.items.recipes.iter().find_map(|(result, parts)| {
-                let mut free = slots.clone();
+                free.clear();
+                free.extend_from_slice(slots);
                 let mut used = Vec::new();
                 for part in parts {
                     let at = free.iter().position(|s| *s == Some(*part))?;
@@ -310,7 +311,7 @@ fn drop_at(
             (x, y, e.surface.clone())
         }
     };
-    let (px, py) = crate::camps::drop_position(state, ctx.spatial, origin.clone(), hero);
+    let (px, py) = crate::loot::drop_position(state, ctx.spatial, origin.clone(), hero);
     let placement = Placement {
         activation: None,
         id: String::new(),
@@ -634,7 +635,7 @@ fn deliverers(state: &State) -> Vec<(EntityId, u8, Def, Handover)> {
     state
         .entities
         .iter()
-        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.active(tick))
         .filter_map(|e| match e.unit.as_ref()?.order.as_ref()? {
             Order::Deliver { slot, item, to } => Some((e.id, *slot, *item, to.clone())),
             _ => None,

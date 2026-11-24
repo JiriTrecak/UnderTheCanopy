@@ -43,6 +43,13 @@ macro_rules! senses {
     };
 }
 
+/// A `tick: …` span marking a step for profiling and `just bench-sim`.
+macro_rules! step {
+    ($name:literal) => {
+        tracing::trace_span!(concat!("tick: ", $name)).entered()
+    };
+}
+
 /// The abilities' context over the world's parts (see `senses!`).
 macro_rules! ctx {
     ($world:expr) => {
@@ -51,7 +58,6 @@ macro_rules! ctx {
             &mut $world.motion.spatial,
             &mut $world.events,
             &mut $world.economy,
-            $world.combat.limits,
         )
     };
 }
@@ -76,6 +82,8 @@ pub enum Rejected {
     UnknownPlayer(u8),
     #[error("malformed command: {0}")]
     Malformed(&'static str),
+    #[error("command {0} is already queued for that tick")]
+    Duplicate(u32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -283,14 +291,12 @@ impl World {
 
     /// Derives what lives beside the state from it, the same way when a match starts, is
     /// restored or jumps to another moment (a replay's rewind): the economy's indexes and
-    /// income handicaps, the campaign's level cap, fresh planning scratch, ability events
-    /// and receipts, the script's alliances and hidden doodads (D204), and what the AI
-    /// players know of the map. Vision and the spatial model are rebuilt or
-    /// rewound by the caller, as only it knows which.
+    /// income handicaps, fresh planning scratch, ability events and receipts, the script's
+    /// alliances and hidden doodads (D204), and what the AI players know of the map. Vision
+    /// and the spatial model are rebuilt or rewound by the caller, as only it knows which.
     fn resync(&mut self) {
         self.economy = Economy::new(&self.state, &self.catalog, &self.setup);
         income(&self.campaign, &mut self.economy);
-        self.combat.limits.level_cap = level_cap(&self.state);
         self.combat.scratch = Default::default();
         self.events = abilities::Events::default();
         self.applied.clear();
@@ -540,6 +546,15 @@ impl World {
         if let Some(problem) = command.action.problem() {
             return Err(Rejected::Malformed(problem));
         }
+        // Due commands apply in (tick, player, seq) order; a second command with the same
+        // key would fall back on arrival order, which peers need not share.
+        if self
+            .pending
+            .iter()
+            .any(|c| (c.tick, c.player, c.seq) == (command.tick, command.player, command.seq))
+        {
+            return Err(Rejected::Duplicate(command.seq));
+        }
         self.pending.push(command);
         Ok(())
     }
@@ -557,14 +572,8 @@ impl World {
         self.think(clock);
     }
 
-    /// Steps 1 to 11 of a tick.
+    /// Steps 1 to 11 of a tick, as `docs/simulation.md` lists them.
     fn advance(&mut self) {
-        // Spans named `tick: …` mark the steps for profiling and `just bench-sim`.
-        macro_rules! step {
-            ($name:literal) => {
-                tracing::trace_span!(concat!("tick: ", $name)).entered()
-            };
-        }
         // Goods that reached a stock this tick (deliveries, income, bounties) start afresh.
         self.economy.deliveries.clear();
         self.economy.denies.clear();
@@ -577,56 +586,84 @@ impl World {
             self.observe();
             return;
         }
-        // A decided match stands still; its script hears the end once (`MatchEnded`).
-        if let Some(outcome) = &self.state.outcome {
-            if let Some(mission) = &mut self.mission
-                && self.state.mission.as_ref().is_some_and(|m| !m.ended)
-            {
-                let winners = outcome.winner.map_or_else(Vec::new, |w| {
-                    self.setup
-                        .slots
-                        .iter()
-                        .map(|s| Owner::Player(s.player))
-                        .filter(|&o| {
-                            o == w || self.teams.relation(o, w) == crate::teams::Relation::Ally
-                        })
-                        .collect()
-                });
-                mission::match_ended(&mut self.state, winners);
-                let _s = step!("mission");
-                mission.tick(&mut self.state, &self.catalog);
-            }
-            self.observe();
-            self.state.tick += 1;
+        if self.state.outcome.is_some() {
+            self.stand_decided();
             return;
         }
-        // Step 2: the ability lifecycle, cast orders, autocast and taunts.
-        let s = step!("abilities");
+        self.step_abilities();
+        self.step_items();
+        self.step_orders();
+        self.step_movement();
+        self.step_cast_approach();
+        self.step_combat();
+        self.step_ability_resolve();
+        self.step_economy();
+        self.step_mission();
+        self.step_vision_and_victory();
+        self.economy.index(&self.state, &self.catalog);
+        self.state.tick += 1;
+    }
+
+    /// A decided match stands still; its script hears the end once (`MatchEnded`).
+    fn stand_decided(&mut self) {
+        let Some(outcome) = &self.state.outcome else {
+            return;
+        };
+        if let Some(mission) = &mut self.mission
+            && self.state.mission.as_ref().is_some_and(|m| !m.ended)
+        {
+            let winners = outcome.winner.map_or_else(Vec::new, |w| {
+                self.setup
+                    .slots
+                    .iter()
+                    .map(|s| Owner::Player(s.player))
+                    .filter(|&o| {
+                        o == w || self.teams.relation(o, w) == crate::teams::Relation::Ally
+                    })
+                    .collect()
+            });
+            mission::match_ended(&mut self.state, winners);
+            let _s = step!("mission");
+            mission.tick(&mut self.state, &self.catalog);
+        }
+        self.observe();
+        self.state.tick += 1;
+    }
+
+    /// Step 2: the ability lifecycle, cast orders, autocast and taunts.
+    fn step_abilities(&mut self) {
+        let _s = step!("abilities");
         self.motion.spatial.sync_static(&self.state);
         self.motion.spatial.sync_bodies(&self.state);
         abilities::step::begin(&mut ctx!(self), &mut self.state);
-        drop(s);
-        // Step 3: item effects and regeneration.
-        let s = step!("items");
-        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
-        crate::items::regeneration::tick(&mut ctx!(self), &mut self.state);
+    }
+
+    /// Step 3: item charges, pools and regeneration, springs and shops.
+    fn step_items(&mut self) {
+        let _s = step!("items");
+        crate::items::effects::regain(&self.catalog, &mut self.state);
+        crate::pools::follow_maxima(&self.catalog, &mut self.state);
+        crate::pools::regenerate_health(&mut ctx!(self), &mut self.state);
         crate::neutrals::tick(&self.catalog, &mut self.state);
-        drop(s);
-        // Step 4: order advance, then work assignment.
+    }
+
+    /// Step 4: order advance, then work assignment.
+    fn step_orders(&mut self) {
         let s = step!("orders");
         self.motion.spatial.sync_static(&self.state);
         let ai = self.ai_owners();
         orders::plan::advance(&mut ctx!(self), &mut self.state, &ai);
         drop(s);
-        {
-            let _s = step!("economy assign");
-            let mut ctx =
-                self.economy
-                    .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-            economy::assign(&mut ctx);
-        }
-        // Step 5: garrisons, pickups, combat and order planning, separation, idle motion,
-        // movement.
+        let _s = step!("economy assign");
+        let mut ctx = self
+            .economy
+            .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
+        economy::assign(&mut ctx);
+    }
+
+    /// Step 5: garrisons, pickups, combat and order planning, separation, idle motion,
+    /// movement.
+    fn step_movement(&mut self) {
         let s = step!("garrisons");
         crate::garrisons::tick(&mut self.state, &self.catalog, &mut self.motion.spatial);
         crate::tunnels::tick(&mut self.state, &self.catalog, &mut self.motion.spatial);
@@ -649,16 +686,19 @@ impl World {
         let s = step!("idle");
         self.motion.idle(&mut self.state);
         drop(s);
-        let s = step!("movement");
+        let _s = step!("movement");
         self.motion.move_units(&mut self.state, &self.teams);
-        drop(s);
-        // Step 6: casters that arrived in range; item effects after movement.
-        let s = step!("cast approach");
+    }
+
+    /// Step 6: casters that arrived in range.
+    fn step_cast_approach(&mut self) {
+        let _s = step!("cast approach");
         abilities::step::after_movement(&mut ctx!(self), &mut self.state);
-        crate::items::effects::tick(&mut ctx!(self), &mut self.state);
-        drop(s);
-        // Step 7: combat resolution on current sight, then deaths.
-        let s = step!("combat resolve");
+    }
+
+    /// Step 7: combat resolution on current sight, then deaths.
+    fn step_combat(&mut self) {
+        let _s = step!("combat resolve");
         self.vision.sync(&self.state, &self.catalog, &self.terrain);
         let outcome = combat::resolve::resolve(&mut ctx!(self), &mut self.state);
         if !outcome.dead.is_empty() {
@@ -666,15 +706,19 @@ impl World {
             self.vision.sync(&self.state, &self.catalog, &self.terrain);
             combat::deaths::process(&mut ctx!(self), &mut self.state, &outcome.dead);
         }
-        drop(s);
-        // Step 8: reactions, persistent effects, deliveries and releases, then taunts.
-        let s = step!("ability resolve");
+    }
+
+    /// Step 8: reactions, persistent effects, deliveries and releases, then taunts.
+    fn step_ability_resolve(&mut self) {
+        let _s = step!("ability resolve");
         self.vision.sync(&self.state, &self.catalog, &self.terrain);
         abilities::step::resolve(&mut ctx!(self), &mut self.state);
-        drop(s);
-        // Step 9: hero returns, revival, jobs, training, regrowth, upgrades, research,
-        // and items taken in reach.
-        let s = step!("economy advance");
+    }
+
+    /// Step 9: hero returns, revival, jobs, training, regrowth, upgrades, research, items
+    /// taken in reach, stashes collected and recipes combined.
+    fn step_economy(&mut self) {
+        let _s = step!("economy advance");
         abilities::world_ops::tick_returns(&mut ctx!(self), &mut self.state);
         {
             let mut ctx =
@@ -684,9 +728,13 @@ impl World {
         }
         crate::items::inventory::advance(&mut ctx!(self), &mut self.state);
         crate::items::courier::advance(&mut ctx!(self), &mut self.state);
+        crate::items::stash::collect(&self.catalog, &mut self.state);
         crate::items::inventory::combine(&self.catalog, &mut self.state);
-        drop(s);
-        // Step 10: the mission script.
+    }
+
+    /// Step 10: the mission script, then the mission's computer players (campaign AI);
+    /// cinematic mode holds them, their clocks with them.
+    fn step_mission(&mut self) {
         if mission::listens(&self.state, mission::spec::Event::PlayerDefeated) {
             let out = self.defeated_players();
             mission::record_defeats(&mut self.state, &out);
@@ -702,8 +750,6 @@ impl World {
                 self.apply_alliances();
             }
         }
-        // Step 10b: the mission's computer players (campaign AI); cinematic mode holds
-        // them, their clocks with them.
         if mission::holding(&self.state) {
             ai::campaign::delay(&mut self.state.campaign_ai, 1);
         } else if !self.campaign.is_empty() {
@@ -714,17 +760,16 @@ impl World {
             self.campaign.step(&mut ctx, &self.teams);
             self.motion.spatial.sync_static(&self.state);
         }
-        // Step 11: fog and knowledge, then defeat and victory: the scripts' verdicts, a
-        // mission's vital buildings (D198), then a skirmish's players.
+    }
+
+    /// Step 11: fog and knowledge, then defeat and victory: the scripts' verdicts, a
+    /// mission's vital buildings (D198), then a skirmish's players.
+    fn step_vision_and_victory(&mut self) {
         let s = step!("vision");
         self.observe();
         drop(s);
-        {
-            let _s = step!("victory");
-            self.decide();
-        }
-        self.economy.index(&self.state, &self.catalog);
-        self.state.tick += 1;
+        let _s = step!("victory");
+        self.decide();
     }
 
     /// Step 11's verdicts: the scripts', a mission's vital buildings (D198), then a
@@ -1338,10 +1383,6 @@ pub(crate) fn appearance_scales(
 }
 
 /// A campaign's hero level cap, from the saved state.
-fn level_cap(state: &State) -> Option<u32> {
-    state.campaign.as_ref().and_then(|c| c.hero_level_cap)
-}
-
 fn mission_runtime(
     map: &UtcMap,
     setup: &MatchSetup,

@@ -829,8 +829,8 @@ fn charge_step(
     let n = crate::math::hypot(dx, dy);
     let step = (speed / 40.0).min((ctx.spatial.body_range(a, b).sqrt() - 0.15).max(0.0));
     let next = (
-        ((from.0 + dx / n * step) * 1000.0 + 0.5).floor() as i32,
-        ((from.1 + dy / n * step) * 1000.0 + 0.5).floor() as i32,
+        crate::math::add_half_floor((from.0 + dx / n * step) * 1000.0) as i32,
+        crate::math::add_half_floor((from.1 + dy / n * step) * 1000.0) as i32,
     );
     let deck = ctx.spatial.deck_of(a);
     let (f, t) = (

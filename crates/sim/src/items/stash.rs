@@ -53,12 +53,7 @@ pub fn deposit(catalog: &Catalog, state: &mut State, owner: Owner, item: Def) {
             .saturating_add(r.initial)
             .min(r.max.unwrap_or(u32::MAX));
         held.runtime
-            .get_or_insert(ItemRuntime {
-                ready_tick: 0,
-                hits: 0,
-                charges: None,
-                regain_at: 0,
-            })
+            .get_or_insert_with(ItemRuntime::default)
             .charges = Some(to);
         return;
     }
@@ -89,11 +84,7 @@ pub fn collect(catalog: &Catalog, state: &mut State) {
     let mut takers: Vec<(Owner, EntityId)> = Vec::new();
     for e in state.entities.iter() {
         if !state.stashes.get(&e.owner).is_some_and(|s| !s.is_empty())
-            || e.unit.is_none()
-            || e.fallen
-            || e.ready_tick > tick
-            || !crate::spatial::present(e)
-            || !e.alive()
+            || !e.active(tick)
             || crate::abilities::actor::illusion(e).is_some()
             || catalog.get(e.definition).behaviors.inventory.is_none()
         {

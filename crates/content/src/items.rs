@@ -1,4 +1,6 @@
-//! Hero item effects (`definition.itemEffect`).
+//! Hero item effects (`definition.itemEffect`): stats, charges and the abilities an item
+//! gives its carrier (D207). Everything an item does beyond its stats (its auras, its use,
+//! its procs, a rescue) is one of those abilities.
 
 use crate::Id;
 use serde::{Deserialize, Serialize};
@@ -140,76 +142,6 @@ modifier_keys!(item_modifiers);
 
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ItemStatus {
-    pub duration_ticks: u32,
-    pub modifiers: ItemModifiers,
-    pub shield: Option<u32>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum ActiveTarget {
-    #[serde(rename = "self")]
-    Caster,
-    Allies,
-    Enemies,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum AuraTarget {
-    Allies,
-    Enemies,
-}
-
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ActiveUse {
-    pub cooldown_ticks: u32,
-    pub charges: Option<u32>,
-    pub target: ActiveTarget,
-    pub radius: u32,
-    pub heal: Option<u32>,
-    pub mana: Option<u32>,
-    pub heal_max_permille: Option<u32>,
-    pub damage: Option<u32>,
-    pub damage_type: Option<String>,
-    pub status: Option<ItemStatus>,
-    pub reduce_ability_cooldown_ticks: Option<u32>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ItemAura {
-    pub radius: u32,
-    pub target: AuraTarget,
-    pub modifiers: ItemModifiers,
-}
-
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct OnHit {
-    pub every: u32,
-    pub radius: u32,
-    pub targets: u32,
-    pub damage: Option<u32>,
-    pub attack_damage_permille: Option<u32>,
-    pub damage_type: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Rescue {
-    pub heal_max_permille: u32,
-    pub invulnerable_ticks: u32,
-    pub charges: u32,
-}
-
-#[skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 pub enum ItemEffect {
     #[serde(rename_all = "camelCase")]
@@ -218,10 +150,6 @@ pub enum ItemEffect {
         armor: u32,
         max_hp: u32,
         modifiers: Option<ItemModifiers>,
-        aura: Option<ItemAura>,
-        active: Option<ActiveUse>,
-        on_hit: Option<OnHit>,
-        rescue: Option<Rescue>,
         /// Abilities the carrier has while it holds the item (D207): passives work at once,
         /// and the one ability that is not passive is the item's use, cast like a hero's own.
         abilities: Option<Vec<Id>>,
@@ -245,12 +173,7 @@ pub enum ItemEffect {
     },
     #[serde(rename_all = "camelCase")]
     Consumable {
-        heal: u32,
         modifiers: Option<ItemModifiers>,
-        aura: Option<ItemAura>,
-        active: Option<ActiveUse>,
-        on_hit: Option<OnHit>,
-        rescue: Option<Rescue>,
         permanent: Option<PermanentBonuses>,
         on_pickup: Option<bool>,
         /// As on equipment; casting the use spends one of the item's charges.
@@ -335,12 +258,6 @@ impl ItemEffect {
         })
     }
 
-    pub fn active(&self) -> Option<&ActiveUse> {
-        match self {
-            Self::Equipment { active, .. } | Self::Consumable { active, .. } => active.as_ref(),
-        }
-    }
-
     /// The abilities it gives its carrier (D207).
     pub fn abilities(&self) -> &[Id] {
         match self {
@@ -362,12 +279,6 @@ impl ItemEffect {
         match self {
             Self::Equipment { upgrades, .. } => upgrades.as_deref().unwrap_or(&[]),
             Self::Consumable { .. } => &[],
-        }
-    }
-
-    pub fn on_hit(&self) -> Option<&OnHit> {
-        match self {
-            Self::Equipment { on_hit, .. } | Self::Consumable { on_hit, .. } => on_hit.as_ref(),
         }
     }
 }

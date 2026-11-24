@@ -10,15 +10,12 @@
     "damage": 0,
     "armor": 5,
     "maxHp": 0,
-    "active": {
-      "cooldownTicks": 3200,
-      "target": "allies",
-      "radius": 3,
-      "status": {
-        "durationTicks": 320,
-        "modifiers": {},
-        "shield": 180
-      }
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.items.canopy-aegis"
+    ]
   }
 }

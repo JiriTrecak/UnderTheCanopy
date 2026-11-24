@@ -4,7 +4,7 @@
 
 use super::{
     ALERT, HOME_SLACK, LEASH, Memory, Play, Post, Purpose, REBUILD_DELAY_SECONDS, RETRY_TICKS,
-    Training, distance2, living, within,
+    Training, distance2, within,
 };
 use crate::{
     catalog::Def,
@@ -25,7 +25,7 @@ impl Play<'_, '_> {
             .state
             .entities
             .iter()
-            .filter(|e| e.owner == self.me && living(e))
+            .filter(|e| e.owner == self.me && e.alive())
             .filter_map(|e| {
                 let placement = e.placement.as_ref()?;
                 // What a script creates is the script's to command (D198), never a post.
@@ -82,7 +82,7 @@ impl Play<'_, '_> {
                 continue;
             }
             // A fallen hero keeps its entity; it waits for its revival.
-            if crate::heroes::fallen(e) {
+            if e.fallen {
                 if keeps && post.altar.is_none() {
                     self.find_altar(post, id);
                 }
@@ -109,7 +109,7 @@ impl Play<'_, '_> {
             .buildings
             .iter()
             .filter_map(|&b| state.entities.get(b))
-            .filter(|b| b.owner == self.me && living(b) && b.construction.is_none())
+            .filter(|b| b.owner == self.me && b.alive() && b.construction.is_none())
             .find_map(|b| {
                 let policy = catalog.get(b.definition).behaviors.revival.as_ref()?;
                 Some((b.id, revival::terms(policy, level).1))
@@ -130,18 +130,13 @@ impl Play<'_, '_> {
             let (Some(hero), Some(altar)) = (post.entity, post.altar) else {
                 continue;
             };
-            let fallen = self
-                .ctx
-                .state
-                .entities
-                .get(hero)
-                .is_some_and(crate::heroes::fallen);
+            let fallen = self.ctx.state.entities.get(hero).is_some_and(|e| e.fallen);
             let standing = self
                 .ctx
                 .state
                 .entities
                 .get(altar)
-                .filter(|b| b.owner == self.me && living(b));
+                .filter(|b| b.owner == self.me && b.alive());
             let Some(door) = standing.map(|b| sites::entrance_of(self.ctx.catalog, b)) else {
                 // The altar fell: look for another at the next decision.
                 post.altar = None;
@@ -199,7 +194,7 @@ impl Play<'_, '_> {
             .filter_map(|&b| state.entities.get(b))
             .filter(|b| {
                 b.owner == self.me
-                    && living(b)
+                    && b.alive()
                     && b.construction.is_none()
                     && b.ready_tick <= self.tick
                     && catalog
@@ -245,7 +240,7 @@ impl Play<'_, '_> {
                 .state
                 .entities
                 .get(t.building)
-                .filter(|b| b.owner == self.me && living(b));
+                .filter(|b| b.owner == self.me && b.alive());
             let def = self.find(t.unit.as_str());
             let (Some(building), Some(def)) = (standing, def) else {
                 m.training.remove(index);
@@ -333,7 +328,7 @@ impl Play<'_, '_> {
         let Some(b) = self.ctx.state.entities.get(id) else {
             return;
         };
-        if b.construction.is_none() || !living(b) {
+        if b.construction.is_none() || !b.alive() {
             return;
         }
         if construction::grow(self.ctx.state, self.ctx.catalog, id) {
@@ -367,7 +362,7 @@ impl Play<'_, '_> {
         let crowded = self.ctx.index.units.iter().any(|&id| {
             state.entities.get(id).is_some_and(|e| {
                 let body = self.ctx.spatial.profiles.get(e.definition).body;
-                living(e)
+                e.alive()
                     && e.unit.as_ref().is_some_and(|u| u.contained.is_none())
                     && !body.air
                     && body_overlaps_bounds(
@@ -384,6 +379,10 @@ impl Play<'_, '_> {
     /// Defenders hold their ground: they walk back home when idle and away, break off when
     /// drawn too far, and join a neighbour in a fight. Units the script ordered elsewhere
     /// take that place as their home; units on other script orders are left alone.
+    ///
+    /// Not a neutral camp's guard ([`crate::camps::provoke`]): a camp is one group that rises
+    /// together at the map's aggro range, while a player's posts are a base's scattered
+    /// defenders, each answering only a neighbour already in the fight.
     pub(super) fn defend(&mut self, m: &mut Memory) {
         let marching: Vec<EntityId> = m
             .waves
@@ -422,7 +421,7 @@ impl Play<'_, '_> {
             let engaged = u
                 .target
                 .and_then(|t| self.ctx.state.entities.get(t))
-                .filter(|t| living(t) && self.enemy(t.owner))
+                .filter(|t| t.alive() && self.enemy(t.owner))
                 .map(|t| t.position);
             guards.push((index, id, e.position, engaged));
         }

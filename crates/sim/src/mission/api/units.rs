@@ -157,7 +157,7 @@ pub fn find_nearest(api: &mut Api, a: &Args) -> Reply {
         .filter(|e| filter.matches(api, e))
         .map(|e| {
             let (ex, ey) = cell(e);
-            ((ex - x).powi(2) + (ey - y).powi(2), e)
+            (crate::math::sq(ex - x) + crate::math::sq(ey - y), e)
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.id.cmp(&b.1.id)));
     one(nearest.map_or(Scalar::Nil, |(_, e)| unit_handle(script_name(e))))
@@ -763,7 +763,7 @@ impl Filter {
         let within = |c: Option<(f64, f64, f64)>| {
             c.is_none_or(|(cx, cy, r)| {
                 let (x, y) = cell(e);
-                (x - cx).powi(2) + (y - cy).powi(2) <= r * r
+                crate::math::sq(x - cx) + crate::math::sq(y - cy) <= r * r
             })
         };
         alive(e)

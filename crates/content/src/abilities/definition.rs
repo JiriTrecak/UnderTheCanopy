@@ -286,6 +286,9 @@ pub enum TriggerEvent {
     WeaponDamaged,
     /// The `whileStatus` status ran out on its holder (D215); like death, at a point.
     Expired,
+    /// Damage would kill the holder: the first such trigger that fires saves it. It lives
+    /// on at 1 health and the operations run on it at once (an item's rescue).
+    Lethal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -346,6 +349,9 @@ pub struct Trigger {
     /// Damage triggers only: fires once the damage taken since it last fired reaches this
     /// much (D215).
     pub threshold: Option<Amount>,
+    /// Item abilities only: charges of the item that gives the ability each firing spends;
+    /// it fires only while the item holds them, and a consumable is gone with its last.
+    pub item_charges: Option<u32>,
     pub operations: Vec<Operation>,
 }
 

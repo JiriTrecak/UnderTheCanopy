@@ -6,16 +6,16 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 0,
-    "active": {
-      "cooldownTicks": 0,
-      "target": "self",
-      "radius": 0,
-      "mana": 100
-    },
     "modifiers": {
       "healthRegenPerSecond": 0.4
     },
-    "stacks": true
+    "stacks": true,
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-duskplum"
+    ]
   }
 }

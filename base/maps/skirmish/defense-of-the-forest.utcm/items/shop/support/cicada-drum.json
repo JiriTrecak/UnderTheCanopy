@@ -12,19 +12,13 @@
     "modifiers": {
       "moveSpeedPermille": 67
     },
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "healthRegenPerSecond": 2.5
-      }
-    },
     "ai": {
       "preference": "wounded-ally",
       "intervalTicks": 20
     },
     "abilities": [
-      "ability.lanes.item-cicada-drum"
+      "ability.lanes.item-cicada-drum",
+      "ability.lanes.item-cicada-drum-aura"
     ]
   },
   "recipe": [

@@ -49,7 +49,7 @@ fn ready<'a>(f: &Frame<'a>, hero: &Known) -> Option<Use<'a>> {
     let e = f.own_entity(hero)?;
     let caster = e.caster.as_deref();
     let mana = caster.map_or(0, |c| c.mana);
-    let gear = super::super::powers::gear(f, hero)?;
+    super::super::powers::gear(f, hero)?;
     let spells = f.input.spells;
     abilities::bound::all(f.catalog(), e)
         .into_iter()
@@ -66,7 +66,7 @@ fn ready<'a>(f: &Frame<'a>, hero: &Known) -> Option<Use<'a>> {
                 c.cooldowns
                     .get(&x.decl.ability)
                     .is_some_and(|&t| t > f.tick)
-            }) || gear.ready.get(slot).is_some_and(|&t| t > f.tick);
+            });
             (!cooling && mana >= cost).then_some(Use { slot, spell })
         })
         .min_by_key(|u| (u.spell.cast.prepare_ticks, u.slot))

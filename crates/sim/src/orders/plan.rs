@@ -33,7 +33,7 @@ pub fn advance(
     let units: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.active(tick))
         .map(|e| e.id)
         .collect();
     for id in units {

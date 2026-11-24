@@ -1,5 +1,5 @@
-//! Neutral camps (old camp branches of `combat.ts`, `campLoot.ts`, `loot.ts`,
-//! `dropPosition.ts`, and the neutral sight of `abilities/gameHost.ts`).
+//! Neutral camps (old camp branches of `combat.ts`, `campLoot.ts` and the neutral sight of
+//! `abilities/gameHost.ts`).
 //!
 //! A camp's members guard its home: one that strays past the leash drops everything and
 //! walks home. Camps whose aggression is `players` are enemies of every player; passive
@@ -26,8 +26,6 @@ pub const CASTER_SIGHT: u32 = 12;
 const HOME_SEARCH: i32 = 5;
 /// Ticks between attempts to route home.
 pub const RETURN_RETRY_TICKS: u32 = 20;
-/// Rings around a death site searched for a free drop cell.
-const DROP_RINGS: i32 = 3;
 
 /// A unit's camp.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,42 +154,6 @@ pub fn home_spot(spatial: &Spatial, camp: &Camp, id: EntityId) -> Option<Spot> {
     )
 }
 
-/// A uniform integer below `count` from the state's generator, by rejection so every
-/// value is equally likely (old `randomBelow`).
-pub fn random_below(state: &mut State, count: u32) -> u32 {
-    assert!(count > 0, "empty random range");
-    let limit = (0x1_0000_0000u64 / u64::from(count)) * u64::from(count);
-    loop {
-        let value = u64::from(state.random());
-        if value < limit {
-            return (value % u64::from(count)) as u32;
-        }
-    }
-}
-
-/// Rolls a loot pool (old `rollLoot`): each roll picks an entry by weight; an empty entry
-/// drops nothing.
-pub fn roll(state: &mut State, pool: &canopy_content::game::LootPool) -> Vec<Id> {
-    let total: u32 = pool.entries.iter().map(|e| e.weight).sum();
-    let mut items = Vec::new();
-    if total == 0 {
-        return items;
-    }
-    for _ in 0..pool.rolls {
-        let mut draw = random_below(state, total);
-        for entry in &pool.entries {
-            if draw < entry.weight {
-                if let Some(item) = &entry.item {
-                    items.push(item.clone());
-                }
-                break;
-            }
-            draw -= entry.weight;
-        }
-    }
-    items
-}
-
 /// Pays out a camp when `dead` was its last living member (old `CampLoot.onDeath`):
 /// marks it cleared and drops its loot around the body. Returns the dropped items.
 pub fn on_death(
@@ -223,7 +185,7 @@ pub fn on_death(
     let drops = match (&camp.fixed_drops, &camp.loot_pool) {
         (Some(drops), _) => drops.clone(),
         (None, Some(pool)) => match catalog.content.rules.loot_pools.get(pool) {
-            Some(pool) => roll(state, pool),
+            Some(pool) => crate::loot::roll(state, pool),
             None => Vec::new(),
         },
         (None, None) => Vec::new(),
@@ -235,7 +197,7 @@ pub fn on_death(
     };
     let mut created = Vec::new();
     for item in drops {
-        let (x, y) = drop_position(state, spatial, origin.clone(), dead);
+        let (x, y) = crate::loot::drop_position(state, spatial, origin.clone(), dead);
         let placement = Placement {
             activation: None,
             id: String::new(),
@@ -265,49 +227,6 @@ pub fn on_death(
         }
     }
     created
-}
-
-/// The nearest free cell around a death site, no item closer than one cell, reachable in
-/// a straight line (old `dropPosition`); the site itself when everything is crowded.
-pub(crate) fn drop_position(
-    state: &State,
-    spatial: &Spatial,
-    origin: (i32, i32, Option<String>),
-    except: EntityId,
-) -> (i32, i32) {
-    let deck = origin.2.as_deref().and_then(|s| spatial.deck_id(s));
-    let from = Spot::new(origin.0, origin.1, deck).fixed();
-    let items: Vec<(i32, i32)> = state
-        .entities
-        .iter()
-        .filter(|e| e.item.is_some() && e.surface == origin.2)
-        .map(|e| (e.position.x, e.position.y))
-        .collect();
-    let body = spatial.profiles.navigation_body;
-    for r in 0..=DROP_RINGS {
-        for dy in -r..=r {
-            for dx in -r..=r {
-                if dx.abs() + dy.abs() != r {
-                    continue;
-                }
-                let p = Spot::new(origin.0 + dx, origin.1 + dy, deck);
-                let crowded = items.iter().any(|&(x, y)| {
-                    let (ix, iy) = (
-                        i64::from(x) - i64::from(p.x) * 1000,
-                        i64::from(y) - i64::from(p.y) * 1000,
-                    );
-                    ix * ix + iy * iy < 1_000_000
-                });
-                if spatial.free(p, Some(except), None, None)
-                    && spatial.clear_segment(from, p.fixed(), None, &body)
-                    && !crowded
-                {
-                    return (p.x, p.y);
-                }
-            }
-        }
-    }
-    (origin.0, origin.1)
 }
 
 /// A neutral that would not fight `source` unprompted (a lone creature outside any camp,
@@ -352,8 +271,10 @@ pub fn answer(
 
 /// A camp member struck by a player's unit, or one that found one in its aggro range,
 /// calls its whole camp (Warcraft III's creeps answer together): every member not walking
-/// home is alarmed by `source` ([`Member::alarm`]), a passive camp's too. A member already alarmed by `source`
-/// stops the call, so a fight rings its camp once.
+/// home is alarmed by `source` ([`Member::alarm`]), a passive camp's too. A member already
+/// alarmed by `source` stops the call, so a fight rings its camp once. A mission's
+/// computer players guard their posts their own way (`ai::campaign`'s `defend`): scattered
+/// defenders that help only a neighbour already fighting.
 pub fn provoke(
     senses: &crate::combat::Senses,
     state: &mut State,
@@ -431,39 +352,5 @@ pub fn home_milli(camp: &Camp) -> Milli {
     Milli {
         x: m(camp.home.0),
         y: m(camp.home.1),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use canopy_content::game::{LootEntry, LootPool};
-
-    #[test]
-    fn rolls_follow_the_generator_and_reject_biased_draws() {
-        let mut state = State::new(7);
-        let pool = LootPool {
-            rolls: 3,
-            max_tier: None,
-            entries: vec![
-                LootEntry {
-                    item: Some(Id::new("item.a").unwrap()),
-                    weight: 3,
-                },
-                LootEntry {
-                    item: None,
-                    weight: 1,
-                },
-            ],
-        };
-        let mut again = State::new(7);
-        assert_eq!(roll(&mut state, &pool), roll(&mut again, &pool));
-        assert_eq!(state.random, again.random);
-        // Every value below the bound is reachable and nothing at or above it.
-        let mut seen = [false; 6];
-        for _ in 0..200 {
-            seen[random_below(&mut state, 6) as usize] = true;
-        }
-        assert!(seen.iter().all(|&s| s));
     }
 }

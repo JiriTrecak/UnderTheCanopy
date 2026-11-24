@@ -1,8 +1,8 @@
-//! Autocast and neutral camp casting (old `AbilityRuntime.ambient` and `ai.ts`): each
-//! binding is considered on its interval; aims are scored by predicting the release program
-//! on copies of the units the caster observes.
+//! Autocast and the casting of units no player commands (old `AbilityRuntime.ambient` and
+//! `ai.ts`): each binding is considered on its interval; aims are scored by predicting the
+//! release program on copies of the units the caster observes.
 //!
-//! The player AI uses the same scoring. Like the old game, scoring follows only the
+//! Every computer caster's decision ([`super::decide`]) uses the same scoring. Like the old game, scoring follows only the
 //! release program: persistent pulses, triggers and passives are not predicted.
 
 use super::{
@@ -346,6 +346,7 @@ fn score(
                         catalog: w.ctx.catalog(),
                         ability: w.ability,
                         origin: caster.position,
+                        item_charges: None,
                     },
                     spell,
                     rank,
@@ -708,7 +709,7 @@ fn strategic(
         .iter()
         .filter(|t| t.alive && side(t) == Side::Enemy)
         .collect();
-    let d2 = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
+    let d2 = |a: (f64, f64), b: (f64, f64)| crate::math::sq(a.0 - b.0) + crate::math::sq(a.1 - b.1);
     let here = (caster.x(), caster.y());
     if intent == AiIntent::Reinforce {
         let mut list: Vec<(EntityId, usize)> = observed
@@ -771,8 +772,8 @@ fn strategic(
                 128.0
             }) * f64::from(ring)
                 / 2.0;
-            let x = cast::js_round(here.0 + crate::math::cos(theta) * radius) as i32;
-            let y = cast::js_round(here.1 + crate::math::sin(theta) * radius) as i32;
+            let x = crate::math::add_half_floor(here.0 + crate::math::cos(theta) * radius) as i32;
+            let y = crate::math::add_half_floor(here.1 + crate::math::sin(theta) * radius) as i32;
             let p = (f64::from(x), f64::from(y));
             if d2(p, here) > range * range
                 || !valid(x, y)
@@ -905,7 +906,9 @@ impl Observations {
     }
 }
 
-/// Autocast and neutral casters (old `ambient`).
+/// Autocast, and the casters no player commands (old `ambient`): neutrals and the
+/// mission's computer players learn and cast through the one caster decision
+/// ([`super::decide`]), each binding thought about on its interval.
 pub fn ambient(ctx: &mut Ctx, state: &mut State) {
     let _span = tracing::trace_span!("autocast").entered();
     let tick = state.tick;
@@ -928,207 +931,289 @@ pub fn ambient(ctx: &mut Ctx, state: &mut State) {
         {
             continue;
         }
-        let neutral = e.owner == Owner::Nobody
-            && e.ready_tick <= tick
-            && crate::spatial::present(e)
-            && e.alive();
-        let Some(policy) = ctx.catalog().spells.caster(e.definition) else {
+        let computer = computer_played(state, e.owner) && e.active(tick);
+        if autocast(ctx, state, &mut known, id) {
             continue;
-        };
-        let ranks = c.ranks.clone();
-        let autocast = c.autocast.clone();
-        for (index, b) in policy.bindings.iter().enumerate() {
-            let spell = ctx.ability(b.ability);
-            let rank = ranks.get(index).copied().unwrap_or(0);
-            if rank == 0 || library::passive(spell) || spell.weapon_cast.is_some() {
-                continue;
-            }
-            let auto = spell.autocast.as_ref().is_some_and(|a| {
-                autocast
-                    .get(&(index as u8))
-                    .copied()
-                    .unwrap_or(a.enabled_by_default)
-            });
-            let interval = if auto {
-                spell.autocast.as_ref().map(|a| a.interval_ticks)
-            } else {
-                b.ai.as_ref().map(|a| a.interval_ticks)
-            };
-            let Some(interval) = interval.filter(|&i| i > 0) else {
-                continue;
-            };
-            if (!auto && (!neutral || b.ai.is_none())) || tick % interval != id.0 % interval {
-                continue;
-            }
-            if !b.allows(Control::Ai) {
-                continue;
-            }
-            if spell.persistent.as_ref().is_some_and(|p| p.toggle)
-                && state
-                    .abilities
-                    .instances
-                    .iter()
-                    .any(|i| i.source == id && i.ability == b.ability)
-            {
-                continue;
-            }
-            let Some(access) = cast::access(ctx, state, id) else {
-                break;
-            };
-            let caster = access.actor;
-            // Units beyond `reach` cannot change the choice; skipping them saves the exact
-            // sight test, the costliest part of autocast.
-            let reach = reach(spell, rank) * 1000;
-            let mut observed: Vec<Actor> = Vec::new();
-            for t in state.entities.iter() {
-                if t.hp.is_some()
-                    && t.alive()
-                    && (t.owner == caster.owner
-                        || actor::within(t.position, caster.position, reach))
-                    && known.visible(ctx, state, &caster, t.id)
-                {
-                    observed.push(known.actor(ctx, state, t));
-                }
-            }
-            let binding = b.id.clone();
-            if let Some(intent) =
-                b.ai.as_ref()
-                    .and_then(|a| a.intent)
-                    .filter(|&i| i != AiIntent::Utility)
-            {
-                let aims = strategic(
-                    ctx,
-                    state,
-                    intent,
-                    spell,
-                    rank,
-                    &caster,
-                    &observed,
-                    &|_, _| true,
-                );
-                let chosen = aims.into_iter().find(|&aim| {
-                    cast::reason_as(
-                        ctx,
-                        state,
-                        id,
-                        Some(&caster),
-                        &binding,
-                        aim,
-                        Control::Ai,
-                        false,
-                    )
-                    .is_ok()
-                });
-                if let Some(aim) = chosen {
-                    let _ = cast::cast(ctx, state, id, &binding, aim, Control::Ai);
-                    known.forget(state.counters.entity as usize + 1);
-                    break;
-                }
-                continue;
-            }
-            let aim_of = |t: &Actor| match spell.targeting.kind {
-                TargetingKind::Caster => Aim::Unit(id),
-                TargetingKind::Point => Aim::Point(Milli {
-                    x: super::cell_round(t.position.x) * 1000,
-                    y: super::cell_round(t.position.y) * 1000,
-                }),
-                TargetingKind::Unit => Aim::Unit(t.id),
-            };
-            let preference =
-                b.ai.as_ref()
-                    .map_or(AiPreference::WoundedAlly, |a| a.preference);
-            let threat = threat_of(b.ai.as_ref());
-            let visible_corpses = corpses::visible(ctx, state, &caster);
-            let pool: Vec<Actor> = if spell.targeting.kind == TargetingKind::Caster {
-                vec![caster.clone()]
-            } else {
-                observed.clone()
-            };
-            let mut candidates: Vec<(EntityId, Aim, f64)> = Vec::new();
-            for t in &pool {
-                let aim = aim_of(t);
-                if cast::reason_as(
-                    ctx,
-                    state,
-                    id,
-                    Some(&caster),
-                    &binding,
-                    aim,
-                    Control::Ai,
-                    false,
-                )
-                .is_err()
-                {
-                    continue;
-                }
-                let program_aim = match aim {
-                    Aim::Point(p) => program::Aim::Point(p),
-                    Aim::Unit(_) => program::Aim::Unit(Box::new(t.clone())),
-                };
-                let w = World {
-                    ctx,
-                    state,
-                    caster: &caster,
-                    ability: b.ability,
-                    corpses: &visible_corpses,
-                    threat,
-                    sequential: false,
-                    focus: Focus::default(),
-                };
-                candidates.push((
-                    t.id,
-                    aim,
-                    score(&w, spell, rank, &program_aim, &observed, preference),
-                ));
-            }
-            for (key, point) in corpse_aims(spell, &visible_corpses) {
-                let aim = Aim::Point(point);
-                if cast::reason_as(
-                    ctx,
-                    state,
-                    id,
-                    Some(&caster),
-                    &binding,
-                    aim,
-                    Control::Ai,
-                    false,
-                )
-                .is_err()
-                {
-                    continue;
-                }
-                let w = World {
-                    ctx,
-                    state,
-                    caster: &caster,
-                    ability: b.ability,
-                    corpses: &visible_corpses,
-                    threat,
-                    sequential: false,
-                    focus: Focus::default(),
-                };
-                candidates.push((
-                    key,
-                    aim,
-                    score(
-                        &w,
-                        spell,
-                        rank,
-                        &program::Aim::Point(point),
-                        &observed,
-                        preference,
-                    ),
-                ));
-            }
-            candidates.retain(|c| c.2 > 0.0);
-            candidates.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
-            if let Some((_, aim, _)) = candidates.into_iter().next() {
-                let _ = cast::cast(ctx, state, id, &binding, aim, Control::Ai);
-                known.forget(state.counters.entity as usize + 1);
-                break;
-            }
+        }
+        if computer && decide(ctx, state, &mut known, id) {
+            known.forget(state.counters.entity as usize + 1);
         }
     }
+}
+
+/// Whether no player commands `owner`'s units: neutrals, and the mission's computer
+/// players the skirmish AI does not play.
+fn computer_played(state: &State, owner: Owner) -> bool {
+    owner == Owner::Nobody
+        || state
+            .campaign_ai
+            .iter()
+            .any(|m| Owner::Player(m.player) == owner && !m.skirmish())
+}
+
+/// Whether `binding` is thought about this tick: on its interval, staggered by caster.
+fn due(tick: u32, id: EntityId, interval: u32) -> bool {
+    interval > 0 && tick % interval == id.0 % interval
+}
+
+/// The units `caster`'s side sees within `reach` milli-cells (its own all), as snapshots.
+fn seen(
+    ctx: &Ctx,
+    state: &State,
+    known: &mut Observations,
+    caster: &Actor,
+    reach: i64,
+) -> Vec<Actor> {
+    let mut observed = Vec::new();
+    for t in state.entities.iter() {
+        if t.hp.is_some()
+            && t.alive()
+            && (t.owner == caster.owner || actor::within(t.position, caster.position, reach))
+            && known.visible(ctx, state, caster, t.id)
+        {
+            observed.push(known.actor(ctx, state, t));
+        }
+    }
+    observed
+}
+
+/// A computer-played caster learns what it may and casts what its decision chooses among
+/// the bindings due now; whether it cast.
+fn decide(ctx: &mut Ctx, state: &mut State, known: &mut Observations, id: EntityId) -> bool {
+    let tick = state.tick;
+    let catalog = ctx.catalog();
+    let e = state.entities.get(id).expect("caster");
+    let level = crate::stats::Stats::of(catalog, e, crate::stats::research(state, e.owner)).level;
+    while let Some(d) =
+        super::decide::next_to_learn(catalog, state.entities.get(id).expect("caster"), level)
+    {
+        if super::orders::learn(ctx, state, id, &d.id).is_err() {
+            break;
+        }
+    }
+    let e = state.entities.get(id).expect("caster");
+    let is_due = |d: &library::BindingDecl| {
+        d.ai.as_ref()
+            .is_some_and(|a| due(tick, id, a.interval_ticks))
+    };
+    let bound = super::bound::all(catalog, e);
+    let reach = bound
+        .iter()
+        .filter(|b| is_due(b.decl))
+        .map(|b| reach(ctx.ability(b.decl.ability), b.rank.max(1)))
+        .max();
+    let Some(reach) = reach else {
+        return false;
+    };
+    let Some(access) = cast::access(ctx, state, id) else {
+        return false;
+    };
+    let me = access.actor;
+    let observed = seen(ctx, state, known, &me, reach * 1000);
+    let hostile = |t: &Actor| actor::relation(&ctx.senses, &me, t) == Side::Enemy;
+    let aimable = |p: Milli, visible: bool| {
+        let size = ctx.spatial.size() as i32 * 1000;
+        p.x >= 0
+            && p.y >= 0
+            && p.x < size
+            && p.y < size
+            && (!visible || super::visible_point(ctx, state, me.owner, p, Some(&me)))
+    };
+    let seat = super::decide::Seat {
+        observed: &observed,
+        hostile: &hostile,
+        open: &|_, _| true,
+        aimable: &aimable,
+        due: &is_due,
+        hero_play: None,
+    };
+    let choice = super::decide::choose(ctx, state, e, &me, &seat, &mut |_| true);
+    choice.is_some_and(|c| cast::cast(ctx, state, id, &c.binding, c.aim, Control::Ai).is_ok())
+}
+
+/// Autocast: the first enabled autocast binding due now whose best aim does good is cast
+/// (old `ambient`); whether one was.
+fn autocast(ctx: &mut Ctx, state: &mut State, known: &mut Observations, id: EntityId) -> bool {
+    let tick = state.tick;
+    let e = state.entities.get(id).expect("caster");
+    let c = e.caster.as_ref().expect("caster");
+    let Some(policy) = ctx.catalog().spells.caster(e.definition) else {
+        return false;
+    };
+    let ranks = c.ranks.clone();
+    let enabled = c.autocast.clone();
+    for (index, b) in policy.bindings.iter().enumerate() {
+        let spell = ctx.ability(b.ability);
+        let rank = ranks.get(index).copied().unwrap_or(0);
+        if rank == 0 || library::passive(spell) || spell.weapon_cast.is_some() {
+            continue;
+        }
+        let Some(auto) = spell.autocast.as_ref().filter(|a| {
+            enabled
+                .get(&(index as u8))
+                .copied()
+                .unwrap_or(a.enabled_by_default)
+        }) else {
+            continue;
+        };
+        if !due(tick, id, auto.interval_ticks) || !b.allows(Control::Ai) {
+            continue;
+        }
+        if spell.persistent.as_ref().is_some_and(|p| p.toggle)
+            && state
+                .abilities
+                .instances
+                .iter()
+                .any(|i| i.source == id && i.ability == b.ability)
+        {
+            continue;
+        }
+        let Some(access) = cast::access(ctx, state, id) else {
+            return false;
+        };
+        let caster = access.actor;
+        // Units beyond `reach` cannot change the choice; skipping them saves the exact
+        // sight test, the costliest part of autocast.
+        let observed = seen(ctx, state, known, &caster, reach(spell, rank) * 1000);
+        let binding = b.id.clone();
+        if let Some(intent) =
+            b.ai.as_ref()
+                .and_then(|a| a.intent)
+                .filter(|&i| i != AiIntent::Utility)
+        {
+            let aims = strategic(
+                ctx,
+                state,
+                intent,
+                spell,
+                rank,
+                &caster,
+                &observed,
+                &|_, _| true,
+            );
+            let chosen = aims.into_iter().find(|&aim| {
+                cast::reason_as(
+                    ctx,
+                    state,
+                    id,
+                    Some(&caster),
+                    &binding,
+                    aim,
+                    Control::Ai,
+                    false,
+                )
+                .is_ok()
+            });
+            if let Some(aim) = chosen {
+                let _ = cast::cast(ctx, state, id, &binding, aim, Control::Ai);
+                known.forget(state.counters.entity as usize + 1);
+                return true;
+            }
+            continue;
+        }
+        let aim_of = |t: &Actor| match spell.targeting.kind {
+            TargetingKind::Caster => Aim::Unit(id),
+            TargetingKind::Point => Aim::Point(Milli {
+                x: super::cell_round(t.position.x) * 1000,
+                y: super::cell_round(t.position.y) * 1000,
+            }),
+            TargetingKind::Unit => Aim::Unit(t.id),
+        };
+        let preference =
+            b.ai.as_ref()
+                .map_or(AiPreference::WoundedAlly, |a| a.preference);
+        let threat = threat_of(b.ai.as_ref());
+        let visible_corpses = corpses::visible(ctx, state, &caster);
+        let pool: Vec<Actor> = if spell.targeting.kind == TargetingKind::Caster {
+            vec![caster.clone()]
+        } else {
+            observed.clone()
+        };
+        let mut candidates: Vec<(EntityId, Aim, f64)> = Vec::new();
+        for t in &pool {
+            let aim = aim_of(t);
+            if cast::reason_as(
+                ctx,
+                state,
+                id,
+                Some(&caster),
+                &binding,
+                aim,
+                Control::Ai,
+                false,
+            )
+            .is_err()
+            {
+                continue;
+            }
+            let program_aim = match aim {
+                Aim::Point(p) => program::Aim::Point(p),
+                Aim::Unit(_) => program::Aim::Unit(Box::new(t.clone())),
+            };
+            let w = World {
+                ctx,
+                state,
+                caster: &caster,
+                ability: b.ability,
+                corpses: &visible_corpses,
+                threat,
+                sequential: false,
+                focus: Focus::default(),
+            };
+            candidates.push((
+                t.id,
+                aim,
+                score(&w, spell, rank, &program_aim, &observed, preference),
+            ));
+        }
+        for (key, point) in corpse_aims(spell, &visible_corpses) {
+            let aim = Aim::Point(point);
+            if cast::reason_as(
+                ctx,
+                state,
+                id,
+                Some(&caster),
+                &binding,
+                aim,
+                Control::Ai,
+                false,
+            )
+            .is_err()
+            {
+                continue;
+            }
+            let w = World {
+                ctx,
+                state,
+                caster: &caster,
+                ability: b.ability,
+                corpses: &visible_corpses,
+                threat,
+                sequential: false,
+                focus: Focus::default(),
+            };
+            candidates.push((
+                key,
+                aim,
+                score(
+                    &w,
+                    spell,
+                    rank,
+                    &program::Aim::Point(point),
+                    &observed,
+                    preference,
+                ),
+            ));
+        }
+        candidates.retain(|c| c.2 > 0.0);
+        candidates.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+        if let Some((_, aim, _)) = candidates.into_iter().next() {
+            let _ = cast::cast(ctx, state, id, &binding, aim, Control::Ai);
+            known.forget(state.counters.entity as usize + 1);
+            return true;
+        }
+    }
+    false
 }
 
 /// How the player AI values casting `ability` at `rank` from `caster` at `aim`,
