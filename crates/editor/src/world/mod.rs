@@ -43,6 +43,7 @@ pub mod toolbar;
 mod blocks_tool;
 mod edit;
 mod frame;
+mod geom;
 mod placement;
 mod select;
 mod state;

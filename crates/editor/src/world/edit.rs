@@ -2,6 +2,7 @@
 //! made into the map's grids as one undo step), ramps, the shape, and the block tools'
 //! operations with the live preview of a drag.
 
+use super::geom::to_path;
 use super::*;
 use crate::document::{Command, Sample};
 use crate::map::Session;
@@ -385,24 +386,6 @@ impl BlockOp {
             slope: slope::SlopeMode::default(),
             ramp: ramp::Stamp::default(),
         }
-    }
-}
-
-/// The distance from `p` to the polyline `path`.
-pub(super) fn to_path(p: Vec2, path: &[[f32; 2]]) -> f32 {
-    let points: Vec<Vec2> = path.iter().map(|q| Vec2::from_array(*q)).collect();
-    match points.as_slice() {
-        [] => f32::MAX,
-        [only] => p.distance(*only),
-        _ => points
-            .windows(2)
-            .map(|w| {
-                let (a, b) = (w[0], w[1]);
-                let ab = b - a;
-                let t = ((p - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
-                p.distance(a + ab * t)
-            })
-            .fold(f32::MAX, f32::min),
     }
 }
 

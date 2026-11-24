@@ -26,7 +26,8 @@
 //! everything it made, in one undo step. A piece moved or turned by hand (Select,
 //! Alt-click picks one piece) leaves its patch and stays as plain scenery.
 
-use super::scatter::{Chance, Field, Ground, rounded};
+use super::geom::Chance;
+use super::scatter::{Ground, field, rounded};
 use super::strip::{note, section, segment};
 use crate::document::Command;
 use crate::map::Session;
@@ -703,12 +704,12 @@ fn lay(
         .map(|f| f.3)
         .chain(bands.iter().map(|b| b.4))
         .fold(4.0, f32::max);
-    let mut cores = Field::new(widest * CORE);
+    let mut cores = field(widest * CORE);
     for (_, x, z, r) in ground.footprints() {
-        cores.add(*x, *z, *r * CORE);
+        cores.add(*x, *z, *r * CORE, 0);
     }
     for (k, band, kinds, scale, band_widest) in &bands {
-        let mut own = Field::new(*band_widest);
+        let mut own = field(*band_widest);
         let total: f32 = kinds.iter().map(|k| k.weight).sum();
         let middle = (scale[0] + scale[1]) * 0.5;
         let mean = kinds
@@ -785,11 +786,14 @@ fn lay(
                     random
                 };
                 let r = kind.radius * scale;
-                if !own.free(px, pz, r) || !cores.free(px, pz, 0.0) || !ground.takes(px, pz, r) {
+                if !own.free(px, pz, r, 0)
+                    || !cores.free(px, pz, 0.0, 0)
+                    || !ground.takes(px, pz, r)
+                {
                     continue;
                 }
-                own.add(px, pz, r);
-                cores.add(px, pz, r * CORE);
+                own.add(px, pz, r, 0);
+                cores.add(px, pz, r * CORE, 0);
                 made.pieces.push(Piece {
                     scenery: kind.scenery.clone(),
                     x: rounded(px),
