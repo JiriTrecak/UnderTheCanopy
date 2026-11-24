@@ -267,11 +267,7 @@ impl Shell {
         let target = self.overlaid_copy(&root)?;
         self.test = Some(crate::Test {
             content,
-            map: None,
-            map_package: None,
-            encounter: None,
-            autoplay: false,
-            campaign: Some(crate::CampaignStep {
+            play: crate::Play::Campaign(crate::CampaignStep {
                 campaign: id,
                 step: campaign::text(&step, "id").to_string(),
                 index,

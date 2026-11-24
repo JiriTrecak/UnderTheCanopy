@@ -838,11 +838,7 @@ impl Shell {
                 Some(content) => {
                     self.test = Some(crate::Test {
                         content,
-                        map: None,
-                        map_package: None,
-                        encounter: Some(unit),
-                        campaign: None,
-                        autoplay: false,
+                        play: crate::Play::Encounter(unit),
                     });
                 }
                 None => self.say(

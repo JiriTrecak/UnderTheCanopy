@@ -193,11 +193,11 @@ impl Shell {
         };
         self.test = Some(crate::Test {
             content,
-            map: open.map(|e| e.id),
-            map_package,
-            encounter: None,
-            campaign: None,
-            autoplay,
+            play: crate::Play::Skirmish {
+                map: open.map(|e| e.id),
+                package: map_package,
+                autoplay,
+            },
         });
     }
 

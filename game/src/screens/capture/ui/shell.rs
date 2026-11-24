@@ -2,6 +2,7 @@
 //! tabs and leaving; the workbenches' own panels (atmosphere, outline) and Test in game.
 
 use super::*;
+use canopy_editor::{Play, Test};
 
 /// The shell: the rail, a library's search, an element's rename, delete and create, its
 /// Form and JSON, undo, saving, the file watcher and conflicts, the leave and save
@@ -711,19 +712,28 @@ pub(super) fn test_flows(ui: &mut Ui) {
     ui.frames(4);
     let test = ui.test.take();
     ui.check(
-        test.as_ref()
-            .is_some_and(|t| t.map.is_some() && t.map_package.is_some()),
+        test.as_ref().is_some_and(|t| {
+            matches!(
+                &t.play,
+                Play::Skirmish {
+                    map: Some(_),
+                    package: Some(_),
+                    ..
+                }
+            )
+        }),
         "Don't save plays the edited map",
     );
     let ok = unsaved(ui) > 0;
     ui.check(ok, "and leaves its edits unsaved");
 
     ui.flow("test: back to editor");
-    if let Some(test) = test {
-        let started =
-            ui.rig
-                .game
-                .test_in_game(test.content, test.map, test.map_package, None, false);
+    if let Some(Test {
+        content,
+        play: Play::Skirmish { map, package, .. },
+    }) = test
+    {
+        let started = ui.rig.game.test_in_game(content, map, package, None, false);
         ui.check(started.is_ok(), "the game starts the test match");
         let loaded = ui
             .rig
@@ -762,10 +772,16 @@ pub(super) fn test_flows(ui: &mut Ui) {
     ui.settle();
     let ok = unsaved(ui) == 0;
     ui.check(ok, "Save writes the map");
-    let ok = ui
-        .test
-        .as_ref()
-        .is_some_and(|t| t.map.is_some() && t.map_package.is_none());
+    let ok = ui.test.as_ref().is_some_and(|t| {
+        matches!(
+            &t.play,
+            Play::Skirmish {
+                map: Some(_),
+                package: None,
+                ..
+            }
+        )
+    });
     ui.check(ok, "then plays it as saved");
     ui.test = None;
     let renamed = ui.editor.run_tool(
@@ -894,7 +910,9 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Test in game");
     ui.frames(4);
     ui.check(
-        ui.test.as_ref().is_some_and(|t| t.map.is_some()),
+        ui.test
+            .as_ref()
+            .is_some_and(|t| matches!(&t.play, Play::Skirmish { map: Some(_), .. })),
         "Test in game hands the game the open map",
     );
 
@@ -905,7 +923,9 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Try it");
     ui.frames(4);
     ui.check(
-        ui.test.as_ref().is_some_and(|t| t.encounter.is_some()),
+        ui.test
+            .as_ref()
+            .is_some_and(|t| matches!(t.play, Play::Encounter(_))),
         "Try it plays the unit's encounter",
     );
 
@@ -916,7 +936,9 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Play");
     ui.frames(4);
     ui.check(
-        ui.test.as_ref().is_some_and(|t| t.campaign.is_some()),
+        ui.test
+            .as_ref()
+            .is_some_and(|t| matches!(t.play, Play::Campaign(_))),
         "Play runs the campaign's step",
     );
 
