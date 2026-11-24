@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The mission check (`mission::check`): a tool of tests and tools, not of the game.
+check = []
+
 [dependencies]
 canopy-content = { path = "../content" }
 libm.workspace = true
@@ -20,6 +24,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 canopy-content = { path = "../content", features = ["testing"] }
+canopy-sim = { path = ".", features = ["check"] }
 
 [lints]
 workspace = true

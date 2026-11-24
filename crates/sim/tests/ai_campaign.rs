@@ -309,7 +309,7 @@ fn scripts_steer_pause_and_send_waves() {
         Event.On(Enum.Event.Tick, function(e)
           if e.tick == 60 then Ai.SetWaves(P2, false) end
           if e.tick == 1000 then Ai.SetWaves(P2, true) end
-          if e.tick == 1200 then Ai.AttackNow(P2) end
+          if e.tick == 1200 then Ai.SendWave(P2) end
         end)"#;
     let mut world = start(&map(
         Vec::new(),
@@ -447,7 +447,7 @@ fn dormant_players_arrive_when_woken() {
     ]);
     let mut arrival = place_for("p4-a", SOLDIER, "player.4", 128.0, 20.0);
     arrival["activation"] = json!("script");
-    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 100 then Ai.Wake(Player.Get(4)) end end)"#;
+    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 100 then Ai.Start(Player.Get(4)) end end)"#;
     let mut world = start(&map(vec![arrival], players, script));
     run(&mut world, 100);
     assert!(placed(&world, "p4-a").is_none());
@@ -615,7 +615,7 @@ fn battle() -> UtcMap {
         place_for("p3-g2", ARCHER, "player.3", 64.0, 100.0),
         arrival,
     ];
-    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 400 then Ai.Wake(Player.Get(4)) end end)"#;
+    let script = r#"Event.On(Enum.Event.Tick, function(e) if e.tick == 400 then Ai.Start(Player.Get(4)) end end)"#;
     map(extra, players, script)
 }
 
@@ -658,10 +658,9 @@ fn campaign_matches_are_deterministic() {
 }
 
 /// A lone creature placed for nobody outside any camp (an easter egg): it stays where it
-/// stands, never uses its colony's abilities, fights back when attacked, and its clicks
-/// are counted.
+/// stands, never uses its colony's abilities, and fights back when attacked.
 #[test]
-fn lone_neutrals_stay_fight_back_and_are_clicked() {
+fn lone_neutrals_stay_and_fight_back() {
     let loner = place_for("loner", FOUNDER, "none", 48.0, 60.0);
     let players = json!([enemy(json!({"behaviour": "passive"}))]);
     let mut world = start(&map(vec![loner], players, ""));
@@ -674,16 +673,6 @@ fn lone_neutrals_stay_fight_back_and_are_clicked() {
         all_of(&world, Owner::Nobody, HOUSE).is_empty(),
         "nobody founds"
     );
-    for _ in 0..3 {
-        command(&mut world, canopy_sim::Action::Clicked { actor: id.0 });
-        world.step();
-    }
-    let clicks = world
-        .state()
-        .mission
-        .as_ref()
-        .map(|m| m.clicks.get("loner").copied());
-    assert_eq!(clicks, Some(Some(3)));
     // Attacked (a neutral takes a forced attack), it answers: the attacker is hurt.
     let soldier = placed(&world, "p1-a").expect("soldier").id;
     let soldier_full = placed(&world, "p1-a").and_then(|e| e.hp);

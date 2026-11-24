@@ -214,11 +214,25 @@ impl Commands {
     pub fn send(&self, action: Action) -> bool {
         match &self.0 {
             Sink::Local(tx) => tx.send(action).is_ok(),
+            Sink::Remote(_) if !crate::wire::carried(&action) => {
+                tracing::warn!(?action, "not in the match protocol: not sent");
+                false
+            }
             Sink::Remote(socket) => socket
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .send(ToIo::Command(action))
                 .is_ok(),
+            Sink::Inert => false,
+        }
+    }
+
+    /// Whether a command can reach the match: a networked one takes only what the match
+    /// server's protocol carries ([`crate::wire::carried`]).
+    pub fn carries(&self, action: &Action) -> bool {
+        match &self.0 {
+            Sink::Local(_) => true,
+            Sink::Remote(_) => crate::wire::carried(action),
             Sink::Inert => false,
         }
     }

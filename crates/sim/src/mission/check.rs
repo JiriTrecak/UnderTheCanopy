@@ -22,8 +22,7 @@
 //! problem. Nothing here knows any content id.
 
 use super::{
-    CAMPAIGN_PLAYER, MissionEffect, Script, cinema::ScenePlay, effect, sandbox, sandbox::Scalar,
-    systems,
+    Audience, MissionEffect, Script, cinema::ScenePlay, effect, sandbox, sandbox::Scalar, systems,
 };
 use crate::{
     MatchSetup, Slot, SlotKind, World,
@@ -46,6 +45,8 @@ use std::{
     sync::Arc,
 };
 
+/// The campaign's player: player 1.
+const PLAYER_ONE: Owner = Owner::Player(0);
 /// A large unit's body radius, cells: a route of player 1's it cannot walk is flagged.
 pub const LARGE_RADIUS: f64 = 1.5;
 /// Cells a unit must be able to walk to from where it stands, or it is shut in.
@@ -66,10 +67,10 @@ const CAST: &str = "canopy_check_cast";
 /// earlier scene began here begins first (the objectives start afresh for each scene).
 const DRY_RUN: &str = concat!(
     "do ",
-    "local spawn, on = Unit.Spawn, Event.On ",
+    "local spawn, on = Unit.Activate, Event.On ",
     "local begin, complete, fail = Objective.Begin, Objective.Complete, Objective.Fail ",
     "local begun = {} ",
-    "Unit.Spawn = function(u) if Store.Get('canopy_check_cast') then return end return spawn(u) end ",
+    "Unit.Activate = function(u) if Store.Get('canopy_check_cast') then return end return spawn(u) end ",
     "Objective.Begin = function(id, ...) begun[id] = true return begin(id, ...) end ",
     "Objective.Complete = function(id) if not begun[id] then begun[id] = true begin(id) end return complete(id) end ",
     "Objective.Fail = function(id) if not begun[id] then begun[id] = true begin(id) end return fail(id) end ",
@@ -144,7 +145,7 @@ pub fn check(content: &Arc<Content>, map: &UtcMap, name: &str) -> Report {
         .iter()
         .filter(|p| p.team == Team::Ally)
         .map(|p| Owner::Player(p.player.saturating_sub(1)))
-        .chain([CAMPAIGN_PLAYER])
+        .chain([PLAYER_ONE])
         .collect();
     let scales = crate::world::appearance_scales(map, &terrain);
     let models = Models {
@@ -498,7 +499,7 @@ impl Check<'_> {
     ) -> Option<(End, Body)> {
         let army: Vec<(&Placement, Body)> = placements
             .iter()
-            .filter(|p| p.owner == CAMPAIGN_PLAYER && p.activation.is_none())
+            .filter(|p| p.owner == PLAYER_ONE && p.activation.is_none())
             .filter_map(|p| Some((p, self.walker(p)?)))
             .collect();
         let largest = army
@@ -940,7 +941,7 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
             ));
             return findings;
         }
-        super::skip(world.state_mut(), CAMPAIGN_PLAYER);
+        super::skip(world.state_mut(), PLAYER_ONE);
         world.step();
         ticks += 1;
     }
@@ -982,7 +983,7 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
             .state()
             .entities
             .iter()
-            .filter(|e| e.owner == CAMPAIGN_PLAYER && e.unit.is_some())
+            .filter(|e| e.owner == PLAYER_ONE && e.unit.is_some())
             .max_by(|a, b| {
                 let r = |e: &crate::entity::Entity| spatial.profiles.get(e.definition).body.radius;
                 r(a).total_cmp(&r(b)).then(b.id.cmp(&a.id))
@@ -1012,11 +1013,13 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
         }
         m.store.insert(CAST.into(), Scalar::Boolean(true));
         m.objective_states.clear();
+        m.objective_audiences.clear();
         m.cinema.scene = Some(ScenePlay {
             name: scene.to_string(),
             done: 0,
             since: tick,
             skippable: true,
+            audience: Audience::EVERYONE,
             skipping: true,
             moves: Vec::new(),
         });

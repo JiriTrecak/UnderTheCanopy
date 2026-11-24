@@ -15,6 +15,7 @@ pub(super) fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::
         objectives,
         dialogue: Some(Dialogue {
             id: 1,
+            audience: Default::default(),
             actor: None,
             speaker: "Marshal".into(),
             portrait,
@@ -24,8 +25,8 @@ pub(super) fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::
             remaining: 0,
             until: 400,
         }),
-        scene: None,
         paused: false,
+        clicks: false,
         started: true,
         cinema: Default::default(),
         animations: Vec::new(),

@@ -369,22 +369,10 @@ pub struct Advanced {
     pub decided: bool,
 }
 
-/// An entity a mission's camera shot names, as it stands.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SceneTarget {
-    pub id: u32,
-    pub definition: canopy_sim::catalog::Def,
-    /// Cells (x, z).
-    pub position: [f32; 2],
-}
-
-/// The shot's subject, resolved from its placement id to the entity it made (old worker
-/// `targets`: from the whole state, so a shot can frame units the player has not seen;
-/// the scene reveals its set anyway).
+/// A mission's camera shot, resolved for the picture.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct SceneTargets {
-    pub subject: Option<SceneTarget>,
-    /// The saved-camera shot (`Camera.To`), resolved against the map's cameras.
+    /// The saved-camera shot (`Camera.Show`), resolved against the map's cameras.
     pub frames: Option<crate::play::shots::Frames>,
 }
 
@@ -404,27 +392,11 @@ fn frames(world: &World, view: &View) -> Option<crate::play::shots::Frames> {
     crate::play::shots::Frames::resolve(shot, cameras.unwrap_or_default(), &find)
 }
 
-/// The targets of the camera shot `view`'s mission scene names, and its saved-camera
-/// shot; `None` with neither.
+/// The shot of `view`'s mission, when it has one.
 pub fn scene_targets(world: &World, view: &View) -> Option<SceneTargets> {
-    let frames = frames(world, view);
-    let camera = view
-        .mission
-        .as_ref()
-        .and_then(|m| m.scene.as_ref())
-        .and_then(|s| s.camera.as_ref());
-    let Some(camera) = camera else {
-        return frames.map(|frames| SceneTargets {
-            frames: Some(frames),
-            ..SceneTargets::default()
-        });
-    };
-    let subject = named(world, &camera.entity).map(|e| SceneTarget {
-        id: e.id.0,
-        definition: e.definition,
-        position: [e.position.x as f32 / 1000.0, e.position.y as f32 / 1000.0],
-    });
-    Some(SceneTargets { subject, frames })
+    frames(world, view).map(|frames| SceneTargets {
+        frames: Some(frames),
+    })
 }
 
 /// The entity a script's handle key names: its placement, or `#<n>` for a unit the engine
@@ -445,30 +417,22 @@ pub const SCENE_REVEAL_RADIUS: f64 = 36.0;
 /// viewer has no fog.
 pub fn stage(world: &World, view: &View) -> Option<View> {
     let mission = view.mission.as_ref()?;
-    // A scripted scene's place, else what a cinematic's camera looks at (all of a wide
-    // shot's region or out to a two-actor preset's second actor).
-    let (position, r) = match &mission.scene {
-        Some(scene) => (scene.position, SCENE_REVEAL_RADIUS),
-        None if mission.cinema.on => {
-            let frames = frames(world, view)?;
-            let [x, z] = frames.to.target().or_else(|| frames.from.target())?;
-            let reach = match frames.to {
-                crate::play::shots::Framing::Preset(p) => p.reach,
-                _ => 0.0,
-            };
-            (
-                canopy_sim::entity::Milli {
-                    x: (x * 1000.0).round() as i32,
-                    y: (z * 1000.0).round() as i32,
-                },
-                SCENE_REVEAL_RADIUS.max(f64::from(reach)),
-            )
-        }
-        None => return None,
-    };
-    if view.outcome.is_some() {
+    if !mission.cinema.on || view.outcome.is_some() {
         return None;
     }
+    // What the cinematic's camera looks at (all of a wide shot's region or out to a
+    // two-actor preset's second actor).
+    let frames = frames(world, view)?;
+    let [x, z] = frames.to.target().or_else(|| frames.from.target())?;
+    let reach = match frames.to {
+        crate::play::shots::Framing::Preset(p) => p.reach,
+        _ => 0.0,
+    };
+    let position = canopy_sim::entity::Milli {
+        x: (x * 1000.0).round() as i32,
+        y: (z * 1000.0).round() as i32,
+    };
+    let r = SCENE_REVEAL_RADIUS.max(f64::from(reach));
     let fog = view.fog.as_ref()?;
     let (sx, sy) = (
         f64::from(position.x) / 1000.0,

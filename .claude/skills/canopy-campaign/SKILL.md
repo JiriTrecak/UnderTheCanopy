@@ -42,7 +42,7 @@ A linear list of steps:
 - Each step's outline is `outlines/<step id>.json` (`canopy_content::outline`): purpose, cast, threads, tension; a mission's kinds, pitch, pillars, objectives, beats and tabletop sketch; a cinematic's shots; concept pictures in `outlines/images/` (D111). Plain words, never text keys. Design a new mission there (and in docs/story.md) with Jiri before building its map; the editor's Outline and Read-through views show them, MCP `campaign_outline`, `campaign_read_through` and `set_campaign_outline` read and write them, `generate_image` paints pictures into them. **Skill canopy-outlines** has the format field by field and how to ideate.
 - The ant campaign's missions 4–11 stand after the line as drafts outlined from docs/story.md's table.
 
-Every word is a text key (D96; docs/campaign.md "Formats"): steps' fields name `campaign.<campaign>.<step>.<field>` in the campaign's `text/en/campaign.json`, speakers `speaker.<name>` there; objectives and script lines name `objective.<mission>.<id>.*` and `line.<mission>.<words>` in the mission's `text/en/mission.json`. Write a new line into the text file first, then name its key in the Lua (`Talk.Speak(QUEEN, "line.founding.here-we-start", {speaker = "speaker.aurelith"})`); `cargo test -p canopy-content --test campaign_format` catches a key no file holds.
+Every word is a text key (D96; docs/campaign.md "Formats"): steps' fields name `campaign.<campaign>.<step>.<field>` in the campaign's `text/en/campaign.json`, speakers `speaker.<name>` there; objectives and script lines name `objective.<mission>.<id>.*` and `line.<mission>.<words>` in the mission's `text/en/mission.json`. Write a new line into the text file first, then name its key in the Lua (`Unit.Say(QUEEN, "line.founding.here-we-start", {speaker = "speaker.aurelith"})`); `cargo test -p canopy-content --test campaign_format` catches a key no file holds.
 
 Each step has a stable `id`, and progress records the furthest step by id. Tech is cumulative: each mission lists only what becomes `new` (or `blocked`); everything not yet new is locked. The Tech view (editor, U) shows the race's tree.
 
@@ -75,7 +75,8 @@ A mission map has:
 - **A clear main road** and its objective.
 - **Side places**, each worth the detour: caches, a camp with a drop, a spring, a merchant, a side quest.
 - **One or two secrets**, hidden by the map's shape: a gap in a tree line, a ledge, a tunnel behind rubble.
-- **One silly easter egg** (the tree frog, the sleeping Alate, the snoring engineer).
+- **One silly easter egg** (the tree frog, the sleeping Alate, the snoring engineer). The script counts its clicks itself: `Event.On(Enum.Event.UnitClicked, function() Store.Set("frog.clicks", (Store.Get("frog.clicks") or 0) + 1) end, {units = {FROG}})`. A sleeper is `unit:SetAsleep(true)` (no fights until an order) with `unit:PlayAnimation("sleep", true)` for the pose.
+- **Its end** is the script's: `Match.Win(P1)`, `Match.Lose(P1)`.
 - **A frame of giant forest pieces** that sells the scale, while the playable ground stays clean.
 
 Neutral features (D87): `building.neutral.amber-cache`, `supply-crate`, `seed-pod`, `rubble` (opens a way), `sap-spring`, `dew-spring`, `merchant`. Place them with `initialState.inventory`, `lootPool` or `wares`. Items can lie on the ground as entities whose definition is the item.
@@ -86,9 +87,9 @@ Maps of their own carry scripts, players, waves and rules too (D198): docs/campa
 
 `mission.players[]`: `{player, race, team: enemy|ally, vision, color?, ai}`.
 - **ai.behaviour:** `passive` (holds its ground), `base` (mans and rebuilds), `waves` (attack lines: `after`, `every`, units, `grow`, `from: trained` or arriving at a region, `target: base | {region}`), or the held-back `skirmish`.
-- **ai options:** `dormant` (wakes with `Ai.Wake(player)`), `rebuild`. The mission's AI players get free resources.
+- **ai options:** `dormant` (wakes with `Ai.Start(player)`), `rebuild`. The mission's AI players get free resources.
 - **color:** a player-colour name or `#rrggbb`; the feral brood is `#8a7f96`. Player 1 is blue and slot 2 red by default.
-- **Script control:** `Ai.SetWaves(P, on)`, `Ai.AttackNow(P)`, `Ai.SetTarget(P, Enum.Target.Base | Enum.Target.Nearest | region)`, `Ai.SetBehaviour(P, Enum.Behaviour.Waves)`, `Ai.Wake(P)`, with `P = Player.Get(2)`.
+- **Script control:** `Ai.SetWaves(P, on)`, `Ai.SendWave(P)`, `Ai.SetTarget(P, Enum.Target.Base | Enum.Target.Nearest | region)`, `Ai.SetBehaviour(P, Enum.Behaviour.Waves)`, `Ai.Start(P)`, with `P = Player.Get(2)`.
 
 ## Proving a mission
 
@@ -102,11 +103,11 @@ Every change to a mission ends with its autoplay plan winning headless (docs/cam
 
 ## Checking a mission
 
-`just check` runs the mission check over every shipped mission (`crates/sim/tests/mission_shipped.rs`, about 1.5 s; docs/campaign.md "Checking a mission"; `canopy_sim::mission::check`). It catches the pitfalls below without playing, by the simulation's own navigation:
-- **Stranded units:** placed units and scripted spawns that cannot start a route where they stand, or reach under 300 cells. The finding names the nearest ground the body fits on.
+`just check` runs the mission check over every shipped mission (`crates/sim/tests/mission_shipped.rs`, about 1.5 s; docs/campaign.md "Checking a mission"; `canopy_sim::mission::check`, built with the sim's `check` feature, which tests and tools turn on). It catches the pitfalls below without playing, by the simulation's own navigation:
+- **Stranded units:** placed units and scripted spawns that cannot start a route where they stand, or reach under 75 cells. The finding names the nearest ground the body fits on.
 - **Wave regions** whose centre lies in a building or on closed ground.
 - **Routes:** player 1 into every region (its smallest walker), each wave line from its sources to its target (its largest unit), with the real pathfinder, and the narrowest width of each. A region player 1's large units (radius 3) cannot enter is flagged, not failed.
-- **Corridor spawns:** a scripted neutral building where the corridor is under 13 cells.
+- **Corridor spawns:** a scripted neutral building where the corridor is under 7 cells.
 - **A dry run of every scene,** skipped with every scripted placement spawned: no script error, cinematic mode off at its end, nobody left where it cannot step.
 
 Read the routes, widths and flags with `cargo test -p canopy-sim --test mission_shipped -- --nocapture`. Fix a finding in the map package (map.json, scenery.json, mission.lua, or the blocks for terrain), then prove the mission again.

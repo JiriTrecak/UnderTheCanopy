@@ -3,6 +3,7 @@
 //! (`UI`). There is no "local player": every call names who sees it.
 
 use super::{Api, Arg, Args, Reply, keepable, none};
+use crate::mission::Audience;
 use crate::{
     entity::Milli,
     mission::{
@@ -11,49 +12,11 @@ use crate::{
         ui::{Field, MAX_ITEMS, Setting},
     },
 };
-use canopy_content::{game::Kind as DefKind, placement::Owner};
+use canopy_content::game::Kind as DefKind;
 
 impl Api<'_> {
-    /// Zero-based players an audience names: a Player, a Team, a list of players; empty:
-    /// everyone.
-    pub(super) fn audience(&self, audience: Arg) -> Result<Vec<u8>, String> {
-        let one = |who: Arg| -> Result<Vec<u8>, String> {
-            if let Ok(team) = who.team() {
-                return Ok(self
-                    .team(team)
-                    .into_iter()
-                    .filter_map(|o| match o {
-                        Owner::Player(p) => Some(p),
-                        Owner::Nobody => None,
-                    })
-                    .collect());
-            }
-            match who.player()? {
-                Owner::Player(p) => Ok(vec![p]),
-                Owner::Nobody => Err("An audience is players, not nobody".into()),
-            }
-        };
-        let mut players = match audience.opt() {
-            None => return Ok(Vec::new()),
-            Some(list) if list.list().is_ok() => {
-                let mut all = Vec::new();
-                for p in list.items()? {
-                    all.extend(one(p)?);
-                }
-                if all.is_empty() {
-                    return Err("An audience names at least one player".into());
-                }
-                all
-            }
-            Some(who) => one(who)?,
-        };
-        players.sort_unstable();
-        players.dedup();
-        Ok(players)
-    }
-
     /// A cue for its audience; a skipped scene sends none.
-    fn cue(&mut self, audience: Vec<u8>, kind: CueKind) -> Reply {
+    fn cue(&mut self, audience: Audience, kind: CueKind) -> Reply {
         if self.skipping() {
             return none();
         }
@@ -135,7 +98,7 @@ pub fn floating_text_show(api: &mut Api, a: &Args) -> Reply {
 }
 
 pub fn camera_focus(api: &mut Api, a: &Args) -> Reply {
-    let audience = cued(api, a)?;
+    let audience = api.audience(a.get(0))?;
     let cell = f64::from(Milli::CELL);
     let at = Milli {
         x: (a.get(1).number()? * cell) as i32,
@@ -145,21 +108,12 @@ pub fn camera_focus(api: &mut Api, a: &Args) -> Reply {
 }
 
 pub fn selection_set(api: &mut Api, a: &Args) -> Reply {
-    let audience = cued(api, a)?;
+    let audience = api.audience(a.get(0))?;
     let mut units = Vec::new();
     for unit in a.get(1).items()?.take(crate::action::MAX_ACTORS) {
         units.push(api.living(unit.unit()?)?.id.0);
     }
     api.cue(audience, CueKind::Select { units })
-}
-
-/// The players a camera move or selection is for: never everyone.
-fn cued(api: &Api, a: &Args) -> Result<Vec<u8>, String> {
-    let audience = api.audience(a.get(0))?;
-    if audience.is_empty() {
-        return Err("Takes a Player, a Team or a list of players".into());
-    }
-    Ok(audience)
 }
 
 pub fn ui_show(api: &mut Api, a: &Args) -> Reply {
@@ -254,21 +208,9 @@ pub fn ui_bind(api: &mut Api, a: &Args) -> Reply {
     set(api, a, Field::Bind, value)
 }
 
-/// A setting of a node for an audience (`Enum.Audience.All`: everyone, observers too).
+/// A setting of a node for an audience.
 fn set(api: &mut Api, a: &Args, field: Field, value: Scalar) -> Reply {
-    let audience = match a.get(0).text() {
-        Ok(_) => Vec::new(),
-        Err(_) => {
-            let players = api.audience(a.get(0))?;
-            if players.is_empty() {
-                return Err(
-                    "An audience is Enum.Audience.All, a Player, a Team or a list of players"
-                        .into(),
-                );
-            }
-            players
-        }
-    };
+    let audience = api.audience(a.get(0))?;
     let path = a.get(1).text()?.to_string();
     if path.starts_with('/') || path.ends_with('/') || path.contains("//") {
         return Err(format!("Not a node path: {path}"));

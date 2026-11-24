@@ -33,12 +33,12 @@ mod sheet;
 use super::capture::Rig;
 use crate::{options::Options, paths::Paths, world};
 use anyhow::{Context, Result, anyhow, bail};
-use canopy_content::placement::Activation;
+use canopy_content::placement::{Activation, Owner};
 use canopy_sim::{
     World,
     entity::Milli,
     mission::{
-        CAMPAIGN_PLAYER, MissionEffect, MissionState,
+        Audience, MissionEffect, MissionState,
         cinema::{Pose, SceneMove, ScenePlay},
         sandbox::Scalar,
         state::ObjectiveState,
@@ -316,7 +316,7 @@ fn preview(
     mission(&rig.game.world)?;
     if playing(&rig.game.world).as_deref() != Some(scene) {
         if playing(&rig.game.world).is_some() {
-            canopy_sim::mission::skip(rig.game.world.state_mut(), CAMPAIGN_PLAYER);
+            canopy_sim::mission::skip(rig.game.world.state_mut(), Owner::Player(0));
             for _ in 0..40 {
                 rig.step()?;
                 if playing(&rig.game.world).is_none() {
@@ -345,14 +345,10 @@ fn preview(
         failed.clone_from(&m.error);
         let game_tick = world.state().tick;
         let elapsed = world.tick() - start;
-        let line = m
-            .dialogue
-            .as_ref()
-            .filter(|d| spoken != Some(d.id))
-            .map(|d| {
-                let say = crate::text::message;
-                (d.id, say(&d.speaker), say(&d.text))
-            });
+        let line = m.dialogue.last().filter(|d| spoken != Some(d.id)).map(|d| {
+            let say = crate::text::message;
+            (d.id, say(&d.speaker), say(&d.text))
+        });
         let fade = m.cinema.fade.as_ref().map_or(0, |f| f.at(game_tick));
         let over = failed.is_some() || m.cinema.scene.is_none() || world.state().outcome.is_some();
         if !established {
@@ -545,7 +541,7 @@ fn camera(m: Option<&MissionState>, tick: u32) -> String {
 fn start(world: &mut World, scene: &str, skipping: bool) {
     let tick = world.state().tick;
     if let Some(m) = world.state_mut().mission.as_mut() {
-        m.dialogue = None;
+        m.dialogue.clear();
         // Long after the opening: its skip's cover, its fade-in and its last shot are over
         // (the scene's first blend starts from the player's camera).
         m.cinema.skipped = None;
@@ -558,6 +554,7 @@ fn start(world: &mut World, scene: &str, skipping: bool) {
             done: 0,
             since: tick,
             skippable: true,
+            audience: Audience::EVERYONE,
             skipping,
             moves: Vec::new(),
         });
@@ -584,7 +581,7 @@ fn stage(rig: &mut Rig, source: &str, scene: &str, overrides: &[(String, String)
     let named = lua::mentions(body, &handles);
 
     // The cast the script makes appear.
-    let spawned_by_scene = lua::unit_calls(body, "Spawn", &handles);
+    let spawned_by_scene = lua::unit_calls(body, "Activate", &handles);
     let spawned = &mission(world)?.spawned;
     let mut spawns: Vec<String> = Vec::new();
     for id in lead.spawns.iter().chain(&named) {
@@ -879,7 +876,7 @@ fn dry_run(world: &mut World, scene: &str) -> Result<Cast> {
                 cast.faces.push((turn.placement.clone(), turn.target));
             }
         }
-        if m.dialogue.is_some() {
+        if !m.dialogue.is_empty() {
             break;
         }
     }

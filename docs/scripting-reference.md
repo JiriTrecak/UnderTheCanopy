@@ -4,7 +4,7 @@ Generated from `crates/sim/src/mission/spec.rs` by `just script-docs`; do not ed
 
 A function marked *reads* only reads: it may run at the script's top level, and inside a scene it is no statement. Every other function changes the match: from handlers and scenes only. A handle's namespace functions are its methods (`unit:GetHealth()` is `Unit.GetHealth(unit)`).
 
-Every call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All`, a Player, a Team or a list of players.
+Every call's arguments are checked against its signature: `name?` is optional; `integer(1..32)` and `number(0..1)` hold their range; `cell` is a coordinate on the map; text (`string`, an `id` of content, a `key` of the text library) is nonempty and at most 120 characters, a key 2,000, unless a length is given (`string(64)`); a `name` uses letters, digits and underscores; `{Type}` is a list, `{field: Type}` a table of named fields (unknown ones are refused); `Audience` is `Enum.Audience.All` (everyone, observers too, as an optional audience left out is), a Player, a Team or a list of players.
 
 ## Match
 
@@ -14,8 +14,8 @@ The match itself: its clock, its end, how it is played.
 |---|---|---|
 | `Match.GetTime()` | number | Seconds of game time since the match began. *(reads)* |
 | `Match.GetTick()` | integer | The game tick (40 a second). *(reads)* |
-| `Match.Win(who?: Player\|Team)` | — | The player's (or team's) side wins; player 1's when absent. |
-| `Match.Lose(who?: Player\|Team)` | — | The player's (or team's) side loses; player 1's when absent. |
+| `Match.Win(who: Player\|Team)` | — | The player's (or team's) side wins. |
+| `Match.Lose(who: Player\|Team)` | — | The player's (or team's) side loses. |
 | `Match.SetRewardRates(gold: number(0..1000), experience: number(0..1000))` | — | Percent of the authored kill bounties and experience paid from now on (100 each by default). |
 | `Match.GetOption(id: string(64))` | string? | The choice the lobby made for one of the map's options (its default when none); nil for an option the map does not declare. *(reads)* |
 | `Match.IsCampaign()` | boolean | Whether this is a campaign mission. *(reads)* |
@@ -39,14 +39,14 @@ The seats: their stock, heroes, units and sides.
 | `Player.SetStock(player: Player, item: id, amount: integer(0..1e6))` | — | Sets how much of a currency the player holds. |
 | `Player.IsComputer(player: Player)` | boolean | Whether a computer plays the seat. *(reads)* |
 | `Player.GetHeroes(player: Player)` | {Unit} | The player's heroes, fallen ones too (never images). *(reads)* |
-| `Player.CountUnits(player: Player, definition: id)` | integer | Living, finished units or buildings of a definition. *(reads)* |
+| `Player.GetUnitCount(player: Player, definition: id)` | integer | Living, finished units or buildings of a definition. *(reads)* |
 | `Player.FindUnits(player: Player, filter?: UnitFilter)` | {Unit} | The player's units matching a filter (as Unit.Find). *(reads)* |
 | `Player.AddResearch(player: Player, research: id)` | — | The player knows a research as if finished: its stat bonuses and ranks apply to their units. Maps change stats this way. |
 | `Player.RemoveResearch(player: Player, research: id)` | — | The player loses a research and its bonuses. |
 | `Player.HasResearch(player: Player, research: id)` | boolean | Whether the player knows the research. *(reads)* |
 | `Player.SetAlliance(player: Player, other: Player, alliance: Enum.Alliance)` | — | Makes two players allies or enemies whatever their teams, or (Team) as the lobby set them. Victory still counts the lobby's teams. |
 | `Player.GetAlliance(player: Player, other: Player)` | Enum.Alliance | How two players stand: Ally (or the same player), Enemy or Neutral. *(reads)* |
-| `Player.ShareVision(player: Player, other: Player, on: boolean)` | — | The other player sees what the player sees, or stops. |
+| `Player.SetSharedVision(player: Player, other: Player, on: boolean)` | — | The other player sees what the player sees, or stops. |
 
 ## Team
 
@@ -54,7 +54,7 @@ The sides players play on.
 
 | Function | Returns | |
 |---|---|---|
-| `Team.Get(number: integer(1..4))` | Team | A lobby team. *(reads)* |
+| `Team.Get(number: integer(1..32))` | Team | A team of the match, 1 to 32. *(reads)* |
 | `Team.GetNumber(team: Team)` | integer | The team's number. *(reads)* |
 | `Team.GetPlayers(team: Team)` | {Player} | The seated players of the team. *(reads)* |
 
@@ -66,7 +66,7 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 |---|---|---|
 | `Unit.Get(name: string)` | Unit | A map placement or a unit the script made, by name; nil when there is none. *(reads)* |
 | `Unit.Create(definition: id, owner: Player, x: cell, y: cell, options?: {facing?: number(-360..360), camp?: string})` | Unit | A unit or complete building, from the next tick; a unit of nobody's may join a camp of the map's. |
-| `Unit.Spawn(unit: Unit)` | — | Brings in a placement the map holds for the script. |
+| `Unit.Activate(unit: Unit)` | — | Brings in a placement the map holds for the script. |
 | `Unit.Remove(unit: Unit)` | — | Takes the unit out of the match without a death. |
 | `Unit.Find(filter?: UnitFilter)` | {Unit} | Living units and buildings that match, in the order they came into the match, at most 100. *(reads)* |
 | `Unit.FindNearest(x: number, y: number, filter?: UnitFilter)` | Unit | The nearest living unit or building to a point that matches the filter (as Unit.Find); nil when none. *(reads)* |
@@ -77,18 +77,18 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.IsItem(unit: Unit)` | boolean | Whether it is an item lying on the ground. *(reads)* |
 | `Unit.GetInfo(unit: Unit)` | table | {name, definition, owner, health, maxHealth, mana, maxMana, level, hero, building, x, y, facing}; nil when gone. *(reads)* |
 | `Unit.GetName(unit: Unit)` | string | The name the script knows it by. *(reads)* |
-| `Unit.GetDefinition(unit: Unit)` | id | Its definition (as placed). *(reads)* |
+| `Unit.GetDefinition(unit: Unit)` | id | Its definition. *(reads)* |
 | `Unit.GetOwner(unit: Unit)` | Player | Who holds it. *(reads)* |
 | `Unit.SetOwner(unit: Unit, owner: Player)` | — | Hands a military unit to another player. |
 | `Unit.GetHealth(unit: Unit)` | integer | Its health (nil when gone). *(reads)* |
 | `Unit.GetMaxHealth(unit: Unit)` | integer | Its most health. *(reads)* |
 | `Unit.SetHealth(unit: Unit, health: integer(0..1e6))` | — | Sets its health (at least 1, at most its most). |
-| `Unit.Heal(unit: Unit, amount: integer(0..1e6))` | — | Restores that much health. |
+| `Unit.AddHealth(unit: Unit, amount: integer(0..1e6))` | — | Restores that much health. |
 | `Unit.GetMana(unit: Unit)` | integer | Its mana (nil when it has none). *(reads)* |
 | `Unit.SetMana(unit: Unit, mana: integer(0..1e6))` | — | Sets its mana (at most its pool). |
 | `Unit.Damage(unit: Unit, amount: integer(1..100000), source?: Unit)` | boolean | Deals spell damage, as from the source when given; false when it cannot be hurt. |
 | `Unit.Kill(unit: Unit)` | boolean | Kills it, whatever shields it; false when it cannot die. |
-| `Unit.Recover(unit: Unit)` | — | Restores its health and mana. |
+| `Unit.Restore(unit: Unit)` | — | Restores its health and mana. |
 | `Unit.GetPosition(unit: Unit)` | number, number | Where it stands, in cells. *(reads)* |
 | `Unit.SetPosition(unit: Unit, x: cell, y: cell)` | — | Puts it there at once, ending what it does. |
 | `Unit.GetFacing(unit: Unit)` | number | Degrees it faces, clockwise from north. *(reads)* |
@@ -96,7 +96,7 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.GetLevel(unit: Unit)` | integer | A hero's level. *(reads)* |
 | `Unit.AddExperience(unit: Unit, amount: integer(0..1e6))` | — | Experience for a hero, up to its last level (and a campaign's level cap). |
 | `Unit.Revive(unit: Unit, x: cell, y: cell)` | — | A fallen hero stands again there, whole. |
-| `Unit.Transform(unit: Unit, definition: id, owner: Player, camp?: string)` | boolean | Turns an ordinary unit into another. |
+| `Unit.SetDefinition(unit: Unit, definition: id, owner: Player, camp?: string)` | boolean | Turns an ordinary unit into another. |
 | `Unit.GetItems(unit: Unit)` | {id} | The items a hero carries, in slot order. *(reads)* |
 | `Unit.SetBonus(unit: Unit, bonus: Bonus)` | — | The unit's own stat bonuses, replacing earlier ones. Health and mana keep their share. |
 | `Unit.SetStat(unit: Unit, stat: string(64), value?: number(-1e6..1e6), bonus?: number(-1e6..1e6))` | — | One of the map's stats (mission.stats) shown for the unit when selected, with the part of it that is a bonus; nil clears it. |
@@ -105,8 +105,8 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.GetItemCharges(unit: Unit, item: id)` | integer | The charges shown on an item a hero carries; nil without. *(reads)* |
 | `Unit.SetItemCharges(unit: Unit, item: id, charges?: integer(0..9999))` | — | Sets the charges shown on an item a hero carries (nil clears them): a count the script keeps itself. |
 | `Unit.HasItem(unit: Unit, item: id)` | boolean | Whether a hero carries the item. *(reads)* |
-| `Unit.GiveItem(unit: Unit, item: id)` | boolean | Puts the item in a free slot. |
-| `Unit.TakeItem(unit: Unit, item: id)` | boolean | Takes the item away. |
+| `Unit.AddItem(unit: Unit, item: id)` | boolean | Puts the item in a free slot. |
+| `Unit.RemoveItem(unit: Unit, item: id)` | boolean | Takes the item away. |
 | `Unit.IsInRegion(unit: Unit, region: Region)` | boolean | Whether it stands in the region. *(reads)* |
 | `Unit.HasArrived(unit: Unit, x: cell, y: cell)` | boolean | Whether it stands there with nothing to do. *(reads)* |
 | `Unit.IssueMove(unit: Unit, x: cell, y: cell)` | — | Orders a walk. |
@@ -119,15 +119,16 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | `Unit.GetAbilities(unit: Unit)` | {table} | Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready. *(reads)* |
 | `Unit.GetAbilityRank(unit: Unit, binding: string(64))` | integer | The rank learned of the ability (0: not learned). *(reads)* |
 | `Unit.SetAbilityRank(unit: Unit, binding: string(64), rank: integer)` | — | Sets the rank learned of the ability, 0 to its last. |
-| `Unit.GetCooldown(unit: Unit, ability: id)` | number | Seconds until the ability is ready again (0: ready). *(reads)* |
-| `Unit.ResetCooldown(unit: Unit, ability?: id)` | — | Makes the ability ready again, or all of the unit's. |
+| `Unit.GetCooldown(unit: Unit, binding: string(64))` | number | Seconds until the ability is ready again (0: ready). *(reads)* |
+| `Unit.ResetCooldown(unit: Unit, binding?: string(64))` | — | Makes the ability ready again, or all of the unit's. |
 | `Unit.AddStatus(unit: Unit, ability: id, status: string(64), options?: {seconds?: number(0.025..86400), rank?: integer(1..20), source?: Unit})` | — | Puts one of an ability's statuses on the unit, friend or foe. |
 | `Unit.RemoveStatus(unit: Unit, ability: id, status?: string(64))` | — | Takes the ability's status off the unit, or all of its statuses. |
 | `Unit.HasStatus(unit: Unit, ability: id, status?: string(64))` | boolean | Whether the unit holds the ability's status, or any of its statuses. *(reads)* |
 | `Unit.IsTurning(unit?: Unit)` | boolean | Whether the unit (any unit when absent) still turns toward a scripted facing. *(reads)* |
 | `Unit.IssueFace(unit: Unit, x: cell, y: cell)` | — | Turns it toward a point. |
-| `Unit.Animate(unit: Unit, animation: name(32), loop?: boolean)` | — | Plays a clip of its model (held with loop). |
-| `Unit.GetClicks(unit: Unit)` | integer | How often player 1 clicked it. *(reads)* |
+| `Unit.PlayAnimation(unit: Unit, animation: name(32), loop?: boolean)` | — | Plays a clip of its model (held with loop); idle ends it. Presentation only. |
+| `Unit.SetAsleep(unit: Unit, asleep: boolean)` | — | Asleep with no order and its health whole, it picks no fight of its own (Warcraft III's sleeping creeps) until an order wakes it. |
+| `Unit.Say(unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80), players?: Audience})` | — | The unit says a line to an audience (everyone when absent). |
 
 ## Item
 
@@ -147,7 +148,7 @@ The map's regions (circles).
 | `Region.GetId(region: Region)` | string | Its id. *(reads)* |
 | `Region.GetCenter(region: Region)` | number, number | Its middle, in cells. *(reads)* |
 | `Region.GetRadius(region: Region)` | number | Its radius, in cells. *(reads)* |
-| `Region.Contains(region: Region, x: number, y: number)` | boolean | Whether a point lies in it. *(reads)* |
+| `Region.HasPoint(region: Region, x: number, y: number)` | boolean | Whether a point lies in it. *(reads)* |
 | `Region.FindUnits(region: Region, filter?: UnitFilter)` | {Unit} | Living units in it (filter as Unit.Find). *(reads)* |
 
 ## Timer
@@ -161,7 +162,7 @@ Timers in game time; each fires `Timer`.
 | `Timer.Get(name: string)` | Timer | A running timer by name; nil when there is none. *(reads)* |
 | `Timer.GetName(timer: Timer)` | string | Its name. *(reads)* |
 | `Timer.GetRemaining(timer: Timer)` | number | Seconds until it fires (nil when stopped). *(reads)* |
-| `Timer.Cancel(timer: Timer)` | — | Stops it. |
+| `Timer.Remove(timer: Timer)` | — | Stops it. |
 
 ## Event
 
@@ -207,7 +208,7 @@ What players have selected.
 
 | Function | Returns | |
 |---|---|---|
-| `Selection.Set(players: Player\|Team\|{Player}, units: {Unit})` | — | Selects the units for those players, once ({} clears their selection). |
+| `Selection.Set(players: Audience, units: {Unit})` | — | Selects the units for those players, once ({} clears their selection). |
 
 ## PersistentStore
 
@@ -236,21 +237,20 @@ The map's objectives.
 
 | Function | Returns | |
 |---|---|---|
-| `Objective.Begin(id: string)` | — | Starts an objective of the map. |
+| `Objective.Begin(id: string, players?: Audience)` | — | Starts an objective of the map, shown to an audience (everyone when absent). |
 | `Objective.Complete(id: string)` | — | Completes an active objective. |
 | `Objective.Fail(id: string)` | — | Fails an active objective. |
 | `Objective.GetState(id: string)` | Enum.Objective | Active, Completed, Failed, or nil before it begins. *(reads)* |
-| `Objective.SetText(line: key(500))` | — | The objective line the screen shows. |
+| `Objective.SetText(line: key(500), players?: Audience)` | — | The objective line an audience's screens show (everyone's when absent). |
 
 ## Talk
 
-Lines with portraits and lines units speak.
+Lines with portraits.
 
 | Function | Returns | |
 |---|---|---|
-| `Talk.Say(speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit})` | — | A line with a portrait; a cinematic one holds the game until it ends. |
-| `Talk.Speak(unit: Unit, line: key, options?: {seconds?: number(0.5..60), speaker?: key(80)})` | — | The unit says a line. |
-| `Talk.IsBusy()` | boolean | Whether a line is still showing. *(reads)* |
+| `Talk.Show(speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit, players?: Audience})` | — | A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing. |
+| `Talk.IsBusy(players?: Audience)` | boolean | Whether a line still shows (to anyone of those players). *(reads)* |
 
 ## Scene
 
@@ -258,16 +258,13 @@ Scenes (`Scenes.<name>`), cinematic mode and the waits.
 
 | Function | Returns | |
 |---|---|---|
-| `Scene.Play(name: name(64), options?: {skippable?: boolean})` | — | Starts Scenes[name]. |
+| `Scene.Play(name: name(64), options?: {skippable?: boolean, players?: Audience})` | — | Starts Scenes[name]; Escape skips it for its players (everyone when absent) unless it is not skippable. |
 | `Scene.GetPlaying()` | string | The scene in play, or nil. *(reads)* |
 | `Scene.SetCinematic(on: boolean)` | — | Cinematic mode: letterbox, the interface hidden, commands refused. |
 | `Scene.Wait(seconds: number(0..600))` | — | A scene waits. |
 | `Scene.WaitArrived(unit: Unit)` | — | A scene waits for the unit's walk to end. |
 | `Scene.WaitFacing(unit?: Unit)` | — | A scene waits for turns to end. |
 | `Scene.WaitLine()` | — | A scene waits for the line to end. |
-| `Scene.Begin(x: cell, y: cell)` | — | A scripted camera scene at a point (commands refused). |
-| `Scene.Follow(unit: Unit)` | — | A scripted camera scene on a unit. |
-| `Scene.End()` | — | Ends a scripted camera scene. |
 
 ## Camera
 
@@ -275,8 +272,8 @@ Saved cameras, shot presets, pans and fades.
 
 | Function | Returns | |
 |---|---|---|
-| `Camera.Focus(players: Player\|Team\|{Player}, x: cell, y: cell)` | — | Moves those players' cameras to a point, once (during play, not a scene's shot). |
-| `Camera.To(camera: string(64), seconds?: number(0..600))` | — | Cuts or blends to a saved camera. |
+| `Camera.Focus(players: Audience, x: cell, y: cell)` | — | Moves those players' cameras to a point, once (during play, not a scene's shot). |
+| `Camera.Show(camera: string(64), seconds?: number(0..600))` | — | Cuts or blends to a saved camera. |
 | `Camera.Shot(kind: Enum.Shot, subjects: {Unit\|Region}, options?: ShotOptions)` | — | A shot preset on its subjects: one unit, two, or a unit or region for a wide shot. |
 | `Camera.Pan(x: cell, y: cell, seconds?: number(0..600))` | — | The saved camera looks at another point. |
 | `Camera.Reset(seconds?: number(0..600), x?: cell, y?: cell)` | — | Back to the game's camera. |
@@ -290,8 +287,8 @@ Effects and lights at points.
 | Function | Returns | |
 |---|---|---|
 | `Effect.Play(key: name(64), effect: id, x: cell, y: cell, seconds?: number(0..600))` | — | Plays an effect on the ground at a point. |
-| `Effect.Light(key: name(64), x: cell, y: cell, colour: string, intensity: number(0..100), radius: number(0.5..60), options?: {seconds?: number(0..600), height?: number(0..30)})` | — | A point light (white or #rrggbb), ramping on over seconds. |
-| `Effect.Stop(key: name(64))` | — | Ends an effect and light at once. |
+| `Effect.PlayLight(key: name(64), x: cell, y: cell, colour: string, intensity: number(0..100), radius: number(0.5..60), options?: {seconds?: number(0..600), height?: number(0..30)})` | — | A point light (white or #rrggbb), ramping on over seconds. |
+| `Effect.Remove(key: name(64))` | — | Ends an effect and light at once. |
 
 ## Sound
 
@@ -299,8 +296,8 @@ Sounds and music for an audience.
 
 | Function | Returns | |
 |---|---|---|
-| `Sound.Play(sound: id, options?: {players?: Player\|Team\|{Player}, x?: number, y?: number})` | — | Plays a sound event: on the ground at x, y, else to the listener. |
-| `Sound.SetMusic(sound: id, options?: {players?: Player\|Team\|{Player}})` | — | Plays a music event in place of the playlist. |
+| `Sound.Play(sound: id, options?: {players?: Audience, x?: number, y?: number})` | — | Plays a sound event: on the ground at x, y, else to the listener. |
+| `Sound.SetMusic(sound: id, options?: {players?: Audience})` | — | Plays a music event in place of the playlist. |
 
 ## Minimap
 
@@ -308,7 +305,7 @@ Minimap pings for an audience.
 
 | Function | Returns | |
 |---|---|---|
-| `Minimap.Ping(x: number, y: number, options?: {players?: Player\|Team\|{Player}, colour?: string})` | — | Pings the minimap. |
+| `Minimap.Ping(x: number, y: number, options?: {players?: Audience, colour?: string})` | — | Pings the minimap. |
 
 ## FloatingText
 
@@ -316,7 +313,7 @@ Text rising over a point for an audience.
 
 | Function | Returns | |
 |---|---|---|
-| `FloatingText.Show(x: number, y: number, text: key(120)\|number, options?: {players?: Player\|Team\|{Player}, colour?: string})` | — | Text rising over a point. |
+| `FloatingText.Show(x: number, y: number, text: key(120)\|number, options?: {players?: Audience, colour?: string})` | — | Text rising over a point. |
 
 ## UI
 
@@ -341,10 +338,10 @@ The computer players.
 | Function | Returns | |
 |---|---|---|
 | `Ai.SetWaves(player: Player, on: boolean)` | — | A computer player's waves on or off. |
-| `Ai.AttackNow(player: Player)` | — | Sends the next wave at once. |
+| `Ai.SendWave(player: Player)` | — | Sends the next wave at once. |
 | `Ai.SetTarget(player: Player, target: Enum.Target\|Region)` | — | Where its waves go. |
 | `Ai.SetBehaviour(player: Player, behaviour: Enum.Behaviour)` | — | Its behaviour. |
-| `Ai.Wake(player: Player)` | — | A dormant computer player starts. |
+| `Ai.Start(player: Player)` | — | A dormant computer player starts. |
 
 ## Campaign
 
@@ -363,8 +360,8 @@ Named tables the signatures take.
 
 | Table | Fields | |
 |---|---|---|
-| `UnitFilter` | `{owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {string}, limit?: integer(1..100)}` | Which living units and buildings a search finds; every field narrows it. |
-| `Bonus` | `{maxHealth?: number(-1e5..1e5), maxMana?: number(-1e5..1e5), damage?: number(-1e4..1e4), armor?: number(-1000..1000), healthRegen?: number(-1000..1000), manaRegen?: number(-1000..1000), attackSpeed?: number(-100..1000), moveSpeed?: number(-100..1000), damagePercent?: number(-100..1000)}` | A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent. |
+| `UnitFilter` | `{owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {Enum.Kind}, limit?: integer(1..100)}` | Which living units and buildings a search finds; every field narrows it. |
+| `Bonus` | `{maxHealth?: number(-1e5..1e5), maxMana?: number(-1e5..1e5), damage?: number(-1e4..1e4), armour?: number(-1000..1000), healthRegen?: number(-1000..1000), manaRegen?: number(-1000..1000), attackSpeed?: number(-100..1000), moveSpeed?: number(-100..1000), damagePercent?: number(-100..1000)}` | A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent. |
 | `ShotOptions` | `{side?: Enum.Side, distance?: number(1..400), height?: number(-20..200), fov?: number(10..100), roll?: number(-90..90), seconds?: number(0..600)}` | How a shot frames its subjects, and the seconds it blends in. |
 
 ## Enum
@@ -373,7 +370,7 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 
 | Enum | Values |
 |---|---|
-| `Enum.Event` | MatchStart, Tick, Timer, UnitDied, UnitCreated, UnitEnteredRegion, UnitLeftRegion, ItemSold, ItemPickedUp, HeroLeveled, PlayerDefeated, UIAction, ObjectiveChanged, MatchEnded, ChatMessage, UnitDamaged, AbilityCast, ResearchCompleted, UnitTrained, ConstructionFinished, Custom |
+| `Enum.Event` | MatchStart, Tick, Timer, UnitDied, UnitCreated, UnitEnteredRegion, UnitLeftRegion, ItemSold, ItemPickedUp, HeroLeveled, PlayerDefeated, UIAction, ObjectiveChanged, MatchEnded, ChatMessage, UnitDamaged, AbilityCast, ResearchCompleted, UnitTrained, ConstructionFinished, UnitClicked, Custom |
 | `Enum.Objective` | Active, Completed, Failed |
 | `Enum.Behaviour` | Passive, Base, Waves, Skirmish |
 | `Enum.Target` | Base, Nearest |
@@ -381,6 +378,7 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 | `Enum.Side` | Left, Right |
 | `Enum.Audience` | All |
 | `Enum.Alliance` | Ally, Enemy, Team, Neutral |
+| `Enum.Kind` | Unit, Building, Item |
 
 ## Events
 
@@ -408,4 +406,5 @@ Each value is its own name (`Enum.Shot.Over == "Over"`).
 | `ResearchCompleted` | player: Player, research: id, building: Unit |
 | `UnitTrained` | unit: Unit, owner: Player, definition: id, building: Unit |
 | `ConstructionFinished` | unit: Unit, owner: Player, definition: id |
+| `UnitClicked` | unit: Unit, player: Player |
 | `Custom` | name: string, data: any |

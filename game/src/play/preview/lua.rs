@@ -470,7 +470,7 @@ fn unit_call<'a>(text: &'a str, method: &str, handles: &'a Handles) -> Option<&'
 }
 
 /// The placements of every call of `Unit.<method>` in `text`, by either spelling, in order
-/// (`unit_calls(body, "Spawn", &handles)`).
+/// (`unit_calls(body, "Activate", &handles)`).
 pub fn unit_calls(text: &str, method: &str, handles: &Handles) -> Vec<String> {
     let mut found = Vec::new();
     let method_call = format!(":{method}(");
@@ -579,7 +579,7 @@ pub fn lead(source: &str, scene: &str) -> Lead {
                 }
             }
             lead.spawns
-                .splice(0..0, unit_calls(call, "Spawn", &handles));
+                .splice(0..0, unit_calls(call, "Activate", &handles));
         }
         // A `UnitDied` handler for one unit plays it once that unit is gone.
         if let Some(header) = (0..=at)
@@ -749,8 +749,8 @@ Event.On(Enum.Event.Tick, function()
     Store.Set("talk", nil)
     Store.Set("since", Match.GetTick())
     Store.Set("guide up", Unit.Get("guide"):IsAlive())
-    DOOR:Spawn()
-    Unit.Spawn(Unit.Get("lamp"))
+    DOOR:Activate()
+    Unit.Activate(Unit.Get("lamp"))
     if Unit.IsAlive(GUIDE) then
       Store.Set("count", 2)
     end
@@ -766,12 +766,12 @@ Event.On(Enum.Event.UnitDied, function(e)
   Store.Set("wx", x)
   Store.Set("wy", y)
   Store.Set("breached", true)
-  Unit.Get("ram"):Spawn()
+  Unit.Get("ram"):Activate()
   Scene.Play("breach")
 end, {units = {WALL}})
 
 function Scenes.opening()
-  Talk.Speak(HERO, "Here -- at last.", {speaker = "Hero"})
+  Unit.Say(HERO, "Here -- at last.", {speaker = "Hero"})
 end
 
 function Scenes.meeting()
@@ -779,13 +779,13 @@ function Scenes.meeting()
   if Store.Get("ok") then
     GUIDE:IssueMove(Store.Get("hx") + 2, 10)
   end
-  Unit.Get("stranger"):Spawn()
-  Talk.Speak(Unit.Get("stranger"), "Who goes there?", {speaker = "Stranger"})
+  Unit.Get("stranger"):Activate()
+  Unit.Say(Unit.Get("stranger"), "Who goes there?", {speaker = "Stranger"})
   Objective.Complete("reach")
 end
 
 Scenes.breach = function()
-  Talk.Speak(GUIDE, "The wall is down.")
+  Unit.Say(GUIDE, "The wall is down.")
 end
 "#;
 
@@ -799,7 +799,7 @@ end
         assert!(!meeting.contains("function"));
         assert_eq!(calls(meeting, "Store.Get"), ["ok", "hx"]);
         assert_eq!(calls(meeting, "Objective.Complete"), ["reach"]);
-        assert_eq!(unit_calls(meeting, "Spawn", &handles), ["stranger"]);
+        assert_eq!(unit_calls(meeting, "Activate", &handles), ["stranger"]);
         assert!(mentions(meeting, &handles).iter().any(|l| l == "guide"));
         // A comment marker inside a string is text; a handle names its placement.
         let opening = scene(SCRIPT, "opening").unwrap();
@@ -870,13 +870,13 @@ TIV = Unit.Get("tiv")
 local SIDES = {{hero = Unit.Get("west.hero")}}
 local function f()
   local INNER = Unit.Get("inner")
-  A:Spawn() Unit.Spawn(B) SIDES[1].hero:Spawn() INNER:Spawn() P1:Spawn()
-  Unit.Spawn(QUEEN) TIV:Spawn() Unit.Get("c"):Spawn()
+  A:Activate() Unit.Activate(B) SIDES[1].hero:Activate() INNER:Activate() P1:Activate()
+  Unit.Activate(QUEEN) TIV:Activate() Unit.Get("c"):Activate()
 end
 "#;
         let handles = handles(script);
         assert_eq!(
-            unit_calls(script, "Spawn", &handles),
+            unit_calls(script, "Activate", &handles),
             ["a", "b", "queen", "tiv", "c"]
         );
         assert_eq!(handles.get("CAMP"), None);
@@ -895,7 +895,7 @@ Scenes = {
     Scene.Wait(1)
   end,
   talk = function()
-    Talk.Speak(Unit.Get("hero"), "Hello.")
+    Unit.Say(Unit.Get("hero"), "Hello.")
   end,
 }
 "#;

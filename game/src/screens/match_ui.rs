@@ -143,14 +143,14 @@ fn speed_text(speed: f32) -> String {
     }
 }
 
-/// A cinematic holds the match: a scripted scene or a cinematic line still playing, while
+/// A cinematic holds the match: cinematic mode or a cinematic line still playing, while
 /// the match is undecided and the script is running.
 pub fn cinematic(m: &MissionView, decided: bool) -> bool {
     let line = m
         .dialogue
         .as_ref()
         .is_some_and(|d| d.cinematic && d.remaining > 0);
-    (m.scene.is_some() || line || m.cinema.on) && !decided && m.error.is_none()
+    (line || m.cinema.on) && !decided && m.error.is_none()
 }
 
 /// The fade filter at `shown` (opacity 0 to 1, colour): the script's fade, black before
@@ -882,8 +882,8 @@ mod tests {
                 .map(|(id, s)| (id.to_string(), *s))
                 .collect::<BTreeMap<_, _>>(),
             dialogue: None,
-            scene: None,
             paused: false,
+            clicks: false,
             started: true,
             cinema: Default::default(),
             animations: Vec::new(),
@@ -953,6 +953,7 @@ mod tests {
         let mut m = mission(&[]);
         m.dialogue = Some(Dialogue {
             id: 1,
+            audience: Default::default(),
             actor: None,
             speaker: "Marshal".into(),
             portrait: canopy_content::Id::new("unit.test.hero").unwrap(),
@@ -972,10 +973,7 @@ mod tests {
         assert!(dialogue_visible(&m, 999, false) && cinematic(&m, false));
         m.dialogue.as_mut().unwrap().remaining = 0;
         assert!(!dialogue_visible(&m, 0, false) && !cinematic(&m, false));
-        m.scene = Some(canopy_sim::mission::state::Scene {
-            position: canopy_sim::entity::Milli { x: 0, y: 0 },
-            camera: None,
-        });
+        m.cinema.on = true;
         assert!(cinematic(&m, false));
         assert!(!cinematic(&m, true));
     }

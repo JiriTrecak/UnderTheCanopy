@@ -219,12 +219,11 @@ pub enum Action {
     Ping {
         position: Option<CellPoint>,
     },
-    /// Skips the mission scene in play (`{"type": "skipScene"}`, Escape). Campaign
-    /// missions only: they never meet the match server, whose frozen protocol (D10) does
-    /// not know it.
+    /// Skips the mission scene in play (`{"type": "skipScene"}`, Escape). Never sent
+    /// online: the match server's frozen protocol (D10) does not know it.
     SkipScene,
     /// The player clicked an entity to select it (`{"type": "clicked", "actor": 12}`),
-    /// sent on campaign missions only, for `mission.clicks` (easter eggs).
+    /// sent while the script listens for `UnitClicked`. Never sent online, as `SkipScene`.
     Clicked {
         actor: Actor,
     },

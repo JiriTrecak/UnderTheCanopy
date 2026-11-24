@@ -69,11 +69,20 @@ pub const TREE_GROUND_SLACK: f32 = 0.5;
 pub trait Sink {
     /// Queues a command; false when it cannot be sent (observer, stopped session).
     fn send(&mut self, action: Action) -> bool;
+
+    /// Whether a command can reach the match (online, only what the protocol carries).
+    fn carries(&self, _action: &Action) -> bool {
+        true
+    }
 }
 
 impl Sink for canopy_net::Commands {
     fn send(&mut self, action: Action) -> bool {
         canopy_net::Commands::send(self, action)
+    }
+
+    fn carries(&self, action: &Action) -> bool {
+        canopy_net::Commands::carries(self, action)
     }
 }
 
@@ -396,9 +405,6 @@ impl Play {
         self.know.me.is_none()
     }
 
-    /// A mission cinematic holds the match (old `MissionHud.active`): a scene, a
-    /// cinematic line still playing or cinematic mode, before the outcome and without a
-    /// script error. Returns where the scene stands (x, z) when it has a place.
     /// Whether the mission's cinematic mode is on (`mission.cinematic`): bars, no HUD.
     pub fn cinema_on(&self) -> bool {
         let view = &self.know.view;
@@ -409,30 +415,25 @@ impl Play {
                 .is_some_and(|m| m.cinema.on && m.error.is_none())
     }
 
-    pub fn cinematic(&self) -> Option<Option<[f32; 2]>> {
-        let v = &self.know.view;
-        let m = v.mission.as_ref()?;
-        if v.outcome.is_some() || m.error.is_some() {
-            return None;
-        }
-        let line = m
-            .dialogue
-            .as_ref()
-            .is_some_and(|d| d.cinematic && d.remaining > 0);
-        match &m.scene {
-            Some(scene) => Some(Some([
-                scene.position.x as f32 / 1000.0,
-                scene.position.y as f32 / 1000.0,
-            ])),
-            None if line || m.cinema.on => Some(None),
-            None => None,
-        }
-    }
-
-    /// A scene plays that Escape may skip (and no skip is under way).
-    pub fn skippable(&self) -> bool {
+    /// A mission cinematic holds the match (old `MissionHud.active`): a cinematic line
+    /// still playing or cinematic mode, before the outcome and without a script error.
+    pub fn cinematic(&self) -> bool {
         let v = &self.know.view;
         v.outcome.is_none()
+            && v.mission.as_ref().is_some_and(|m| {
+                m.error.is_none()
+                    && (m.cinema.on
+                        || m.dialogue
+                            .as_ref()
+                            .is_some_and(|d| d.cinematic && d.remaining > 0))
+            })
+    }
+
+    /// A scene plays that Escape may skip (and no skip is under way); online none may.
+    pub fn skippable(&self) -> bool {
+        let v = &self.know.view;
+        self.sink.carries(&Action::SkipScene)
+            && v.outcome.is_none()
             && v.mission.as_ref().is_some_and(|m| {
                 m.error.is_none()
                     && m.cinema
@@ -440,19 +441,6 @@ impl Play {
                         .as_ref()
                         .is_some_and(|s| s.skippable && !s.skipping)
             })
-    }
-
-    /// The camera shot of the scene a cinematic plays, if it has one.
-    pub fn scene_camera(&self) -> Option<&canopy_sim::mission::state::Camera> {
-        self.cinematic()?;
-        self.know
-            .view
-            .mission
-            .as_ref()?
-            .scene
-            .as_ref()?
-            .camera
-            .as_ref()
     }
 
     /// The map's trees as the static scene draws them (picked by their shape).
@@ -756,7 +744,7 @@ impl Play {
     /// The ring of the hovered tree when the selection has a unit that could gather it
     /// (a right-click would): trees show they are clickable like mines do.
     pub fn tree_ring(&self) -> Option<Ring> {
-        if !matches!(self.mode, Mode::Idle) || self.cinematic().is_some() {
+        if !matches!(self.mode, Mode::Idle) || self.cinematic() {
             return None;
         }
         let k = &self.know;
@@ -932,7 +920,7 @@ impl Play {
         WorldUi {
             // No selection rings during a cinematic or in cinematic mode; the selection
             // itself stays (old `gameSelect([])`).
-            selected: if self.cinematic().is_some() || self.cinema_on() {
+            selected: if self.cinematic() || self.cinema_on() {
                 Vec::new()
             } else {
                 self.selection.ids().to_vec()
@@ -1119,9 +1107,13 @@ impl Play {
             }
             return;
         };
-        // Missions count the player's clicks on placed units (`mission.clicks`).
-        if !self.observer() && self.know.view.mission.is_some() {
-            self.send(vec![(Action::Clicked { actor: t.id }, None)]);
+        // A script that listens hears its player's clicks (`UnitClicked`), offline only.
+        let clicked = Action::Clicked { actor: t.id };
+        if !self.observer()
+            && self.know.view.mission.as_ref().is_some_and(|m| m.clicks)
+            && self.sink.carries(&clicked)
+        {
+            self.send(vec![(clicked, None)]);
         }
         // Own units and own buildings gather into a selection; anything else is
         // selected alone.
@@ -1235,7 +1227,7 @@ impl Play {
                 self.mods = Mods::default();
             }
             // A cinematic takes no world clicks (old: input reset every frame).
-            Input::Button { pressed: true, .. } if self.cinematic().is_some() => {
+            Input::Button { pressed: true, .. } if self.cinematic() => {
                 self.press = None;
             }
             Input::Button { button, pressed } => self.button(*button, *pressed, ground),
@@ -1244,7 +1236,7 @@ impl Play {
                 pressed,
                 repeat,
             } => {
-                if *pressed && self.cinematic().is_some() {
+                if *pressed && self.cinematic() {
                     // Only the game menu opens during a cinematic (old `blockKey`);
                     // Escape still reaches it (D39).
                     let menu = self
