@@ -254,5 +254,46 @@ mod tests {
         }
         // `Game::new` disables it outside a repository checkout.
         assert!(ui.find("main-menu/editor").is_some());
+        every_fixed_path_the_screens_name_is_in_the_layouts(&mut ui);
+    }
+
+    /// Every node path the screens' code names as a literal (`"lobby/start"`) is in the
+    /// shipped layouts: a typo would otherwise only log once at run time.
+    fn every_fixed_path_the_screens_name_is_in_the_layouts(ui: &mut Ui) {
+        let documents: Vec<String> =
+            std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../config/ui/layouts"))
+                .expect("layouts")
+                .filter_map(|e| Some(e.ok()?.path().file_stem()?.to_str()?.to_string()))
+                .collect();
+        for document in &documents {
+            ui.show(document, true);
+        }
+        ui.frame(0.0);
+        let screens = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/screens");
+        let mut missing = Vec::new();
+        for entry in std::fs::read_dir(&screens).expect("screens") {
+            let path = entry.expect("a file").path();
+            // The capture harness drives rows made at run time; it lives in a folder.
+            if path.extension().is_none_or(|e| e != "rs")
+                || path.ends_with("capture.rs")
+                || path.ends_with("capture_ui.rs")
+                || path.ends_with("capture_bench.rs")
+            {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).expect("source");
+            for literal in source.split('"').skip(1).step_by(2) {
+                let node = literal.split('/').next().unwrap_or_default();
+                let fixed = literal.contains('/')
+                    && !literal.ends_with('/')
+                    && literal.bytes().all(|b| {
+                        b.is_ascii_lowercase() || b.is_ascii_digit() || b"/-".contains(&b)
+                    });
+                if fixed && documents.iter().any(|d| d == node) && ui.find(literal).is_none() {
+                    missing.push(format!("{}: {literal}", path.display()));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "paths no layout has: {missing:#?}");
     }
 }
