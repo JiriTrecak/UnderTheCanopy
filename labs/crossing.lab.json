@@ -5,280 +5,280 @@
   "duration": 1600,
   "units": [
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 30.0,
       "y": 84.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 34.0,
       "y": 84.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 38.0,
       "y": 84.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 42.0,
       "y": 84.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 46.0,
       "y": 84.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 50.0,
       "y": 84.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 30.0,
       "y": 88.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 34.0,
       "y": 88.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 38.0,
       "y": 88.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 42.0,
       "y": 88.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 46.0,
       "y": 88.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 50.0,
       "y": 88.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 30.0,
       "y": 92.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 34.0,
       "y": 92.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 38.0,
       "y": 92.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 42.0,
       "y": 92.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 46.0,
       "y": 92.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 50.0,
       "y": 92.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 30.0,
       "y": 96.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 34.0,
       "y": 96.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 38.0,
       "y": 96.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 42.0,
       "y": 96.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 46.0,
       "y": 96.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 50.0,
       "y": 96.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 30.0,
       "y": 100.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 34.0,
       "y": 100.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 38.0,
       "y": 100.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 42.0,
       "y": 100.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 46.0,
       "y": 100.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 50.0,
       "y": 100.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 30.0,
       "y": 104.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 34.0,
       "y": 104.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 38.0,
       "y": 104.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 42.0,
       "y": 104.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 46.0,
       "y": 104.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 50.0,
       "y": 104.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 30.0,
       "y": 108.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 34.0,
       "y": 108.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 38.0,
       "y": 108.0,
       "group": "raiders"
     },
     {
-      "definition": "unit.ants.warrior-ui",
+      "definition": "unit.ants.warrior",
       "owner": "player.1",
       "x": 42.0,
       "y": 108.0,
