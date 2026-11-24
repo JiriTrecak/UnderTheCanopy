@@ -1112,7 +1112,7 @@ mod tests {
                 "{base:?}"
             );
         }
-        canopy_sim::spawn::connected(&map, &terrain).unwrap();
+        canopy_sim::mapcheck::connected(&map, &terrain).unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 }

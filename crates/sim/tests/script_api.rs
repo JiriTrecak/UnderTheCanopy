@@ -618,9 +618,7 @@ fn scripts_cast_grant_statuses_research_reveal_and_realign() {
     use canopy_content::placement::Owner;
     use canopy_sim::{mission::cinema::CueKind, teams::Relation};
     assert_eq!(
-        world
-            .combat_teams()
-            .relation(Owner::Player(0), Owner::Player(1)),
+        world.teams().relation(Owner::Player(0), Owner::Player(1)),
         Relation::Ally,
         "the script's alliance reaches combat"
     );

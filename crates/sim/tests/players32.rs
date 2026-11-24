@@ -89,7 +89,7 @@ fn thirty_two_players_play_a_skirmish() {
     distinct.dedup();
     assert_eq!(distinct.len(), 32, "32 distinct halls");
     // Free for all: 32 teams, so player 32's sight is the 32nd team bit.
-    assert_eq!(world.vision().teams().teams().len(), 32);
+    assert_eq!(world.teams().teams().len(), 32);
     let teams = Teams::new(world.setup());
     assert_eq!(
         teams.relation(Owner::Player(last), Owner::Player(last - 1)),
@@ -109,12 +109,7 @@ fn thirty_two_players_play_a_skirmish() {
     assert!(sees(&world, 0, halls[0]) && !sees(&world, 0, halls[usize::from(last)]));
     world
         .vision()
-        .verify(
-            world.state(),
-            world.catalog(),
-            world.terrain(),
-            &canopy_sim::vision::Current,
-        )
+        .verify(world.state(), world.catalog(), world.terrain())
         .unwrap_or_else(|e| panic!("{e}"));
 
     // The same match again plays identically, and so does its save from here on.

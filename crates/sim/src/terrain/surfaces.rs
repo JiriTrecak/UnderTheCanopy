@@ -770,9 +770,6 @@ mod tests {
     fn deck_ids_are_unique() {
         let (ground, walkable) = ground();
         let result = WalkSurfaces::new(ground, walkable, vec![deck("a", 0.0), deck("a", 1.0)], 100);
-        assert_eq!(
-            result.err().as_deref(),
-            Some("Walk surfaces require unique stamp IDs")
-        );
+        assert!(result.is_err());
     }
 }

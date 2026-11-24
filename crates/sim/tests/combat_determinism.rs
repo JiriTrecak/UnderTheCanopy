@@ -125,12 +125,7 @@ fn a_save_mid_fight_continues_exactly() {
     // Derived sight still equals a cold rebuild after deaths and lookouts.
     original
         .vision()
-        .verify(
-            original.state(),
-            original.catalog(),
-            original.terrain(),
-            &canopy_sim::vision::Current,
-        )
+        .verify(original.state(), original.catalog(), original.terrain())
         .unwrap();
     // Views agree too, combat included.
     for owner in [player(1), player(2)] {

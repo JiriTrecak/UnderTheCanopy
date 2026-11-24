@@ -12,7 +12,7 @@ use terrain_fixture::{SIZE, content, map, object, parse, setup, terrain};
 fn start(document: Value, players: u8) -> Result<World, String> {
     let map = parse(document);
     let world = World::new(content(), &map, setup(players)).map_err(|e| e.0)?;
-    canopy_sim::spawn::playable(&map, world.catalog(), world.terrain())?;
+    canopy_sim::mapcheck::playable(&map, world.catalog(), world.terrain())?;
     Ok(world)
 }
 
@@ -170,13 +170,13 @@ fn units_that_overlap_at_the_start_step_apart() {
     let mut map = parse(document);
     let content = content();
     let terrain = canopy_sim::terrain::Terrain::compile(&map, &content).unwrap();
-    let (moved, stuck) = canopy_sim::spawn::untangle(&mut map, &content, &terrain).unwrap();
+    let (moved, stuck) = canopy_sim::mapcheck::untangle(&mut map, &content, &terrain).unwrap();
     assert_eq!(moved, ["camp.b", "camp.c", "camp.d"]);
     assert!(stuck.is_empty());
     let world = World::new(content.clone(), &map, setup(2))
         .map_err(|e| e.0)
         .unwrap();
-    canopy_sim::spawn::playable(&map, world.catalog(), world.terrain()).unwrap();
+    canopy_sim::mapcheck::playable(&map, world.catalog(), world.terrain()).unwrap();
     // The first creep keeps its spot; the others move as little as they can.
     let at = |id: &str| {
         map.entities
@@ -190,7 +190,7 @@ fn units_that_overlap_at_the_start_step_apart() {
     let b = at("camp.b");
     assert!((b.x - 120.0).abs() <= 1.0 && (b.y - 120.0).abs() <= 1.0);
     // Nothing else to do the second time.
-    let (again, _) = canopy_sim::spawn::untangle(&mut map, &content, &terrain).unwrap();
+    let (again, _) = canopy_sim::mapcheck::untangle(&mut map, &content, &terrain).unwrap();
     assert!(again.is_empty());
 }
 
@@ -307,7 +307,7 @@ fn starts_must_reach_each_other_on_foot() {
         let world = World::new(content(), &map, setup(2))
             .map_err(|e| e.0)
             .unwrap();
-        canopy_sim::spawn::connected(&map, world.terrain())
+        canopy_sim::mapcheck::connected(&map, world.terrain())
     };
     let error = walled(false).unwrap_err();
     assert!(error.contains("cannot be reached"), "{error}");
@@ -331,10 +331,10 @@ fn every_unreachable_place_is_named() {
     let world = World::new(content(), &map, setup(2))
         .map_err(|e| e.0)
         .unwrap();
-    let all = canopy_sim::spawn::unreachable(&map, world.terrain());
+    let all = canopy_sim::mapcheck::unreachable(&map, world.terrain());
     let names: Vec<&str> = all.iter().map(|u| u.name.as_str()).collect();
     assert_eq!(names, ["Player 2's start", "post.a", "post.b"]);
-    let error = canopy_sim::spawn::connected(&map, world.terrain()).unwrap_err();
+    let error = canopy_sim::mapcheck::connected(&map, world.terrain()).unwrap_err();
     for name in names {
         assert!(error.contains(name), "{error}");
     }
@@ -365,7 +365,7 @@ fn a_maps_closed_cells_are_neither_walked_nor_built_on() {
     let world = World::new(content(), &parsed, setup(2))
         .map_err(|e| e.0)
         .unwrap();
-    canopy_sim::spawn::connected(&parsed, world.terrain()).unwrap();
+    canopy_sim::mapcheck::connected(&parsed, world.terrain()).unwrap();
     let sealed: Vec<u8> = (0..span * span)
         .map(|i| u8::from((120..=130).contains(&(i as i32 % span as i32 - 16))))
         .collect();
@@ -375,7 +375,7 @@ fn a_maps_closed_cells_are_neither_walked_nor_built_on() {
     let world = World::new(content(), &parsed, setup(2))
         .map_err(|e| e.0)
         .unwrap();
-    let error = canopy_sim::spawn::connected(&parsed, world.terrain()).unwrap_err();
+    let error = canopy_sim::mapcheck::connected(&parsed, world.terrain()).unwrap_err();
     assert!(error.contains("cannot be reached"), "{error}");
 }
 

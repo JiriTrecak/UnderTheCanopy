@@ -410,7 +410,7 @@ fn count_entries(value: &Scalar) -> usize {
 
 /// Half up, as the old game's `Math.round`.
 fn round(value: f64) -> i32 {
-    (value + 0.5).floor() as i32
+    crate::math::round_half_up(value) as i32
 }
 
 fn milli(x: f64, y: f64) -> Milli {

@@ -1635,7 +1635,7 @@ impl Shell {
         if let Some(content) = &content
             && let Ok(terrain) = canopy_sim::terrain::Terrain::compile(map, content)
         {
-            unreachable = canopy_sim::spawn::unreachable(map, &terrain)
+            unreachable = canopy_sim::mapcheck::unreachable(map, &terrain)
                 .into_iter()
                 .map(|u| json!({ "name": u.name, "x": u.x, "z": u.z }))
                 .collect();
@@ -1691,7 +1691,7 @@ impl Shell {
             },
             "shape": shape,
             "unreachableFromPlayer1": unreachable,
-            "armyClearance": canopy_sim::spawn::clearance_note(),
+            "armyClearance": canopy_sim::mapcheck::clearance_note(),
             "readouts": readouts,
             "problems": problems,
         }))

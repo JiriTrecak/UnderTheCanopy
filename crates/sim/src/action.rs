@@ -265,10 +265,82 @@ mod required_nullable {
     }
 }
 
+/// The system that applies a command ([`Action::route`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Route {
+    /// Leaving and rejoining a networked match (D107); the world applies these.
+    Presence,
+    /// Nothing, or a ping to the team.
+    Signal,
+    /// Answers to the map script: a scene skipped, a click, an interface action, chat.
+    Script,
+    /// Unit orders (`orders::command`).
+    Unit,
+    /// Casting, autocast and learning abilities (`abilities::orders`).
+    Ability,
+    /// Picking up, dropping and using items (`items::inventory`).
+    Item,
+    /// Building, gathering, production, research, upgrades and revival
+    /// (`economy::command`), and buying from a shop (`neutrals`).
+    Economy,
+}
+
 impl Action {
-    /// The units and buildings the command addresses: its units, or the building or unit
-    /// it acts through.
-    pub fn actors(&self) -> Vec<Actor> {
+    /// The system that applies this command.
+    pub fn route(&self) -> Route {
+        match self {
+            Self::Away | Self::Back => Route::Presence,
+            Self::Noop | Self::Ping { .. } => Route::Signal,
+            Self::SkipScene | Self::Clicked { .. } | Self::Interface { .. } | Self::Say { .. } => {
+                Route::Script
+            }
+            Self::Move { .. }
+            | Self::Attack { .. }
+            | Self::Stop { .. }
+            | Self::Hold { .. }
+            | Self::Patrol { .. }
+            | Self::Follow { .. }
+            | Self::Garrison { .. }
+            | Self::Unload { .. } => Route::Unit,
+            Self::CastAbility { .. } | Self::AbilityAutocast { .. } | Self::LearnAbility { .. } => {
+                Route::Ability
+            }
+            Self::Pickup { .. } | Self::DropItem { .. } | Self::UseItem { .. } => Route::Item,
+            Self::Build { .. }
+            | Self::Construct { .. }
+            | Self::Gather { .. }
+            | Self::Produce { .. }
+            | Self::Cancel { .. }
+            | Self::Rally { .. }
+            | Self::Pause { .. }
+            | Self::Research { .. }
+            | Self::CancelResearch { .. }
+            | Self::Upgrade { .. }
+            | Self::CancelUpgrade { .. }
+            | Self::Revive { .. }
+            | Self::CancelRevival { .. } => Route::Economy,
+        }
+    }
+
+    /// Whether the command queues behind current orders instead of replacing them.
+    pub fn append(&self) -> bool {
+        match self {
+            Self::Garrison { append, .. }
+            | Self::Gather { append, .. }
+            | Self::Construct { append, .. }
+            | Self::Pickup { append, .. }
+            | Self::Move { append, .. }
+            | Self::Attack { append, .. }
+            | Self::Hold { append, .. }
+            | Self::Patrol { append, .. }
+            | Self::Follow { append, .. }
+            | Self::Build { append, .. } => append.unwrap_or(false),
+            _ => false,
+        }
+    }
+
+    /// The actors of a command that addresses a list of them.
+    fn actor_list(&self) -> Option<&Vec<Actor>> {
         match self {
             Self::Garrison { actors, .. }
             | Self::Gather { actors, .. }
@@ -279,7 +351,18 @@ impl Action {
             | Self::Hold { actors, .. }
             | Self::Patrol { actors, .. }
             | Self::Follow { actors, .. }
-            | Self::Build { actors, .. } => actors.clone(),
+            | Self::Build { actors, .. } => Some(actors),
+            _ => None,
+        }
+    }
+
+    /// The units and buildings the command addresses: its units, or the building or unit
+    /// it acts through. A click names what was clicked, not who acts.
+    pub fn actors(&self) -> Vec<Actor> {
+        if let Some(actors) = self.actor_list() {
+            return actors.clone();
+        }
+        match self {
             Self::AbilityAutocast { actor, .. }
             | Self::CastAbility { actor, .. }
             | Self::Unload { actor }
@@ -297,7 +380,6 @@ impl Action {
             | Self::Cancel { actor, .. }
             | Self::Rally { actor, .. }
             | Self::Pause { actor, .. } => vec![*actor],
-            // A click names what was clicked, not who acts.
             Self::Noop
             | Self::Ping { .. }
             | Self::SkipScene
@@ -306,33 +388,12 @@ impl Action {
             | Self::Say { .. }
             | Self::Away
             | Self::Back => Vec::new(),
+            _ => unreachable!("actor lists are taken above"),
         }
     }
 
-    /// The command for `actors` instead, when it addresses a list of them; `None` for a
-    /// command of one actor or none.
-    pub fn with_actors(&self, actors: Vec<Actor>) -> Option<Self> {
-        let mut action = self.clone();
-        match &mut action {
-            Self::Garrison { actors: a, .. }
-            | Self::Gather { actors: a, .. }
-            | Self::Construct { actors: a, .. }
-            | Self::Move { actors: a, .. }
-            | Self::Attack { actors: a, .. }
-            | Self::Stop { actors: a }
-            | Self::Hold { actors: a, .. }
-            | Self::Patrol { actors: a, .. }
-            | Self::Follow { actors: a, .. }
-            | Self::Build { actors: a, .. } => *a = actors,
-            _ => return None,
-        }
-        Some(action)
-    }
-
-    /// The structural rules of the protocol beyond field types: what the match server and
-    /// every peer reject. Returns the first violation.
-    pub fn problem(&self) -> Option<&'static str> {
-        let actors = match self {
+    fn actor_list_mut(&mut self) -> Option<&mut Vec<Actor>> {
+        match self {
             Self::Garrison { actors, .. }
             | Self::Gather { actors, .. }
             | Self::Construct { actors, .. }
@@ -344,8 +405,21 @@ impl Action {
             | Self::Follow { actors, .. }
             | Self::Build { actors, .. } => Some(actors),
             _ => None,
-        };
-        if let Some(actors) = actors {
+        }
+    }
+
+    /// The command for `actors` instead, when it addresses a list of them; `None` for a
+    /// command of one actor or none.
+    pub fn with_actors(&self, actors: Vec<Actor>) -> Option<Self> {
+        let mut action = self.clone();
+        *action.actor_list_mut()? = actors;
+        Some(action)
+    }
+
+    /// The structural rules of the protocol beyond field types: what the match server and
+    /// every peer reject. Returns the first violation.
+    pub fn problem(&self) -> Option<&'static str> {
+        if let Some(actors) = self.actor_list() {
             if actors.is_empty() || actors.len() > MAX_ACTORS {
                 return Some("commands address 1 to 160 actors");
             }

@@ -57,15 +57,7 @@ pub enum CompileError {
     Surfaces(String),
 }
 
-/// `Math.round`: halves round toward positive infinity.
-pub(crate) fn round_half_up(value: f64) -> f64 {
-    let floor = value.floor();
-    if value - floor >= 0.5 {
-        floor + 1.0
-    } else {
-        floor
-    }
-}
+pub(crate) use crate::math::round_half_up;
 
 /// The compiled terrain of a match. Cell `(x, y)` of the playable area has index
 /// `y * size + x`.
@@ -429,18 +421,4 @@ fn ground_body_height(content: &Content) -> f64 {
         .filter_map(|d| d.dimensions.as_ref().map(|b| b.height))
         .reduce(f64::min)
         .unwrap_or(0.0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::round_half_up;
-
-    #[test]
-    fn halves_round_up() {
-        assert_eq!(round_half_up(2.5), 3.0);
-        assert_eq!(round_half_up(-2.5), -2.0);
-        assert_eq!(round_half_up(-0.5), 0.0);
-        assert_eq!(round_half_up(0.49999999999999994), 0.0);
-        assert_eq!(round_half_up(1234.4999), 1234.0);
-    }
 }

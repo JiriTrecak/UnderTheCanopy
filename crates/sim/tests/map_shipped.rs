@@ -50,9 +50,9 @@ fn shipped_maps_are_playable_and_armies_reach_everything() {
         };
         let world = World::new(content.clone(), &map, setup)
             .unwrap_or_else(|error| panic!("{}: {}", file.file, error.0));
-        canopy_sim::spawn::playable(&map, world.catalog(), world.terrain())
+        canopy_sim::mapcheck::playable(&map, world.catalog(), world.terrain())
             .unwrap_or_else(|error| panic!("{}: {error}", file.file));
-        canopy_sim::spawn::connected(&map, world.terrain())
+        canopy_sim::mapcheck::connected(&map, world.terrain())
             .unwrap_or_else(|error| panic!("{}: {error}", file.file));
     }
 }
