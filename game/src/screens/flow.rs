@@ -1,5 +1,6 @@
 //! The app flow as a state machine: which screen is up, which overlays sit on it, and
-//! where a match leads back to. Pure logic (no UI, no GPU) so every transition is tested.
+//! where a match leads back to, and which layout documents that shows ([`Flow::documents`]).
+//! Pure logic (no UI, no GPU) so every transition is tested.
 //!
 //! ```text
 //! Boot ─▶ MainMenu ─┬▶ Campaigns ─▶ Campaign ─┐

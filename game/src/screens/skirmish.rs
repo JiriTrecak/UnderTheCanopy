@@ -3,7 +3,8 @@
 //! with a race, a starting hero, a team and a colour.
 //!
 //! Teams (D20): every slot has one; "No team" lets the simulation give the slot a team
-//! of its own (free for all). The old screen had no team choice.
+//! of its own (free for all). Starting the match is `loading.rs`'s; the player row is
+//! shared with the lobby (`widgets::seat_row`).
 
 use super::{
     Game, Input,

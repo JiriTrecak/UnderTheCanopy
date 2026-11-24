@@ -1,6 +1,6 @@
 //! The main menu's release plaque, What's new and the update details (D43).
 //!
-//! The plaque (bottom right of the main menu, the old zinc version indicator) shows the
+//! The plaque (bottom right of the main menu, a zinc version indicator) shows the
 //! installed version and what the update check found; clicking it opens the update
 //! details (and retries a failed check), "What's new" opens the release history. Both
 //! are one dialog (`layouts/releases.json`): What's new is a timeline of the bundled
@@ -51,7 +51,7 @@ fn hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// `2026-10-13T15:44:03.334Z` → `Oct 13, 2026` (the old `toLocaleDateString`).
+/// `2026-10-13T15:44:03.334Z` → `Oct 13, 2026`.
 pub fn date(iso: &str) -> String {
     const MONTHS: [&str; 12] = [
         "date.jan", "date.feb", "date.mar", "date.apr", "date.may", "date.jun", "date.jul",
@@ -84,7 +84,7 @@ fn megabytes(bytes: u64) -> String {
     )
 }
 
-/// What the plaque says about the check (old `draw`): text, colour, tooltip.
+/// What the plaque says about the check: text, colour, tooltip.
 pub fn plaque_status(state: &State) -> (String, Tooltip) {
     let tip = |title: &str, body: &str| Tooltip {
         title: title.into(),
@@ -116,7 +116,7 @@ pub fn plaque_status(state: &State) -> (String, Tooltip) {
     }
 }
 
-/// The update view's status line for a phase (old `messages`).
+/// The update view's status line for a phase.
 fn headline(state: &State, installed: Version) -> String {
     let version = state.version.map(|v| v.to_string()).unwrap_or_default();
     match state.phase {
@@ -132,7 +132,7 @@ fn headline(state: &State, installed: Version) -> String {
     }
 }
 
-/// The primary action of the update view for a phase (old `action`).
+/// The primary action of the update view for a phase.
 pub fn primary_action(state: &State) -> Option<String> {
     match state.phase {
         Phase::Available if state.blocked.is_none() => Some(tr!("releases.download-update")),
@@ -232,7 +232,7 @@ impl Releases {
         self.shown.clear();
     }
 
-    /// Whether the dialog may close now (old: not while busy or restarting).
+    /// Whether the dialog may close now: not while busy or restarting.
     pub fn closable(updater: &Updater) -> bool {
         !updater.busy() && updater.state().phase != Phase::Restart
     }
@@ -248,8 +248,7 @@ impl Releases {
     fn release<'a>(&'a self, updater: &'a Updater) -> Option<&'a ReleaseEntry> {
         match self.view {
             View::Notes => self.history.get(self.selected).copied(),
-            // An offered version's notes; without an offer, the installed release's (as
-            // the old update view showed the installed history).
+            // An offered version's notes; without an offer, the installed release's.
             View::Updates => match updater.state().version {
                 Some(_) => updater.release().or(self.offered.as_ref()),
                 None => self.history.first().copied(),

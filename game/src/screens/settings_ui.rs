@@ -1,8 +1,8 @@
 //! The settings dialog: graphics, audio, interface, keyboard shortcuts and the match
 //! server, applied as they change and written when the dialog closes.
 //!
-//! The old game showed one stacked section with a collapsible shortcut list; with more
-//! settings here, the dialog has tabs (review).
+//! One tab each: graphics, audio, interface, gameplay, keyboard shortcuts and network.
+//! The match itself follows the settings through `play::run::Options`.
 
 use super::{
     Ctx, Game, Input,
@@ -120,7 +120,7 @@ pub struct SettingsUi {
     /// The shortcut waiting for a key.
     pub capturing: Option<String>,
     pub message: String,
-    /// The shortcut search (old "Find a shortcut"): entries whose name contains it.
+    /// The shortcut search: entries whose name contains it.
     pub filter: String,
     /// Fields need their text pushed (opening the dialog).
     fresh: bool,

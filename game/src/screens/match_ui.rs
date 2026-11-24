@@ -1,6 +1,7 @@
 //! What the screens draw over a running match: the mission HUD (objectives, dialogue
 //! lines, cinematic letterbox), the match overlay (waiting for players, connection
-//! problems), the result and the game menu. Chat is the play HUD's.
+//! problems), the result and the game menu. Acting on their buttons is
+//! `match_menu.rs`'s; chat is the play HUD's.
 
 use super::{
     in_match::{MatchKind, Playing},
@@ -15,7 +16,7 @@ use canopy_render::Gpu;
 use canopy_sim::{mission::state::ObjectiveState, state::Outcome, view::MissionView};
 use canopy_ui::text::escape;
 
-/// Letterbox slide time (old .65 s).
+/// Letterbox slide time, seconds.
 const LETTERBOX_SECONDS: f32 = 0.65;
 /// The letterbox bars over the view's height (`mh-bar-top`, `mh-bar-bottom`); the
 /// bottom one holds the speaker's portrait and line, as Warcraft III's does.
@@ -23,7 +24,7 @@ const TOP_BAR: f32 = 0.10;
 const BOTTOM_BAR: f32 = 0.21;
 /// A skipped scene's jump hides under black that clears in this many ticks.
 const SKIP_FADE_TICKS: f32 = 24.0;
-/// The dialogue's bottom edge over the view's height (old `bottom: 31%`), and the least
+/// The dialogue's bottom edge over the view's height, and the least
 /// gap it keeps above the play HUD, logical pixels.
 const DIALOGUE_BOTTOM: f32 = 0.31;
 const DIALOGUE_GAP: f32 = 12.0;
@@ -35,7 +36,7 @@ pub struct MissionHud {
     letterbox: f32,
     /// The top of the play HUD's dock (logical pixels), which the dialogue keeps clear.
     pub hud_top: Option<f32>,
-    /// The finished objectives are listed (old `<details>`, closed until clicked).
+    /// The finished objectives are listed (closed until clicked).
     pub history_open: bool,
     /// The (interpolated) tick the picture shows, for fades.
     pub shown: f32,
@@ -46,7 +47,7 @@ pub struct MissionHud {
     pub autoplay: Option<crate::sim::AutoplayLive>,
 }
 
-/// The objectives box as the old mission HUD built it.
+/// The objectives box.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ObjectivesModel {
     /// "Objectives" or "Script error".
@@ -65,7 +66,7 @@ pub struct ObjectivesModel {
 }
 
 impl ObjectivesModel {
-    /// Old `MissionHud.update`: the line, then the active objectives with descriptions
+    /// The line, then the active objectives with descriptions
     /// (a required one replaces the line), then the finished ones in a collapsed list.
     pub fn build(definitions: &[Objective], m: &MissionView) -> Self {
         let line = m
@@ -143,7 +144,7 @@ fn speed_text(speed: f32) -> String {
 }
 
 /// A cinematic holds the match: a scripted scene or a cinematic line still playing, while
-/// the match is undecided and the script is running (old `MissionHud.active`).
+/// the match is undecided and the script is running.
 pub fn cinematic(m: &MissionView, decided: bool) -> bool {
     let line = m
         .dialogue
@@ -386,7 +387,7 @@ impl MissionHud {
             }
             return;
         }
-        // The dialogue sits at 31 % from the bottom (old), lifted clear of a larger HUD
+        // The dialogue sits at 31 % from the bottom, lifted clear of a larger HUD
         //
         let lift = self.hud_top.map_or(0.0, |top| {
             (view_height * (1.0 - DIALOGUE_BOTTOM) + DIALOGUE_GAP - top).max(0.0)
@@ -568,7 +569,7 @@ impl ResultModel {
                 false,
             )
         } else if campaign && outcome.is_some() {
-            // The old mission result.
+            // A mission's result.
             if me.is_some_and(ally_of_winner) {
                 (
                     format!("[color=#fcd34d]{}[/color]", tr!("hud.mission-complete")),
@@ -583,7 +584,7 @@ impl ResultModel {
                 )
             }
         } else if outcome.is_some() && winner.is_none() {
-            // Old `matchResult`: no winner is a draw for everyone.
+            // No winner is a draw for everyone.
             (tr!("match.draw"), tr!("match.draw-line"), false)
         } else {
             match (me, winner) {
@@ -748,7 +749,7 @@ pub enum MenuPage {
     #[default]
     Main,
     Save,
-    /// Leave this scenario? (old exit page)
+    /// Leave this scenario?
     Exit,
     Restart,
     Surrender,

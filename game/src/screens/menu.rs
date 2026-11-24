@@ -88,7 +88,7 @@ const RAYS: [(f32, f32); 5] = [
     (2424.0, 3.4),
     (2640.0, 4.2),
 ];
-/// Art pixels per pixel of the old 1672-wide art, for drifts given in its units.
+/// Art pixels per pixel of a 1672-wide art, the unit drifts are given in.
 const UNIT: f32 = ART[0] / 1672.0;
 const MOTES: usize = 24;
 

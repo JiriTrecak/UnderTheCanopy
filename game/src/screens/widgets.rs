@@ -49,7 +49,7 @@ impl Palette {
         )
     }
 
-    /// The marker colour: the player colour mixed 55 % with the panel (old badge).
+    /// The marker colour: the player colour mixed 55 % with the panel.
     pub fn badge(&self, slot: u8) -> Color {
         let [r, g, b] = self.color(slot);
         let mix = |c: u8, base: u8| (f32::from(c) * 0.55 + f32::from(base) * 0.45) as u8;
@@ -148,14 +148,14 @@ pub fn map_options(
     }
 }
 
-/// `"{w} × {h} C · {n} players"` (old map meta).
+/// `"{w} × {h} C · {n} players"`.
 /// A map's side in squares of 4 m (Warcraft's cells), as the menus show sizes
 /// (`160 × 160 C`).
 pub fn cells(map: &MapEntry) -> u32 {
     map.size / 4
 }
 
-/// `"{n} players · {w} × {h} C"` (old map list line).
+/// `"{n} players · {w} × {h} C"`.
 pub fn map_meta(map: &MapEntry) -> String {
     let c = cells(map);
     if map.sandbox {
@@ -250,7 +250,7 @@ pub fn map_preview(
         }
     }
     // A published preview shows every start already; then only the player's own is
-    // marked (old `mapPreview`).
+    // marked.
     markers(host, palette, base, map, mine, image.is_some());
 }
 

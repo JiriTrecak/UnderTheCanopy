@@ -763,7 +763,7 @@ impl Game {
     }
 
     /// The mouse cursor: the UI's (pointer over controls, text over fields), else the
-    /// old canvas cursor (a crosshair while choosing an attack target).
+    /// canvas cursor (a crosshair while choosing an attack target).
     fn update_cursor(&mut self, ctx: &Ctx<'_>) {
         use winit::window::CursorIcon;
         let Some(window) = ctx.window else {

@@ -555,7 +555,7 @@ impl Multiplayer {
         self.status = tr!("mp.contacting-host");
     }
 
-    /// Leaves the room (old Back).
+    /// Leaves the room.
     pub fn leave(&mut self) {
         if let Some(session) = self.session.take() {
             session.leave();

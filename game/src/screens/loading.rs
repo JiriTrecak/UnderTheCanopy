@@ -702,7 +702,7 @@ impl Game {
             return;
         }
         let ui = &mut self.host.ui;
-        // Other matches show the old plain panel.
+        // Other matches show the plain panel.
         widgets::visible(ui, "loading/mission-view", false);
         widgets::visible(ui, "loading/art-view", false);
         widgets::visible(ui, "loading/panel-view", true);
