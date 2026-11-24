@@ -6,13 +6,13 @@ use super::{
     Ability, AbilityLibrary, Activation, Amount, CombatModifiers, Delivery, Effect, Operation,
     PersistentAnchor, RankParameters, StatusEffect, StatusLifetime, StatusOrEffect, TargetingKind,
     TriggerEvent,
-    operations::{Anchor, RankedModifier, StackScope},
+    operations::{Anchor, StackScope},
 };
 use crate::{
     conditions::{Relation, TargetFilter, has_duplicates},
     effects::{BindingAnchor, BindingLifetime, EffectEvent},
     error::Error,
-    items::ItemModifiers,
+    items::{ItemModifiers, ModifierKey},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1474,42 +1474,18 @@ fn merged_modifiers(
         .collect();
     for (modifier, amount) in status.ranked_modifiers.iter().flatten() {
         let value = amount.at(rank).map(|v| v as f64);
-        values.insert(RankedModifier::name(*modifier), value);
+        values.insert(modifier.key().name(), value);
     }
     values
 }
 
 /// The numeric modifiers that are set.
 fn modifier_values(m: &ItemModifiers) -> Vec<(&'static str, f64)> {
-    let unsigned = [
-        ("maxHp", m.max_hp),
-        ("maxMana", m.max_mana),
-        ("cooldownReductionPermille", m.cooldown_reduction_permille),
-        ("lifestealPermille", m.lifesteal_permille),
-        ("meleeReflectionPermille", m.melee_reflection_permille),
-        ("spellLifestealPermille", m.spell_lifesteal_permille),
-    ]
-    .into_iter()
-    .filter_map(|(name, v)| v.map(|v| (name, f64::from(v))));
-    let signed = [
-        ("damage", m.damage),
-        ("armor", m.armor),
-        ("damagePermille", m.damage_permille),
-        ("attackSpeedPermille", m.attack_speed_permille),
-        ("moveSpeedPermille", m.move_speed_permille),
-        ("areaPermille", m.area_permille),
-    ]
-    .into_iter()
-    .filter_map(|(name, v)| v.map(|v| (name, f64::from(v))));
-    let rates = [
-        ("healthRegenPerSecond", m.health_regen_per_second),
-        ("manaRegenPerSecond", m.mana_regen_per_second),
-        ("attackRange", m.attack_range),
-        ("castRange", m.cast_range),
-    ]
-    .into_iter()
-    .filter_map(|(name, v)| v.map(|v| (name, v)));
-    unsigned.chain(signed).chain(rates).collect()
+    ModifierKey::ALL
+        .iter()
+        .filter(|k| !k.flag())
+        .filter_map(|&k| m.value(k).map(|v| (k.name(), v)))
+        .collect()
 }
 
 /// Bounds of the shared item modifier vocabulary.

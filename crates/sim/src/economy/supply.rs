@@ -3,7 +3,7 @@
 //! `content/prerequisites.ts`). Everything is derived from entities and queues, so no
 //! saved counter can drift.
 
-use super::{Ctx, alive, revival};
+use super::{Ctx, revival};
 use crate::{
     catalog::{Catalog, Def},
     entity::Entity,
@@ -72,7 +72,7 @@ pub fn colony(state: &State, catalog: &Catalog, index: &super::Index, owner: Own
             .filter(|e| e.owner == owner)
     };
     for e in members() {
-        if !alive(e) || revival::fallen(e) {
+        if !e.alive() || revival::fallen(e) {
             continue;
         }
         let d = catalog.get(e.definition);
@@ -190,7 +190,7 @@ pub fn population(
 ) -> Population {
     let mut p = Population::default();
     for e in index.units.iter().filter_map(|&id| state.entities.get(id)) {
-        if e.owner != owner || !alive(e) || catalog.get(e.definition).behaviors.work.is_none() {
+        if e.owner != owner || !e.alive() || catalog.get(e.definition).behaviors.work.is_none() {
             continue;
         }
         let u = e.unit.as_ref().expect("unit");
@@ -283,7 +283,7 @@ pub fn prerequisite(
         .iter()
         .filter_map(|&id| ctx.state.entities.get(id))
     {
-        if e.owner == owner && e.construction.is_none() && alive(e) {
+        if e.owner == owner && e.construction.is_none() && e.alive() {
             complete.extend(
                 ctx.tables.fulfils[usize::from(e.definition.0)]
                     .iter()
@@ -324,7 +324,7 @@ pub fn owned_limit(ctx: &Ctx, owner: Owner, def: Def) -> Option<String> {
         .units
         .iter()
         .filter_map(|&id| ctx.state.entities.get(id))
-        .filter(|e| e.owner == owner && e.definition == def && alive(e))
+        .filter(|e| e.owner == owner && e.definition == def && e.alive())
         .count();
     let queued = ctx
         .index
@@ -368,6 +368,6 @@ pub fn living_units(ctx: &Ctx, owner: Owner) -> usize {
         .units
         .iter()
         .filter_map(|&id| ctx.state.entities.get(id))
-        .filter(|e: &&Entity| e.owner == owner && alive(e))
+        .filter(|e: &&Entity| e.owner == owner && e.alive())
         .count()
 }

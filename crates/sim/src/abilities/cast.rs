@@ -669,7 +669,7 @@ pub fn tick_casters(ctx: &mut Ctx, state: &mut State) {
         // Without a cast only the pool's regeneration is left: the snapshot's life and
         // reach read straight from the entity.
         let Some(p) = &pending else {
-            if actor::alive(e) && actor::targetable(e) {
+            if e.alive() && actor::targetable(e) {
                 let pools = Stats::pools(ctx.catalog(), e, crate::stats::research(state, e.owner));
                 regenerate(state, id, true, pools.max_mana, pools.mana_regen);
             }

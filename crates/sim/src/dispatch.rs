@@ -76,8 +76,8 @@ pub fn apply(
         }),
         Route::Economy => match action {
             // A shop sells; other buildings produce.
-            Action::Produce { actor, definition } if crate::neutrals::buys(state, action) => {
-                crate::neutrals::buy(ctx, state, owner, EntityId(*actor), definition)
+            Action::Produce { actor, definition } if crate::items::shop::buys(state, action) => {
+                crate::items::shop::buy(ctx, state, owner, EntityId(*actor), definition)
             }
             _ => {
                 let senses = ctx.senses;

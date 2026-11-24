@@ -107,11 +107,7 @@ pub fn reconcile_flight(ctx: &mut Ctx, state: &mut State, id: EntityId) {
     let Some(u) = e.unit.as_ref() else {
         return;
     };
-    if !super::actor::alive(e)
-        || u.contained.is_some()
-        || u.release.is_some()
-        || u.garrison.is_some()
-    {
+    if !e.alive() || u.contained.is_some() || u.release.is_some() || u.garrison.is_some() {
         return;
     }
     let Some((want_air, height)) = desired(catalog, e) else {

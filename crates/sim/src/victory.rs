@@ -54,7 +54,7 @@ impl Vital {
     /// Whether a vital building of `team` still stands.
     fn standing(&self, state: &State, teams: &Teams, team: u8) -> bool {
         state.entities.iter().any(|e| {
-            economy::alive(e)
+            e.alive()
                 && teams.team_of(e.owner) == Some(team)
                 && e.placement
                     .as_deref()
@@ -75,7 +75,7 @@ pub struct Verdict {
 pub fn has_buildings(state: &State, catalog: &Catalog, index: &Index, owner: Owner) -> bool {
     index.buildings.iter().any(|&id| {
         state.entities.get(id).is_some_and(|e| {
-            e.owner == owner && economy::alive(e) && catalog.kind(e.definition) == Kind::Building
+            e.owner == owner && e.alive() && catalog.kind(e.definition) == Kind::Building
         })
     })
 }

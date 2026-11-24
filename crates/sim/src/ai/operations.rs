@@ -729,9 +729,8 @@ pub fn operations(b: &mut Beat) {
         .collect();
     let local_power: f64 = local.iter().map(|e| f.power(e)).sum();
     let total_power: f64 = army.iter().map(|e| f.power(e)).sum();
-    let small_raid = rules
-        .composition
-        .iter()
+    let small_raid = f
+        .recruits()
         .filter_map(|c| f.find(c.definition.as_str()))
         .map(|d| f.nominal_power(catalog.get(d), None, None, None, None))
         .fold(f64::INFINITY, f64::min)

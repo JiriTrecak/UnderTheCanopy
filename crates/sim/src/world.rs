@@ -285,7 +285,7 @@ impl World {
     /// restored or jumps to another moment (a replay's rewind): the economy's indexes and
     /// income handicaps, the campaign's level cap, fresh planning scratch, ability events
     /// and receipts, the script's alliances and hidden doodads (D204), and what the AI
-    /// players may build and know of the map. Vision and the spatial model are rebuilt or
+    /// players know of the map. Vision and the spatial model are rebuilt or
     /// rewound by the caller, as only it knows which.
     fn resync(&mut self) {
         self.economy = Economy::new(&self.state, &self.catalog, &self.setup);
@@ -296,7 +296,6 @@ impl World {
         self.applied.clear();
         self.apply_alliances();
         self.motion.spatial.hide_doodads(&self.state.hidden_doodads);
-        self.sync_ai_tech();
         self.prepare_ai();
     }
 
@@ -357,12 +356,6 @@ impl World {
         self.ai.restyle(&self.catalog, player, style);
     }
 
-    /// The mission's tech limits for AI `player` (definitions and research it may not
-    /// make): the campaign's tech gating sets it; derived, so set again after a restore.
-    pub fn set_ai_tech(&mut self, player: u8, forbidden: Vec<canopy_content::Id>) {
-        self.ai.forbid(player, forbidden);
-    }
-
     /// The style each AI player plays, by player.
     pub fn ai_styles(&self) -> Vec<(u8, ai::AiStyle)> {
         self.ai.styles()
@@ -391,7 +384,7 @@ impl World {
                 slot.race = Some(self.catalog.content.rules.default_race.clone());
             }
         }
-        let mut brains = ai::Brains::new(
+        let brains = ai::Brains::new(
             &self.catalog,
             map,
             self.terrain.clone(),
@@ -399,10 +392,6 @@ impl World {
             appearance_scales(map, &self.terrain),
         );
         let memories = brains.memories(setup.seed);
-        brains.forbid(
-            player,
-            crate::campaign::locked(&self.state, Owner::Player(player)),
-        );
         self.economy.index(&self.state, &self.catalog);
         let tick = mission::clock(&self.state);
         let spells = ctx!(self);
@@ -524,19 +513,6 @@ impl World {
     /// `locked` (a campaign's computer player held back to the mission's tech).
     pub fn limit_tech(&mut self, player: u8, locked: impl IntoIterator<Item = canopy_content::Id>) {
         crate::campaign::lock(&mut self.state, Owner::Player(player), locked);
-        self.sync_ai_tech();
-    }
-
-    /// Tells the computer players what their tech limits keep from them (derived from the
-    /// saved limits, so a restore tells them again).
-    fn sync_ai_tech(&mut self) {
-        for owner in self.ai_owners() {
-            if let Owner::Player(player) = owner
-                && let Some(locked) = self.state.tech.get(&owner)
-            {
-                self.ai.forbid(player, locked.iter().cloned().collect());
-            }
-        }
     }
 
     /// Player `player`'s persistent store as the match leaves it, when one was loaded.

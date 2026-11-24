@@ -2,7 +2,7 @@
 //! construct, gather, produce, cancel, rally, pause, research, upgrade and revive branches
 //! of `Game.command` and their cancels).
 
-use super::{Ctx, alive, construction, harvest, production, research, revival, upgrade, work};
+use super::{Ctx, construction, harvest, production, research, revival, upgrade, work};
 use crate::{
     action::{Action, CellPoint, FoundationPoint},
     combat::Senses,
@@ -91,7 +91,7 @@ pub fn apply(
         .into_iter()
         .filter(|&id| {
             ctx.state.entities.get(id).is_some_and(|e| {
-                alive(e)
+                e.alive()
                     && ctx
                         .catalog
                         .get(e.definition)
@@ -158,7 +158,7 @@ fn construct(
         .state
         .entities
         .get(target)
-        .filter(|t| t.construction.is_some() && alive(t) && t.owner == owner)
+        .filter(|t| t.construction.is_some() && t.alive() && t.owner == owner)
         .ok_or("message.select-an-owned-unfinished-building")?;
     let site_id = ctx.catalog.id(site.definition);
     let builder = eligible
@@ -190,7 +190,7 @@ fn gather(
     target: EntityId,
     append: bool,
 ) -> Result<Vec<EntityId>, String> {
-    // Workers sent to a building that stands on a resource (a Substance Well) gather the
+    // Workers sent to a building that stands on a resource (a well) gather the
     // resource under it.
     let target = harvest::gather_target(ctx, target);
     let visible = ctx.state.entities.get(target).is_some_and(|t| {
@@ -294,7 +294,7 @@ fn workplace(
                 Some(target) => {
                     let sight = senses.sight(ctx.state);
                     let t = ctx.state.entities.get(EntityId(*target)).filter(|t| {
-                        alive(t)
+                        t.alive()
                             && sight.seen(owner, t)
                             && (t.resource.is_some()
                                 || (t.owner == owner

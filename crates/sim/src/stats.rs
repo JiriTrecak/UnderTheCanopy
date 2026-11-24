@@ -2,8 +2,8 @@
 //! its level from experience, permanent bonuses, equipment, research, then the modifiers of
 //! statuses and items and a map script's bonuses. One path for simulation, views and AI.
 
-use crate::{catalog::Catalog, entity::Entity, state::State};
-use canopy_content::{Id, placement::Owner};
+use crate::{abilities::library::Modifiers, catalog::Catalog, entity::Entity, state::State};
+use canopy_content::{Id, game::ResearchEffect, placement::Owner};
 
 /// Slowest and fastest movement, permille of the authored speed.
 pub const MOVE_SPEED_RANGE: (u32, u32) = (200, 1800);
@@ -106,56 +106,45 @@ impl Stats {
         let mut damage_bonus: i64 = 0;
         let mut attack_speed: i64 = 1000;
         let mut move_speed: i64 = 1000;
-        for id in research {
-            let Some(r) = catalog.content.rules.research.get(id) else {
-                continue;
-            };
-            for effect in r.effects.iter().filter(|e| e.units.contains(&d.id)) {
-                max_hp += i64::from(effect.max_hp.unwrap_or(0));
-                armor += i64::from(effect.armor.unwrap_or(0));
-                damage_bonus += i64::from(effect.damage_permille.unwrap_or(0));
-                attack_speed += i64::from(effect.attack_speed_permille.unwrap_or(0));
-                move_speed += i64::from(effect.move_speed_permille.unwrap_or(0));
-            }
+        for effect in research_effects(catalog, e, research) {
+            max_hp += i64::from(effect.max_hp.unwrap_or(0));
+            armor += i64::from(effect.armor.unwrap_or(0));
+            damage_bonus += i64::from(effect.damage_permille.unwrap_or(0));
+            attack_speed += i64::from(effect.attack_speed_permille.unwrap_or(0));
+            move_speed += i64::from(effect.move_speed_permille.unwrap_or(0));
         }
         let mut cooldown_reduction: i64 = 0;
         let mut lifesteal: i64 = 0;
         let mut reflection: i64 = 0;
         let mut spell_lifesteal: i64 = 0;
-        if !e.statuses.is_empty() || e.equipment.is_some() || e.scripted.is_some() {
-            use crate::abilities::library::control;
-            let (immune_move, immune_attack) = (
-                immune & control::MOVE_SLOW != 0,
-                immune & control::ATTACK_SLOW != 0,
-            );
-            let mut add = |m: &crate::abilities::library::Modifiers| {
-                max_hp += m.max_hp;
-                max_mana += m.max_mana;
-                damage += m.damage;
-                armor += m.armor;
-                health_regen += m.health_regen;
-                mana_regen += m.mana_regen;
-                move_speed += if immune_move {
-                    m.move_speed_permille.max(0)
-                } else {
-                    m.move_speed_permille
-                };
-                cooldown_reduction += m.cooldown_reduction_permille;
-                lifesteal += m.lifesteal_permille;
-                reflection += m.melee_reflection_permille;
-                spell_lifesteal += m.spell_lifesteal_permille;
-                attack_speed += if immune_attack {
-                    m.attack_speed_permille.max(0)
-                } else {
-                    m.attack_speed_permille
-                };
-                damage_bonus += m.damage_permille;
+        use crate::abilities::library::control;
+        let (immune_move, immune_attack) = (
+            immune & control::MOVE_SLOW != 0,
+            immune & control::ATTACK_SLOW != 0,
+        );
+        each_modifier(catalog, e, immune, &mut |m| {
+            max_hp += m.max_hp;
+            max_mana += m.max_mana;
+            damage += m.damage;
+            armor += m.armor;
+            health_regen += m.health_regen_per_second;
+            mana_regen += m.mana_regen_per_second;
+            move_speed += if immune_move {
+                m.move_speed_permille.max(0)
+            } else {
+                m.move_speed_permille
             };
-            // Every modifier in the old order (`statuses::for_each_modifier`).
-            crate::abilities::statuses::spell_modifiers_with(catalog, e, immune, &mut add);
-            crate::items::non_spell_modifiers(catalog, e, &mut add);
-            script_modifiers(e, &mut add);
-        }
+            cooldown_reduction += m.cooldown_reduction_permille;
+            lifesteal += m.lifesteal_permille;
+            reflection += m.melee_reflection_permille;
+            spell_lifesteal += m.spell_lifesteal_permille;
+            attack_speed += if immune_attack {
+                m.attack_speed_permille.max(0)
+            } else {
+                m.attack_speed_permille
+            };
+            damage_bonus += m.damage_permille;
+        });
         Self {
             level,
             max_hp: max_hp.clamp(0, i64::from(u32::MAX)) as u32,
@@ -201,26 +190,16 @@ impl Stats {
         let (bonus_hp, _, _, bonus_mana) = crate::items::flat_stats(catalog, e);
         max_hp += bonus_hp;
         max_mana += bonus_mana;
-        for id in research {
-            let Some(r) = catalog.content.rules.research.get(id) else {
-                continue;
-            };
-            for effect in r.effects.iter().filter(|e| e.units.contains(&d.id)) {
-                max_hp += i64::from(effect.max_hp.unwrap_or(0));
-            }
+        for effect in research_effects(catalog, e, research) {
+            max_hp += i64::from(effect.max_hp.unwrap_or(0));
         }
-        if !e.statuses.is_empty() || e.equipment.is_some() || e.scripted.is_some() {
-            let mut add = |m: &crate::abilities::library::Modifiers| {
-                max_hp += m.max_hp;
-                max_mana += m.max_mana;
-                health_regen += m.health_regen;
-                mana_regen += m.mana_regen;
-            };
-            // Immunities only take slows and roots out of a modifier.
-            crate::abilities::statuses::spell_modifiers_with(catalog, e, 0, &mut add);
-            crate::items::non_spell_modifiers(catalog, e, &mut add);
-            script_modifiers(e, &mut add);
-        }
+        // Immunities only take slows and roots out of a modifier.
+        each_modifier(catalog, e, 0, &mut |m| {
+            max_hp += m.max_hp;
+            max_mana += m.max_mana;
+            health_regen += m.health_regen_per_second;
+            mana_regen += m.mana_regen_per_second;
+        });
         let pools = Pools {
             max_hp: max_hp.clamp(0, i64::from(u32::MAX)) as u32,
             max_mana: max_mana.clamp(0, i64::from(u32::MAX)) as u32,
@@ -269,49 +248,65 @@ pub fn max_hp(catalog: &Catalog, e: &Entity) -> u32 {
     Stats::pools(catalog, e, &[]).max_hp
 }
 
-/// Movement speed research gives `e` (permille).
-pub fn research_move_speed(catalog: &Catalog, e: &Entity, research: &[Id]) -> i64 {
-    if research.is_empty() {
-        return 0;
-    }
+/// The effects of `research` that apply to `e`'s definition, in research order.
+fn research_effects<'a>(
+    catalog: &'a Catalog,
+    e: &Entity,
+    research: &'a [Id],
+) -> impl Iterator<Item = &'a ResearchEffect> + 'a {
     let id = catalog.id(e.definition);
     research
         .iter()
         .filter_map(|r| catalog.content.rules.research.get(r.as_str()))
         .flat_map(|r| &r.effects)
-        .filter(|effect| effect.units.contains(id))
+        .filter(move |effect| effect.units.contains(id))
+}
+
+/// Movement speed research gives `e` (permille).
+pub fn research_move_speed(catalog: &Catalog, e: &Entity, research: &[Id]) -> i64 {
+    research_effects(catalog, e, research)
         .map(|effect| i64::from(effect.move_speed_permille.unwrap_or(0)))
         .sum()
+}
+
+/// Whether anything beyond the definition, its level, research and equipment's flat
+/// stats changes `e`'s statistics.
+fn modified(e: &Entity) -> bool {
+    !e.statuses.is_empty() || e.equipment.is_some() || e.scripted.is_some()
+}
+
+/// Every modifier `e` carries and suffers, in the old order: spell statuses (per-source
+/// stacks merged; `immune` takes slows and roots out), equipment and item statuses (old
+/// `itemModifiers`), then a map script's bonus (`Unit.SetBonus`, D206).
+pub fn each_modifier(catalog: &Catalog, e: &Entity, immune: u8, f: &mut dyn FnMut(&Modifiers)) {
+    if !modified(e) {
+        return;
+    }
+    crate::abilities::statuses::spell_modifiers_with(catalog, e, immune, f);
+    crate::items::non_spell_modifiers(catalog, e, f);
+    if let Some(s) = e.scripted.as_ref().filter(|s| !s.bonus.is_empty()) {
+        f(&s.bonus.modifiers());
+    }
 }
 
 /// Movement speed in permille of the authored speed: research and modifiers, then the
 /// strongest shell slow unless immune, clamped to [`MOVE_SPEED_RANGE`] (old `entityStats`).
 pub fn move_speed_permille(catalog: &Catalog, e: &Entity, research: &[Id]) -> u32 {
     let base = 1000 + research_move_speed(catalog, e, research);
-    if e.statuses.is_empty() && e.equipment.is_none() && e.scripted.is_none() {
+    if !modified(e) {
         return slowed(e, 0, base);
     }
     let immunities = crate::abilities::statuses::control_immunities(catalog, e);
     let immune = immunities & crate::abilities::library::control::MOVE_SLOW != 0;
     let mut speed: i64 = base;
-    let mut add = |m: &crate::abilities::library::Modifiers| {
+    each_modifier(catalog, e, immunities, &mut |m| {
         speed += if immune {
             m.move_speed_permille.max(0)
         } else {
             m.move_speed_permille
         };
-    };
-    crate::abilities::statuses::spell_modifiers_with(catalog, e, immunities, &mut add);
-    crate::items::non_spell_modifiers(catalog, e, &mut add);
-    script_modifiers(e, &mut add);
+    });
     slowed(e, immunities, speed)
-}
-
-/// The bonuses a map script gave `e` (`Unit.SetBonus`, D206), after its items'.
-fn script_modifiers(e: &Entity, add: &mut impl FnMut(&crate::abilities::library::Modifiers)) {
-    if let Some(s) = e.scripted.as_ref().filter(|s| !s.bonus.is_empty()) {
-        add(&s.bonus.modifiers());
-    }
 }
 
 fn slowed(e: &Entity, immunities: u8, speed: i64) -> u32 {
@@ -327,20 +322,11 @@ fn slowed(e: &Entity, immunities: u8, speed: i64) -> u32 {
 }
 
 /// The sum of one modifier over everything the entity carries and suffers (items, item
-/// statuses, spell statuses, a script's bonus): cheap for what holds none of them.
+/// statuses, spell statuses, a script's bonus): cheap for what holds none of them. A key
+/// a modifier does not name is zero in it.
 pub fn total(catalog: &Catalog, e: &Entity, key: crate::abilities::library::Key) -> f64 {
-    if e.statuses.is_empty() && e.equipment.is_none() && e.scripted.is_none() {
-        return 0.0;
-    }
     let mut sum = 0.0;
-    let mut add = |m: &crate::abilities::library::Modifiers| {
-        if m.has(key) {
-            sum += m.get(key);
-        }
-    };
-    crate::abilities::statuses::spell_modifiers_with(catalog, e, 0, &mut add);
-    crate::items::non_spell_modifiers(catalog, e, &mut add);
-    script_modifiers(e, &mut add);
+    each_modifier(catalog, e, 0, &mut |m| sum += m.get(key));
     sum
 }
 

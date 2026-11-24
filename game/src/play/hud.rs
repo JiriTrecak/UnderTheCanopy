@@ -591,7 +591,7 @@ impl Hud {
             .shop_item
             .as_ref()
             .and_then(|id| k.catalog.find(id.as_str()));
-        let shown: Vec<&canopy_sim::neutrals::WareView> = wares
+        let shown: Vec<&canopy_sim::items::shop::WareView> = wares
             .iter()
             .filter(|w| !w.hidden && w.tab.as_ref() == Some(&current))
             .collect();

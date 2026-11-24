@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     catalog::Def,
-    economy::{revival, sites},
+    economy::{construction, revival, sites},
     entity::{EntityId, Milli},
     orders::Order,
     terrain::footprint::{Extent, body_overlaps_bounds, footprint_bounds, footprint_cells},
@@ -330,38 +330,14 @@ impl Play<'_, '_> {
 
     /// One tick of a rebuilt site raising itself (as builders would, without them).
     fn raise(&mut self, id: EntityId) {
-        let tick = self.tick;
-        let catalog = self.ctx.catalog;
-        let Some(b) = self.ctx.state.entities.get_mut(id) else {
+        let Some(b) = self.ctx.state.entities.get(id) else {
             return;
         };
         if b.construction.is_none() || !living(b) {
             return;
         }
-        let def = catalog.get(b.definition);
-        let work_ticks = match &def.creation {
-            Some(Creation::Construct { work_ticks, .. }) => (*work_ticks).max(1),
-            _ => 1,
-        };
-        let max_hp = def.body.as_ref().map_or(1, |b| b.max_hp);
-        let permille = catalog.content.rules.construction_hp_permille;
-        let start = (u64::from(max_hp) * u64::from(permille) / 1000).max(1) as u32;
-        let c = b.construction.as_mut().expect("site");
-        c.progress += 1;
-        let supported = max_hp.min(
-            start
-                + (u64::from(max_hp - start.min(max_hp)) * u64::from(c.progress)
-                    / u64::from(work_ticks)) as u32,
-        );
-        let gained = supported.saturating_sub(c.supported_hp);
-        c.supported_hp = supported;
-        let done = c.progress >= work_ticks;
-        if let Some(hp) = b.hp.as_mut() {
-            *hp += gained;
-        }
-        if done {
-            b.construction = None;
-            b.ready_tick = tick + 1;
+        if construction::grow(self.ctx.state, self.ctx.catalog, id) {
+            construction::open(self.ctx.state, self.ctx.catalog, id);
             self.ctx.spatial.sync_entity(self.ctx.state, id);
         }
     }

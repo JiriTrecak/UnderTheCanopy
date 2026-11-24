@@ -142,7 +142,9 @@ pub fn rooted(catalog: &Catalog, e: &Entity) -> bool {
         return false;
     }
     let mut rooted = false;
-    for_each_modifier(catalog, e, &mut |m| rooted |= m.rooted);
+    crate::stats::each_modifier(catalog, e, control_immunities(catalog, e), &mut |m| {
+        rooted |= m.rooted
+    });
     rooted && !control_immune(catalog, e, control::ROOT)
 }
 
@@ -152,7 +154,9 @@ pub fn invulnerable(catalog: &Catalog, e: &Entity) -> bool {
         return false;
     }
     let mut on = false;
-    for_each_modifier(catalog, e, &mut |m| on |= m.invulnerable);
+    crate::stats::each_modifier(catalog, e, control_immunities(catalog, e), &mut |m| {
+        on |= m.invulnerable
+    });
     on
 }
 
@@ -161,22 +165,8 @@ pub fn ethereal(catalog: &Catalog, e: &Entity) -> bool {
     e.statuses.iter().any(|s| decl(catalog, s).ethereal)
 }
 
-/// Every modifier of the unit in the old order: spell statuses (per-source stacks merged at
-/// the end), then equipment and item statuses (old `itemModifiers`).
-pub fn for_each_modifier(catalog: &Catalog, e: &Entity, f: &mut dyn FnMut(&Modifiers)) {
-    spell_modifiers(catalog, e, f);
-    crate::items::non_spell_modifiers(catalog, e, f);
-}
-
-/// Spell status modifiers (old `spellModifiers`).
-pub fn spell_modifiers(catalog: &Catalog, e: &Entity, f: &mut dyn FnMut(&Modifiers)) {
-    if e.statuses.is_empty() {
-        return;
-    }
-    spell_modifiers_with(catalog, e, control_immunities(catalog, e), f);
-}
-
-/// [`spell_modifiers`] with the unit's [`control_immunities`] already known.
+/// Spell status modifiers (old `spellModifiers`), with the unit's [`control_immunities`]
+/// already known; [`crate::stats::each_modifier`] walks them with the other sources.
 pub fn spell_modifiers_with(
     catalog: &Catalog,
     e: &Entity,

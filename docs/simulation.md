@@ -8,7 +8,8 @@ Design of `canopy-sim` (milestone M2). Behaviour comes from the old game ([surve
 - `World::new(content, map, setup)` → `world.enqueue(command)` and `world.step()` → `world.view(owner)` / `world.fingerprint()` / `world.save()`.
 - Input is the frozen protocol's `Action` (same JSON shape as the TypeScript `actionSchema`, so `canopy-net` sends it unchanged), stamped with `(tick, player, seq)`.
 - Output is a per-owner `View`: everything the renderer and HUD may know, already fog-filtered, plus the events of the tick. The renderer never reads simulation state directly.
-- AI players run inside the simulation on every peer, deterministically, from their own player's knowledge (the entities its view lists, read through `Sight` without building a `View`); their commands are ordinary `Action`s queued for the next tick (`ai`, D27).
+- AI players run inside the simulation on every peer, deterministically, from their own player's knowledge (the entities its view lists, read through `Sight` without building a `View`); their commands are ordinary `Action`s queued for the next tick (`ai`, D27). The campaign AI that plays a mission's own computer players is the exception: it reads the whole state and acts on it directly ([campaign](campaign.md)).
+- Statistics resolve on every call, never cached (`stats`): every modifier source is walked once by `stats::each_modifier`, and every stat-modifier key is listed once, in `canopy_content::modifier_keys!`.
 
 ## Numbers
 
@@ -32,13 +33,13 @@ One function per system, called in a fixed order (from the old game, `Game.tick`
 
 1. **commands**: apply due commands, sorted by (tick, player, seq), each routed to its system by `Action::route`; rejected commands become error facts. While cinematic dialogue pauses the game only the clock moves on, and a decided match only lets its script hear the end (`MatchEnded`).
 2. **abilities**: ability lifecycle → cast orders → ambient effects → taunts.
-3. **items**: item effects → regeneration → springs and shop restocking (`neutrals`).
+3. **items**: item effects (with charge regain and stash collection) → health regeneration → springs and shop restocking (`neutrals`).
 4. **orders**: queued orders start, replayed through the same command routing → **economy assign**.
 5. **garrisons**: garrisons → tunnels → staffing → inventory and courier planning; **combat plan** (with order navigation); **separation**; **idle**; **movement**.
 6. **cast approach**: cast orders (second pass) → item effects.
 7. **combat resolve**: sight sensors brought up to date after movement; shells, then missiles, then swings; deaths.
 8. **ability resolve**: ability delivery → taunts.
-9. **economy advance**: hero returns → economy (jobs, training, regrowth, upgrades, research, revival) → inventory and courier → item combining.
+9. **economy advance**: hero returns → economy (revival → jobs → training → regrowth → upgrades → research → income) → inventory and courier → item combining.
 10. **mission**: the mission script, then its engine effects; **campaign ai**: the mission's computer players ([campaign](campaign.md)).
 11. **vision**: fog and knowledge; **victory**: defeat and victory.
 12. **ai**: AI decisions, enqueued for the next tick.

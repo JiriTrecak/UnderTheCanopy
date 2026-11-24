@@ -73,18 +73,6 @@ pub struct Outcome {
     pub dead: Vec<Dead>,
 }
 
-fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
-fn active(e: &Entity, tick: u32) -> bool {
-    alive(e)
-        && e.ready_tick <= tick
-        && e.unit
-            .as_ref()
-            .is_some_and(|u| u.contained.is_none() && u.release.is_none())
-}
-
 fn forced(e: &Entity) -> bool {
     e.unit
         .as_ref()
@@ -175,8 +163,32 @@ pub fn mitigate(
 /// Runs step 7 and returns the deaths; the caller processes them ([`super::deaths`]).
 pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
     let _span = tracing::trace_span!("combat resolution").entered();
-    let senses = ctx.senses;
+    let mut extra = queued_hits(ctx, state);
+    let mut tally = Tally::default();
     let tick = state.tick;
+    let units: Vec<EntityId> = state
+        .entities
+        .iter()
+        .filter(|e| e.active(tick))
+        .map(|e| e.id)
+        .collect();
+    for a in units {
+        swing(ctx, state, a, &mut tally, &mut extra);
+    }
+    // Hits may add hits (procs, cleaves), landed in turn.
+    let mut i = 0;
+    while i < extra.len() {
+        let hit = extra[i].clone();
+        i += 1;
+        land(ctx, state, &hit, &mut tally, &mut extra);
+    }
+    apply(ctx, state, tally)
+}
+
+/// The hits that land this step before any swing: a script's, items', shells' and
+/// missiles'.
+fn queued_hits(ctx: &mut Ctx, state: &mut State) -> Vec<Hit> {
+    let senses = ctx.senses;
     let mut extra: Vec<Hit> = std::mem::take(&mut state.combat.scripted)
         .into_iter()
         .map(|s| Hit {
@@ -191,165 +203,168 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
     extra.extend(crate::items::effects::drain_hits(state));
     super::projectiles::land_shells(&senses, state, &mut extra);
     super::projectiles::land_missiles(&senses, state, &mut extra);
-    // Damage summed per target, and who struck the lethal blow.
-    let mut hits: BTreeMap<EntityId, u64> = BTreeMap::new();
-    let mut lethal: BTreeMap<EntityId, Lethal> = BTreeMap::new();
-    let units: Vec<EntityId> = state
-        .entities
-        .iter()
-        .filter(|e| active(e, tick))
-        .map(|e| e.id)
-        .collect();
-    for a in units {
-        crate::abilities::forms::reconcile_weapon(senses.catalog, state, a);
-        let ea = state.entities.get(a).expect("unit");
-        let u = ea.unit.as_ref().expect("unit");
-        let weapon = senses.weapon(ea);
-        let victim = u.target.and_then(|t| state.entities.get(t));
-        let keep = match (weapon, victim) {
-            (Some(_), Some(b)) => {
-                !standing_down(&senses, state, ea)
-                    && alive(b)
-                    && b.hp.is_some()
-                    && senses.weapon_eligible(ea, b)
-                    && senses.perceives(state, ea, b)
-                    && (forced(ea) || senses.hostile(ea, b) || crate::camps::alarmed_by(ea, b.id))
-                    && !crate::combat::deny_blocked(senses.catalog, state, senses.hostile(ea, b), b)
-            }
-            _ => false,
-        };
-        if !keep {
-            if ea.unit.as_ref().is_some_and(|u| u.combat.attack.is_some()) {
-                unit_mut(state, a).combat.attack = None;
-            }
-            continue;
+    extra
+}
+
+/// Damage summed per target this step, and who struck each lethal blow.
+#[derive(Default)]
+struct Tally {
+    hits: BTreeMap<EntityId, u64>,
+    lethal: BTreeMap<EntityId, Lethal>,
+}
+
+impl Tally {
+    /// Counts `damage` to `target`; returns how much of it the health left this step takes,
+    /// crediting `by` when that is the last of it.
+    fn land(&mut self, state: &State, target: EntityId, damage: u64, by: Lethal) -> u64 {
+        let hp = state.entities.get(target).expect("target").hp.unwrap_or(0);
+        let left = u64::from(hp).saturating_sub(self.hits.get(&target).copied().unwrap_or(0));
+        let actual = damage.min(left);
+        if actual > 0 && actual == left {
+            self.lethal.insert(target, by);
         }
-        let weapon = weapon.expect("weapon");
-        let b = victim.expect("victim").id;
-        let Some(attack) = &u.combat.attack else {
-            let eb = state.entities.get(b).expect("victim");
-            if u.combat.cooldown == 0
-                && ctx.spatial.body_range(ea, eb) <= weapon.range * weapon.range
-            {
-                begin_attack(&senses, state, a, b);
-            }
-            continue;
-        };
-        if attack.target != b {
+        *self.hits.entry(target).or_default() += damage;
+        actual
+    }
+}
+
+/// Unit `a`'s swing this step: it starts, keeps or drops its attack, and a swing whose
+/// impact has come releases: a shell or missile flies, a blow lands now.
+fn swing(ctx: &mut Ctx, state: &mut State, a: EntityId, tally: &mut Tally, extra: &mut Vec<Hit>) {
+    let senses = ctx.senses;
+    let tick = state.tick;
+    crate::abilities::forms::reconcile_weapon(senses.catalog, state, a);
+    let ea = state.entities.get(a).expect("unit");
+    let u = ea.unit.as_ref().expect("unit");
+    let weapon = senses.weapon(ea);
+    let victim = u.target.and_then(|t| state.entities.get(t));
+    let keep = match (weapon, victim) {
+        (Some(_), Some(b)) => {
+            !standing_down(&senses, state, ea)
+                && b.alive()
+                && b.hp.is_some()
+                && senses.weapon_eligible(ea, b)
+                && senses.perceives(state, ea, b)
+                && (forced(ea) || senses.hostile(ea, b) || crate::camps::alarmed_by(ea, b.id))
+                && !crate::combat::deny_blocked(senses.catalog, state, senses.hostile(ea, b), b)
+        }
+        _ => false,
+    };
+    if !keep {
+        if ea.unit.as_ref().is_some_and(|u| u.combat.attack.is_some()) {
             unit_mut(state, a).combat.attack = None;
-            continue;
         }
-        if attack.released || tick < attack.impact {
-            continue;
+        return;
+    }
+    let weapon = weapon.expect("weapon");
+    let b = victim.expect("victim").id;
+    let Some(attack) = &u.combat.attack else {
+        let eb = state.entities.get(b).expect("victim");
+        if u.combat.cooldown == 0 && ctx.spatial.body_range(ea, eb) <= weapon.range * weapon.range {
+            begin_attack(&senses, state, a, b);
         }
-        unit_mut(state, a)
-            .combat
-            .attack
-            .as_mut()
-            .expect("attack")
-            .released = true;
+        return;
+    };
+    if attack.target != b {
+        unit_mut(state, a).combat.attack = None;
+        return;
+    }
+    if attack.released || tick < attack.impact {
+        return;
+    }
+    unit_mut(state, a)
+        .combat
+        .attack
+        .as_mut()
+        .expect("attack")
+        .released = true;
+    let (ea, eb) = (
+        state.entities.get(a).expect("unit"),
+        state.entities.get(b).expect("victim"),
+    );
+    let reach = super::swing_reach(senses.catalog, &weapon, eb);
+    if !senses.terrain_clear(state, ea, eb) || ctx.spatial.body_range(ea, eb) > reach * reach {
+        return;
+    }
+    let owner = ea.owner;
+    let shell = matches!(weapon.delivery, Delivery::Shell { .. });
+    let projectile = matches!(weapon.delivery, Delivery::Missile { .. });
+    let stats_damage =
+        Stats::of(senses.catalog, ea, crate::stats::research(state, owner)).damage_milli;
+    let base = if shell {
+        stats_damage
+    } else {
+        charge::damage(state, &senses, a, b, stats_damage)
+    };
+    let enhancement = if shell {
+        None
+    } else {
+        match weapons::release(ctx, state, a, b, projectile) {
+            Err(weapons::Unreleasable) => return,
+            Ok(e) => e,
+        }
+    };
+    let critical = if shell {
+        None
+    } else {
+        weapons::critical(senses.catalog, state, a)
+    };
+    let cleave = if shell || projectile {
+        None
+    } else {
+        state
+            .entities
+            .get(a)
+            .and_then(|e| weapons::cleave(senses.catalog, e, tick))
+    };
+    let kind = if shell {
+        WeaponKind::Siege
+    } else if projectile {
+        WeaponKind::Projectile
+    } else {
+        WeaponKind::Melee
+    };
+    crate::abilities::reactions::weapon_release(ctx, state, a, b, kind);
+    let bonus = {
+        let e = state.entities.get_mut(a).expect("unit");
+        statuses::reveal(senses.catalog, e, tick, statuses::Action::Attack)
+    };
+    crate::abilities::clamp_pools(ctx, state, a);
+    if shell {
+        launch_shell(&senses, state, a, b, base + u64::from(bonus) * 1000);
+        return;
+    }
+    let marked = {
         let (ea, eb) = (
             state.entities.get(a).expect("unit"),
             state.entities.get(b).expect("victim"),
         );
-        let reach = super::swing_reach(senses.catalog, &weapon, eb);
-        if !senses.terrain_clear(state, ea, eb) || ctx.spatial.body_range(ea, eb) > reach * reach {
-            continue;
-        }
-        let owner = ea.owner;
-        let shell = matches!(weapon.delivery, Delivery::Shell { .. });
-        let projectile = matches!(weapon.delivery, Delivery::Missile { .. });
-        let stats_damage =
-            Stats::of(senses.catalog, ea, crate::stats::research(state, owner)).damage_milli;
-        let base = if shell {
-            stats_damage
-        } else {
-            charge::damage(state, &senses, a, b, stats_damage)
-        };
-        let enhancement = if shell {
-            None
-        } else {
-            match weapons::release(ctx, state, a, b, projectile) {
-                Err(weapons::Unreleasable) => continue,
-                Ok(e) => e,
-            }
-        };
-        let critical = if shell {
-            None
-        } else {
-            weapons::critical(senses.catalog, state, a)
-        };
-        let cleave = if shell || projectile {
-            None
-        } else {
-            state
-                .entities
-                .get(a)
-                .and_then(|e| weapons::cleave(senses.catalog, e, tick))
-        };
-        let kind = if shell {
-            WeaponKind::Siege
-        } else if projectile {
-            WeaponKind::Projectile
-        } else {
-            WeaponKind::Melee
-        };
-        crate::abilities::reactions::weapon_release(ctx, state, a, b, kind);
-        let bonus = {
-            let e = state.entities.get_mut(a).expect("unit");
-            statuses::reveal(senses.catalog, e, tick, statuses::Action::Attack)
-        };
-        crate::abilities::clamp_pools(ctx, state, a);
-        if shell {
-            launch_shell(&senses, state, a, b, base + u64::from(bonus) * 1000);
-            continue;
-        }
-        let marked = {
-            let (ea, eb) = (
-                state.entities.get(a).expect("unit"),
-                state.entities.get(b).expect("victim"),
-            );
-            statuses::marked_bonus(senses.catalog, ea, eb, tick)
-        };
-        let multiplier = u64::from(critical.map_or(1000, |c| c.1));
-        let additions = u64::from(bonus + marked + enhancement.as_ref().map_or(0, |e| e.bonus));
-        let raw = (base + additions * 1000) * multiplier / 1000;
-        // An image deals only its share.
-        let raw = match state
-            .entities
-            .get(a)
-            .and_then(crate::abilities::actor::illusion)
-        {
-            Some(i) => raw * u64::from(i.damage_dealt_permille) / 1000,
-            None => raw,
-        };
-        if projectile {
-            let flight = launch_missile(
-                &senses,
-                state,
-                a,
-                b,
-                raw,
-                critical.map(|c| c.0),
-                enhancement.clone().map(Box::new),
-            );
-            for (t, share) in split_targets(&senses, state, a, b, tick) {
-                launch_missile(&senses, state, a, t, raw * share / 1000, None, None);
-            }
-            if let Some(e) = &enhancement {
-                weapons::weapon_event(
-                    ctx,
-                    state,
-                    a,
-                    b,
-                    e.ability,
-                    e.cast,
-                    EventKind::Projectile,
-                    i64::from(e.bonus),
-                    Some(flight),
-                );
-            }
-            continue;
+        statuses::marked_bonus(senses.catalog, ea, eb, tick)
+    };
+    let multiplier = u64::from(critical.map_or(1000, |c| c.1));
+    let additions = u64::from(bonus + marked + enhancement.as_ref().map_or(0, |e| e.bonus));
+    let raw = (base + additions * 1000) * multiplier / 1000;
+    // An image deals only its share.
+    let raw = match state
+        .entities
+        .get(a)
+        .and_then(crate::abilities::actor::illusion)
+    {
+        Some(i) => raw * u64::from(i.damage_dealt_permille) / 1000,
+        None => raw,
+    };
+    if projectile {
+        let flight = launch_missile(
+            &senses,
+            state,
+            a,
+            b,
+            raw,
+            critical.map(|c| c.0),
+            enhancement.clone().map(Box::new),
+        );
+        for (t, share) in split_targets(&senses, state, a, b, tick) {
+            launch_missile(&senses, state, a, t, raw * share / 1000, None, None);
         }
         if let Some(e) = &enhancement {
             weapons::weapon_event(
@@ -359,184 +374,195 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
                 b,
                 e.ability,
                 e.cast,
-                EventKind::WeaponEnhanced,
+                EventKind::Projectile,
                 i64::from(e.bonus),
-                None,
+                Some(flight),
             );
         }
-        if evaded(ctx, state, a, b, raw) {
-            continue;
-        }
-        let raw = blocked(ctx, state, b, raw);
-        let damage = u64::from(super::damage::damage(
-            &senses,
-            state,
-            b,
-            raw,
-            weapon.damage_type,
-            Some(a),
-        ));
-        let eb = state.entities.get(b).expect("victim");
-        let left = u64::from(eb.hp.unwrap_or(0)).saturating_sub(hits.get(&b).copied().unwrap_or(0));
-        let actual = damage.min(left);
-        if actual > 0 && actual == left {
-            lethal.insert(b, Lethal { source: a, owner });
-        }
-        *hits.entry(b).or_default() += damage;
-        extra.extend(crate::items::effects::on_hit(
+        return;
+    }
+    if let Some(e) = &enhancement {
+        weapons::weapon_event(
             ctx,
             state,
             a,
             b,
-            actual as u32,
-            weapon.damage_type,
-        ));
-        crate::abilities::reactions::combat_event(ctx, state, a, b, actual as u32, true, true);
-        if actual > 0 {
-            if let Some(e) = &enhancement {
-                weapons::status(ctx, state, b, e);
-                weapons::weapon_event(
-                    ctx,
-                    state,
-                    a,
-                    b,
-                    e.ability,
-                    e.cast,
-                    EventKind::EnhancedHit,
-                    actual as i64,
-                    None,
-                );
-            }
-            if let Some((ability, _)) = critical {
-                weapons::modifier_event(
-                    ctx,
-                    state,
-                    a,
-                    b,
-                    ability,
-                    EventKind::CriticalStrike,
-                    actual as i64,
-                );
-            }
-            let cleave_raw = raw.saturating_sub(u64::from(marked) * 1000 * multiplier / 1000);
-            extra.extend(cleave_hits(
-                ctx,
-                state,
-                a,
-                b,
-                cleave_raw,
-                weapon.damage_type,
-                cleave.as_ref(),
-            ));
-        }
+            e.ability,
+            e.cast,
+            EventKind::WeaponEnhanced,
+            i64::from(e.bonus),
+            None,
+        );
     }
-    let mut i = 0;
-    while i < extra.len() {
-        let hit = extra[i].clone();
-        i += 1;
-        let source = state.entities.get(hit.source);
-        let source_alive = source.is_some_and(alive);
-        let Some(b) = state.entities.get(hit.target) else {
-            continue;
-        };
-        if !alive(b) || b.hp.is_none() || b.unit.as_ref().is_some_and(|u| u.garrison.is_some()) {
-            continue;
-        }
-        if super::damage::immune(&senses, state, hit.target, hit.damage_type) {
-            continue;
-        }
-        if hit.weapon && evaded(ctx, state, hit.source, hit.target, hit.damage_milli) {
-            continue;
-        }
-        let raw = if hit.weapon {
-            blocked(ctx, state, hit.target, hit.damage_milli)
-        } else {
-            hit.damage_milli
-        };
-        let damage = u64::from(super::damage::damage(
-            &senses,
+    if evaded(ctx, state, a, b, raw) {
+        return;
+    }
+    let raw = blocked(ctx, state, b, raw);
+    let damage = u64::from(super::damage::damage(
+        &senses,
+        state,
+        b,
+        raw,
+        weapon.damage_type,
+        Some(a),
+    ));
+    let actual = tally.land(state, b, damage, Lethal { source: a, owner });
+    extra.extend(crate::items::effects::on_hit(
+        ctx,
+        state,
+        a,
+        b,
+        actual as u32,
+        weapon.damage_type,
+    ));
+    crate::abilities::reactions::combat_event(ctx, state, a, b, actual as u32, true, true);
+    if actual > 0 {
+        hit_events(
+            ctx,
             state,
-            hit.target,
-            raw,
-            hit.damage_type,
-            Some(hit.source),
+            a,
+            b,
+            actual,
+            enhancement.as_ref(),
+            critical.map(|c| c.0),
+        );
+        let cleave_raw = raw.saturating_sub(u64::from(marked) * 1000 * multiplier / 1000);
+        extra.extend(cleave_hits(
+            ctx,
+            state,
+            a,
+            b,
+            cleave_raw,
+            weapon.damage_type,
+            cleave.as_ref(),
         ));
-        let b = state.entities.get(hit.target).expect("target");
-        let left =
-            u64::from(b.hp.unwrap_or(0)).saturating_sub(hits.get(&b.id).copied().unwrap_or(0));
-        let actual = damage.min(left);
-        if actual > 0 && actual == left {
-            lethal.insert(
-                hit.target,
-                Lethal {
-                    source: hit.source,
-                    owner: hit.owner,
-                },
-            );
-        }
-        if actual > 0 {
-            if let Some(e) = &hit.enhancement {
-                weapons::status(ctx, state, hit.target, e);
-                weapons::weapon_event(
-                    ctx,
-                    state,
-                    hit.source,
-                    hit.target,
-                    e.ability,
-                    e.cast,
-                    EventKind::EnhancedHit,
-                    actual as i64,
-                    None,
-                );
-            }
-            if let Some(ability) = hit.critical {
-                weapons::modifier_event(
-                    ctx,
-                    state,
-                    hit.source,
-                    hit.target,
-                    ability,
-                    EventKind::CriticalStrike,
-                    actual as i64,
-                );
-            }
-            if let Some(ability) = hit.cleave {
-                weapons::modifier_event(
-                    ctx,
-                    state,
-                    hit.source,
-                    hit.target,
-                    ability,
-                    EventKind::Cleaved,
-                    actual as i64,
-                );
-            }
-        }
-        if hit.weapon && source_alive {
-            extra.extend(crate::items::effects::on_hit(
+    }
+}
+
+/// One queued hit lands: on what still stands to be hit, a weapon hit evadable and
+/// blockable.
+fn land(ctx: &mut Ctx, state: &mut State, hit: &Hit, tally: &mut Tally, extra: &mut Vec<Hit>) {
+    let senses = ctx.senses;
+    let source = state.entities.get(hit.source);
+    let source_alive = source.is_some_and(crate::entity::Entity::alive);
+    let Some(b) = state.entities.get(hit.target) else {
+        return;
+    };
+    if !b.alive() || b.hp.is_none() || b.unit.as_ref().is_some_and(|u| u.garrison.is_some()) {
+        return;
+    }
+    if super::damage::immune(&senses, state, hit.target, hit.damage_type) {
+        return;
+    }
+    if hit.weapon && evaded(ctx, state, hit.source, hit.target, hit.damage_milli) {
+        return;
+    }
+    let raw = if hit.weapon {
+        blocked(ctx, state, hit.target, hit.damage_milli)
+    } else {
+        hit.damage_milli
+    };
+    let damage = u64::from(super::damage::damage(
+        &senses,
+        state,
+        hit.target,
+        raw,
+        hit.damage_type,
+        Some(hit.source),
+    ));
+    let by = Lethal {
+        source: hit.source,
+        owner: hit.owner,
+    };
+    let actual = tally.land(state, hit.target, damage, by);
+    if actual > 0 {
+        hit_events(
+            ctx,
+            state,
+            hit.source,
+            hit.target,
+            actual,
+            hit.enhancement.as_deref(),
+            hit.critical,
+        );
+        if let Some(ability) = hit.cleave {
+            weapons::modifier_event(
                 ctx,
                 state,
                 hit.source,
                 hit.target,
-                actual as u32,
-                hit.damage_type,
-            ));
+                ability,
+                EventKind::Cleaved,
+                actual as i64,
+            );
         }
-        crate::abilities::reactions::combat_event(
+    }
+    if hit.weapon && source_alive {
+        extra.extend(crate::items::effects::on_hit(
             ctx,
             state,
             hit.source,
             hit.target,
             actual as u32,
-            hit.weapon,
-            false,
-        );
-        *hits.entry(hit.target).or_default() += damage;
+            hit.damage_type,
+        ));
     }
+    crate::abilities::reactions::combat_event(
+        ctx,
+        state,
+        hit.source,
+        hit.target,
+        actual as u32,
+        hit.weapon,
+        false,
+    );
+}
+
+/// What a hit that took health shows and leaves: an enhanced shot's status and event, a
+/// critical strike's event.
+fn hit_events(
+    ctx: &mut Ctx,
+    state: &mut State,
+    source: EntityId,
+    target: EntityId,
+    actual: u64,
+    enhancement: Option<&Enhancement>,
+    critical: Option<AbilityId>,
+) {
+    if let Some(e) = enhancement {
+        weapons::status(ctx, state, target, e);
+        weapons::weapon_event(
+            ctx,
+            state,
+            source,
+            target,
+            e.ability,
+            e.cast,
+            EventKind::EnhancedHit,
+            actual as i64,
+            None,
+        );
+    }
+    if let Some(ability) = critical {
+        weapons::modifier_event(
+            ctx,
+            state,
+            source,
+            target,
+            ability,
+            EventKind::CriticalStrike,
+            actual as i64,
+        );
+    }
+}
+
+/// Applies the step's damage in id order; returns who died of it (rescue items save some).
+fn apply(ctx: &mut Ctx, state: &mut State, tally: Tally) -> Outcome {
+    let catalog = ctx.senses.catalog;
     let mut outcome = Outcome::default();
-    for (id, damage) in hits {
+    for (id, damage) in tally.hits {
         let e = state.entities.get_mut(id).expect("target");
-        statuses::wake(senses.catalog, e, damage.min(u64::from(u32::MAX)) as u32);
+        statuses::wake(catalog, e, damage.min(u64::from(u32::MAX)) as u32);
         let hp = e.hp.as_mut().expect("body");
         *hp = (u64::from(*hp).saturating_sub(damage)) as u32;
         crate::abilities::clamp_pools(ctx, state, id);
@@ -545,7 +571,7 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
         if dead {
             outcome.dead.push(Dead {
                 id,
-                lethal: lethal.get(&id).copied(),
+                lethal: tally.lethal.get(&id).copied(),
             });
         }
     }
@@ -690,7 +716,7 @@ fn cleave_hits(
     let mut chosen: Vec<(f64, EntityId)> = state
         .entities
         .iter()
-        .filter(|t| t.hp.is_some() && alive(t))
+        .filter(|t| t.hp.is_some() && t.alive())
         .filter(|t| {
             if t.id == primary
                 || !senses.weapon_eligible(s, t)
@@ -742,7 +768,7 @@ pub fn finish_witnessed(senses: &Senses, state: &mut State, dead: EntityId) {
     let witnesses: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|a| active(a, tick))
+        .filter(|a| a.active(tick))
         .filter(|a| {
             let u = a.unit.as_ref().expect("unit");
             (u.target == Some(dead)

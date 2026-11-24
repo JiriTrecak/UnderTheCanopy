@@ -120,7 +120,7 @@ impl UnitCombat {
     }
 }
 
-/// A body left by a dead unit, for abilities that raise or consume corpses (M2.6).
+/// A body left by a dead unit, for abilities that raise or consume corpses.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -208,7 +208,8 @@ pub fn deny_blocked(
     let Some(hp) = b.hp else {
         return false;
     };
-    let most = crate::stats::Stats::of(catalog, b, crate::stats::research(state, b.owner)).max_hp;
+    let most =
+        crate::stats::Stats::pools(catalog, b, crate::stats::research(state, b.owner)).max_hp;
     u64::from(hp) * 1000 >= u64::from(most) * u64::from(deny.below_permille)
 }
 
@@ -218,7 +219,7 @@ pub fn ticks(authored: u32) -> u32 {
 }
 
 /// Movement speed factors of a unit, permille each (old movement budget): its stats'
-/// move speed (slows, M2.6 items) and its charge.
+/// move speed (slows, items) and its charge.
 pub fn speed_factors(
     catalog: &crate::catalog::Catalog,
     research: &[canopy_content::Id],

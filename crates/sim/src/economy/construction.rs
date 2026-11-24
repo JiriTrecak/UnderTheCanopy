@@ -6,7 +6,7 @@
 //! its inputs are consumed. Cancelling refunds the configured share.
 
 use super::{
-    Ctx, JobKind, active, alive, distance2,
+    Ctx, JobKind, distance2,
     jobs::{self, Spec},
     sites, stock,
     supply::{self},
@@ -14,9 +14,10 @@ use super::{
 };
 use crate::{
     action::FoundationPoint,
-    catalog::Def,
+    catalog::{Catalog, Def},
     entity::{EntityId, Milli},
     orders::Order,
+    state::State,
     terrain::CellBounds,
     terrain::footprint::{
         BUILDING_CELL, Extent, GRID_ORIGIN, body_overlaps_bounds, footprint_bounds,
@@ -105,7 +106,7 @@ pub fn can_build(
         .is_some_and(|w| {
             let wd = ctx.catalog.get(w.definition);
             w.owner == owner
-                && alive(w)
+                && w.alive()
                 && wd.behaviors.player_control.is_some()
                 && wd
                     .behaviors
@@ -178,7 +179,7 @@ pub fn can_build(
         ));
     }
     if let Some(rule) = &d.placement_on {
-        // On a resource (a Substance Well on its deposit, D62): exactly on a seen,
+        // On a resource (a well on its deposit, D62): exactly on a seen,
         // standing one nobody has built on yet. Its footprint is the resource's own, so the
         // ground rules were the map's to keep; only the doorway must be open.
         let source = ctx.catalog.find(rule.source.as_str());
@@ -195,7 +196,7 @@ pub fn can_build(
             .find(|e| {
                 Some(e.definition) == source
                     && e.position == at
-                    && alive(e)
+                    && e.alive()
                     && e.resource.as_ref().is_some_and(|r| r.amount > 0)
                     && sight.seen(owner, e)
             });
@@ -238,7 +239,7 @@ fn ground(
     let blocked_body = ctx.index.units.iter().any(|&id| {
         ctx.state.entities.get(id).is_some_and(|e| {
             let body = ctx.spatial.profiles.get(e.definition).body;
-            active(e, tick)
+            e.active(tick)
                 && !body.air
                 && body_overlaps_bounds(
                     f64::from(e.position.x) / 1000.0,
@@ -422,7 +423,7 @@ fn near_fruit(ctx: &Ground, def: Def, x: f64, y: f64) -> bool {
         .filter_map(|id| ctx.state.entities.get(id))
         .any(|r| {
             let rd = ctx.catalog.get(r.definition);
-            alive(r)
+            r.alive()
                 && bases::fruit_site(rd)
                 && bases::drop_off_for(&ctx.catalog.content, d, rd.id.as_str())
                 && bases::too_near_fruit(
@@ -468,7 +469,7 @@ fn access_blocked(ctx: &Ground, bounds: &crate::terrain::CellBounds) -> bool {
             let Some(clearance) = d.construction_clearance else {
                 return false;
             };
-            if !alive(r) || !r.resource.as_ref().is_some_and(|res| res.amount > 0) {
+            if !r.alive() || !r.resource.as_ref().is_some_and(|res| res.amount > 0) {
                 return false;
             }
             let rb = footprint_cells(
@@ -631,7 +632,7 @@ fn builds(ctx: &Ctx, worker: EntityId, site: EntityId) -> bool {
         return false;
     };
     b.construction.is_some()
-        && alive(b)
+        && b.alive()
         && b.owner == w.owner
         && ctx
             .catalog
@@ -650,7 +651,7 @@ pub fn construction_orders(ctx: &mut Ctx) {
         let Some(e) = ctx.state.entities.get(id) else {
             continue;
         };
-        if !active(e, tick) {
+        if !e.active(tick) {
             continue;
         }
         let u = e.unit.as_ref().expect("unit");
@@ -700,10 +701,45 @@ pub fn construction_orders(ctx: &mut Ctx) {
     }
 }
 
+/// One tick of work on site `site`: its health grows with its progress. Returns whether
+/// the work is complete.
+pub fn grow(state: &mut State, catalog: &Catalog, site: EntityId) -> bool {
+    let b = state.entities.get_mut(site).expect("site");
+    let def = catalog.get(b.definition);
+    let work_ticks = match &def.creation {
+        Some(Creation::Construct { work_ticks, .. }) => (*work_ticks).max(1),
+        _ => 1,
+    };
+    let max_hp = def.body.as_ref().map_or(1, |b| b.max_hp);
+    let permille = catalog.content.rules.construction_hp_permille;
+    let start = (u64::from(max_hp) * u64::from(permille) / 1000).max(1) as u32;
+    let c = b.construction.as_mut().expect("construction");
+    c.progress += 1;
+    let supported = max_hp.min(
+        start
+            + (u64::from(max_hp - start.min(max_hp)) * u64::from(c.progress)
+                / u64::from(work_ticks)) as u32,
+    );
+    let gained = supported.saturating_sub(c.supported_hp);
+    c.supported_hp = supported;
+    let done = c.progress >= work_ticks;
+    if let Some(hp) = b.hp.as_mut() {
+        *hp += gained;
+    }
+    done
+}
+
+/// Opens a completed site next tick and tells the mission script.
+pub fn open(state: &mut State, catalog: &Catalog, site: EntityId) {
+    let b = state.entities.get_mut(site).expect("site");
+    b.construction = None;
+    b.ready_tick = state.tick + 1;
+    crate::mission::record_constructed(state, catalog, site);
+}
+
 /// One tick of building (old construct branch of `advance`): health grows with progress;
 /// when complete the inputs are consumed and the building opens next tick.
 pub fn advance_construct(ctx: &mut Ctx, id: u32) {
-    let tick = ctx.state.tick;
     let job = ctx.state.economy.job(id).expect("job").clone();
     let (worker, site) = (job.worker, job.target);
     if !builds(ctx, worker, site) {
@@ -711,37 +747,14 @@ pub fn advance_construct(ctx: &mut Ctx, id: u32) {
         return;
     }
     let b = ctx.state.entities.get(site).expect("site");
-    let def = ctx.catalog.get(b.definition);
     if stock::missing(&b.inventory, stock::price(ctx.catalog, b.definition)) {
         jobs::erase(ctx, id);
         return;
     }
-    let work_ticks = match &def.creation {
-        Some(Creation::Construct { work_ticks, .. }) => *work_ticks,
-        _ => 1,
-    };
-    let max_hp = def.body.as_ref().map_or(1, |b| b.max_hp);
-    let permille = ctx.catalog.content.rules.construction_hp_permille;
-    let start = (u64::from(max_hp) * u64::from(permille) / 1000).max(1) as u32;
-    let b = ctx.state.entities.get_mut(site).expect("site");
-    let c = b.construction.as_mut().expect("construction");
-    c.progress += 1;
-    let supported = max_hp.min(
-        start
-            + (u64::from(max_hp - start.min(max_hp)) * u64::from(c.progress)
-                / u64::from(work_ticks.max(1))) as u32,
-    );
-    let gained = supported.saturating_sub(c.supported_hp);
-    c.supported_hp = supported;
-    let progress = c.progress;
-    if let Some(hp) = b.hp.as_mut() {
-        *hp += gained;
-    }
-    if progress < work_ticks {
+    let (owner, definition) = (b.owner, b.definition);
+    if !grow(ctx.state, ctx.catalog, site) {
         return;
     }
-    let owner = b.owner;
-    let definition = b.definition;
     for cost in stock::price(ctx.catalog, definition) {
         if let Some(b) = ctx.state.entities.get_mut(site) {
             stock::take(&mut b.inventory, cost.item.as_str(), cost.amount);
@@ -754,10 +767,7 @@ pub fn advance_construct(ctx: &mut Ctx, id: u32) {
             Some((&cost.item, cost.amount)),
         );
     }
-    let b = ctx.state.entities.get_mut(site).expect("site");
-    b.construction = None;
-    b.ready_tick = tick + 1;
-    crate::mission::record_constructed(ctx.state, ctx.catalog, site);
+    open(ctx.state, ctx.catalog, site);
     if let Some(u) = ctx
         .state
         .entities

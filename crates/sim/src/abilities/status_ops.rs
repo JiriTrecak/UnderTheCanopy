@@ -31,7 +31,7 @@ pub fn heal(ctx: &mut Ctx, state: &mut State, target: EntityId, amount: u32) -> 
     let Some(e) = state.entities.get(target) else {
         return 0;
     };
-    if !actor::alive(e) || e.hp.is_none() {
+    if !e.alive() || e.hp.is_none() {
         return 0;
     }
     let max = Stats::pools(ctx.catalog(), e, crate::stats::research(state, e.owner)).max_hp;
@@ -57,10 +57,10 @@ pub fn spell_damage(
     let Some(b) = state.entities.get(target) else {
         return 0;
     };
-    if !actor::alive(b) || b.hp.is_none() {
+    if !b.alive() || b.hp.is_none() {
         return 0;
     }
-    // A spell block takes its amount off a large enough blow (Dota's Infused Raindrop).
+    // A spell block takes its amount off a large enough blow.
     let amount = amount.saturating_sub(super::weapons::blocked(
         ctx.catalog(),
         state,
@@ -134,7 +134,7 @@ fn accepts(ctx: &Ctx, state: &State, a: &Apply, target: EntityId) -> bool {
         Some(live) => ctx.senses.hostile_as(live, a.owner, e),
         None => {
             e.hp.is_some()
-                && actor::alive(e)
+                && e.alive()
                 && actor::targetable(e)
                 && ctx
                     .senses
@@ -162,23 +162,32 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: Apply) -> i64 {
             return 0;
         }
     }
-    if matches!(
-        a.effect,
+    match a.effect {
         Effect::Split(_)
-            | Effect::Teleport(_)
-            | Effect::Pull(_)
-            | Effect::Vision(_)
-            | Effect::Convert(_)
-            | Effect::Contain(_)
-            | Effect::ReleaseContained(_)
-            | Effect::Sacrifice(_)
-            | Effect::Found(_)
-            | Effect::ReplaceItem(_)
-            | Effect::ItemCharges(_)
-            | Effect::Courier(_)
-            | Effect::Illusion(_)
-    ) {
-        return world_ops::apply(ctx, state, &a);
+        | Effect::Teleport(_)
+        | Effect::Pull(_)
+        | Effect::Vision(_)
+        | Effect::Convert(_)
+        | Effect::Contain(_)
+        | Effect::ReleaseContained(_)
+        | Effect::Sacrifice(_)
+        | Effect::Found(_)
+        | Effect::ReplaceItem(_)
+        | Effect::ItemCharges(_)
+        | Effect::Courier(_)
+        | Effect::Illusion(_) => return world_ops::apply(ctx, state, &a),
+        Effect::Mana(_)
+        | Effect::Drain(_)
+        | Effect::Status(_)
+        | Effect::Dispel(_)
+        | Effect::RemoveStatus(_)
+        | Effect::Cooldown(_) => {}
+        // The interpreter carries these out itself.
+        Effect::Heal(_)
+        | Effect::Damage(_)
+        | Effect::Summon(_)
+        | Effect::Resurrect(_)
+        | Effect::Revive(_) => return 0,
     }
     let Some(t) = target else {
         return 0;
@@ -186,7 +195,7 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: Apply) -> i64 {
     let Some(e) = state.entities.get(t) else {
         return 0;
     };
-    if !actor::alive(e) {
+    if !e.alive() {
         return 0;
     }
     match a.effect {
@@ -196,7 +205,7 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: Apply) -> i64 {
         Effect::Dispel(d) => dispel(ctx, state, &a, t, d),
         Effect::RemoveStatus(r) => remove_statuses(ctx, state, &a, t, &r.statuses),
         Effect::Cooldown(c) => shorten_cooldowns(state, &a, t, c),
-        _ => 0,
+        _ => unreachable!("routed above"),
     }
 }
 
@@ -300,7 +309,7 @@ fn drain(
     };
     if a.restore_caster
         && let Some(caster) = state.entities.get(a.source)
-        && actor::alive(caster)
+        && caster.alive()
         && caster.owner == a.owner
     {
         let stats = Stats::of(
@@ -527,7 +536,7 @@ fn taunt_hostile(ctx: &Ctx, state: &State, a: &Apply, t: EntityId) -> bool {
     match state.entities.get(a.source) {
         Some(src) => ctx.senses.hostile(src, e),
         None => {
-            actor::alive(e)
+            e.alive()
                 && actor::targetable(e)
                 && ctx.senses.opponents(a.owner, None, e.owner, actor::camp(e))
         }
@@ -621,7 +630,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
     let tick = state.tick;
     for id in ids {
         let e = state.entities.get_mut(id).expect("holder");
-        let living = actor::alive(e);
+        let living = e.alive();
         let catalog = ctx.catalog();
         e.statuses.retain(|s| {
             !s.aura
@@ -741,7 +750,7 @@ fn periodic_accepts(ctx: &Ctx, state: &State, id: EntityId, s: &Status) -> bool 
         }
         None => {
             e.hp.is_some()
-                && actor::alive(e)
+                && e.alive()
                 && actor::targetable(e)
                 && ctx
                     .senses

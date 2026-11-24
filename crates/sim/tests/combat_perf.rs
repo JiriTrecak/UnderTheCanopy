@@ -4,62 +4,13 @@
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
 mod combat_fixture;
+mod span_timer;
 
 use canopy_sim::World;
 use combat_fixture::*;
 use serde_json::{Value, json};
-use std::{
-    collections::BTreeMap,
-    sync::{
-        Mutex,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::{Duration, Instant},
-};
-use tracing::{
-    Event, Metadata, Subscriber,
-    span::{Attributes, Id, Record},
-};
-
-/// Sums the time spent in each named span.
-#[derive(Default)]
-struct Spans {
-    next: AtomicU64,
-    names: Mutex<BTreeMap<u64, &'static str>>,
-    open: Mutex<BTreeMap<u64, Instant>>,
-    totals: Mutex<BTreeMap<&'static str, Duration>>,
-}
-
-impl Subscriber for &'static Spans {
-    fn enabled(&self, _: &Metadata<'_>) -> bool {
-        true
-    }
-    fn new_span(&self, span: &Attributes<'_>) -> Id {
-        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
-        self.names
-            .lock()
-            .unwrap()
-            .insert(id, span.metadata().name());
-        Id::from_u64(id)
-    }
-    fn record(&self, _: &Id, _: &Record<'_>) {}
-    fn record_follows_from(&self, _: &Id, _: &Id) {}
-    fn event(&self, _: &Event<'_>) {}
-    fn enter(&self, span: &Id) {
-        self.open
-            .lock()
-            .unwrap()
-            .insert(span.into_u64(), Instant::now());
-    }
-    fn exit(&self, span: &Id) {
-        let id = span.into_u64();
-        let Some(start) = self.open.lock().unwrap().remove(&id) else {
-            return;
-        };
-        let name = self.names.lock().unwrap().remove(&id).unwrap_or("?");
-        *self.totals.lock().unwrap().entry(name).or_default() += start.elapsed();
-    }
-}
+use span_timer::SpanTimer;
+use std::{sync::Arc, time::Instant};
 
 const COMBAT: [&str; 4] = [
     "garrisons",
@@ -69,7 +20,7 @@ const COMBAT: [&str; 4] = [
 ];
 
 fn measure(name: &str, world: &mut World, ticks: u32) {
-    let spans: &'static Spans = Box::leak(Box::default());
+    let spans = Arc::new(SpanTimer::default());
     let mut combat = Vec::new();
     let mut total = Vec::new();
     let mut alive = 0;
@@ -83,23 +34,17 @@ fn measure(name: &str, world: &mut World, ticks: u32) {
     };
     let start_units = count(world);
     let mut crowded = 0;
-    tracing::subscriber::with_default(spans, || {
+    tracing::subscriber::with_default(spans.clone(), || {
         for _ in 0..ticks {
             if count(world) * 2 >= start_units {
                 crowded += 1;
             }
-            spans.totals.lock().unwrap().clear();
+            spans.clear();
             let start = Instant::now();
             world.step();
             total.push(start.elapsed().as_secs_f64() * 1000.0);
-            let totals = spans.totals.lock().unwrap();
-            combat.push(
-                COMBAT
-                    .iter()
-                    .filter_map(|n| totals.get(n))
-                    .map(|d| d.as_secs_f64() * 1000.0)
-                    .sum::<f64>(),
-            );
+            let totals = spans.totals();
+            combat.push(COMBAT.iter().filter_map(|n| totals.get(n)).sum::<f64>());
         }
         alive = count(world);
     });

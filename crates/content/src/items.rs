@@ -16,36 +16,127 @@ pub struct PermanentBonuses {
     pub upgrades: Option<Vec<String>>,
 }
 
-/// Stat changes an item, aura or item status applies.
-#[skip_serializing_none]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ItemModifiers {
-    pub max_hp: Option<u32>,
-    pub max_mana: Option<u32>,
-    pub damage: Option<i32>,
-    pub armor: Option<i32>,
-    pub health_regen_per_second: Option<f64>,
-    pub mana_regen_per_second: Option<f64>,
-    pub damage_permille: Option<i32>,
-    pub attack_speed_permille: Option<i32>,
-    pub move_speed_permille: Option<i32>,
-    pub cooldown_reduction_permille: Option<u32>,
-    pub lifesteal_permille: Option<u32>,
-    pub melee_reflection_permille: Option<u32>,
-    /// Thousandths of the damage its holder deals other than by attacks returned as health
-    /// (Dota's spell lifesteal, D209).
-    pub spell_lifesteal_permille: Option<u32>,
-    /// Extra reach of a ranged weapon, world units (a melee weapon's stays).
-    pub attack_range: Option<f64>,
-    /// Extra range of its holder's aimed spells and item uses, world units.
-    pub cast_range: Option<f64>,
-    /// Thousandths by which the areas of its holder's spells grow.
-    pub area_permille: Option<i32>,
-    pub rooted: Option<bool>,
-    pub control_immune: Option<bool>,
-    pub invulnerable: Option<bool>,
+/// The stat-modifier keys, once. Every modifier shape derives from this table: the
+/// authored [`ItemModifiers`] (each key's JSON name is its camelCase field name),
+/// [`ModifierKey`] and the simulation's resolved modifiers. A row is
+/// `Key field "jsonName": type`, the type as authored (`u32`, `i32`, `f64` or `bool`).
+///
+/// Invoke it with the name of a macro that takes the rows.
+#[macro_export]
+macro_rules! modifier_keys {
+    ($then:ident) => {
+        $then! {
+            MaxHp max_hp "maxHp": u32,
+            MaxMana max_mana "maxMana": u32,
+            Damage damage "damage": i32,
+            Armor armor "armor": i32,
+            HealthRegen health_regen_per_second "healthRegenPerSecond": f64,
+            ManaRegen mana_regen_per_second "manaRegenPerSecond": f64,
+            DamagePermille damage_permille "damagePermille": i32,
+            AttackSpeedPermille attack_speed_permille "attackSpeedPermille": i32,
+            MoveSpeedPermille move_speed_permille "moveSpeedPermille": i32,
+            CooldownReductionPermille cooldown_reduction_permille "cooldownReductionPermille": u32,
+            LifestealPermille lifesteal_permille "lifestealPermille": u32,
+            MeleeReflectionPermille melee_reflection_permille "meleeReflectionPermille": u32,
+            /// Thousandths of the damage its holder deals other than by attacks returned as
+            /// health (Dota's spell lifesteal, D209).
+            SpellLifestealPermille spell_lifesteal_permille "spellLifestealPermille": u32,
+            /// Extra reach of a ranged weapon, world units (a melee weapon's stays).
+            AttackRange attack_range "attackRange": f64,
+            /// Extra range of its holder's aimed spells and item uses, world units.
+            CastRange cast_range "castRange": f64,
+            /// Thousandths by which the areas of its holder's spells grow.
+            AreaPermille area_permille "areaPermille": i32,
+            Rooted rooted "rooted": bool,
+            ControlImmune control_immune "controlImmune": bool,
+            Invulnerable invulnerable "invulnerable": bool,
+        }
+    };
 }
+
+/// A modifier value as a number: integers as they are, flags as 0 or 1.
+pub trait ModifierValue: Copy {
+    /// Whether the key is a flag rather than an amount.
+    const FLAG: bool;
+    fn number(self) -> f64;
+}
+
+impl ModifierValue for u32 {
+    const FLAG: bool = false;
+    fn number(self) -> f64 {
+        f64::from(self)
+    }
+}
+
+impl ModifierValue for i32 {
+    const FLAG: bool = false;
+    fn number(self) -> f64 {
+        f64::from(self)
+    }
+}
+
+impl ModifierValue for f64 {
+    const FLAG: bool = false;
+    fn number(self) -> f64 {
+        self
+    }
+}
+
+impl ModifierValue for bool {
+    const FLAG: bool = true;
+    fn number(self) -> f64 {
+        f64::from(u8::from(self))
+    }
+}
+
+macro_rules! item_modifiers {
+    ($($(#[$doc:meta])* $key:ident $field:ident $name:literal: $ty:ident,)*) => {
+        /// Stat changes an item, aura or item status applies.
+        #[skip_serializing_none]
+        #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        pub struct ItemModifiers {
+            $($(#[$doc])* pub $field: Option<$ty>,)*
+        }
+
+        /// A stat-modifier key ([`modifier_keys`]).
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[repr(u8)]
+        pub enum ModifierKey {
+            $($key,)*
+        }
+
+        impl ModifierKey {
+            /// Every key, in table order: the amounts first, then the flags.
+            pub const ALL: &[ModifierKey] = &[$(Self::$key,)*];
+
+            /// The key's authored JSON name.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Self::$key => $name,)*
+                }
+            }
+
+            /// Whether the key is a flag rather than an amount.
+            pub fn flag(self) -> bool {
+                match self {
+                    $(Self::$key => <$ty as ModifierValue>::FLAG,)*
+                }
+            }
+        }
+
+        impl ItemModifiers {
+            /// The value authored for `key`, as a number (flags 0 or 1).
+            pub fn value(&self, key: ModifierKey) -> Option<f64> {
+                match key {
+                    $(ModifierKey::$key => self.$field.map(ModifierValue::number),)*
+                }
+            }
+        }
+    };
+}
+
+modifier_keys!(item_modifiers);
 
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -278,5 +369,32 @@ impl ItemEffect {
         match self {
             Self::Equipment { on_hit, .. } | Self::Consumable { on_hit, .. } => on_hit.as_ref(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_modifier_key_is_authored_under_its_name() {
+        let mut authored = serde_json::Map::new();
+        for &key in ModifierKey::ALL {
+            let value = if key.flag() {
+                serde_json::json!(true)
+            } else {
+                serde_json::json!(3)
+            };
+            authored.insert(key.name().to_string(), value);
+        }
+        let read: ItemModifiers =
+            serde_json::from_value(serde_json::Value::Object(authored.clone())).unwrap();
+        for &key in ModifierKey::ALL {
+            let expected = if key.flag() { 1.0 } else { 3.0 };
+            assert_eq!(read.value(key), Some(expected), "{}", key.name());
+        }
+        let written = serde_json::to_value(&read).unwrap();
+        let written: Vec<&String> = written.as_object().unwrap().keys().collect();
+        assert_eq!(written, authored.keys().collect::<Vec<_>>());
     }
 }

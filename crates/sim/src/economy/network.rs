@@ -206,7 +206,7 @@ fn takes_part(catalog: &Catalog, e: &Entity) -> bool {
 
 /// Complete and alive.
 fn standing(e: &Entity) -> bool {
-    e.construction.is_none() && super::alive(e)
+    e.construction.is_none() && e.alive()
 }
 
 /// Per owner, the name of the cheapest constructable node of its race, for the message a

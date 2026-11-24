@@ -201,11 +201,10 @@ fn main() {
     };
     let mut world =
         World::new_campaign(content.clone(), &map, setup, &start).unwrap_or_else(|e| panic!("{e}"));
-    if !args.human {
-        world.set_ai_tech(0, locked.iter().cloned().collect::<Vec<Id>>());
-        if let Some(style) = args.style {
-            world.set_ai_style(0, style);
-        }
+    if !args.human
+        && let Some(style) = args.style
+    {
+        world.set_ai_style(0, style);
     }
     if !args.reach.is_empty() {
         reach(&world, &args.reach);

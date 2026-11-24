@@ -4,15 +4,16 @@
 //! content's recipes; nothing names a content id.
 
 use super::{
-    Beat,
-    frame::Known,
+    AiRules, Beat,
+    frame::{Frame, Known},
     geography::{Compass, Pt, dist},
     placement::{placeable, snap},
+    rules::AiWorkers,
     state::site_key,
 };
 use crate::{
     action::{Action, FoundationPoint, HalfCells},
-    catalog::Def,
+    catalog::{Catalog, Def},
     economy::{production::lane_size, revival, supply},
     heroes::Roster,
     orders::Order,
@@ -336,7 +337,7 @@ impl<'b, 'f, 'a> Planner<'b, 'f, 'a> {
                     .iter()
                     .flat_map(|work| &work.builds)
             })
-            .filter(|id| !f.rules.forbidden.contains(id))
+            .filter(|id| f.allowed(id.as_str()))
             .collect();
         buildable.sort();
         buildable.dedup();
@@ -651,7 +652,7 @@ pub(super) fn expansion(
                 .iter()
                 .flat_map(|work| &work.builds)
         })
-        .filter(|id| !f.rules.forbidden.contains(id))
+        .filter(|id| f.allowed(id.as_str()))
         .collect();
     let trains_worker = |d: &Definition| {
         d.behaviors.production.as_ref().is_some_and(|prod| {
@@ -928,318 +929,241 @@ pub fn economy(b: &mut Beat) {
     run(&mut p);
 }
 
-fn run(p: &mut Planner) {
-    let f = p.b.f;
-    let catalog = f.catalog();
-    let rules = f.rules;
-    let tick = f.tick;
-    let content = &catalog.content;
-    let definitions = &content.definitions;
-    let def_of = |id: &Id| f.find(id.as_str());
-    let get = |id: &Id| def_of(id).map(|d| catalog.get(d));
-    let workers: Vec<&Known> = f.workers.iter().map(|&i| f.at(i)).collect();
-    let army: Vec<&Known> = f.army.iter().map(|&i| f.at(i)).collect();
-    let buildings: Vec<&Known> = f.buildings.iter().map(|&i| f.at(i)).collect();
-    let mut buildable: Vec<&Id> = workers
-        .iter()
-        .flat_map(|w| f.def(w).behaviors.work.iter().flat_map(|work| &work.builds))
-        .collect();
-    buildable.sort();
-    buildable.dedup();
-    // What the mission's tech forbids is never planned for: a step waiting on it would
-    // wait forever.
-    let open = |id: &Id| !rules.forbidden.contains(id);
-    let defs: Vec<Def> = (0..definitions.len())
-        .map(|i| Def(i as u16))
-        .filter(|&d| buildable.binary_search(&catalog.id(d)).is_ok() && open(catalog.id(d)))
-        .collect();
-    let trains_worker = |d: &Definition| {
-        d.behaviors.production.as_ref().is_some_and(|prod| {
-            prod.outputs
-                .iter()
-                .any(|id| get(id).is_some_and(|o| o.behaviors.work.is_some()))
-        })
-    };
-    let houses: Vec<Def> = defs
-        .iter()
-        .copied()
-        .filter(|&d| {
-            let d = catalog.get(d);
-            d.supply_provided.is_some_and(|s| s > 0) && d.behaviors.production.is_none()
-        })
-        .collect();
-    let producers: Vec<Def> = defs
-        .iter()
-        .copied()
-        .filter(|&d| {
+/// What one economy pass knows of its colony: the frame's own entities sorted by role,
+/// what its workers may build, its queues and the goods those queues still need.
+struct Colony<'f, 'a> {
+    f: &'f Frame<'a>,
+    catalog: &'a Catalog,
+    rules: &'a AiRules,
+    tick: u32,
+    content: &'a canopy_content::Content,
+    definitions: &'a [Definition],
+    workers: Vec<&'f Known<'a>>,
+    army: Vec<&'f Known<'a>>,
+    buildings: Vec<&'f Known<'a>>,
+    /// Finished buildings.
+    ready: Vec<&'f Known<'a>>,
+    /// Finished buildings that train the race's recruits.
+    barracks: Vec<&'f Known<'a>>,
+    /// What its workers may build and the mission's tech allows.
+    defs: Vec<Def>,
+    houses: Vec<Def>,
+    /// Buildings that train the race's recruits.
+    producers: Vec<Def>,
+    sanctuary: Option<Def>,
+    forest: Option<Def>,
+    /// Queued training other than workers, and queued workers.
+    queues: Vec<Def>,
+    worker_queues: Vec<Def>,
+    /// The goods queued training still needs beyond what its buildings hold.
+    promised: Bill,
+    /// Supply with all queued training counted as committed.
+    supply: supply::Supply,
+    w: &'a AiWorkers,
+    /// Workers wanted for income.
+    income_need: u32,
+    has_producer: bool,
+}
+
+impl<'f, 'a> Colony<'f, 'a> {
+    fn new(f: &'f Frame<'a>) -> Self {
+        let catalog = f.catalog();
+        let rules = f.rules;
+        let tick = f.tick;
+        let content = &catalog.content;
+        let definitions = &content.definitions;
+        let def_of = |id: &Id| f.find(id.as_str());
+        let get = |id: &Id| def_of(id).map(|d| catalog.get(d));
+        let workers: Vec<&Known> = f.workers.iter().map(|&i| f.at(i)).collect();
+        let army: Vec<&Known> = f.army.iter().map(|&i| f.at(i)).collect();
+        let buildings: Vec<&Known> = f.buildings.iter().map(|&i| f.at(i)).collect();
+        let mut buildable: Vec<&Id> = workers
+            .iter()
+            .flat_map(|w| f.def(w).behaviors.work.iter().flat_map(|work| &work.builds))
+            .collect();
+        buildable.sort();
+        buildable.dedup();
+        // What the mission's tech forbids is never planned for: a step waiting on it would
+        // wait forever.
+        let open = |id: &Id| f.allowed(id.as_str());
+        let defs: Vec<Def> = (0..definitions.len())
+            .map(|i| Def(i as u16))
+            .filter(|&d| buildable.binary_search(&catalog.id(d)).is_ok() && open(catalog.id(d)))
+            .collect();
+        let houses: Vec<Def> = defs
+            .iter()
+            .copied()
+            .filter(|&d| {
+                let d = catalog.get(d);
+                d.supply_provided.is_some_and(|s| s > 0) && d.behaviors.production.is_none()
+            })
+            .collect();
+        let producers: Vec<Def> = defs
+            .iter()
+            .copied()
+            .filter(|&d| {
+                catalog
+                    .get(d)
+                    .behaviors
+                    .production
+                    .as_ref()
+                    .is_some_and(|prod| {
+                        prod.mode == ProductionMode::Queued
+                            && f.recruits().any(|c| prod.outputs.contains(&c.definition))
+                    })
+            })
+            .collect();
+        let sanctuary = defs
+            .iter()
+            .copied()
+            .find(|&d| catalog.get(d).behaviors.revival.is_some());
+        let forest = defs.iter().copied().find(|&d| {
             catalog
                 .get(d)
                 .behaviors
                 .production
                 .as_ref()
                 .is_some_and(|prod| {
-                    prod.mode == ProductionMode::Queued
-                        && rules
-                            .composition
-                            .iter()
-                            .any(|c| prod.outputs.contains(&c.definition))
+                    prod.outputs.iter().any(|id| {
+                        get(id).is_some_and(|o| matches!(o.creation, Some(Creation::Plant { .. })))
+                    })
                 })
+        });
+        let mut queues: Vec<Def> = Vec::new();
+        let mut worker_queues: Vec<Def> = Vec::new();
+        for b in &buildings {
+            for q in f.queue(b) {
+                if catalog.get(q.definition).behaviors.work.is_some() {
+                    worker_queues.push(q.definition);
+                } else {
+                    queues.push(q.definition);
+                }
+            }
+        }
+        let supply = f.colony.supply;
+        let mut promised: Bill = Vec::new();
+        for b in &buildings {
+            let mut bill: BTreeMap<&Id, u32> = BTreeMap::new();
+            let mut order: Vec<&Id> = Vec::new();
+            for q in f.queue(b) {
+                for c in items(catalog.get(q.definition)) {
+                    if !bill.contains_key(&c.item) {
+                        order.push(&c.item);
+                    }
+                    *bill.entry(&c.item).or_default() += c.amount;
+                }
+            }
+            let inventory = f.own_entity(b).map(|e| &e.inventory);
+            for id in order {
+                let n = bill[id];
+                let held = inventory.and_then(|inv| inv.get(id)).copied().unwrap_or(0);
+                let more = n.saturating_sub(held);
+                match promised.iter_mut().find(|(i, _)| i == id) {
+                    Some((_, v)) => *v += more,
+                    None => promised.push((id.clone(), more)),
+                }
+            }
+        }
+        let ready: Vec<&Known> = buildings
+            .iter()
+            .copied()
+            .filter(|b| !b.construction)
+            .collect();
+        let barracks: Vec<&Known> = ready
+            .iter()
+            .copied()
+            .filter(|b| producers.contains(&b.def))
+            .collect();
+        // The AI plans for its whole queue, not only the training that holds supply.
+        let supply = supply::Supply {
+            committed: supply.committed + supply.waiting,
+            available: supply.available.saturating_sub(supply.waiting),
+            ..supply
+        };
+
+        let w = rules.workers_at(tick);
+        Self {
+            f,
+            catalog,
+            rules,
+            tick,
+            content,
+            definitions,
+            income_need: w.maximum.min(w.target + army.len() as u32 / 4),
+            has_producer: buildings.iter().any(|b| producers.contains(&b.def)),
+            w,
+            workers,
+            army,
+            buildings,
+            ready,
+            barracks,
+            defs,
+            houses,
+            producers,
+            sanctuary,
+            forest,
+            queues,
+            worker_queues,
+            promised,
+            supply,
+        }
+    }
+
+    fn def_of(&self, id: &Id) -> Option<Def> {
+        self.f.find(id.as_str())
+    }
+
+    fn get(&self, id: &Id) -> Option<&'a Definition> {
+        self.def_of(id).map(|d| self.catalog.get(d))
+    }
+
+    /// Whether the mission's tech allows `id`: what it forbids is never planned for, as a
+    /// step waiting on it would wait forever.
+    fn open(&self, id: &Id) -> bool {
+        self.f.allowed(id.as_str())
+    }
+
+    fn trains_worker(&self, d: &Definition) -> bool {
+        d.behaviors.production.as_ref().is_some_and(|prod| {
+            prod.outputs
+                .iter()
+                .any(|id| self.get(id).is_some_and(|o| o.behaviors.work.is_some()))
         })
-        .collect();
-    let sanctuary = defs
-        .iter()
-        .copied()
-        .find(|&d| catalog.get(d).behaviors.revival.is_some());
-    let forest = defs.iter().copied().find(|&d| {
-        catalog
-            .get(d)
-            .behaviors
-            .production
-            .as_ref()
-            .is_some_and(|prod| {
-                prod.outputs.iter().any(|id| {
-                    get(id).is_some_and(|o| matches!(o.creation, Some(Creation::Plant { .. })))
-                })
-            })
-    });
-    let builds = |w: &Known, d: Def| {
-        f.def(w)
+    }
+
+    fn builds(&self, w: &Known, d: Def) -> bool {
+        self.f
+            .def(w)
             .behaviors
             .work
             .as_ref()
-            .is_some_and(|work| work.builds.contains(catalog.id(d)))
-    };
-    // Resume explicitly after a builder dies or is redirected: the simulation never
-    // takes an idle worker on the player's behalf.
-    for project in buildings.iter().filter(|b| b.construction) {
-        let target = crate::entity::EntityId(project.id);
-        let staffed = workers.iter().any(|w| {
-            matches!(f.order(w), Some(Order::Construct { target: t }) if *t == target)
-                || f.queued(w)
-                    .iter()
-                    .any(|o| matches!(o, Order::Construct { target: t } if *t == target))
-        });
-        if staffed {
-            continue;
-        }
-        let eligible: Vec<&&Known> = workers.iter().filter(|w| builds(w, project.def)).collect();
-        let builder = eligible.iter().find(|w| f.free(w)).or_else(|| {
-            eligible.iter().find(|w| {
-                matches!(f.order(w), Some(Order::Gather { .. }))
-                    && f.cargo(w).is_none()
-                    && f.queued(w).is_empty()
-            })
-        });
-        if let Some(builder) = builder
-            && p.emit(
-                Action::Construct {
-                    actors: vec![builder.id],
-                    target: project.id,
-                    append: None,
-                },
-                "Resume an unfinished foundation",
-            )
-        {
-            return;
-        }
+            .is_some_and(|work| work.builds.contains(self.catalog.id(d)))
     }
-    let hall = defs
-        .iter()
-        .copied()
-        .find(|&d| trains_worker(catalog.get(d)));
-    if let Some(hall) = hall
-        && !buildings.iter().any(|b| trains_worker(f.def(b)))
-    {
-        // Keep the wallet for recovery while the bounded site search continues.
-        p.build(
-            hall,
-            "Rebuild worker production and the main drop-off",
-            f.home,
-        );
-        return;
+
+    fn admitted(&self, d: &Definition) -> bool {
+        supply::admission(&self.supply, d.supply_cost.unwrap_or(0), None).is_none()
     }
-    let mut queues: Vec<Def> = Vec::new();
-    let mut worker_queues: Vec<Def> = Vec::new();
-    for b in &buildings {
-        for q in f.queue(b) {
-            if catalog.get(q.definition).behaviors.work.is_some() {
-                worker_queues.push(q.definition);
-            } else {
-                queues.push(q.definition);
-            }
-        }
-    }
-    let supply = f.colony.supply;
-    let mut promised: Bill = Vec::new();
-    for b in &buildings {
-        let mut bill: BTreeMap<&Id, u32> = BTreeMap::new();
-        let mut order: Vec<&Id> = Vec::new();
-        for q in f.queue(b) {
-            for c in items(catalog.get(q.definition)) {
-                if !bill.contains_key(&c.item) {
-                    order.push(&c.item);
-                }
-                *bill.entry(&c.item).or_default() += c.amount;
-            }
-        }
-        let inventory = f.own_entity(b).map(|e| &e.inventory);
-        for id in order {
-            let n = bill[id];
-            let held = inventory.and_then(|inv| inv.get(id)).copied().unwrap_or(0);
-            let more = n.saturating_sub(held);
-            match promised.iter_mut().find(|(i, _)| i == id) {
-                Some((_, v)) => *v += more,
-                None => promised.push((id.clone(), more)),
-            }
-        }
-    }
-    let ready: Vec<&Known> = buildings
-        .iter()
-        .copied()
-        .filter(|b| !b.construction)
-        .collect();
-    // A building cut off from the network (a node lost) gets a node built towards it.
-    if let Some(cut) = ready.iter().find(|b| f.unpowered(b))
-        && p.extend_network(Some(cut.p))
-    {
-        return;
-    }
-    let barracks: Vec<&Known> = ready
-        .iter()
-        .copied()
-        .filter(|b| producers.contains(&b.def))
-        .collect();
-    // The AI plans for its whole queue, not only the training that holds supply.
-    let supply = supply::Supply {
-        committed: supply.committed + supply.waiting,
-        available: supply.available.saturating_sub(supply.waiting),
-        ..supply
-    };
-    // Planned capacity prevents duplicate houses; started training keeps its reservation.
-    let planned: u32 = buildings
-        .iter()
-        .filter(|b| b.construction)
-        .map(|b| f.def(b).supply_provided.unwrap_or(0))
-        .sum();
-    if supply.capacity < supply.limit
-        && supply.committed + 4 > supply.limit.min(supply.capacity + planned)
-        && let Some(house) = houses
-            .iter()
-            .copied()
-            .find(|&d| f.can_afford(catalog.get(d), &promised))
-        && p.build(house, "Expand colony supply", f.home)
-    {
-        return;
-    }
-    let admitted =
-        |d: &Definition| supply::admission(&supply, d.supply_cost.unwrap_or(0), None).is_none();
-    for hero in f.fallen.iter() {
-        // A hero returning through an ability is not revived at a building.
-        let returning = hero
-            .links
-            .as_ref()
-            .is_some_and(|l| l.spell_return.is_some());
-        if returning
-            || buildings.iter().any(|b| {
-                f.own_entity(b)
-                    .and_then(|e| e.revival.as_ref())
-                    .is_some_and(|r| r.queue.iter().any(|q| q.hero == hero.id))
-            })
-        {
-            continue;
-        }
-        let altar = ready.iter().find(|b| {
-            let Some(e) = f.own_entity(b) else {
-                return false;
-            };
-            e.revival.is_some()
-                && f.def(b)
-                    .behaviors
-                    .revival
-                    .as_ref()
-                    .is_some_and(|r| (lane_size(e) as u32) < r.queue_capacity)
-        });
-        let hero_def = catalog.get(hero.definition);
-        if let Some(altar) = altar.filter(|_| admitted(hero_def)) {
-            let level =
-                crate::stats::Stats::of(catalog, hero, crate::stats::research(f.input.state, f.me))
-                    .level;
-            let policy = f.def(altar).behaviors.revival.as_ref().expect("revival");
-            let (terms, _) = revival::terms(policy, level);
-            if terms.iter().all(|(item, n)| f.balance(item.as_str()) >= *n)
-                && p.emit(
-                    Action::Revive {
-                        actor: altar.id,
-                        hero: hero.id.0,
-                    },
-                    "Restore our veteran hero",
-                )
-            {
-                return;
-            }
-            p.savings = terms;
-            break;
-        } else if altar.is_none()
-            && let Some(sanctuary) = sanctuary
-            && !buildings
-                .iter()
-                .any(|b| f.def(b).behaviors.revival.is_some())
-        {
-            if f.can_afford(catalog.get(sanctuary), &promised)
-                && p.build(sanctuary, "Build a sanctuary for the fallen hero", f.home)
-            {
-                return;
-            }
-            p.savings = bill(items(catalog.get(sanctuary)));
-            break;
-        }
-    }
-    let has_producer = buildings.iter().any(|b| producers.contains(&b.def));
-    let w = rules.workers_at(tick);
-    let income_need = w.maximum.min(w.target + army.len() as u32 / 4);
-    p.b.s.plan.workers = income_need;
-    let pressure: f64 =
-        p.b.s
-            .sightings
-            .iter()
-            .filter(|e| {
-                dist(f.geo.from_place(&e.point), f.home) < 40.0
-                    && catalog.get(e.definition).behaviors.camp_defense.is_none()
-                    && tick - e.seen < 400
-            })
-            .map(|e| {
-                f.nominal_power(
-                    catalog.get(e.definition),
-                    Some(f64::from(e.hp)),
-                    None,
-                    None,
-                    None,
-                )
-            })
-            .sum();
-    let typical = if rules.composition.is_empty() {
-        0.0
-    } else {
-        rules
-            .composition
-            .iter()
-            .map(|c| get(&c.definition).map_or(0.0, |d| f.nominal_power(d, None, None, None, None)))
-            .sum::<f64>()
-            / rules.composition.len() as f64
-    };
-    let a = &rules.army;
-    let wanted = (workers.len() as u32).saturating_sub(w.minimum) * rules.army_per_worker;
-    let pressured = (pressure / typical.max(1.0) * 1.3).ceil() as u32;
-    p.b.s.plan.army = a.maximum.min(a.minimum.max(wanted).max(pressured));
-    let train_worker = |p: &mut Planner, reserve: &Bill| -> bool {
+
+    /// Trains a worker at a hall with room while income wants one, keeping `reserve`.
+    fn train_worker(&self, p: &mut Planner, reserve: &Bill) -> bool {
+        let cx = self;
+
+        let Colony {
+            f,
+            ref workers,
+            ref ready,
+            ref worker_queues,
+            income_need,
+            ..
+        } = *cx;
         if (workers.len() + worker_queues.len()) as u32 >= income_need {
             return false;
         }
-        for hall in &ready {
+        for hall in ready {
             let Some(output) = f.def(hall).behaviors.production.as_ref().and_then(|prod| {
                 prod.outputs
                     .iter()
-                    .find(|id| get(id).is_some_and(|o| o.behaviors.work.is_some()))
+                    .find(|id| cx.get(id).is_some_and(|o| o.behaviors.work.is_some()))
             }) else {
                 continue;
             };
@@ -1251,10 +1175,10 @@ fn run(p: &mut Planner) {
             {
                 continue;
             }
-            let Some(d) = get(output) else {
+            let Some(d) = cx.get(output) else {
                 continue;
             };
-            if admitted(d)
+            if cx.admitted(d)
                 && f.can_afford(d, reserve)
                 && p.emit(
                     Action::Produce {
@@ -1268,20 +1192,79 @@ fn run(p: &mut Planner) {
             }
         }
         false
-    };
-    if ((workers.len() + worker_queues.len()) as u32) < w.minimum && train_worker(p, &promised) {
-        return;
     }
-    if !has_producer
-        && let Some(d) = producers
+
+    /// Whether upgrading `d` opens something: more hero room the roster needs, or a
+    /// building that research or another building requires.
+    fn useful_upgrade(&self, h: &Heroes, d: &Definition) -> bool {
+        let cx = self;
+        let Heroes {
+            ref roster,
+            choices: ref hero_choices,
+            ..
+        } = *h;
+
+        let Colony {
+            catalog,
+            content,
+            definitions,
+            ..
+        } = *cx;
+        let fulfils = &self.f.input.economy().tables().fulfils;
+        let Some(upgrade) = d.upgrade.as_ref().filter(|u| cx.open(&u.target)) else {
+            return false;
+        };
+        let Some(target_def) = cx.def_of(&upgrade.target) else {
+            return false;
+        };
+        let target = catalog.get(target_def);
+        if target.hero_capacity.unwrap_or(0) <= d.hero_capacity.unwrap_or(0) {
+            return true;
+        }
+        if !hero_choices.is_empty()
+            && roster.used() >= roster.capacity as usize
+            && target.hero_capacity.unwrap_or(0) > roster.capacity
+        {
+            return true;
+        }
+        let own = cx
+            .def_of(&d.id)
+            .map_or(&[][..], |d| fulfils[usize::from(d.0)].as_slice());
+        let added: Vec<&Id> = fulfils[usize::from(target_def.0)]
             .iter()
-            .copied()
-            .find(|&d| f.can_afford(catalog.get(d), &promised))
-        && p.build(d, "Establish army production", f.home)
-    {
-        return;
+            .filter(|x| !own.contains(x))
+            .map(|&x| catalog.id(x))
+            .collect();
+        let needs = |requires: &Option<Vec<Id>>| {
+            requires
+                .as_ref()
+                .is_some_and(|r| r.iter().any(|id| added.contains(&id)))
+        };
+        definitions.iter().any(|x| needs(&x.requires))
+            || content.rules.research.values().any(|r| needs(&r.requires))
     }
-    let roster = Roster::of(f.input.state, catalog, f.me);
+}
+
+/// The hero the colony recruits next, where, and the academy it still needs for it.
+struct Heroes<'f, 'a> {
+    roster: Roster,
+    choices: Vec<Def>,
+    recruit: Option<Def>,
+    trainer: Option<&'f Known<'a>>,
+    academy: Option<Def>,
+}
+
+fn heroes<'f, 'a>(cx: &Colony<'f, 'a>) -> Heroes<'f, 'a> {
+    let Colony {
+        f,
+        catalog,
+        definitions,
+        ref buildings,
+        ref ready,
+        ref defs,
+        ..
+    } = *cx;
+    let roster = f.roster();
     let hero_buildings: Vec<Def> = (0..definitions.len())
         .map(|i| Def(i as u16))
         .filter(|&d| {
@@ -1291,7 +1274,7 @@ fn run(p: &mut Planner) {
                     && prod
                         .outputs
                         .iter()
-                        .any(|id| get(id).is_some_and(|o| o.is_hero()))
+                        .any(|id| cx.get(id).is_some_and(|o| o.is_hero()))
             }) && (defs.contains(&d) || ready.iter().any(|b| b.def == d))
         })
         .collect();
@@ -1305,7 +1288,7 @@ fn run(p: &mut Planner) {
             .expect("production")
             .outputs
         {
-            if let Some(o) = def_of(id)
+            if let Some(o) = cx.def_of(id)
                 && !hero_choices.contains(&o)
             {
                 hero_choices.push(o);
@@ -1314,7 +1297,7 @@ fn run(p: &mut Planner) {
     }
     hero_choices.retain(|&d| {
         let d = catalog.get(d);
-        d.is_hero() && !roster.definitions.contains(&d.id) && open(&d.id)
+        d.is_hero() && !roster.definitions.contains(&d.id) && cx.open(&d.id)
     });
     hero_choices.sort_by(|&a, &b| {
         let (da, db) = (catalog.get(a), catalog.get(b));
@@ -1357,50 +1340,33 @@ fn run(p: &mut Planner) {
                 && !buildings.iter().any(|b| b.def == d)
         })
     });
-    let fulfils = &f.input.economy().tables().fulfils;
-    let useful_upgrade = |d: &Definition| -> bool {
-        let Some(upgrade) = d.upgrade.as_ref().filter(|u| open(&u.target)) else {
-            return false;
-        };
-        let Some(target_def) = def_of(&upgrade.target) else {
-            return false;
-        };
-        let target = catalog.get(target_def);
-        if target.hero_capacity.unwrap_or(0) <= d.hero_capacity.unwrap_or(0) {
-            return true;
-        }
-        if !hero_choices.is_empty()
-            && roster.used() >= roster.capacity as usize
-            && target.hero_capacity.unwrap_or(0) > roster.capacity
-        {
-            return true;
-        }
-        let own = def_of(&d.id).map_or(&[][..], |d| fulfils[usize::from(d.0)].as_slice());
-        let added: Vec<&Id> = fulfils[usize::from(target_def.0)]
-            .iter()
-            .filter(|x| !own.contains(x))
-            .map(|&x| catalog.id(x))
-            .collect();
-        let needs = |requires: &Option<Vec<Id>>| {
-            requires
-                .as_ref()
-                .is_some_and(|r| r.iter().any(|id| added.contains(&id)))
-        };
-        definitions.iter().any(|x| needs(&x.requires))
-            || content.rules.research.values().any(|r| needs(&r.requires))
-    };
+    Heroes {
+        roster,
+        choices: hero_choices,
+        recruit,
+        trainer,
+        academy,
+    }
+}
+
+fn run(p: &mut Planner) {
+    let c = Colony::new(p.b.f);
+    if resume_foundations(p, &c) || rebuild_hall(p, &c) || repair_network(p, &c) {
+        return;
+    }
+    let mut promised = c.promised.clone();
+    if expand_supply(p, &c, &promised) || revive_fallen(p, &c, &promised) {
+        return;
+    }
+    plan_force(p, &c);
+    let below_minimum = ((c.workers.len() + c.worker_queues.len()) as u32) < c.w.minimum;
+    if (below_minimum && c.train_worker(p, &promised)) || first_producer(p, &c, &promised) {
+        return;
+    }
+    let h = heroes(&c);
+    let f = c.f;
     let threatened = f.hostiles.iter().any(|&i| dist(f.at(i).p, f.home) < 32.0);
-    // A colony that lost its last well puts one back as soon as a free deposit is safe
-    // and home is quiet, whatever its army: it cannot advance without one (D62). The
-    // first well still waits for a fighting force (below).
-    let has_well = buildings.iter().any(|b| f.def(b).placement_on.is_some());
-    if has_well {
-        p.b.s.inspected.insert(HAD_WELL.into(), tick);
-    } else if p.b.s.inspected.contains_key(HAD_WELL)
-        && workers.len() as u32 >= w.minimum
-        && !threatened
-        && wells(p, &defs, army.len())
-    {
+    if restore_well(p, &c, threatened) {
         return;
     }
     // A colony whose fields run low claims the next one before anything else; the goods
@@ -1409,291 +1375,714 @@ fn run(p: &mut Planner) {
         if expand(p, e) {
             return;
         }
-        for c in items(catalog.get(e.hall)) {
-            add_max(&mut promised, &c.item, c.amount);
+        for cost in items(c.catalog.get(e.hall)) {
+            add_max(&mut promised, &cost.item, cost.amount);
         }
     }
-    // Upgrades and research leave the goods promised to queued training and a wanted
-    // hall alone.
-    let payable = |costs: &[Cost]| {
-        costs.iter().all(|c| {
-            let held = promised
-                .iter()
-                .find(|(i, _)| *i == c.item)
-                .map_or(0, |(_, n)| *n);
-            f.balance(c.item.as_str()) >= c.amount + held
-        })
-    };
     // Invest only after a fighting force exists and no observed enemy threatens home.
-    if army.len() as u32 >= rules.invest_army && workers.len() as u32 >= w.minimum && !threatened {
-        if let (Some(r), Some(t)) = (recruit, trainer) {
-            let rd = catalog.get(r);
-            if admitted(rd)
-                && f.can_afford(rd, &promised)
-                && p.emit(
-                    Action::Produce {
-                        actor: t.id,
-                        definition: rd.id.clone(),
-                    },
-                    format!("Recruit {} for the hero roster", rd.name),
-                )
-            {
-                return;
-            }
+    if c.army.len() as u32 >= c.rules.invest_army
+        && c.workers.len() as u32 >= c.w.minimum
+        && !threatened
+        && invest(p, &c, &h, &promised)
+    {
+        return;
+    }
+    let mut reserve = promised.clone();
+    if c.army.len() >= 8 && !threatened {
+        keep_for_investment(p, &c, &h, &mut reserve);
+    }
+    if raise_tower(p, &c, &promised)
+        || train_army(p, &c, &mut reserve)
+        || prepare_sanctuary(p, &c, &reserve)
+        || replenish_timber(p, &c, &reserve)
+        || add_throughput(p, &c, &promised)
+        || c.train_worker(p, &reserve)
+    {
+        return;
+    }
+    p.b.s.plan.economy = format!(
+        "{} workers, {} army; {} training orders",
+        c.workers.len(),
+        c.army.len(),
+        c.queues.len()
+    );
+    harvesting(p, &c.workers);
+}
+
+/// Resumes a foundation nobody builds: the simulation never takes an idle worker on the
+/// player's behalf.
+fn resume_foundations(p: &mut Planner, cx: &Colony) -> bool {
+    let Colony {
+        f,
+        ref workers,
+        ref buildings,
+        ..
+    } = *cx;
+    for project in buildings.iter().filter(|b| b.construction) {
+        let target = crate::entity::EntityId(project.id);
+        let staffed = workers.iter().any(|w| {
+            matches!(f.order(w), Some(Order::Construct { target: t }) if *t == target)
+                || f.queued(w)
+                    .iter()
+                    .any(|o| matches!(o, Order::Construct { target: t } if *t == target))
+        });
+        if staffed {
+            continue;
         }
-        if let Some(academy) = academy
-            && p.build(
-                academy,
-                &format!(
-                    "Establish {} for hero recruitment",
-                    catalog.get(academy).name
-                ),
-                f.home,
+        let eligible: Vec<&&Known> = workers
+            .iter()
+            .filter(|w| cx.builds(w, project.def))
+            .collect();
+        let builder = eligible.iter().find(|w| f.free(w)).or_else(|| {
+            eligible.iter().find(|w| {
+                matches!(f.order(w), Some(Order::Gather { .. }))
+                    && f.cargo(w).is_none()
+                    && f.queued(w).is_empty()
+            })
+        });
+        if let Some(builder) = builder
+            && p.emit(
+                Action::Construct {
+                    actors: vec![builder.id],
+                    target: project.id,
+                    append: None,
+                },
+                "Resume an unfinished foundation",
             )
         {
-            return;
+            return true;
         }
-        // A specialised outpost is found from its placement and storage declarations.
-        for &d in &defs {
+    }
+    false
+}
+
+/// Rebuilds worker production and the main drop-off when none stands.
+fn rebuild_hall(p: &mut Planner, cx: &Colony) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref buildings,
+        ref defs,
+        ..
+    } = *cx;
+    let hall = defs
+        .iter()
+        .copied()
+        .find(|&d| cx.trains_worker(catalog.get(d)));
+    if let Some(hall) = hall
+        && !buildings.iter().any(|b| cx.trains_worker(f.def(b)))
+    {
+        // Keep the wallet for recovery while the bounded site search continues.
+        p.build(
+            hall,
+            "Rebuild worker production and the main drop-off",
+            f.home,
+        );
+        return true;
+    }
+    false
+}
+
+/// Builds a node towards a building cut off from the network (a node lost).
+fn repair_network(p: &mut Planner, cx: &Colony) -> bool {
+    let Colony { f, ref ready, .. } = *cx;
+    if let Some(cut) = ready.iter().find(|b| f.unpowered(b))
+        && p.extend_network(Some(cut.p))
+    {
+        return true;
+    }
+    false
+}
+
+/// Builds a house before the queued training fills supply; planned capacity prevents
+/// duplicates.
+fn expand_supply(p: &mut Planner, cx: &Colony, promised: &Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref buildings,
+        ref houses,
+        supply,
+        ..
+    } = *cx;
+    let planned: u32 = buildings
+        .iter()
+        .filter(|b| b.construction)
+        .map(|b| f.def(b).supply_provided.unwrap_or(0))
+        .sum();
+    if supply.capacity < supply.limit
+        && supply.committed + 4 > supply.limit.min(supply.capacity + planned)
+        && let Some(house) = houses
+            .iter()
+            .copied()
+            .find(|&d| f.can_afford(catalog.get(d), promised))
+        && p.build(house, "Expand colony supply", f.home)
+    {
+        return true;
+    }
+    false
+}
+
+/// Revives a fallen hero at an altar with room, or builds a sanctuary for it; saves for
+/// what it cannot pay yet.
+fn revive_fallen(p: &mut Planner, cx: &Colony, promised: &Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref buildings,
+        ref ready,
+        sanctuary,
+        ..
+    } = *cx;
+    for hero in f.fallen.iter() {
+        // A hero returning through an ability is not revived at a building.
+        let returning = hero
+            .links
+            .as_ref()
+            .is_some_and(|l| l.spell_return.is_some());
+        if returning
+            || buildings.iter().any(|b| {
+                f.own_entity(b)
+                    .and_then(|e| e.revival.as_ref())
+                    .is_some_and(|r| r.queue.iter().any(|q| q.hero == hero.id))
+            })
+        {
+            continue;
+        }
+        let altar = ready.iter().find(|b| {
+            let Some(e) = f.own_entity(b) else {
+                return false;
+            };
+            e.revival.is_some()
+                && f.def(b)
+                    .behaviors
+                    .revival
+                    .as_ref()
+                    .is_some_and(|r| (lane_size(e) as u32) < r.queue_capacity)
+        });
+        let hero_def = catalog.get(hero.definition);
+        if let Some(altar) = altar.filter(|_| cx.admitted(hero_def)) {
+            let level = crate::stats::Stats::of(catalog, hero, f.researched).level;
+            let policy = f.def(altar).behaviors.revival.as_ref().expect("revival");
+            let (terms, _) = revival::terms(policy, level);
+            if terms.iter().all(|(item, n)| f.balance(item.as_str()) >= *n)
+                && p.emit(
+                    Action::Revive {
+                        actor: altar.id,
+                        hero: hero.id.0,
+                    },
+                    "Restore our veteran hero",
+                )
+            {
+                return true;
+            }
+            p.savings = terms;
+            break;
+        } else if altar.is_none()
+            && let Some(sanctuary) = sanctuary
+            && !buildings
+                .iter()
+                .any(|b| f.def(b).behaviors.revival.is_some())
+        {
+            if f.can_afford(catalog.get(sanctuary), promised)
+                && p.build(sanctuary, "Build a sanctuary for the fallen hero", f.home)
+            {
+                return true;
+            }
+            p.savings = bill(items(catalog.get(sanctuary)));
+            break;
+        }
+    }
+    false
+}
+
+/// Sets the workers and army the colony plans for: the army grows with the workers and
+/// with the pressure of enemies seen near home.
+fn plan_force(p: &mut Planner, cx: &Colony) {
+    let Colony {
+        f,
+        catalog,
+        rules,
+        tick,
+        ref workers,
+        w,
+        income_need,
+        ..
+    } = *cx;
+    p.b.s.plan.workers = income_need;
+    let pressure: f64 =
+        p.b.s
+            .sightings
+            .iter()
+            .filter(|e| {
+                dist(f.geo.from_place(&e.point), f.home) < 40.0
+                    && catalog.get(e.definition).behaviors.camp_defense.is_none()
+                    && tick - e.seen < 400
+            })
+            .map(|e| {
+                f.nominal_power(
+                    catalog.get(e.definition),
+                    Some(f64::from(e.hp)),
+                    None,
+                    None,
+                    None,
+                )
+            })
+            .sum();
+    let recruits: Vec<_> = f.recruits().collect();
+    let typical = if recruits.is_empty() {
+        0.0
+    } else {
+        recruits
+            .iter()
+            .map(|c| {
+                cx.get(&c.definition)
+                    .map_or(0.0, |d| f.nominal_power(d, None, None, None, None))
+            })
+            .sum::<f64>()
+            / recruits.len() as f64
+    };
+    let a = &rules.army;
+    let wanted = (workers.len() as u32).saturating_sub(w.minimum) * rules.army_per_worker;
+    let pressured = (pressure / typical.max(1.0) * 1.3).ceil() as u32;
+    p.b.s.plan.army = a.maximum.min(a.minimum.max(wanted).max(pressured));
+}
+
+/// Builds the first building that trains recruits.
+fn first_producer(p: &mut Planner, cx: &Colony, promised: &Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref producers,
+        has_producer,
+        ..
+    } = *cx;
+    if !has_producer
+        && let Some(d) = producers
+            .iter()
+            .copied()
+            .find(|&d| f.can_afford(catalog.get(d), promised))
+        && p.build(d, "Establish army production", f.home)
+    {
+        return true;
+    }
+    false
+}
+
+/// A colony that lost its last well puts one back as soon as a free deposit is safe and
+/// home is quiet, whatever its army: it cannot advance without one (D62). The first well
+/// still waits for a fighting force ([`invest`]).
+fn restore_well(p: &mut Planner, cx: &Colony, threatened: bool) -> bool {
+    let Colony {
+        f,
+        tick,
+        ref workers,
+        ref army,
+        ref buildings,
+        ref defs,
+        w,
+        ..
+    } = *cx;
+    let has_well = buildings.iter().any(|b| f.def(b).placement_on.is_some());
+    if has_well {
+        p.b.s.inspected.insert(HAD_WELL.into(), tick);
+    } else if p.b.s.inspected.contains_key(HAD_WELL)
+        && workers.len() as u32 >= w.minimum
+        && !threatened
+        && wells(p, defs, army.len())
+    {
+        return true;
+    }
+    false
+}
+
+/// Spends on the colony's advance: a hero and its academy, outposts, wells, upgrades,
+/// advanced production, the research building and research.
+fn invest(p: &mut Planner, cx: &Colony, h: &Heroes, promised: &Bill) -> bool {
+    if recruit_hero(p, cx, h, promised)
+        || claim_outposts(p, cx)
+        || wells(p, &cx.defs, cx.army.len())
+        || upgrade_buildings(p, cx, h, promised)
+    {
+        return true;
+    }
+    let mut saving = false;
+    unlock_production(p, cx, promised, &mut saving)
+        || build_forge(p, cx)
+        || research(p, cx, promised, saving)
+}
+
+/// Whether `costs` leave the goods promised to queued training and a wanted hall alone.
+fn payable(f: &Frame, promised: &Bill, costs: &[Cost]) -> bool {
+    costs.iter().all(|cost| {
+        let held = promised
+            .iter()
+            .find(|(i, _)| *i == cost.item)
+            .map_or(0, |(_, n)| *n);
+        f.balance(cost.item.as_str()) >= cost.amount + held
+    })
+}
+
+/// Recruits the next hero, or builds the academy it needs.
+fn recruit_hero(p: &mut Planner, cx: &Colony, h: &Heroes, promised: &Bill) -> bool {
+    let Heroes {
+        recruit,
+        trainer,
+        academy,
+        ..
+    } = *h;
+    let Colony { f, catalog, .. } = *cx;
+    if let (Some(r), Some(t)) = (recruit, trainer) {
+        let rd = catalog.get(r);
+        if cx.admitted(rd)
+            && f.can_afford(rd, promised)
+            && p.emit(
+                Action::Produce {
+                    actor: t.id,
+                    definition: rd.id.clone(),
+                },
+                format!("Recruit {} for the hero roster", rd.name),
+            )
+        {
+            return true;
+        }
+    }
+    if let Some(academy) = academy
+        && p.build(
+            academy,
+            &format!(
+                "Establish {} for hero recruitment",
+                catalog.get(academy).name
+            ),
+            f.home,
+        )
+    {
+        return true;
+    }
+    false
+}
+
+/// Claims an observed resource with the specialised outpost that stores it, found from
+/// its placement and storage declarations.
+fn claim_outposts(p: &mut Planner, cx: &Colony) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref buildings,
+        ref defs,
+        ..
+    } = *cx;
+    for &d in defs {
+        let dd = catalog.get(d);
+        let (Some(near), true) = (
+            &dd.placement_near,
+            dd.behaviors
+                .storage
+                .as_ref()
+                .is_some_and(|s| s.dropoff == Some(true)),
+        ) else {
+            continue;
+        };
+        if buildings.iter().any(|b| b.def == d) {
+            continue;
+        }
+        let source_def = cx.def_of(&near.source);
+        let source = f.nearest_resource(f.home, |e| {
+            !e.remembered
+                && Some(e.def) == source_def
+                && !f.hostiles.iter().any(|&h| dist(f.at(h).p, e.p) < 8.0)
+                && f.geo.connected(f.home, e.p)
+        });
+        if let Some(source) = source {
+            let s = f.at(source);
+            let reason = format!("Claim observed {} with {}", f.def(s).name, dd.name);
+            if p.build(d, &reason, s.p) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Upgrades a building when the upgrade opens something.
+fn upgrade_buildings(p: &mut Planner, cx: &Colony, h: &Heroes, promised: &Bill) -> bool {
+    let Colony { f, ref ready, .. } = *cx;
+    for b in ready {
+        let bd = f.def(b);
+        let Some(upgrade) = &bd.upgrade else {
+            continue;
+        };
+        if cx.useful_upgrade(h, bd)
+            && f.own_entity(b).is_some_and(|e| e.upgrade.is_none())
+            && payable(f, promised, &upgrade.items)
+            && cx
+                .get(&upgrade.target)
+                .is_some_and(|t| f.available(t.requires.as_deref()))
+        {
+            let name = cx.get(&upgrade.target).map_or("", |t| t.name.as_str());
+            if p.emit(
+                Action::Upgrade { actor: b.id },
+                format!("Advance to {name}"),
+            ) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Builds advanced production that may be built. One the colony cannot pay for yet is
+/// saved for instead of researching: research would spend the scarce good it waits on.
+fn unlock_production(p: &mut Planner, cx: &Colony, promised: &Bill, saving: &mut bool) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref buildings,
+        ref producers,
+        ..
+    } = *cx;
+    for &d in producers {
+        let dd = catalog.get(d);
+        if dd.requires.as_ref().is_some_and(|r| !r.is_empty())
+            && f.available(dd.requires.as_deref())
+            && !buildings.iter().any(|b| b.def == d)
+        {
+            if p.build(
+                d,
+                &format!("Unlock advanced production at {}", dd.name),
+                f.home,
+            ) {
+                return true;
+            }
+            *saving |= !f.can_afford(dd, promised);
+        }
+    }
+    false
+}
+
+/// Builds the research building: one that only researches (halls and barracks research
+/// too, but come by their own way), the first not yet standing that may be built.
+fn build_forge(p: &mut Planner, cx: &Colony) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref buildings,
+        ref defs,
+        ..
+    } = *cx;
+    let forge = defs.iter().copied().find(|&d| {
+        let dd = catalog.get(d);
+        dd.behaviors.research.is_some()
+            && dd.behaviors.production.is_none()
+            && dd.behaviors.storage.is_none()
+            && f.available(dd.requires.as_deref())
+            && !buildings.iter().any(|b| b.def == d)
+    });
+    if let Some(forge) = forge
+        && p.build(
+            forge,
+            &format!(
+                "Establish {} for permanent improvements",
+                catalog.get(forge).name
+            ),
+            f.home,
+        )
+    {
+        return true;
+    }
+    false
+}
+
+/// Researches what helps the current force, one research at a time across the colony so
+/// a race with many research buildings still spends on its army first.
+fn research(p: &mut Planner, cx: &Colony, promised: &Bill, saving: bool) -> bool {
+    let Colony {
+        f,
+        catalog,
+        content,
+        ref workers,
+        ref army,
+        ref buildings,
+        ref ready,
+        ref queues,
+        ref worker_queues,
+        income_need,
+        ..
+    } = *cx;
+    let pending: Vec<&Id> = buildings
+        .iter()
+        .filter_map(|b| f.own_entity(b)?.research.as_ref())
+        .flat_map(|r| r.queue.iter().map(|q| &q.id))
+        .collect();
+    // A building works on one thing at a time (D72): research at a building that
+    // trains holds its training up. It researches there only with nothing queued to
+    // train and nothing it trains wanted now that no other building could train.
+    let army_plan = p.b.s.plan.army as usize;
+    let holds_up = |b: &Known| -> bool {
+        let Some(prod) = f
+            .def(b)
+            .behaviors
+            .production
+            .as_ref()
+            .filter(|prod| prod.mode == ProductionMode::Queued)
+        else {
+            return false;
+        };
+        if !f.queue(b).is_empty() {
+            return true;
+        }
+        prod.outputs.iter().any(|id| {
+            let Some(o) = cx.get(id) else {
+                return false;
+            };
+            let wanted = if o.behaviors.work.is_some() {
+                ((workers.len() + worker_queues.len()) as u32) < income_need
+            } else {
+                f.recruits().any(|c| &c.definition == id) && army.len() + queues.len() < army_plan
+            };
+            wanted
+                && !ready.iter().any(|other| {
+                    other.id != b.id
+                        && !f.researching(other)
+                        && f.def(other)
+                            .behaviors
+                            .production
+                            .as_ref()
+                            .is_some_and(|op| op.outputs.contains(id))
+                })
+        })
+    };
+    // One research at a time across the colony, so a race with many research
+    // buildings still spends on its army first.
+    for b in ready.iter().filter(|_| pending.is_empty() && !saving) {
+        let Some(queue) = f.own_entity(b).and_then(|e| e.research.as_ref()) else {
+            continue;
+        };
+        if !queue.queue.is_empty() || holds_up(b) {
+            continue;
+        }
+        let outputs = f
+            .def(b)
+            .behaviors
+            .research
+            .as_ref()
+            .map_or(&[][..], |r| &r.outputs);
+        let mut choices: Vec<(&Id, &canopy_content::game::Research)> = outputs
+            .iter()
+            .filter(|id| !f.researched.contains(id) && !pending.contains(id) && cx.open(id))
+            .filter_map(|id| Some((id, content.rules.research.get(id.as_str())?)))
+            .filter(|(_, r)| {
+                f.available(r.requires.as_deref())
+                    && payable(f, promised, &r.items)
+                    && r.effects.iter().any(|e| {
+                        f.own
+                            .iter()
+                            .any(|&u| e.units.contains(catalog.id(f.at(u).def)))
+                    })
+            })
+            .collect();
+        choices.sort_by(|a, b| b.1.priority.cmp(&a.1.priority).then(a.0.cmp(b.0)));
+        if let Some((id, r)) = choices.first()
+            && p.emit(
+                Action::Research {
+                    actor: b.id,
+                    research: (*id).clone(),
+                },
+                format!("Research {} for the current force", r.name),
+            )
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Keeps the goods of the next investment from cheap recruits, so a funded army leaves
+/// room for it and the colony advances.
+fn keep_for_investment(p: &mut Planner, cx: &Colony, h: &Heroes, reserve: &mut Bill) {
+    let Heroes {
+        recruit,
+        trainer,
+        academy,
+        ..
+    } = *h;
+    let Colony {
+        f,
+        catalog,
+        ref army,
+        ref buildings,
+        ref ready,
+        ref defs,
+        ref producers,
+        ..
+    } = *cx;
+    let outpost = defs
+        .iter()
+        .copied()
+        .find(|&d| {
             let dd = catalog.get(d);
-            let (Some(near), true) = (
-                &dd.placement_near,
+            dd.placement_near.as_ref().is_some_and(|near| {
                 dd.behaviors
                     .storage
                     .as_ref()
-                    .is_some_and(|s| s.dropoff == Some(true)),
-            ) else {
-                continue;
-            };
-            if buildings.iter().any(|b| b.def == d) {
-                continue;
-            }
-            let source_def = def_of(&near.source);
-            let source = f.nearest_resource(f.home, |e| {
-                !e.remembered
-                    && Some(e.def) == source_def
-                    && !f.hostiles.iter().any(|&h| dist(f.at(h).p, e.p) < 8.0)
-                    && f.geo.connected(f.home, e.p)
-            });
-            if let Some(source) = source {
-                let s = f.at(source);
-                let reason = format!("Claim observed {} with {}", f.def(s).name, dd.name);
-                if p.build(d, &reason, s.p) {
-                    return;
-                }
-            }
-        }
-        if wells(p, &defs, army.len()) {
-            return;
-        }
-        for b in &ready {
-            let bd = f.def(b);
-            let Some(upgrade) = &bd.upgrade else {
-                continue;
-            };
-            if useful_upgrade(bd)
-                && f.own_entity(b).is_some_and(|e| e.upgrade.is_none())
-                && payable(&upgrade.items)
-                && get(&upgrade.target).is_some_and(|t| f.available(t.requires.as_deref()))
-            {
-                let name = get(&upgrade.target).map_or("", |t| t.name.as_str());
-                if p.emit(
-                    Action::Upgrade { actor: b.id },
-                    format!("Advance to {name}"),
-                ) {
-                    return;
-                }
-            }
-        }
-        // Advanced production comes before research: a missing one the colony cannot pay
-        // for yet is saved for instead of researching (research would spend the scarce
-        // good it waits on).
-        let mut saving = false;
-        for &d in &producers {
-            let dd = catalog.get(d);
-            if dd.requires.as_ref().is_some_and(|r| !r.is_empty())
-                && f.available(dd.requires.as_deref())
-                && !buildings.iter().any(|b| b.def == d)
-            {
-                if p.build(
-                    d,
-                    &format!("Unlock advanced production at {}", dd.name),
-                    f.home,
-                ) {
-                    return;
-                }
-                saving |= !f.can_afford(dd, &promised);
-            }
-        }
-        // The research building: one that only researches (halls and barracks research
-        // too, but come by their own way), the first not yet standing that may be built.
-        let forge = defs.iter().copied().find(|&d| {
-            let dd = catalog.get(d);
-            dd.behaviors.research.is_some()
-                && dd.behaviors.production.is_none()
-                && dd.behaviors.storage.is_none()
-                && f.available(dd.requires.as_deref())
-                && !buildings.iter().any(|b| b.def == d)
-        });
-        if let Some(forge) = forge
-            && p.build(
-                forge,
-                &format!(
-                    "Establish {} for permanent improvements",
-                    catalog.get(forge).name
-                ),
-                f.home,
-            )
-        {
-            return;
-        }
-        let pending: Vec<&Id> = buildings
-            .iter()
-            .filter_map(|b| f.own_entity(b)?.research.as_ref())
-            .flat_map(|r| r.queue.iter().map(|q| &q.id))
-            .collect();
-        // A building works on one thing at a time (D72): research at a building that
-        // trains holds its training up. It researches there only with nothing queued to
-        // train and nothing it trains wanted now that no other building could train.
-        let army_plan = p.b.s.plan.army as usize;
-        let holds_up = |b: &Known| -> bool {
-            let Some(prod) = f
-                .def(b)
-                .behaviors
-                .production
-                .as_ref()
-                .filter(|prod| prod.mode == ProductionMode::Queued)
-            else {
-                return false;
-            };
-            if !f.queue(b).is_empty() {
-                return true;
-            }
-            prod.outputs.iter().any(|id| {
-                let Some(o) = get(id) else {
-                    return false;
-                };
-                let wanted = if o.behaviors.work.is_some() {
-                    ((workers.len() + worker_queues.len()) as u32) < income_need
-                } else {
-                    rules.composition.iter().any(|c| &c.definition == id)
-                        && army.len() + queues.len() < army_plan
-                };
-                wanted
-                    && !ready.iter().any(|other| {
-                        other.id != b.id
-                            && !f.researching(other)
-                            && f.def(other)
-                                .behaviors
-                                .production
-                                .as_ref()
-                                .is_some_and(|op| op.outputs.contains(id))
-                    })
-            })
-        };
-        // One research at a time across the colony, so a race with many research
-        // buildings still spends on its army first.
-        for b in ready.iter().filter(|_| pending.is_empty() && !saving) {
-            let Some(queue) = f.own_entity(b).and_then(|e| e.research.as_ref()) else {
-                continue;
-            };
-            if !queue.queue.is_empty() || holds_up(b) {
-                continue;
-            }
-            let outputs = f
-                .def(b)
-                .behaviors
-                .research
-                .as_ref()
-                .map_or(&[][..], |r| &r.outputs);
-            let mut choices: Vec<(&Id, &canopy_content::game::Research)> = outputs
-                .iter()
-                .filter(|id| !f.researched.contains(id) && !pending.contains(id) && open(id))
-                .filter_map(|id| Some((id, content.rules.research.get(id.as_str())?)))
-                .filter(|(_, r)| {
-                    f.available(r.requires.as_deref())
-                        && payable(&r.items)
-                        && r.effects.iter().any(|e| {
-                            f.own
-                                .iter()
-                                .any(|&u| e.units.contains(catalog.id(f.at(u).def)))
-                        })
-                })
-                .collect();
-            choices.sort_by(|a, b| b.1.priority.cmp(&a.1.priority).then(a.0.cmp(b.0)));
-            if let Some((id, r)) = choices.first()
-                && p.emit(
-                    Action::Research {
-                        actor: b.id,
-                        research: (*id).clone(),
-                    },
-                    format!("Research {} for the current force", r.name),
-                )
-            {
-                return;
-            }
-        }
-    }
-    // A funded army must leave room for one next investment; otherwise cheap recruits
-    // consume every delivery and the colony never advances.
-    let mut reserve = promised.clone();
-    if army.len() >= 8 && !threatened {
-        let outpost = defs
-            .iter()
-            .copied()
-            .find(|&d| {
+                    .is_some_and(|s| s.dropoff == Some(true))
+                    && f.geo
+                        .resources
+                        .iter()
+                        .any(|r| Some(r.definition) == cx.def_of(&near.source))
+            }) && !buildings.iter().any(|b| b.def == d)
+        })
+        .or_else(|| next_well(f, &p.b.s.failed_sites, defs, army.len()).map(|(d, _)| d));
+    let upgrade = ready.iter().find_map(|b| {
+        let bd = f.def(b);
+        let u = bd.upgrade.as_ref()?;
+        (f.own_entity(b).is_some_and(|e| e.upgrade.is_none())
+            && cx.useful_upgrade(h, bd)
+            && cx
+                .get(&u.target)
+                .is_some_and(|t| f.available(t.requires.as_deref())))
+        .then_some(u)
+    });
+    let next = outpost
+        .or_else(|| {
+            producers.iter().copied().find(|&d| {
                 let dd = catalog.get(d);
-                dd.placement_near.as_ref().is_some_and(|near| {
-                    dd.behaviors
-                        .storage
-                        .as_ref()
-                        .is_some_and(|s| s.dropoff == Some(true))
-                        && f.geo
-                            .resources
-                            .iter()
-                            .any(|r| Some(r.definition) == def_of(&near.source))
-                }) && !buildings.iter().any(|b| b.def == d)
+                dd.requires.as_ref().is_some_and(|r| !r.is_empty())
+                    && f.available(dd.requires.as_deref())
+                    && !buildings.iter().any(|b| b.def == d)
             })
-            .or_else(|| next_well(f, &p.b.s.failed_sites, &defs, army.len()).map(|(d, _)| d));
-        let upgrade = ready.iter().find_map(|b| {
-            let bd = f.def(b);
-            let u = bd.upgrade.as_ref()?;
-            (f.own_entity(b).is_some_and(|e| e.upgrade.is_none())
-                && useful_upgrade(bd)
-                && get(&u.target).is_some_and(|t| f.available(t.requires.as_deref())))
-            .then_some(u)
+        })
+        .or_else(|| {
+            defs.iter().copied().find(|&d| {
+                catalog.get(d).behaviors.research.is_some() && !buildings.iter().any(|b| b.def == d)
+            })
         });
-        let next = outpost
-            .or_else(|| {
-                producers.iter().copied().find(|&d| {
-                    let dd = catalog.get(d);
-                    dd.requires.as_ref().is_some_and(|r| !r.is_empty())
-                        && f.available(dd.requires.as_deref())
-                        && !buildings.iter().any(|b| b.def == d)
-                })
-            })
-            .or_else(|| {
-                defs.iter().copied().find(|&d| {
-                    catalog.get(d).behaviors.research.is_some()
-                        && !buildings.iter().any(|b| b.def == d)
-                })
-            });
-        let first = if trainer.is_some() {
-            recruit.and_then(|r| catalog.get(r).creation.as_ref().map(|c| c.items()))
-        } else {
-            academy.and_then(|a| catalog.get(a).creation.as_ref().map(|c| c.items()))
-        };
-        let investment = first
-            .or_else(|| outpost.and_then(|o| catalog.get(o).creation.as_ref().map(|c| c.items())))
-            .or_else(|| upgrade.map(|u| u.items.as_slice()))
-            .or_else(|| next.and_then(|n| catalog.get(n).creation.as_ref().map(|c| c.items())))
-            .unwrap_or(&[]);
-        for c in investment {
-            add_max(&mut reserve, &c.item, c.amount);
-        }
+    let first = if trainer.is_some() {
+        recruit.and_then(|r| catalog.get(r).creation.as_ref().map(|c| c.items()))
+    } else {
+        academy.and_then(|a| catalog.get(a).creation.as_ref().map(|c| c.items()))
+    };
+    let investment = first
+        .or_else(|| outpost.and_then(|o| catalog.get(o).creation.as_ref().map(|c| c.items())))
+        .or_else(|| upgrade.map(|u| u.items.as_slice()))
+        .or_else(|| next.and_then(|n| catalog.get(n).creation.as_ref().map(|c| c.items())))
+        .unwrap_or(&[]);
+    for c in investment {
+        add_max(reserve, &c.item, c.amount);
     }
-    // A tower that crews itself (`garrison.crew`) guards the workers: one once the army
-    // stands, more while raiders come to the base.
+}
+
+/// A tower that crews itself (`garrison.crew`) guards the workers: one once the army
+/// stands, more while raiders come to the base.
+fn raise_tower(p: &mut Planner, cx: &Colony, promised: &Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref army,
+        ref buildings,
+        ref defs,
+        ..
+    } = *cx;
     let tower = defs.iter().copied().find(|&d| {
         let dd = catalog.get(d);
         dd.garrison.as_ref().is_some_and(|g| g.crew.is_some())
@@ -1719,143 +2108,184 @@ fn run(p: &mut Planner) {
         });
         if army.len() >= 3
             && standing < wanted
-            && f.can_afford(catalog.get(tower), &promised)
+            && f.can_afford(catalog.get(tower), promised)
             && p.build(tower, "Raise a tower over the workers", origin)
         {
-            return;
+            return true;
         }
     }
-    // Army production is independent of the worker pool.
-    if (army.len() + queues.len()) < p.b.s.plan.army as usize {
-        let enemies: Vec<&Known> = f
-            .hostiles
+    false
+}
+
+/// Trains the composition's recruit it lacks most for the enemies seen, or saves for it.
+/// Army production is independent of the worker pool.
+fn train_army(p: &mut Planner, cx: &Colony, reserve: &mut Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        rules,
+        content,
+        ref army,
+        ref barracks,
+        ref queues,
+        ..
+    } = *cx;
+    if (army.len() + queues.len()) >= p.b.s.plan.army as usize {
+        return false;
+    }
+    let a = &rules.army;
+    let enemies: Vec<&Known> = f
+        .hostiles
+        .iter()
+        .map(|&i| f.at(i))
+        .filter(|e| e.unit && f.def(e).behaviors.combat.is_some())
+        .collect();
+    let matchup = |d: &Definition| -> f64 {
+        let c = d.behaviors.combat.as_ref().expect("combat");
+        if enemies.is_empty() {
+            return 1.0;
+        }
+        let n = enemies.len() as f64;
+        let ranged = enemies
             .iter()
-            .map(|&i| f.at(i))
-            .filter(|e| e.unit && f.def(e).behaviors.combat.is_some())
-            .collect();
-        let matchup = |d: &Definition| -> f64 {
-            let c = d.behaviors.combat.as_ref().expect("combat");
-            if enemies.is_empty() {
-                return 1.0;
-            }
-            let n = enemies.len() as f64;
-            let ranged = enemies
-                .iter()
-                .filter(|e| {
-                    f.def(e)
-                        .behaviors
-                        .combat
-                        .as_ref()
-                        .is_some_and(|c| c.range > 1.5)
-                })
-                .count() as f64
-                / n;
-            let multipliers = content.rules.damage_multipliers.get(&c.damage_type);
-            let armor = enemies
-                .iter()
-                .map(|e| {
-                    let armor = f.def(e).body.as_ref().map(|b| &b.armor_type);
-                    f64::from(
-                        armor
-                            .and_then(|a| multipliers.and_then(|m| m.get(a)))
-                            .copied()
-                            .unwrap_or(1000),
-                    )
-                })
-                .sum::<f64>()
-                / n
-                / 1000.0;
-            let shaped = armor
-                * if c.range > 1.5 {
-                    1.2 - ranged * 0.3
-                } else {
-                    1.0 + ranged * 0.3
-                };
-            shaped.clamp(0.65, 1.4)
-        };
-        let count = |d: Def| {
-            army.iter().filter(|e| e.def == d).count() + queues.iter().filter(|&&q| q == d).count()
-        };
-        let mut choices: Vec<(Def, f64)> = rules
-            .composition
-            .iter()
-            .filter_map(|c| {
-                let d = def_of(&c.definition)?;
-                let value =
-                    (count(d) as f64 + 1.0) / (f64::from(c.weight) * matchup(catalog.get(d)));
-                Some((d, value))
-            })
-            .collect();
-        choices.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
-        for (d, _) in choices {
-            let dd = catalog.get(d);
-            if dd.max_owned.is_some_and(|m| count(d) as u32 >= m) {
-                continue;
-            }
-            let producer = barracks.iter().find(|b| {
-                f.def(b)
+            .filter(|e| {
+                f.def(e)
                     .behaviors
-                    .production
+                    .combat
                     .as_ref()
-                    .is_some_and(|prod| prod.outputs.contains(&dd.id))
-                    && f.queue(b).len() < 2
-                    && !f.researching(b)
-            });
-            // Saving is worth it only when every good is at least half there: waiting on
-            // a scarce good (substance far out) while the plentiful one piles up starves
-            // the army.
-            let near = items(dd).iter().all(|c| {
-                let held = reserve
-                    .iter()
-                    .find(|(i, _)| *i == c.item)
-                    .map_or(0, |(_, n)| *n);
-                2 * i64::from(f.balance(c.item.as_str()))
-                    >= i64::from(c.amount) + 2 * i64::from(held)
-            });
-            if producer.is_some()
-                && f.available(dd.requires.as_deref())
-                && army.len() as u32 >= a.minimum
-                && !f.can_afford(dd, &reserve)
-                && near
-                && items(dd)
-                    .iter()
-                    .all(|c| f.balance(c.item.as_str()) >= c.amount || f.accepts(c.item.as_str()))
-            {
-                // Save for the composition's next recruit instead of spending every
-                // delivery on an affordable fallback; below the army floor, replacements
-                // come first.
-                for c in items(dd) {
-                    add_max(&mut reserve, &c.item, c.amount);
-                }
-                break;
-            }
-            if let Some(producer) = producer
-                && admitted(dd)
-                && f.can_afford(dd, &reserve)
-                && p.emit(
-                    Action::Produce {
-                        actor: producer.id,
-                        definition: dd.id.clone(),
-                    },
-                    format!("Train {} within colony supply", dd.name),
+                    .is_some_and(|c| c.range > 1.5)
+            })
+            .count() as f64
+            / n;
+        let multipliers = content.rules.damage_multipliers.get(&c.damage_type);
+        let armor = enemies
+            .iter()
+            .map(|e| {
+                let armor = f.def(e).body.as_ref().map(|b| &b.armor_type);
+                f64::from(
+                    armor
+                        .and_then(|a| multipliers.and_then(|m| m.get(a)))
+                        .copied()
+                        .unwrap_or(1000),
                 )
-            {
-                return;
+            })
+            .sum::<f64>()
+            / n
+            / 1000.0;
+        let shaped = armor
+            * if c.range > 1.5 {
+                1.2 - ranged * 0.3
+            } else {
+                1.0 + ranged * 0.3
+            };
+        shaped.clamp(0.65, 1.4)
+    };
+    let count = |d: Def| {
+        army.iter().filter(|e| e.def == d).count() + queues.iter().filter(|&&q| q == d).count()
+    };
+    let mut choices: Vec<(Def, f64)> = f
+        .recruits()
+        .filter_map(|c| {
+            let d = cx.def_of(&c.definition)?;
+            let value = (count(d) as f64 + 1.0) / (f64::from(c.weight) * matchup(catalog.get(d)));
+            Some((d, value))
+        })
+        .collect();
+    choices.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    for (d, _) in choices {
+        let dd = catalog.get(d);
+        if dd.max_owned.is_some_and(|m| count(d) as u32 >= m) {
+            continue;
+        }
+        let producer = barracks.iter().find(|b| {
+            f.def(b)
+                .behaviors
+                .production
+                .as_ref()
+                .is_some_and(|prod| prod.outputs.contains(&dd.id))
+                && f.queue(b).len() < 2
+                && !f.researching(b)
+        });
+        // Saving is worth it only when every good is at least half there: waiting on
+        // a scarce good (substance far out) while the plentiful one piles up starves
+        // the army.
+        let near = items(dd).iter().all(|c| {
+            let held = reserve
+                .iter()
+                .find(|(i, _)| *i == c.item)
+                .map_or(0, |(_, n)| *n);
+            2 * i64::from(f.balance(c.item.as_str())) >= i64::from(c.amount) + 2 * i64::from(held)
+        });
+        if producer.is_some()
+            && f.available(dd.requires.as_deref())
+            && army.len() as u32 >= a.minimum
+            && !f.can_afford(dd, reserve)
+            && near
+            && items(dd)
+                .iter()
+                .all(|c| f.balance(c.item.as_str()) >= c.amount || f.accepts(c.item.as_str()))
+        {
+            // Save for the composition's next recruit instead of spending every
+            // delivery on an affordable fallback; below the army floor, replacements
+            // come first.
+            for c in items(dd) {
+                add_max(reserve, &c.item, c.amount);
             }
+            break;
+        }
+        if let Some(producer) = producer
+            && cx.admitted(dd)
+            && f.can_afford(dd, reserve)
+            && p.emit(
+                Action::Produce {
+                    actor: producer.id,
+                    definition: dd.id.clone(),
+                },
+                format!("Train {} within colony supply", dd.name),
+            )
+        {
+            return true;
         }
     }
+    false
+}
+
+/// Builds a sanctuary for hero recovery before the next fight.
+fn prepare_sanctuary(p: &mut Planner, cx: &Colony, reserve: &Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref army,
+        ref buildings,
+        sanctuary,
+        ..
+    } = *cx;
     if let Some(sanctuary) = sanctuary
         && army.len() >= 5
         && !buildings.iter().any(|b| b.def == sanctuary)
-        && f.can_afford(catalog.get(sanctuary), &reserve)
+        && f.can_afford(catalog.get(sanctuary), reserve)
         && p.build(
             sanctuary,
             "Prepare hero recovery before the next fight",
             f.home,
         )
     {
-        return;
+        return true;
     }
+    false
+}
+
+/// Plants a forest when timber near home runs low.
+fn replenish_timber(p: &mut Planner, cx: &Colony, reserve: &Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        ref workers,
+        ref buildings,
+        forest,
+        w,
+        ..
+    } = *cx;
     let nearby_trees = f
         .resources
         .iter()
@@ -1868,13 +2298,26 @@ fn run(p: &mut Planner) {
         && workers.len() as u32 >= w.target
         && nearby_trees < 18
         && !buildings.iter().any(|b| b.def == forest)
-        && f.can_afford(catalog.get(forest), &reserve)
+        && f.can_afford(catalog.get(forest), reserve)
         && p.build(forest, "Replenish accessible timber", f.home)
     {
-        return;
+        return true;
     }
-    // Add throughput only once the existing barracks queues are saturated, sooner when
-    // goods pile up faster than slow, costly training spends them.
+    false
+}
+
+/// Adds a producer once the existing ones are saturated, sooner when goods pile up faster
+/// than slow, costly training spends them.
+fn add_throughput(p: &mut Planner, cx: &Colony, promised: &Bill) -> bool {
+    let Colony {
+        f,
+        catalog,
+        rules,
+        ref army,
+        ref barracks,
+        ref producers,
+        ..
+    } = *cx;
     let banked = |d: Def| {
         items(catalog.get(d))
             .iter()
@@ -1890,7 +2333,7 @@ fn run(p: &mut Planner) {
             .map_or(0, |prod| {
                 prod.outputs
                     .iter()
-                    .filter_map(&get)
+                    .filter_map(|id| cx.get(id))
                     .filter(|o| {
                         f.available(o.requires.as_deref())
                             && items(o)
@@ -1908,7 +2351,7 @@ fn run(p: &mut Planner) {
         .iter()
         .copied()
         .filter(|&d| {
-            f.can_afford(catalog.get(d), &promised)
+            f.can_afford(catalog.get(d), promised)
                 && ((saturated
                     && barracks.len()
                         < 3.min(1 + army.len() / rules.army_per_producer.max(1) as usize))
@@ -1917,18 +2360,9 @@ fn run(p: &mut Planner) {
         .max_by_key(|&d| (piled_outputs(d), std::cmp::Reverse(d)))
         && p.build(d, "Add production throughput to match income", f.home)
     {
-        return;
+        return true;
     }
-    if train_worker(p, &reserve) {
-        return;
-    }
-    p.b.s.plan.economy = format!(
-        "{} workers, {} army; {} training orders",
-        workers.len(),
-        army.len(),
-        queues.len()
-    );
-    harvesting(p, &workers);
+    false
 }
 
 /// Worker assignments: release builders, replace exhausted sources, staff the most

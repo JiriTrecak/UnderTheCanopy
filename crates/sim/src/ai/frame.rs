@@ -38,7 +38,8 @@ use std::{
 };
 
 /// Read-only world parts an AI decision may consult. Only [`Frame`] reads them, and only
-/// within the player's knowledge.
+/// within the player's knowledge (D27): a decision never reads `state` itself but asks the
+/// frame, whose methods answer from what the player sees and its own private state.
 pub struct Input<'a> {
     pub state: &'a State,
     pub catalog: &'a Catalog,
@@ -416,6 +417,16 @@ impl<'a> Frame<'a> {
         if k.owner == self.me { k.live } else { None }
     }
 
+    /// Whether `action` is a purchase: a `produce` addressed to a shop, whoever owns it.
+    pub fn buys(&self, action: &crate::action::Action) -> bool {
+        crate::items::shop::buys(self.input.state, action)
+    }
+
+    /// The player's own hero roster.
+    pub fn roster(&self) -> crate::heroes::Roster {
+        crate::heroes::Roster::of(self.input.state, self.catalog(), self.me)
+    }
+
     pub fn own_unit(&self, k: &Known<'a>) -> Option<&'a Unit> {
         self.own_entity(k)?.unit.as_deref()
     }
@@ -550,6 +561,32 @@ impl<'a> Frame<'a> {
             self.find(id.as_str())
                 .is_some_and(|d| complete.contains(&d))
         })
+    }
+
+    /// Whether the mission's tech lets this player build, train or research `id` (read
+    /// from the saved tech, so a script's `Campaign.Allow` reaches the AI at once).
+    pub fn allowed(&self, id: &str) -> bool {
+        crate::campaign::allowed(self.input.state, self.me, id)
+    }
+
+    /// The race's recruits the mission's tech allows, in the rules' order.
+    pub fn recruits(&self) -> impl Iterator<Item = &'a super::rules::AiComposition> + '_ {
+        self.rules
+            .composition
+            .iter()
+            .filter(|c| self.allowed(c.definition.as_str()))
+    }
+
+    /// Whether the mission's tech lets a spending command make what it makes.
+    pub fn may_make(&self, action: &crate::action::Action) -> bool {
+        use crate::action::Action;
+        match action {
+            Action::Build { definition, .. } | Action::Produce { definition, .. } => {
+                self.allowed(definition.as_str())
+            }
+            Action::Research { research, .. } => self.allowed(research.as_str()),
+            _ => true,
+        }
     }
 
     /// Whether the player's own power network reaches `p` (D66).

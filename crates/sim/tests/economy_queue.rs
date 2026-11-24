@@ -1,6 +1,6 @@
 //! One queue per building (D73): a building that trains and researches works on one item
 //! at a time, in the order the player queued them; cancelling lets the next go on; saves
-//! keep the order, and saves from before it load with research after the training.
+//! keep the order.
 
 mod economy_fixture;
 

@@ -289,7 +289,12 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) {
         }
         crate::camps::provoke(&ctx.senses, state, ev.target, ev.source);
         crate::camps::answer(&ctx.senses, state, ev.source, ev.target);
-        if ev.weapon && state.entities.get(ev.source).is_some_and(actor::alive) {
+        if ev.weapon
+            && state
+                .entities
+                .get(ev.source)
+                .is_some_and(crate::entity::Entity::alive)
+        {
             run(
                 ctx,
                 state,
@@ -299,7 +304,11 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) {
                 ev.damage,
             );
         }
-        if state.entities.get(ev.target).is_some_and(actor::alive) {
+        if state
+            .entities
+            .get(ev.target)
+            .is_some_and(crate::entity::Entity::alive)
+        {
             run(
                 ctx,
                 state,
@@ -368,7 +377,7 @@ fn interval_valid(ctx: &Ctx, state: &State, record: &Reaction, trigger: &Trigger
         .links
         .as_ref()
         .and_then(|l| lookup(&l.timers, (record.ability, record.trigger)));
-    actor::alive(holder)
+    holder.alive()
         && holder.owner == record.source.owner
         && timer.map(|t| t.started) == record.timer_started
         && !held
@@ -398,7 +407,7 @@ fn intervals(ctx: &mut Ctx, state: &mut State) {
         let e = state.entities.get(holder).expect("holder");
         let owner = e.owner;
         // Without an interval trigger the list would bring nothing: its timers go.
-        let list = if actor::alive(e) && answers(ctx, state, holder, TriggerEvent::Interval) {
+        let list = if e.alive() && answers(ctx, state, holder, TriggerEvent::Interval) {
             entries(ctx, state, holder)
         } else {
             Vec::new()
@@ -536,7 +545,7 @@ pub fn kill(
     };
     let mut alive_victim = victim.clone();
     alive_victim.hp = Some(1);
-    if !actor::alive(holder)
+    if !holder.alive()
         || owner.is_some_and(|o| o != holder.owner)
         || !ctx.senses.hostile(holder, &alive_victim)
     {
@@ -581,7 +590,7 @@ pub fn weapon_release(
     let (Some(h), Some(s)) = (state.entities.get(holder), state.entities.get(subject)) else {
         return;
     };
-    if ctx.suppress > 0 || !actor::alive(h) || !ctx.senses.hostile(h, s) {
+    if ctx.suppress > 0 || !h.alive() || !ctx.senses.hostile(h, s) {
         return;
     }
     let traits = actor::plain(ctx.catalog(), s);
@@ -733,7 +742,7 @@ pub fn nearby(ctx: &mut Ctx, state: &mut State, source: EntityId, event: Trigger
     let holders: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| e.id != source && e.unit.is_some() && actor::alive(e))
+        .filter(|e| e.id != source && e.unit.is_some() && e.alive())
         .filter(|e| actor::within(e.position, at, MAX_NEARBY))
         .filter(|e| {
             ctx.senses

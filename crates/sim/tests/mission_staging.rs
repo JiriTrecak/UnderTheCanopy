@@ -314,7 +314,7 @@ end)
             .state()
             .facts
             .iter()
-            .any(|f| f.message == "Bounty" && f.amount == Some(30))
+            .any(|f| f.message == "message.bounty" && f.amount == Some(30))
     );
 }
 

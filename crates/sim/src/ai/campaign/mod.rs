@@ -54,7 +54,7 @@ const REBUILD_DELAY_SECONDS: u32 = 30;
 /// Ticks before a blocked rebuild, revival or hatch is tried again.
 const RETRY_TICKS: u32 = 80;
 
-/// What a mission script asks of a computer player (`mission.ai_*`).
+/// What a mission script asks of a computer player (the `Ai.*` functions).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Order {
     /// Pause or resume its waves; resuming starts lines that wait for the script.

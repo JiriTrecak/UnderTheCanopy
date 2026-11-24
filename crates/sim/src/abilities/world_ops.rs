@@ -24,10 +24,6 @@ use canopy_content::{
     placement::Owner,
 };
 
-fn alive(e: &crate::entity::Entity) -> bool {
-    actor::alive(e)
-}
-
 fn held(e: &crate::entity::Entity) -> bool {
     e.unit
         .as_ref()
@@ -57,13 +53,13 @@ fn sacrifice_reason(
     let (Some(s), Some(t)) = (state.entities.get(source), state.entities.get(target)) else {
         return Some("message.sacrifice-requires-an-owned-living-non");
     };
-    let bad = !alive(s)
+    let bad = !s.alive()
         || s.unit.is_none()
         || s.owner != t.owner
         || (s.owner == Owner::Nobody
             && (actor::camp(s).is_none() || actor::camp(s) != actor::camp(t)))
         || s.id == t.id
-        || !alive(t)
+        || !t.alive()
         || t.unit.is_none()
         || t.fallen
         || hero(ctx, t)
@@ -129,12 +125,12 @@ fn contain_reason(
     capacity: u32,
 ) -> Option<&'static str> {
     let h = state.entities.get(host);
-    if h.is_none_or(|h| h.unit.is_none() || !alive(h) || held(h)) {
+    if h.is_none_or(|h| h.unit.is_none() || !h.alive() || held(h)) {
         return Some("message.carrier-is-unavailable");
     }
     let v = state.entities.get(victim);
     if v.is_none_or(|v| {
-        v.unit.is_none() || !alive(v) || v.id == host || hero(ctx, v) || split_member(v) || held(v)
+        v.unit.is_none() || !v.alive() || v.id == host || hero(ctx, v) || split_member(v) || held(v)
     }) {
         return Some("message.choose-an-available-non-hero-unit");
     }
@@ -197,7 +193,7 @@ pub fn occupants(state: &State, host: EntityId) -> Vec<EntityId> {
 /// Whether a living unit is held inside `host` by a containing ability.
 pub fn hosting(state: &State, host: EntityId) -> bool {
     state.entities.iter().any(|e| {
-        alive(e)
+        e.alive()
             && e.links
                 .as_ref()
                 .and_then(|l| l.containment.as_ref())
@@ -215,7 +211,7 @@ fn convert_reason(
     camp: Option<&str>,
 ) -> Option<String> {
     let e = state.entities.get(id)?;
-    if e.unit.is_none() || !alive(e) || e.fallen || hero(ctx, e) {
+    if e.unit.is_none() || !e.alive() || e.fallen || hero(ctx, e) {
         return Some("message.choose-a-living-non-hero-unit".into());
     }
     if owner != Owner::Nobody
@@ -520,7 +516,7 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
             let Some(e) = state.entities.get(t) else {
                 return 0;
             };
-            if e.unit.is_none() || !alive(e) || held(e) {
+            if e.unit.is_none() || !e.alive() || held(e) {
                 return 0;
             }
             let (mut aim, aim_surface) = match a.aim {
@@ -557,7 +553,7 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
                 return 0;
             };
             if t != a.source {
-                cast::cancel(ctx, state, t, "Displaced");
+                cast::cancel(ctx, state, t, "message.displaced");
             }
             crate::economy::interrupt(state, t, None);
             let surface = to.deck.map(|d| ctx.spatial.deck_name(d));
@@ -584,7 +580,18 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
             };
             pull(ctx, state, a, op, t)
         }
-        _ => 0,
+        // Not world operations (`status_ops::apply` routes).
+        Effect::Heal(_)
+        | Effect::Damage(_)
+        | Effect::Status(_)
+        | Effect::Dispel(_)
+        | Effect::Summon(_)
+        | Effect::Resurrect(_)
+        | Effect::Revive(_)
+        | Effect::Drain(_)
+        | Effect::Mana(_)
+        | Effect::RemoveStatus(_)
+        | Effect::Cooldown(_) => 0,
     }
 }
 
@@ -602,7 +609,7 @@ fn pull(
         return 0;
     };
     // A caster may be pulled toward anything but itself (a gust, a reeling hook).
-    if e.unit.is_none() || !alive(e) || held(e) || (t == a.source && op.toward == Anchor::Caster) {
+    if e.unit.is_none() || !e.alive() || held(e) || (t == a.source && op.toward == Anchor::Caster) {
         return 0;
     }
     let toward = match (op.toward, a.aim) {
@@ -632,7 +639,7 @@ fn pull(
             return 0;
         }
         if t != a.source {
-            cast::cancel(ctx, state, t, "Displaced");
+            cast::cancel(ctx, state, t, "message.displaced");
         }
         crate::economy::interrupt(state, t, None);
         let tick = state.tick;
@@ -742,7 +749,7 @@ pub fn tick_motions(ctx: &mut Ctx, state: &mut State) {
             Toward::Point(at) => *at,
         };
         let step = m.step.min(m.left);
-        let moved = alive(e) && !held(e) && drag(ctx, state, id, anchor, m.away, step, m.keep);
+        let moved = e.alive() && !held(e) && drag(ctx, state, id, anchor, m.away, step, m.keep);
         m.left -= step;
         let e = state.entities.get_mut(id).expect("moving");
         let links = super::links(e);
@@ -752,7 +759,7 @@ pub fn tick_motions(ctx: &mut Ctx, state: &mut State) {
     let feared: Vec<(EntityId, EntityId)> = state
         .entities
         .iter()
-        .filter(|e| e.unit.is_some() && !e.statuses.is_empty() && alive(e) && !held(e))
+        .filter(|e| e.unit.is_some() && !e.statuses.is_empty() && e.alive() && !held(e))
         .filter_map(|e| Some((e.id, super::statuses::fear_source(catalog, e, tick)?)))
         .collect();
     for (id, source) in feared {
@@ -801,7 +808,7 @@ fn hold(
     if contain_reason(ctx, state, host, victim, op.capacity).is_some() {
         return 0;
     }
-    cast::cancel(ctx, state, victim, "Contained");
+    cast::cancel(ctx, state, victim, "message.contained");
     {
         let mut ectx = ctx.economy.ctx(state, ctx.senses.catalog, ctx.spatial);
         crate::economy::work::detach_unit(&mut ectx, victim);
@@ -855,7 +862,7 @@ pub fn refresh_lent_sight(ctx: &Ctx, state: &mut State, host: EntityId) {
     let mut owners: Vec<Owner> = Vec::new();
     let tick = state.tick;
     let host_ok = state.entities.get(host).is_some_and(|h| {
-        alive(h)
+        h.alive()
             && h.unit
                 .as_ref()
                 .is_some_and(|u| u.contained.is_none() && u.release.is_none())
@@ -872,7 +879,7 @@ pub fn refresh_lent_sight(ctx: &Ctx, state: &mut State, host: EntityId) {
                 .is_some_and(|op| op.share_vision == Some(true));
             let host_owner = state.entities.get(host).map(|h| h.owner);
             if shares
-                && alive(e)
+                && e.alive()
                 && record.expires > tick
                 && host_owner == Some(record.owner)
                 && !owners.contains(&e.owner)
@@ -1023,7 +1030,7 @@ pub fn tick_containment(ctx: &mut Ctx, state: &mut State) {
         hosts.push(record.host);
         let op = contain_op(ctx, record.ability, &record.operation);
         let host_ok = state.entities.get(record.host).is_some_and(|h| {
-            alive(h)
+            h.alive()
                 && h.owner == record.owner
                 && h.unit
                     .as_ref()
@@ -1152,7 +1159,7 @@ fn split_reason(
         return Err("message.unit-cannot-enter-a-linked-form");
     };
     if p.unit.is_none()
-        || !alive(p)
+        || !p.alive()
         || p.links.as_ref().is_some_and(|l| l.split.is_some())
         || split_member(p)
         || held(p)
@@ -1329,7 +1336,7 @@ fn living_members(
         .filter(|&id| {
             Some(id) != excluding
                 && state.entities.get(id).is_some_and(|e| {
-                    alive(e)
+                    e.alive()
                         && e.owner == s.owner
                         && actor::camp(e).map(str::to_string) == s.camp
                         && e.links
@@ -1447,10 +1454,14 @@ fn reconcile_split(
     };
     let op = split_op(ctx, s.ability, &s.operation);
     let e = state.entities.get(parent).expect("parent");
-    let valid = alive(e) && e.owner == s.owner && actor::camp(e).map(str::to_string) == s.camp;
+    let valid = e.alive() && e.owner == s.owner && actor::camp(e).map(str::to_string) == s.camp;
     let Some(op) = op.filter(|_| valid) else {
         cleanup(ctx, state, parent, &s, excluding);
-        if state.entities.get(parent).is_some_and(alive) {
+        if state
+            .entities
+            .get(parent)
+            .is_some_and(crate::entity::Entity::alive)
+        {
             let (at, surface) = {
                 let e = state.entities.get(parent).expect("parent");
                 (e.position, e.surface.clone())
@@ -1831,7 +1842,7 @@ fn illusions(
     let Some(t) = state.entities.get(target) else {
         return 0;
     };
-    if t.unit.is_none() || !alive(t) || actor::illusion(t).is_some() {
+    if t.unit.is_none() || !t.alive() || actor::illusion(t).is_some() {
         return 0;
     }
     let (def, rotation, center, hp) = (t.definition, t.rotation, t.position, t.hp);
