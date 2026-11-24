@@ -286,7 +286,9 @@ impl Shell {
 
     fn create_map(&mut self, args: MapCreateArgs) -> Result<Value, String> {
         let content = self.content()?;
-        let folder = args.folder.unwrap_or_else(|| "skirmish".into());
+        let folder = args
+            .folder
+            .unwrap_or_else(|| crate::map::DEFAULT_MAP_FOLDER.into());
         let folder = folder.trim_matches('/');
         let root = format!("maps/{folder}/{}.utcm", args.id);
         let store = self.store.as_mut().ok_or("No package")?;
@@ -333,13 +335,7 @@ impl Shell {
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
             use crate::world::Symmetry;
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let op = args.op.to_lowercase();
         let mut note: Option<String> = None;
@@ -504,13 +500,7 @@ impl Shell {
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
             use crate::world::Symmetry;
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
         let edges = match args.edges.as_deref() {
@@ -604,13 +594,7 @@ impl Shell {
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
             use crate::world::Symmetry;
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let kind = match args.kind.as_deref() {
             None => None,
@@ -738,13 +722,7 @@ impl Shell {
         self.loaded_map(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let op = args.op.to_lowercase();
         let edit = if op == "set" {
@@ -866,13 +844,7 @@ impl Shell {
         };
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let op = BlockOp {
             path,
@@ -907,13 +879,7 @@ impl Shell {
         let data = self.data.clone();
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let map = session.map.as_ref().ok_or("The map does not load")?;
         // The biome's sets: the built scene's, else read as a scene would read them.
@@ -1115,13 +1081,7 @@ impl Shell {
         let docs = self.map_docs(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let map = session.map.as_ref().ok_or("The map does not load")?;
         let brush = Brush {

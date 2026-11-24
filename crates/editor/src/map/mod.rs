@@ -19,6 +19,9 @@ use glam::{Mat4, Quat, Vec3};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+/// The folder under `maps/` a new map goes in when none is named.
+pub const DEFAULT_MAP_FOLDER: &str = "skirmish";
+
 /// What the viewport draws of a map: its world, made only when what it is made from
 /// changes (on another thread when it costs), and the models standing in it, placed
 /// again with every change (cheap).

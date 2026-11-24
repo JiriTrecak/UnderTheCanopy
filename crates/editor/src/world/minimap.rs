@@ -81,13 +81,7 @@ fn paint(
             && z < (area.z + area.height) as f32
     };
     let srgb = |c: f32| {
-        let c = c.clamp(0.0, 1.0);
-        let s = if c <= 0.003_130_8 {
-            c * 12.92
-        } else {
-            1.055 * c.powf(1.0 / 2.4) - 0.055
-        };
-        (s * 255.0).round() as u8
+        (canopy_colour::linear_to_srgb(f64::from(c.clamp(0.0, 1.0))) * 255.0).round() as u8
     };
     for j in j0..=j1 {
         for i in i0..=i1 {

@@ -69,6 +69,17 @@ impl Symmetry {
         }
     }
 
+    /// The symmetry MCP and captures name: `off` (or `none`), `point`, `x` or `z`.
+    pub fn named(name: &str) -> Result<Self, String> {
+        match name {
+            "off" | "none" => Ok(Symmetry::None),
+            "point" => Ok(Symmetry::Point),
+            "x" => Ok(Symmetry::MirrorX),
+            "z" => Ok(Symmetry::MirrorZ),
+            other => Err(format!("No symmetry {other}: off, point, x or z")),
+        }
+    }
+
     /// A world point's twin on a map of `size` cells.
     pub fn point(self, p: [f32; 2], size: u32) -> [f32; 2] {
         let s = size as f32;
@@ -329,7 +340,7 @@ pub struct State {
     pub settings: settings::State,
     pub biomes: Vec<settings::BiomeInfo>,
     /// The atmospheres the map panel's picker offers, and the content they were read from.
-    pub atmospheres: Vec<settings::AtmosphereInfo>,
+    pub atmospheres: Vec<crate::atmosphere::AtmosphereInfo>,
     pub atmospheres_source: usize,
     /// The water profiles the map panel's picker offers: id and name.
     pub waters: Vec<(String, String)>,

@@ -7,6 +7,7 @@
 
 use super::resize::{SIZE_STEP, total_size};
 use super::{Picked, catalog, palette::Palette};
+use crate::atmosphere::AtmosphereInfo;
 use crate::document::Command;
 use crate::map::Session;
 use crate::map::view::{Docs, step};
@@ -643,21 +644,11 @@ fn measures(ui: &mut Ui, session: &Session, content: Option<&canopy_content::Con
     ui.add_space(10.0);
 }
 
-/// An atmosphere the picker offers: id, name, what it is about.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AtmosphereInfo {
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    /// Its sky, sun and lower hemisphere colours, linear (none where it takes its base's).
-    pub colors: [Option<[f32; 3]>; 3],
-}
-
 /// An atmosphere's swatch in `rect`: its sky fading into the light from below, its sun.
 fn atmosphere_swatch(ui: &Ui, rect: egui::Rect, atmosphere: Option<&AtmosphereInfo>) {
     let display = |c: [f32; 3]| {
         let s = |v: f32| {
-            (canopy_render::environment::linear_to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8
+            (canopy_colour::linear_to_srgb(f64::from(v.clamp(0.0, 1.0))) * 255.0).round() as u8
         };
         Color32::from_rgb(s(c[0]), s(c[1]), s(c[2]))
     };
