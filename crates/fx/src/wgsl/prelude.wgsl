@@ -131,7 +131,7 @@ fn part_record(slot: u32, renderer: u32) -> u32 {
 
 fn write_part(slot: u32, renderer: u32, position: vec3f, size: f32, colour: vec4f, axis: vec3f, rotation: f32, frame: f32, shade: vec4f, shown: bool) {
     let r = part_record(slot, renderer);
-    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, size);
+    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, size * emitter_scale());
     parts[r + 1u] = colour;
     parts[r + 2u] = vec4f((u.emitter * vec4f(axis, 0.0)).xyz, rotation);
     parts[r + 3u] = vec4f(frame, select(0.0, 1.0, shown), 0.0, 0.0);
@@ -152,11 +152,16 @@ fn ribbon_next(slot: u32, index: u32) -> u32 {
 // point only when that is still the particle born after it).
 fn write_ribbon(slot: u32, renderer: u32, index: u32, position: vec3f, width: f32, colour: vec4f, along: f32, shade: vec4f, shown: bool) {
     let r = part_record(slot, renderer);
-    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, width);
+    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, width * emitter_scale());
     parts[r + 1u] = colour;
     parts[r + 2u] = vec4f(bitcast<f32>(ribbon_next(slot, index)), 0.0, 0.0, along);
     parts[r + 3u] = vec4f(0.0, select(0.0, 1.0, shown), bitcast<f32>(index), 0.0);
     parts[r + 4u] = shade;
+}
+
+// How much larger the emitter plays its effect than authored (its transform's scale).
+fn emitter_scale() -> f32 {
+    return length(u.emitter[0].xyz);
 }
 
 fn hide_parts(slot: u32) {

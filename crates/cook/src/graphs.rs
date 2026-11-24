@@ -1,15 +1,15 @@
-//! Effect graph layers (D113) compiled for the runtime: a checked graph becomes a
-//! [`CookedGraph`] (WGSL kernels, spawners, renderers bound to pack entries), and the
-//! graphs of one effect are linked (event-born layers to the parents that fire them) and
-//! given the layers that time and anchor them. The cooker and the editor's live previews
-//! both call [`cook_effect_graphs`], so a preview is what the game plays.
+//! Effect layers (D113) compiled for the runtime: a checked graph becomes an
+//! [`EffectLayer`] (WGSL kernels, spawners, renderers bound to pack entries, and what the
+//! CPU plays of it), and the layers of one effect are linked (event-born layers to the
+//! parents that fire them). The cooker and the editor's live previews both call
+//! [`cook_effect_layers`], so a preview is what the game plays.
 
 use crate::effects::seconds;
 use canopy_assets::{
-    BillboardMode, CookedChannel, CookedGraph, CookedParent, CookedRenderer, CookedSpawner,
-    CookedTravel, EffectLayer, EventWhen,
+    BillboardMode, CookedChannel, CookedParent, CookedRenderer, CookedSpawner, CookedTravel,
+    EffectLayer, EventWhen,
 };
-use canopy_content::effects::{GraphLayer, LayerAnchor, VisualEffect};
+use canopy_content::effects::{Effect, Layer, LayerAnchor, Space};
 
 /// The most particles an event-born layer instance may hold.
 pub const MAX_CHILD_CAPACITY: u32 = 16384;
@@ -19,28 +19,28 @@ const DISTANCE_SPEED: f32 = 25.0;
 /// Resolves every event-born graph of one effect to its parent graph and channel, and
 /// sizes it: each parent particle owns enough slots for the children of the events it
 /// fires within one child lifetime. Returns a warning per graph that names no parent.
-pub fn link_events(graphs: &mut [CookedGraph]) -> Vec<String> {
+pub fn link_events(layers: &mut [EffectLayer]) -> Vec<String> {
     let mut warnings = Vec::new();
     // Parents before children (chains of events): settle in passes.
-    let mut done = vec![false; graphs.len()];
-    for _ in 0..graphs.len() + 1 {
-        for c in 0..graphs.len() {
+    let mut done = vec![false; layers.len()];
+    for _ in 0..layers.len() + 1 {
+        for c in 0..layers.len() {
             if done[c] {
                 continue;
             }
-            let Some((layer, event)) = graphs[c].listens.clone() else {
+            let Some((layer, event)) = layers[c].listens.clone() else {
                 done[c] = true;
-                graphs[c].parent = None;
+                layers[c].parent = None;
                 continue;
             };
-            let Some(p) = graphs
+            let Some(p) = layers
                 .iter()
                 .position(|g| g.id == layer)
                 .filter(|&p| p != c)
             else {
                 warnings.push(format!(
                     "{}: no layer `{layer}` to be born of",
-                    graphs[c].id
+                    layers[c].id
                 ));
                 done[c] = true;
                 continue;
@@ -48,16 +48,16 @@ pub fn link_events(graphs: &mut [CookedGraph]) -> Vec<String> {
             if !done[p] {
                 continue;
             }
-            let Some(ch) = graphs[p].channels.iter().position(|ch| ch.node == event) else {
+            let Some(ch) = layers[p].channels.iter().position(|ch| ch.node == event) else {
                 warnings.push(format!(
                     "{}: layer `{layer}` has no Emit event node `{event}`",
-                    graphs[c].id
+                    layers[c].id
                 ));
                 done[c] = true;
                 continue;
             };
-            let channel = &graphs[p].channels[ch];
-            let life = graphs[c].max_life.max(0.01);
+            let channel = &layers[p].channels[ch];
+            let life = layers[c].max_life.max(0.01);
             let events = match channel.when {
                 EventWhen::Death | EventWhen::Birth => 1.0,
                 EventWhen::Interval => (life / channel.interval).ceil() + 1.0,
@@ -65,12 +65,12 @@ pub fn link_events(graphs: &mut [CookedGraph]) -> Vec<String> {
                 EventWhen::Step => (life * 60.0).ceil() + 1.0,
             };
             let per_event = channel.max_count.ceil().max(1.0);
-            let parent_capacity = graphs[p].capacity.max(1);
+            let parent_capacity = layers[p].capacity.max(1);
             let per_parent = ((per_event * events).min(256.0) as u32)
                 .clamp(1, (MAX_CHILD_CAPACITY / parent_capacity).max(1));
-            graphs[c].capacity = parent_capacity * per_parent;
-            graphs[c].parent = Some(CookedParent {
-                graph: p as u32,
+            layers[c].capacity = parent_capacity * per_parent;
+            layers[c].parent = Some(CookedParent {
+                layer: p as u32,
                 channel: ch as u32,
                 per_parent,
             });
@@ -80,7 +80,7 @@ pub fn link_events(graphs: &mut [CookedGraph]) -> Vec<String> {
     warnings
 }
 
-/// Where and when a graph layer plays (an authored `GraphLayer` without its graph).
+/// Where and when a layer plays (an authored [`Layer`] without its graph).
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphPlacement {
     pub id: String,
@@ -102,7 +102,7 @@ pub fn cook_graph(
     graph: &canopy_fx::Graph,
     duration: f32,
     texture: impl Fn(&str) -> Option<String>,
-) -> Result<(CookedGraph, Vec<String>), Vec<canopy_fx::Problem>> {
+) -> Result<(EffectLayer, Vec<String>), Vec<canopy_fx::Problem>> {
     let program = canopy_fx::check(graph)?;
     Ok(cook_program(placement, &program, &[], duration, texture))
 }
@@ -115,7 +115,7 @@ pub fn cook_program(
     overrides: &[canopy_fx::compile::Override],
     duration: f32,
     texture: impl Fn(&str) -> Option<String>,
-) -> (CookedGraph, Vec<String>) {
+) -> (EffectLayer, Vec<String>) {
     use canopy_fx::compile::{self, Blend, Mode, Spawner};
     let compiled = compile::compile(program, overrides);
     let mut missing = Vec::new();
@@ -149,7 +149,7 @@ pub fn cook_program(
             }
         })
         .collect();
-    let cooked = CookedGraph {
+    let cooked = EffectLayer {
         id: placement.id,
         start: placement.start,
         at_source: placement.at_source,
@@ -220,18 +220,16 @@ pub fn cook_program(
     (cooked, missing)
 }
 
-/// An effect's graph layers, compiled and linked, with the layers that time and anchor
-/// the graphs not born of events, and what went wrong (each problem starts with its
-/// layer's id).
+/// An effect's layers, compiled and linked, and what went wrong (each problem starts with
+/// its layer's id).
 #[derive(Debug, Clone, Default)]
-pub struct EffectGraphs {
-    pub graphs: Vec<CookedGraph>,
+pub struct EffectLayers {
     pub layers: Vec<EffectLayer>,
     pub problems: Vec<String>,
 }
 
-/// Where and when graph layer `g` of an effect plays.
-fn placement(g: &GraphLayer, id: String) -> GraphPlacement {
+/// Where and when layer `g` of an effect plays.
+fn placement(g: &Layer, id: String) -> GraphPlacement {
     GraphPlacement {
         id,
         start: seconds(g.start_tick),
@@ -242,7 +240,7 @@ fn placement(g: &GraphLayer, id: String) -> GraphPlacement {
             .as_ref()
             .map_or([0.0; 3], |o| [o.x as f32, o.y as f32, o.z as f32]),
         sustain: g.sustain,
-        world: g.space == canopy_content::effects::EmitterSpace::World,
+        world: g.space == Space::World,
         travel: g.travel.as_ref().map(|t| CookedTravel {
             duration: seconds(t.duration_ticks.max(1)),
             arc: t.arc_height.unwrap_or(0.0) as f32,
@@ -250,19 +248,19 @@ fn placement(g: &GraphLayer, id: String) -> GraphPlacement {
     }
 }
 
-/// Compiles `effect`'s enabled graph layers, each with the hidden parts it needs
-/// (`canopy_fx::flow::parts`); `texture` finds an asset's image entry in the pack. A
-/// layer whose graph has problems is left out, its problems reported (the content check
-/// reports them too).
-pub fn cook_effect_graphs(
-    effect: &VisualEffect,
+/// Compiles `effect`'s enabled layers, each with the hidden parts it needs
+/// (`canopy_fx::flow::parts`); `texture` and `model` find an asset's image and its model
+/// `index` in the pack. A layer whose graph has problems is left out, its problems
+/// reported (the content check reports them too).
+pub fn cook_effect_layers(
+    effect: &Effect,
     texture: impl Fn(&str) -> Option<String>,
     model: impl Fn(&str, u32) -> Option<String>,
-) -> EffectGraphs {
-    let _span = tracing::info_span!("cook_effect_graphs").entered();
+) -> EffectLayers {
+    let _span = tracing::info_span!("cook_effect_layers").entered();
     let duration = seconds(effect.duration_ticks.max(1));
-    let mut out = EffectGraphs::default();
-    for g in effect.graphs.iter().filter(|g| g.enabled) {
+    let mut out = EffectLayers::default();
+    for g in effect.layers.iter().filter(|g| g.enabled) {
         for (id, part) in canopy_fx::flow::parts(&g.id, &g.graph) {
             match cook_graph(placement(g, id), &part, duration, &texture) {
                 Ok((mut cooked, missing)) => {
@@ -280,7 +278,7 @@ pub fn cook_effect_graphs(
                             .problems
                             .extend(problems.into_iter().map(|p| format!("{}: {p}", g.id))),
                     }
-                    out.graphs.push(cooked);
+                    out.layers.push(cooked);
                 }
                 Err(problems) => out
                     .problems
@@ -288,16 +286,7 @@ pub fn cook_effect_graphs(
             }
         }
     }
-    out.problems.extend(link_events(&mut out.graphs));
-    // Each graph gets a layer of its own, so cues time and anchor it as any layer;
-    // event-born graphs are stepped by their parent's instance instead.
-    out.layers = out
-        .graphs
-        .iter()
-        .enumerate()
-        .filter(|(_, g)| g.listens.is_none())
-        .map(|(i, g)| EffectLayer::for_graph(i as u32, g, duration))
-        .collect();
+    out.problems.extend(link_events(&mut out.layers));
     out
 }
 
@@ -328,8 +317,8 @@ fn models(
 mod tests {
     use super::*;
 
-    fn graph(id: &str, capacity: u32, max_life: f32) -> CookedGraph {
-        CookedGraph {
+    fn graph(id: &str, capacity: u32, max_life: f32) -> EffectLayer {
+        EffectLayer {
             id: id.into(),
             start: 0.0,
             at_source: false,
@@ -379,26 +368,26 @@ mod tests {
         let mut orphan = graph("orphan", 0, 0.2);
         orphan.listens = Some(("nowhere".into(), "pop".into()));
         // Children before their parent still link.
-        let mut graphs = vec![sparks, trail, rocket, puffs, orphan];
-        let warnings = link_events(&mut graphs);
-        let sparks = &graphs[0];
+        let mut layers = vec![sparks, trail, rocket, puffs, orphan];
+        let warnings = link_events(&mut layers);
+        let sparks = &layers[0];
         assert_eq!(
             sparks.parent,
             Some(CookedParent {
-                graph: 2,
+                layer: 2,
                 channel: 0,
                 per_parent: 20
             })
         );
         assert_eq!(sparks.capacity, 200);
         // A puff every 0.1 s living 0.45 s: five alive per rocket, and one more.
-        let trail = &graphs[1];
+        let trail = &layers[1];
         assert_eq!(
             trail.parent.map(|p| (p.channel, p.per_parent)),
             Some((1, 6))
         );
         assert_eq!(trail.capacity, 60);
         assert_eq!(warnings.len(), 2, "{warnings:?}");
-        assert!(graphs[3].parent.is_none() && graphs[4].parent.is_none());
+        assert!(layers[3].parent.is_none() && layers[4].parent.is_none());
     }
 }

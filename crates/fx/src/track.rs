@@ -69,12 +69,15 @@ pub struct Path {
     pub arc: f32,
 }
 
+/// A curve key as the pack stores it: position, values, and the incoming and outgoing
+/// tangents.
+pub type PackedKey = (f64, Vec<f64>, Option<Vec<f64>>, Option<Vec<f64>>);
+
 /// A curve as the pack stores it (the graph's own form skips absent tangents, which a
 /// packed table cannot).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Curve {
-    /// Position, values, and the incoming and outgoing tangents.
-    pub keys: Vec<(f64, Vec<f64>, Option<Vec<f64>>, Option<Vec<f64>>)>,
+    pub keys: Vec<PackedKey>,
 }
 
 impl Curve {
@@ -450,7 +453,10 @@ fn flat() -> Curve {
 
 fn white() -> Curve {
     Curve {
-        keys: vec![(0.0, vec![1.0; 4], None, None), (1.0, vec![1.0; 4], None, None)],
+        keys: vec![
+            (0.0, vec![1.0; 4], None, None),
+            (1.0, vec![1.0; 4], None, None),
+        ],
     }
 }
 

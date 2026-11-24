@@ -668,6 +668,7 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "canopy-assets",
+ "canopy-fx",
  "canopy-ui",
  "glam 0.30.10",
  "image",
