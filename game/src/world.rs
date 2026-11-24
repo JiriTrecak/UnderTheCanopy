@@ -227,7 +227,6 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 water: None,
                 fog: None,
             },
-            ground: None,
         });
         landscape.environment.weather = Some(canopy_content::map::WeatherConditions { kind });
     }
@@ -243,7 +242,6 @@ pub fn load(paths: &Paths, spec: &MatchSpec<'_>) -> Result<(Loaded, Match)> {
                 water: None,
                 fog: None,
             },
-            ground: None,
         });
         landscape.environment.water = Some(water.to_string());
     }

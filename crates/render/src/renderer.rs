@@ -101,8 +101,6 @@ pub const PORTRAIT_TURN: f32 = -0.32;
 #[derive(Debug, Clone, Default)]
 pub struct World {
     pub terrain: Option<TerrainDesc>,
-    /// The ground drawn as an Unreal landscape (docs/renderer.md, the lighting model, D182).
-    pub landscape: Option<crate::landscape::LandscapeDesc>,
     pub statics: Vec<StaticInstance>,
     /// Glows by model entry.
     pub glows: std::collections::BTreeMap<String, crate::statics::Glow>,
@@ -123,9 +121,8 @@ pub struct World {
 
 /// A world's GPU resources ([`WorldUploader::build`]), for [`Renderer::install_world`].
 pub struct WorldUpload {
-    shade: crate::shade::ShadeGpu,
+    data: crate::world_data::WorldData,
     terrain: Option<TerrainGpu>,
-    landscape: Option<crate::landscape::LandscapeGpu>,
     water: Option<WaterGpu>,
     motes: Option<crate::motes::MotesGpu>,
     dressing: Option<crate::dressing::DressingGpu>,
@@ -138,10 +135,8 @@ pub struct WorldUpload {
     /// Buffers and textures other than the model textures.
     bytes: u64,
     map_lights: Vec<MapLight>,
-    /// The ground the light bake lights (D186), and whether the world carries an imported
-    /// bake (a landscape's lightmaps or volume) that lights it instead.
+    /// The ground the light bake lights (D186).
     bake_source: Option<std::sync::Arc<crate::bake::GroundSource>>,
-    imported_bake: bool,
     /// What its bake depends on ([`crate::bake::bake_key`]).
     bake_key: u64,
 }
@@ -208,45 +203,37 @@ impl WorldUploader {
             (&self.device, &self.queue, self.features, &self.frame_layout);
         // The world's model textures, one resident copy each for statics and live models.
         let textures = std::sync::Arc::new(crate::material::TextureTable::default());
-        let mut shade = match &world.terrain {
-            Some(desc) => crate::shade::ShadeGpu::new(
+        let data = match &world.terrain {
+            Some(desc) => crate::world_data::WorldData::new(
                 device,
                 queue,
                 desc.origin,
                 desc.vertices(),
-                desc.shade.as_deref(),
                 desc.abyss.as_ref(),
             ),
-            None => crate::shade::ShadeGpu::none(device, queue),
+            None => crate::world_data::WorldData::none(device, queue),
         };
-        if let Some(l) = world.landscape.as_ref() {
-            shade.set_volume(
-                device,
-                l.volume.as_ref().map(|(f, b)| (f, &b[..])),
-                l.fog.as_ref().map(|(f, m)| (f, &m[..])),
-            );
-        }
         type Ground = (
             Option<TerrainGpu>,
             Option<WaterGpu>,
             Option<crate::motes::MotesGpu>,
         );
-        // The ground's material picture: the landscape draws it, or a block terrain whose rock
-        // takes the ground; the scenery's rock reads it.
-        let ground_picture = match (&world.landscape, &world.terrain) {
-            (None, Some(t)) => {
-                crate::landscape::GroundPicture::for_terrain(device, t.picture.then_some(t.span))
-            }
-            (landscape, _) => crate::landscape::GroundPicture::new(device, landscape.as_ref()),
-        };
+        // The ground's material picture: a block terrain whose rock takes the ground draws
+        // it; the scenery's rock reads it.
+        let ground_picture = crate::ground_picture::GroundPicture::for_terrain(
+            device,
+            world
+                .terrain
+                .as_ref()
+                .and_then(|t| t.picture.then_some(t.span)),
+        );
         let (ground, dressing, statics, actors) = std::thread::scope(|scope| {
             let ground = scope.spawn(|| -> Result<Ground> {
                 let Some(desc) = &world.terrain else {
                     return Ok((None, None, None));
                 };
-                let picture = world.landscape.is_none().then_some(&ground_picture);
                 let terrain =
-                    TerrainGpu::new(device, queue, features, pack, desc, layout, picture)?;
+                    TerrainGpu::new(device, queue, features, pack, desc, layout, &ground_picture)?;
                 let water = match &world.water {
                     Some(water) => {
                         WaterGpu::new(device, queue, features, pack, desc, water, layout)?
@@ -281,7 +268,6 @@ impl WorldUploader {
                     layout,
                     &self.kept,
                     textures.clone(),
-                    world.landscape.as_ref().and_then(|l| l.meshes.as_ref()),
                     &ground_picture,
                 )
             });
@@ -316,20 +302,7 @@ impl WorldUploader {
             .blockout
             .as_ref()
             .and_then(|mesh| crate::blockout::BlockoutGpu::new(device, mesh, layout, &self.kept));
-        let landscape = match &world.landscape {
-            Some(desc) => Some(crate::landscape::LandscapeGpu::new(
-                device,
-                queue,
-                features,
-                pack,
-                desc,
-                layout,
-                ground_picture,
-            )?),
-            None => None,
-        };
         let bytes = terrain.as_ref().map_or(0, |t| t.bytes)
-            + landscape.as_ref().map_or(0, |l| l.bytes)
             + water.as_ref().map_or(0, |w| w.bytes)
             + motes.as_ref().map_or(0, |m| m.bytes)
             + dressing.as_ref().map_or(0, |d| d.bytes)
@@ -342,30 +315,16 @@ impl WorldUploader {
             texture_mib = textures.bytes() as f64 / f64::from(1 << 20),
             "world model textures resident"
         );
-        // The ground the light bake lights: the landscape where there is one (the terrain is
-        // not drawn then), else the terrain, as it stands (its walls' tops are ground too).
-        let bake_source = match (&world.landscape, &world.terrain) {
-            (Some(l), _) => Some(crate::bake::GroundSource::Landscape {
-                origin: l.origin,
-                spacing: l.spacing,
-                size: l.size,
-                heights: l.heights.clone(),
-            }),
-            (None, Some(t)) => Some(crate::bake::GroundSource::Terrain {
-                origin: t.origin,
-                span: t.span,
-                heights: t.lit.clone().unwrap_or_else(|| t.heights.clone()),
-            }),
-            (None, None) => None,
-        };
-        let imported_bake = world
-            .landscape
-            .as_ref()
-            .is_some_and(|l| l.lightmap.is_some() || l.volume.is_some());
+        // The ground the light bake lights: the terrain as it stands (its walls' tops are
+        // ground too).
+        let bake_source = world.terrain.as_ref().map(|t| crate::bake::GroundSource {
+            origin: t.origin,
+            span: t.span,
+            heights: t.lit.clone().unwrap_or_else(|| t.heights.clone()),
+        });
         Ok(WorldUpload {
-            shade,
+            data,
             terrain,
-            landscape,
             water,
             motes,
             dressing,
@@ -382,7 +341,6 @@ impl WorldUploader {
                 0
             },
             bake_source: bake_source.map(std::sync::Arc::new),
-            imported_bake,
         })
     }
 }
@@ -528,7 +486,7 @@ struct FrameBindings {
     clamp_sampler: wgpu::Sampler,
     dummy_shadow: wgpu::TextureView,
     cutaway_view: wgpu::TextureView,
-    shade: crate::shade::ShadeGpu,
+    data: crate::world_data::WorldData,
 }
 
 impl FrameBindings {
@@ -580,16 +538,12 @@ impl FrameBindings {
                     resource: wgpu::BindingResource::TextureView(&self.cutaway_view),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 9,
-                    resource: wgpu::BindingResource::TextureView(&self.shade.view),
-                },
-                wgpu::BindGroupEntry {
                     binding: 10,
-                    resource: wgpu::BindingResource::TextureView(&self.shade.abyss_view),
+                    resource: wgpu::BindingResource::TextureView(&self.data.abyss_view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 13,
-                    resource: self.shade.volume_buffer.as_entire_binding(),
+                    resource: self.data.buffer.as_entire_binding(),
                 },
             ],
         })
@@ -648,9 +602,6 @@ pub struct Renderer {
     quality: Quality,
     environment: Environment,
     terrain: Option<TerrainGpu>,
-    landscape: Option<crate::landscape::LandscapeGpu>,
-    /// The square of ground the landscape's material picture was last drawn for.
-    ground_picture: [[f32; 4]; 2],
     /// Unreal's screen-space ambient occlusion at the scene's size, while the lighting asks
     /// for it ([`crate::occlusion`]).
     occlusion: Option<crate::occlusion::OcclusionGpu>,
@@ -717,7 +668,6 @@ struct BakeJob {
     plan: crate::bake::Plan,
     baker: crate::bake::BakeGpu,
     frames: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
-    picture: bool,
     batches: usize,
     next: usize,
     bounced: bool,
@@ -803,7 +753,7 @@ impl Renderer {
             clamp_sampler,
             dummy_shadow,
             cutaway_view: cutaway_texture.create_view(&Default::default()),
-            shade: crate::shade::ShadeGpu::none(device, queue),
+            data: crate::world_data::WorldData::none(device, queue),
         };
         let frame_group = bindings.group(
             device,
@@ -891,8 +841,6 @@ impl Renderer {
             quality,
             environment,
             terrain: None,
-            landscape: None,
-            ground_picture: [[0.0; 4]; 2],
             occlusion: None,
             statics: None,
             actors: None,
@@ -1080,8 +1028,6 @@ impl Renderer {
 
     fn drop_world(&mut self) {
         self.terrain = None;
-        self.landscape = None;
-        self.ground_picture = [[0.0; 4]; 2];
         self.statics = None;
         self.water = None;
         self.motes = None;
@@ -1109,10 +1055,9 @@ impl Renderer {
             .map(|(_, b)| b.clone())
             .filter(|_| self.sliced_bake);
         self.drop_world();
-        self.bindings.shade = upload.shade;
+        self.bindings.data = upload.data;
         self.rebind_frame(gpu);
         self.terrain = upload.terrain;
-        self.landscape = upload.landscape;
         self.water = upload.water;
         self.motes = upload.motes;
         self.dressing = upload.dressing;
@@ -1126,8 +1071,8 @@ impl Renderer {
         self.map_lights = upload.map_lights;
         self.lights_dirty = true;
         self.effect_frame.clear();
-        // A world without an imported bake is baked before its first frame (D186).
-        self.bake_pending = upload.bake_source.is_some() && !upload.imported_bake;
+        // A world is baked before its first frame (D186).
+        self.bake_pending = upload.bake_source.is_some();
         self.bake_source = upload.bake_source;
         self.bake_key = upload.bake_key;
         // The editor: the bake kept for this world, else the light the last one had while
@@ -1142,7 +1087,7 @@ impl Renderer {
                     self.bakes.push(entry);
                 }
                 (None, Some(bake)) => {
-                    self.bindings.shade.set_baked(&gpu.device, Some(&bake));
+                    self.bindings.data.set_baked(&gpu.device, Some(&bake));
                     self.own_bake = true;
                     let l = &self.environment.lighting;
                     self.baked_sun = Some([l.sun_direction, l.sun]);
@@ -1175,9 +1120,9 @@ impl Renderer {
     }
 
     /// Lights the installed world with `bake` (one made for it, from a cache): its ground
-    /// light and probe volume, in place of any imported bake.
+    /// light and probe volume.
     pub fn set_light_bake(&mut self, gpu: &Gpu, bake: &crate::bake::LightBake) {
-        self.bindings.shade.set_baked(&gpu.device, Some(bake));
+        self.bindings.data.set_baked(&gpu.device, Some(bake));
         self.own_bake = true;
         self.bake_after = None;
         self.bake_pending = false;
@@ -1188,8 +1133,8 @@ impl Renderer {
         self.rebind_frame(gpu);
     }
 
-    /// Bakes the installed world's light now (D186) and lights it with it, in place of any
-    /// imported bake; the bake for a cache. `None` without a ground to bake.
+    /// Bakes the installed world's light now (D186) and lights it with it; the bake for a
+    /// cache. `None` without a ground to bake.
     pub fn bake_light(&mut self, gpu: &Gpu) -> Option<crate::bake::LightBake> {
         let source = self.bake_source.clone()?;
         let started = Instant::now();
@@ -1250,9 +1195,7 @@ impl Renderer {
         let device = &gpu.device;
         let lighting = &self.environment.lighting;
         let plan = crate::bake::Plan::new(source, lighting.sun_direction, lighting.sun);
-        // the ground's albedo for the bounce: the terrain's own (a landscape takes a plain one)
-        let picture = self.landscape.is_none() && self.terrain.is_some();
-        let baker = crate::bake::BakeGpu::new(device, &gpu.queue, &plan, picture);
+        let baker = crate::bake::BakeGpu::new(device, &gpu.queue, &plan);
         let frames: Vec<(wgpu::Buffer, wgpu::BindGroup)> = baker
             .layers
             .iter()
@@ -1280,7 +1223,6 @@ impl Renderer {
             plan,
             baker,
             frames,
-            picture,
             next: 0,
             bounced: false,
         }
@@ -1297,9 +1239,6 @@ impl Renderer {
         let overhead = plan.overhead();
         if let Some(terrain) = &mut self.terrain {
             terrain.prepare_bake(queue);
-        }
-        if let Some(landscape) = &mut self.landscape {
-            landscape.prepare(&all, Some(&casters));
         }
         if let Some(dressing) = &mut self.dressing {
             dressing.prepare(Some((&all, &casters)));
@@ -1337,10 +1276,7 @@ impl Renderer {
         if let Some(dressing) = &self.dressing {
             dressing.draw_shadow(&mut rp, group);
         }
-        if let Some(landscape) = &self.landscape {
-            landscape.draw_shadow(&mut rp, group);
-        }
-        if let Some(terrain) = self.terrain.as_ref().filter(|_| self.landscape.is_none()) {
+        if let Some(terrain) = &self.terrain {
             terrain.draw_shadow(&mut rp, group);
         }
         if let Some(statics) = &self.statics {
@@ -1430,9 +1366,7 @@ impl Renderer {
         }
         self.bake_draw(&mut encoder, &job.baker.zenith, &job.frames[0].1);
         self.bake_draw(&mut encoder, &job.baker.sun, &job.frames[1].1);
-        if job.picture
-            && let Some(terrain) = &self.terrain
-        {
+        if let Some(terrain) = &self.terrain {
             terrain.draw_albedo(&mut encoder, &job.baker.albedo);
         }
         job.baker.bounce(&mut encoder);
@@ -2026,9 +1960,9 @@ impl Renderer {
             .environment
             .lighting
             .occlusion
-            .filter(|_| !self.baking && (self.landscape.is_some() || self.statics.is_some()))
+            .filter(|_| !self.baking && self.statics.is_some())
             .map(|_| self.targets.size);
-        let moved = self.bindings.shade.set_occlusion(device, occlusion_size);
+        let moved = self.bindings.data.set_occlusion(device, occlusion_size);
         // (Unreal's quality above 70 builds the quarter level too)
         let three_levels = self
             .environment
@@ -2046,7 +1980,7 @@ impl Renderer {
                 crate::occlusion::OcclusionGpu::new(
                     device,
                     size,
-                    &self.bindings.shade.volume_buffer,
+                    &self.bindings.data.buffer,
                     three_levels,
                 )
             });
@@ -2198,58 +2132,36 @@ impl Renderer {
         if let Some(rows) = cutaway_changed {
             crate::cutaway::upload(queue, &self.cutaway_texture, &self.cutaway, rows);
         }
-        // The square of ground the ground's material picture shows this frame, and the
-        // landscape's blocks each pass draws.
-        let ground_picture = match &mut self.landscape {
-            Some(landscape) if !self.baking => landscape.plan_picture(queue, camera.target),
-            Some(_) => [[0.0; 4]; 2],
-            // a block terrain's is drawn whole, its fine level only
-            None => self
-                .terrain
-                .as_ref()
-                .and_then(TerrainGpu::picture_square)
-                .map_or([[0.0; 4]; 2], |square| [square, [0.0; 4]]),
-        };
-        if let Some(landscape) = &mut self.landscape {
-            landscape.prepare(
-                &frustum_planes(camera.view_projection),
-                self.shadows.then_some(&casters),
-            );
-            report.terrain_triangles += landscape.triangles;
-            report.triangles.terrain += landscape.triangles;
-            report.triangles.shadow += landscape.shadow_triangles;
-        }
+        // The square of ground the ground's material picture shows (drawn whole).
+        let ground_picture = self
+            .terrain
+            .as_ref()
+            .and_then(TerrainGpu::picture_square)
+            .unwrap_or_default();
         let uniform = FrameUniform::new(&FrameParams {
             camera,
             lighting,
             cascades,
             shadow_texel: 1.0 / self.shadow_resolution as f32,
             shadows: self.shadows,
-            without: self.without
-                | if self.own_bake {
-                    crate::audit::OWN_BAKE
-                } else {
-                    0
-                },
+            without: self.without,
             seconds,
             viewport: self.targets.size,
             point_lights: self.point_lights,
             fog: self.fog.span().filter(|_| !self.baking),
             cutaway: self.cutaway.active,
-            shade: self.bindings.shade.placement,
             world_fog: if self.baking {
                 Default::default()
             } else {
                 lighting.fog
             },
-            abyss: self.bindings.shade.abyss,
-            volume: self.bindings.shade.volume,
-            ground_light: self.bindings.shade.ground,
-            fog_volume: self.bindings.shade.fog,
+            abyss: self.bindings.data.abyss,
+            probes: self.bindings.data.probes,
+            ground_light: self.bindings.data.ground,
             occlusion: self
                 .occlusion
                 .as_ref()
-                .and(self.bindings.shade.occlusion)
+                .and(self.bindings.data.occlusion)
                 .map(|(first, size)| (first, size[0])),
             ground_picture,
         });
@@ -2436,11 +2348,6 @@ impl Renderer {
                     label: Some("frame"),
                 })
             });
-        // The ground's material picture, when the view has moved to another square.
-        if let Some(landscape) = &self.landscape {
-            landscape.draw_picture(&mut encoder, &self.frame_group);
-        }
-        self.ground_picture = ground_picture;
         // The sky takes the world fog at its farthest.
         let background = if self.baking {
             lighting.background
@@ -2545,12 +2452,7 @@ impl Renderer {
                             if let Some(dressing) = &self.dressing {
                                 report.draws += dressing.draw_shadow(&mut rp, group);
                             }
-                            if let Some(landscape) = &self.landscape {
-                                report.draws += landscape.draw_shadow(&mut rp, group);
-                            }
-                            if let Some(terrain) =
-                                self.terrain.as_ref().filter(|_| self.landscape.is_none())
-                            {
+                            if let Some(terrain) = &self.terrain {
                                 report.draws += terrain.draw_shadow(&mut rp, group);
                             }
                             if let Some(statics) = &self.statics {
@@ -2577,15 +2479,11 @@ impl Renderer {
                     if let (Some(occlusion), Some(settings), Some((first, _))) = (
                         &self.occlusion,
                         lighting.occlusion,
-                        self.bindings.shade.occlusion,
+                        self.bindings.data.occlusion,
                     ) {
                         prepassed = true;
                         {
                             let mut pre = occlusion.prepass(&mut encoder, &self.targets.depth);
-                            if let Some(landscape) = &self.landscape {
-                                report.draws +=
-                                    landscape.draw_occlusion(&mut pre, &self.frame_group);
-                            }
                             if let Some(statics) = &self.statics {
                                 report.draws += statics.draw_occlusion(
                                     &mut pre,
@@ -2593,11 +2491,9 @@ impl Renderer {
                                     self.cutaway.active,
                                 );
                             }
-                            // the blocks' terrain where no landscape is, its cliffs, the units
-                            // and buildings: everything opaque the forward pass shades
-                            if let Some(terrain) =
-                                self.terrain.as_ref().filter(|_| self.landscape.is_none())
-                            {
+                            // the terrain, its cliffs, the units and buildings: everything
+                            // opaque the forward pass shades
+                            if let Some(terrain) = &self.terrain {
                                 report.draws += terrain.draw_occlusion(&mut pre, &self.frame_group);
                             }
                             if let Some(dressing) = &self.dressing {
@@ -2674,14 +2570,7 @@ impl Renderer {
                         report.draws +=
                             statics.draw_prepass(&mut rp, &self.frame_group, self.cutaway.active);
                     }
-                    if let Some(landscape) = &self.landscape {
-                        report.draws += landscape.draw_forward(&mut rp, &self.frame_group);
-                    }
-                    // A landscape is the drawn ground: the blocks' terrain then only serves
-                    // the rules (pathing, water) and is not drawn.
-                    if let Some(terrain) =
-                        self.terrain.as_ref().filter(|_| self.landscape.is_none())
-                    {
+                    if let Some(terrain) = &self.terrain {
                         report.draws += terrain.draw_forward(&mut rp, &self.frame_group);
                         if let Some(grass) = terrain.grass() {
                             report.draws += grass.draw(&mut rp, &self.frame_group);

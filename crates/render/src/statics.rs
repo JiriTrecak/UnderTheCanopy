@@ -37,23 +37,6 @@ pub struct StaticInstance {
     /// Linear colour multiplying the model's albedo (a placement's tint, D118); `None`
     /// keeps it.
     pub tint: Option<[f32; 3]>,
-    /// Its baked light (on a landscape with mesh lightmaps):
-    /// `None` is lit from the volume's baked light as before.
-    pub baked: Option<BakedLight>,
-    /// Where its rock's faces take the ground under them (cliff rock placed as scenery):
-    /// the up shares from and to. Nothing sets it today (rock kits draw in the cliff's own
-    /// shader, D193).
-    pub ground: Option<[f32; 2]>,
-}
-
-/// A placed model's baked light: the entry of the landscape's mesh lightmaps
-/// ([`crate::landscape::MeshLightmapsFile`]) and where this placement's own rectangle starts
-/// in the entry's lightmap and shadow map.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct BakedLight {
-    pub entry: u32,
-    pub lightmap: [f32; 2],
-    pub shadow: [f32; 2],
 }
 
 /// A colour-keyed glow added to a model's emission (old deposit glow): `color ·
@@ -230,10 +213,6 @@ fn geometry_key(pack: &Pack, name: &str, model: &canopy_assets::Model<'_>) -> u6
     bytemuck::cast_slice::<_, u8>(model.vertices()).hash(&mut h);
     model.indices().bytes().hash(&mut h);
     model
-        .lightmap_uvs()
-        .map(bytemuck::cast_slice::<_, u8>)
-        .hash(&mut h);
-    model
         .tangents()
         .map(bytemuck::cast_slice::<_, u8>)
         .hash(&mut h);
@@ -287,12 +266,8 @@ struct InstanceGpu {
     color: [f32; 4],
     /// rgb: albedo tint; a: 1 when tinted.
     tint: [f32; 4],
-    /// The baked light's offsets: its lightmap's (xy) and its shadow map's (zw).
-    baked: [f32; 4],
-    /// x: the baked light's entry; y: 1 with baked light.
-    baked_entry: [f32; 4],
-    /// x, y: the up shares where its faces start and end taking the ground; z: 1 with them.
-    ground: [f32; 4],
+    /// x: where its own vertex colours start in the paints, y: 1 with them.
+    paint: [f32; 4],
 }
 
 #[repr(C)]
@@ -352,8 +327,6 @@ struct GpuModel {
     vertices: wgpu::Buffer,
     colors: wgpu::Buffer,
     leaves: wgpu::Buffer,
-    /// The second texture coordinates (zeros without them).
-    lightmap_uvs: wgpu::Buffer,
     /// Tangents and their bitangents' sides (zeros without them).
     tangents: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -510,8 +483,7 @@ impl StaticsGpu {
         frame_layout: &wgpu::BindGroupLayout,
         kept: &crate::kept::Kept,
         table: std::sync::Arc<TextureTable>,
-        baked: Option<&crate::landscape::MeshLightmaps>,
-        ground: &crate::landscape::GroundPicture,
+        ground: &crate::ground_picture::GroundPicture,
     ) -> Result<Self> {
         let _span = tracing::info_span!("statics_upload").entered();
         // Instances by model, each with its input index (for `set_hidden`).
@@ -525,7 +497,7 @@ impl StaticsGpu {
         // Placements painted with their own vertex colours are models of their own only for
         // those colours (a map's painted rock: Unreal paints colours per component). Models
         // alike in all else draw as one: each member's colours go to a storage buffer, and
-        // each instance reads its own (`paints`, the instance's `baked_entry.zw`), so a map of
+        // each instance reads its own (`paints`, the instance's `paint`), so a map of
         // one-off painted rocks costs a draw a geometry, not a draw a rock.
         let mut paints: Vec<[u8; 4]> = Vec::new();
         let mut groups: Vec<(&str, Vec<PaintedPlacement<'_>>)> = Vec::new();
@@ -600,24 +572,6 @@ impl StaticsGpu {
                 storage(4, false, wgpu::ShaderStages::VERTEX, true),
                 // painted placements' own vertex colours
                 storage(9, false, wgpu::ShaderStages::VERTEX, true),
-                // Baked light: the entries, their pages, a sampler.
-                storage(5, false, wgpu::ShaderStages::FRAGMENT, true),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 6,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2Array,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 7,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
                 // The ground's material picture: colour and specular, normal and roughness.
                 picture_entry(8),
             ],
@@ -660,14 +614,6 @@ impl StaticsGpu {
             );
             let colors = buffer("model colours", bytemuck::cast_slice(&colors), vertex);
             let leaves = buffer("model leaves", bytemuck::cast_slice(&leaves), vertex);
-            let lightmap_uvs: Vec<[f32; 2]> = model
-                .lightmap_uvs()
-                .map_or_else(|| vec![[0.0; 2]; n], <[_]>::to_vec);
-            let lightmap_uvs = buffer(
-                "model lightmap coordinates",
-                bytemuck::cast_slice(&lightmap_uvs),
-                vertex,
-            );
             let tangents: Vec<[i16; 4]> = model
                 .tangents()
                 .map_or_else(|| vec![[0; 4]; n], <[_]>::to_vec);
@@ -677,7 +623,7 @@ impl StaticsGpu {
                 model.indices().bytes(),
                 wgpu::BufferUsages::INDEX,
             );
-            bytes += (n * (16 + 4 + 8 + 8 + 8)) as u64 + model.indices().bytes().len() as u64;
+            bytes += (n * (16 + 4 + 8 + 8)) as u64 + model.indices().bytes().len() as u64;
             let has_depth = meta.depth.index_count > 0;
             let depth_positions = has_depth.then(|| {
                 buffer(
@@ -793,25 +739,8 @@ impl StaticsGpu {
                     tint: instance
                         .tint
                         .map_or([1.0, 1.0, 1.0, 0.0], |c| [c[0], c[1], c[2], 1.0]),
-                    baked: instance.baked.map_or([0.0; 4], |b| {
-                        [b.lightmap[0], b.lightmap[1], b.shadow[0], b.shadow[1]]
-                    }),
-                    // Only where the landscape carries the entry and the model the
-                    // coordinates to look it up with.
-                    baked_entry: instance
-                        .baked
-                        .filter(|b| {
-                            meta.lightmap_uvs.is_some()
-                                && baked.is_some_and(|m| b.entry < m.file.entries)
-                        })
-                        .map_or([0.0; 4], |b| [b.entry as f32, 1.0, 0.0, 0.0]),
-                    ground: instance.ground.map_or([0.0; 4], |g| [g[0], g[1], 1.0, 0.0]),
+                    paint: paint.map_or([0.0; 4], |base| [base as f32, 1.0, 0.0, 0.0]),
                 });
-                if let Some(base) = paint {
-                    let entry = &mut gpu_instances.last_mut().expect("pushed").baked_entry;
-                    entry[2] = base as f32;
-                    entry[3] = 1.0;
-                }
                 let scale_y = t.y_axis.truncate().length();
                 let sphere = world_sphere(&t, center, radius);
                 rmin = rmin.min(sphere.w);
@@ -882,7 +811,6 @@ impl StaticsGpu {
                 vertices,
                 colors,
                 leaves,
-                lightmap_uvs,
                 tangents,
                 indices,
                 index_format: wgpu_index(meta.index_format),
@@ -1118,49 +1046,6 @@ impl StaticsGpu {
             + slots as usize * 4
             + args.len() * 20) as u64;
 
-        // The baked light of placed models (the landscape's mesh lightmaps): its entries and
-        // pages, or one blank entry and texel.
-        let blank_entry = [0.0f32; crate::landscape::MESH_ENTRY_WORDS];
-        let baked_entries = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("baked light entries"),
-            contents: bytemuck::cast_slice(baked.map_or(&blank_entry[..], |b| &b.entries[..])),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
-        let (page_size, pages, page_bytes) = match baked {
-            Some(b) => (b.file.page_size, b.file.pages.max(1), &b.pages[..]),
-            None => ([1, 1], 1, &[0u8; 4][..]),
-        };
-        let baked_texture = device.create_texture_with_data(
-            queue,
-            &wgpu::TextureDescriptor {
-                label: Some("baked light pages"),
-                size: wgpu::Extent3d {
-                    width: page_size[0],
-                    height: page_size[1],
-                    depth_or_array_layers: pages,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8Unorm,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            },
-            wgpu::util::TextureDataOrder::LayerMajor,
-            page_bytes,
-        );
-        bytes += page_bytes.len() as u64;
-        let baked_view = baked_texture.create_view(&wgpu::TextureViewDescriptor {
-            dimension: Some(wgpu::TextureViewDimension::D2Array),
-            ..Default::default()
-        });
-        let baked_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("baked light"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
-
         let instance_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("static instances"),
             layout: &instance_layout,
@@ -1196,18 +1081,6 @@ impl StaticsGpu {
                 wgpu::BindGroupEntry {
                     binding: 4,
                     resource: idle_frame_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: baked_entries.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
-                    resource: wgpu::BindingResource::TextureView(&baked_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 7,
-                    resource: wgpu::BindingResource::Sampler(&baked_sampler),
                 },
                 wgpu::BindGroupEntry {
                     binding: 8,
@@ -1335,7 +1208,6 @@ impl StaticsGpu {
                 wgpu::vertex_attr_array![0 => Unorm16x4, 1 => Snorm16x2, 2 => Unorm16x2];
             let color_attributes = wgpu::vertex_attr_array![3 => Unorm8x4];
             let leaf_attributes = wgpu::vertex_attr_array![4 => Unorm16x4];
-            let lightmap_attributes = wgpu::vertex_attr_array![5 => Float32x2];
             let tangent_attributes = wgpu::vertex_attr_array![6 => Snorm16x4];
             let main_buffers = [
                 Some(wgpu::VertexBufferLayout {
@@ -1352,11 +1224,6 @@ impl StaticsGpu {
                     array_stride: 8,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &leaf_attributes,
-                }),
-                Some(wgpu::VertexBufferLayout {
-                    array_stride: 8,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &lightmap_attributes,
                 }),
                 Some(wgpu::VertexBufferLayout {
                     array_stride: 8,
@@ -1662,7 +1529,6 @@ impl StaticsGpu {
                 wgpu::vertex_attr_array![0 => Unorm16x4, 1 => Snorm16x2, 2 => Unorm16x2];
             let color_attributes = wgpu::vertex_attr_array![3 => Unorm8x4];
             let leaf_attributes = wgpu::vertex_attr_array![4 => Unorm16x4];
-            let lightmap_attributes = wgpu::vertex_attr_array![5 => Float32x2];
             let tangent_attributes = wgpu::vertex_attr_array![6 => Snorm16x4];
             let buffers = [
                 Some(wgpu::VertexBufferLayout {
@@ -1679,11 +1545,6 @@ impl StaticsGpu {
                     array_stride: 8,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &leaf_attributes,
-                }),
-                Some(wgpu::VertexBufferLayout {
-                    array_stride: 8,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &lightmap_attributes,
                 }),
                 Some(wgpu::VertexBufferLayout {
                     array_stride: 8,
@@ -1989,8 +1850,7 @@ impl StaticsGpu {
                 pass.set_vertex_buffer(0, model.vertices.slice(..));
                 pass.set_vertex_buffer(1, model.colors.slice(..));
                 pass.set_vertex_buffer(2, model.leaves.slice(..));
-                pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
-                pass.set_vertex_buffer(4, model.tangents.slice(..));
+                pass.set_vertex_buffer(3, model.tangents.slice(..));
                 pass.set_index_buffer(model.indices.slice(..), model.index_format);
             }
             if bound_model != (draw.model, draw.stream * LISTS + draw.list) {
@@ -2046,8 +1906,7 @@ impl StaticsGpu {
                 pass.set_vertex_buffer(0, model.vertices.slice(..));
                 pass.set_vertex_buffer(1, model.colors.slice(..));
                 pass.set_vertex_buffer(2, model.leaves.slice(..));
-                pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
-                pass.set_vertex_buffer(4, model.tangents.slice(..));
+                pass.set_vertex_buffer(3, model.tangents.slice(..));
                 pass.set_index_buffer(model.indices.slice(..), model.index_format);
                 bound_model = draw.stream;
             }
@@ -2096,8 +1955,7 @@ impl StaticsGpu {
                 pass.set_vertex_buffer(0, model.vertices.slice(..));
                 pass.set_vertex_buffer(1, model.colors.slice(..));
                 pass.set_vertex_buffer(2, model.leaves.slice(..));
-                pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
-                pass.set_vertex_buffer(4, model.tangents.slice(..));
+                pass.set_vertex_buffer(3, model.tangents.slice(..));
                 pass.set_index_buffer(model.indices.slice(..), model.index_format);
             }
             if bound_model != (draw.model, draw.stream * LISTS + draw.list) {
@@ -2228,8 +2086,7 @@ impl StaticsGpu {
                     pass.set_vertex_buffer(0, model.vertices.slice(..));
                     pass.set_vertex_buffer(1, model.colors.slice(..));
                     pass.set_vertex_buffer(2, model.leaves.slice(..));
-                    pass.set_vertex_buffer(3, model.lightmap_uvs.slice(..));
-                    pass.set_vertex_buffer(4, model.tangents.slice(..));
+                    pass.set_vertex_buffer(3, model.tangents.slice(..));
                     pass.set_index_buffer(model.indices.slice(..), model.index_format);
                 }
             }

@@ -173,26 +173,6 @@ pub fn vertex_levels(terrain: &TerrainDesc) -> Vec<f32> {
     medium::levels(terrain).unwrap_or_else(|| terrain.water.clone())
 }
 
-/// Half-precision bits of `v` (round to nearest even; no denormal output below 2⁻¹⁴).
-pub fn f16_bits(v: f32) -> u16 {
-    let bits = v.to_bits();
-    let sign = ((bits >> 16) & 0x8000) as u16;
-    let exponent = ((bits >> 23) & 0xff) as i32 - 127 + 15;
-    let mantissa = bits & 0x7f_ffff;
-    if exponent <= 0 {
-        return sign;
-    }
-    if exponent >= 31 {
-        return sign | 0x7c00;
-    }
-    let mut half = (exponent as u32) << 10 | (mantissa >> 13);
-    let rest = mantissa & 0x1fff;
-    if rest > 0x1000 || (rest == 0x1000 && half & 1 == 1) {
-        half += 1;
-    }
-    sign | half as u16
-}
-
 impl SurfaceField for TerrainDesc {
     /// Bilinear water surface (old `cellWaterAt`).
     fn water(&self, x: f32, z: f32) -> f32 {
@@ -236,8 +216,6 @@ pub(crate) mod tests_support {
                 frame: crate::terrain::IDENTITY_FRAME,
                 mask: vec![0; ((span * PAINT_PER_CELL + 1) as usize).pow(2)],
             }],
-            shade: None,
-            overlay: None,
             abyss: None,
             caps: None,
             rocks: None,
@@ -289,22 +267,6 @@ mod tests {
         assert_eq!(out, vec![(0, mesh.indices.len() as u32)]);
         mesh.draw_ranges(|c| c != 0, &mut out);
         assert_eq!(out, vec![mesh.ranges[2]]);
-    }
-
-    #[test]
-    fn half_floats_round_trip() {
-        for (v, bits) in [
-            (0.0f32, 0u16),
-            (1.0, 0x3c00),
-            (-2.0, 0xc000),
-            (0.5, 0x3800),
-            (65504.0, 0x7bff),
-        ] {
-            assert_eq!(f16_bits(v), bits, "{v}");
-        }
-        // 1 + 2⁻¹¹ is exactly between two halves and rounds to even.
-        assert_eq!(f16_bits(1.0 + 2f32.powi(-11)), 0x3c00);
-        assert_eq!(f16_bits(1.0 + 3.0 * 2f32.powi(-11)), 0x3c02);
     }
 
     #[test]

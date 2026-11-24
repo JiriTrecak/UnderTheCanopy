@@ -285,14 +285,12 @@ impl PortraitGpu {
             point_lights: 0,
             fog: None,
             cutaway: false,
-            shade: None,
             world_fog: Default::default(),
             abyss: None,
-            volume: None,
+            probes: None,
             ground_light: None,
-            fog_volume: None,
             occlusion: None,
-            ground_picture: [[0.0; 4]; 2],
+            ground_picture: [0.0; 4],
         });
         queue.write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&uniform));
     }

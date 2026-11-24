@@ -28,8 +28,6 @@ struct TerrainInfo {
     paint: vec4f,
     // 0, 0, layer count, the first cliff kit's rock albedo layer + 1 (0: no kit on the map)
     counts: vec4u,
-    // painted ground: corner x, z, 1 / width, 1 / depth (zero width: none)
-    overlay: vec4f,
     // x: the first of the four ground-under-grass mask slices + 1 (0: no grass)
     under: vec4u,
     layers: array<Layer, 64>, // MAX_LAYERS
@@ -57,7 +55,6 @@ struct Chunk {
 @group(1) @binding(8) var clamp_sampler: sampler;
 @group(1) @binding(9) var tile_sampler: sampler;
 @group(1) @binding(10) var<uniform> terrain: TerrainInfo;
-@group(1) @binding(11) var overlay_image: texture_2d<f32>;
 @group(2) @binding(0) var<storage, read> chunks: array<Chunk>;
 
 fn height_at(x: u32, z: u32) -> f32 {
@@ -330,15 +327,6 @@ fn ground_at(
     g.om = vec2f(1.0, 0.0);
     g.painted = 0.0;
     g.cover = 1.0 - base_share / total;
-
-    // The map's painted ground over every layer (premultiplied alpha), before lighting.
-    if (terrain.overlay.z > 0.0) {
-        let uv = (world.xz - terrain.overlay.xy) * terrain.overlay.zw;
-        if (all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0))) {
-            let o = textureSampleGrad(overlay_image, clamp_sampler, uv, dx * terrain.overlay.zw, dy * terrain.overlay.zw);
-            g.ar = vec4f(o.rgb + g.ar.rgb * (1.0 - o.a), g.ar.a);
-        }
-    }
 
     // Under grass the ground takes its blades' colour, as far as the sward closes (grass.rs
     // `under`), and the sky reaches it less, so a sward reads as one carpet: lit in the

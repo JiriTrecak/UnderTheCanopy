@@ -169,10 +169,6 @@ impl EnvironmentConditions {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Landscape {
     pub environment: EnvironmentConditions,
-    /// The ground drawn as an Unreal-style landscape (docs/renderer.md, the lighting model, D182):
-    /// a landscape asset's id. Without it the blocks' terrain is drawn.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ground: Option<String>,
 }
 
 fn default_name() -> String {

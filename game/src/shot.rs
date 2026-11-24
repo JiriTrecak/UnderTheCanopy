@@ -226,9 +226,9 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
     renderer.set_quality(&gpu, options.quality);
     let started = std::time::Instant::now();
     renderer.load_world(&gpu, &loaded.pack, &loaded.scene.world)?;
-    // The map's light bake (D186): our own over an imported one when asked, and kept where
-    // asked (measuring), else as a match takes it.
-    if options.own_bake || options.bake_out.is_some() {
+    // The map's light bake (D186): made fresh and kept where asked (measuring), else as a
+    // match takes it.
+    if options.bake_out.is_some() {
         let baked = std::time::Instant::now();
         let bake = renderer.bake_light(&gpu);
         println!(

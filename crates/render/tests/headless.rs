@@ -236,8 +236,6 @@ fn terrain() -> TerrainDesc {
             frame: canopy_render::terrain::IDENTITY_FRAME,
             mask: vec![0; ((span * PAINT_PER_CELL + 1) as usize).pow(2)],
         }],
-        shade: None,
-        overlay: None,
         abyss: None,
         caps: None,
         rocks: None,
@@ -272,8 +270,6 @@ fn a_tiny_world_renders_without_holes() {
             transform: Mat4::from_translation(Vec3::new(0.0, 2.0, 0.0)),
             owner_color: None,
             tint: None,
-            baked: None,
-            ground: None,
         }],
         ..Default::default()
     };

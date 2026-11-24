@@ -443,8 +443,6 @@ pub fn build(
         layers,
         // No map carries a frame shade or an overlay any more; the renderer's plumbing
         // for them goes with its own clean-up.
-        shade: None,
-        overlay: None,
     };
     Ok((terrain, water))
 }

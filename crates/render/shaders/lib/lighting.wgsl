@@ -5,13 +5,10 @@
 // baked light where a surface has it, and the local lights.
 
 const PI: f32 = 3.14159265;
+// Lit by the light bake's probes (D186).
 const LIGHT_STANDARD: u32 = 0u;
-// Lit as LIGHT_STANDARD with baked light of its own (the landscape's lightmap): the
-// volume's baked light passes it by.
-const LIGHT_BAKED: u32 = 2u;
-// Lit as LIGHT_STANDARD from a lightmap of its own (a placed model's, Unreal's high-quality
-// lightmap and sky occlusion: `Surface.lightmap`, `lightmap_sh`, `sky_bent`): the volume's
-// baked light passes it by.
+// Lit as LIGHT_STANDARD from the ground's baked light (Unreal's lightmapped surface:
+// `Surface.lightmap`, `lightmap_sh`, `sky_bent`): the probes pass it by.
 const LIGHT_LIGHTMAP: u32 = 3u;
 
 struct Surface {
@@ -35,10 +32,6 @@ struct Surface {
     lightmap_sh: vec4f,
     // and the sky as baked there: xyz the bent normal (unit, ours), w the share of sky seen.
     sky_bent: vec4f,
-    // LIGHT_LIGHTMAP: the stationary sun's baked shadow (its share of light, 0–1; below 0
-    // without one): a baked surface takes it in place of the live shadow, as Unreal shades
-    // static geometry under a stationary light beyond its dynamic shadow distance.
-    static_shadow: f32,
     // Unreal's two-sided foliage: the colour of the light let through from behind (black: none).
     subsurface: vec3f,
 }
@@ -56,7 +49,6 @@ fn with_ground_light(s: Surface) -> Surface {
     out.lightmap = g.light;
     out.lightmap_sh = vec4f(0.0, 0.0, 0.0, 1.0);
     out.sky_bent = g.sky;
-    out.static_shadow = -1.0;
     return out;
 }
 
@@ -147,26 +139,6 @@ fn sun_visibility(world: vec3f, normal: vec3f, frag: vec2f) -> f32 {
     return cascade_shadow(world, frag);
 }
 
-// The sun's share at a surface under a stationary sun (Unreal's deferred light's shadow
-// terms): inside the sun's dynamic shadow distance the live shadow cascades, as Unreal's
-// shade the whole scene there; beyond it a lightmapped surface's baked shadow, faded in over
-// the last tenth of the distance.
-fn stationary_shadow(s: Surface, n: vec3f, frag: vec2f) -> f32 {
-    // how far the baked shadow has taken over: 0 the live map alone
-    var far = 0.0;
-    if (s.model == LIGHT_LIGHTMAP && s.static_shadow >= 0.0 && (frame.counts.y & 256u) == 0u) {
-        let reach = f32(frame.counts.w);
-        far = clamp((view_depth(s.position) - reach * 0.9) / (reach * 0.1), 0.0, 1.0);
-        // (their deferred light squares the fade)
-        far = far * far;
-    }
-    if (far >= 1.0) {
-        return s.static_shadow;
-    }
-    // (one call to the live map: Apple's GPU compiler has little room left in the model programs)
-    return mix(sun_visibility(s.position, n, frag), s.static_shadow, far);
-}
-
 // Light `i`'s share at the surface (none beyond its range).
 fn point_light(s: Surface, diffuse: vec3f, i: u32) -> vec3f {
     let light = lights.list[i];
@@ -244,12 +216,12 @@ struct VolumeLight {
     bent: vec3f,
 }
 
-// One voxel of one slab of the volume's baked light (landscape.rs `VolumeFile`).
+// One voxel of one slab of the light bake's probes (bake.rs `ProbeGrid`).
 fn volume_voxel(slab: u32, c: vec3i) -> vec4f {
-    let n = vec3i(frame.volume_size.xyz);
+    let n = vec3i(frame.probe_size.xyz);
     let q = clamp(c, vec3i(0), n - 1);
     let i = ((slab * u32(n.y) + u32(q.y)) * u32(n.z) + u32(q.z)) * u32(n.x) + u32(q.x);
-    let v = volume_light[i];
+    let v = world_data[i];
     return vec4f(unpack2x16float(v.x), unpack2x16float(v.y));
 }
 
@@ -270,7 +242,7 @@ fn volume_slab(slab: u32, g: vec3f) -> vec4f {
 // The volume's baked light at `p`: the diffuse light's terms and the sky's visibility and
 // bent normal.
 fn volume_sample(p: vec3f) -> VolumeLight {
-    let g = (p - frame.volume.xyz) / frame.volume.w;
+    let g = (p - frame.probes.xyz) / frame.probes.w;
     let a = volume_slab(0u, g);
     let r = volume_slab(1u, g);
     let gg = volume_slab(2u, g);
@@ -305,7 +277,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
     let diffuse = s.albedo * (1.0 - s.metalness);
     var shadowed = 0.0;
     if (nl > 0.0) {
-        shadowed = stationary_shadow(s, n, frag);
+        shadowed = sun_visibility(s.position, n, frag);
     }
     let sun = frame.sun.rgb * shadowed;
     // (Captures may measure without the sky light: audit.rs.)
@@ -321,7 +293,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         // the light (GGX of a2 = 0.36 on saturate(-V.L)), by the leaf's subsurface colour.
         var through = shadowed;
         if (nl <= 0.0) {
-            through = stationary_shadow(s, n, frag);
+            through = sun_visibility(s.position, n, frag);
         }
         let wrap = clamp((0.5 - dot(n, to_sun)) * 0.444444, 0.0, 1.0);
         let towards = clamp(-dot(view, to_sun), 0.0, 1.0);
@@ -350,7 +322,7 @@ fn surface_light(s: Surface, view: vec3f, frag: vec2f) -> vec3f {
         let weight = 1.0 - (1.0 - seen) * (1.0 - seen);
         sky_normal = mix(s.sky_bent.xyz, n, weight);
         sky_seen = seen * mix(clamp(dot(s.sky_bent.xyz, n), 0.0, 1.0), 1.0, weight);
-    } else if (frame.volume_size.w > 0.5 && s.model != LIGHT_BAKED) {
+    } else if (frame.probe_size.w > 0.5) {
         // Unreal's volumetric lightmap: the baked light's diffuse SH, and the sky seen
         // along the bent normal, weighted towards the surface's own normal as more is seen.
         let v = volume_sample(s.position + n * 0.25);

@@ -112,7 +112,7 @@ fn fs_main(in: DetailOut) -> SceneOut {
     if (alpha < 0.004) {
         discard;
     }
-    let seen = lit * frame_shade(in.world) * cover * (1.0 - shadow);
+    let seen = lit * cover * (1.0 - shadow);
     let sunk = mix(seen, frame.abyss.rgb * alpha, abyss_depth(in.world));
     var out: SceneOut;
     out.color = vec4f(fogged_premultiplied(in.world, sunk, alpha), alpha);

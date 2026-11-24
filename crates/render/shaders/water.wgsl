@@ -174,7 +174,6 @@ fn fs_main(in: VsOut) -> SceneOut {
     sf.specular = f0 / 0.04;
     // lit as theirs (a movable primitive): the volumetric lightmap, the live shadow
     sf.model = LIGHT_STANDARD;
-    sf.static_shadow = -1.0;
     let surface = surface_light(sf, view, in.clip.xy);
     // -- the column: the scene behind, refracted by the normal against the level's
     let uv = in.clip.xy * frame.viewport.zw;
@@ -207,7 +206,7 @@ fn fs_main(in: VsOut) -> SceneOut {
     let k = 1.55 * g - 0.55 * g * g * g;
     let cos_sun = dot(-frame.sun_direction.xyz, ray);
     let phase = (1.0 - k * k) / (12.5664 * (1.0 + k * cos_sun) * (1.0 + k * cos_sun));
-    let visibility = stationary_shadow(sf, normal, in.clip.xy);
+    let visibility = sun_visibility(world, normal, in.clip.xy);
     let sun = frame.sun.rgb * PI * phase * visibility;
     // the bottom along this pixel's ray at the refracted depth: how far under the surface
     let dir = -view;
