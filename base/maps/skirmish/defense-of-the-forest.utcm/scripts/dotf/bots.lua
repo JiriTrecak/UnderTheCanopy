@@ -8,8 +8,9 @@
 -- has: laning, retreat, attack, team_roam, roam, farm, push, defend, rune (the wells'
 -- glows), ward, items (shopping) and teleport, with powers for abilities and items.
 --
--- The sides take turns, one a run (every 4 ticks), and three heroes of a side decide in its
--- turn: three a side decide five times a second, four nearly four, eight about two. What a side knows is its colony's sight (Unit.FindInfo), never more; what it
+-- The sides take turns, one a run (every 4 ticks), five a second each, and each hero of a
+-- side decides in four of its turns in five: four times a second, however many a side has.
+-- What a side knows is its colony's sight (Unit.FindInfo), never more; what it
 -- remembers between runs (heroes seen, each hero's plan, wards, camps found empty, the
 -- enemy's structures as last seen) is in Store under "bots.".
 --
@@ -49,8 +50,9 @@ for _, m in ipairs(MODES) do THINK[m[1]] = m[2] end
 
 -- A hero seen this recently is still the watch's: its health lost since counts as damage.
 local GAP = 0.75
--- Heroes of a side that decide in one of its turns: a decision costs the run's budget.
-local THINKERS = 3
+-- Each hero sits out one turn of its side in REST, staggered by seat, so a turn's
+-- decisions stay few.
+local REST = 5
 -- A cast given is let run this long before the hero decides again (seconds).
 local CASTING = 2
 
@@ -252,14 +254,12 @@ local function think(S, E, config)
     return kept
   end
   M.cleared, M.wards = fresh(M.cleared), fresh(M.wards)
-  -- At most THINKERS heroes decide in a turn of their side, in turn.
-  local n = #playing
-  local first = Match.GetTick() // 8 * THINKERS % n
+  local turn = Match.GetTick() // 8
   local living = {}
   for i, s in ipairs(playing) do
     local row = P.rows[s.hero]
     if row and row.hero then living[row.name] = true end
-    if row and row.hero and (i - 1 - first) % n < THINKERS then
+    if row and row.hero and (turn + i) % REST ~= 0 then
       Powers.courier(s.player, P)
       local B = bot(s, row, P, M, config)
       local casting = row.order == "Cast"
