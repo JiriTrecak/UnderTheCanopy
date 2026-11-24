@@ -24,9 +24,7 @@ impl Shell {
     /// Reads the pictures of the open document when it is a ground texture
     /// (`terrain-material`) and they are not read yet.
     pub(super) fn load_ground_picture(&mut self, ctx: &egui::Context, active: Option<&str>) {
-        let Some(document) =
-            active.filter(|d| d.starts_with("assets/") && d.ends_with("/asset.json"))
-        else {
+        let Some(document) = active.filter(|d| DocKind::of(d) == DocKind::Asset) else {
             return;
         };
         if self

@@ -69,6 +69,8 @@ impl Shell {
         self.server.as_ref().map(|s| s.port)
     }
 
+    /// Starts the server on the port (`CANOPY_MCP_PORT`, else 7431); a taken port is
+    /// shown in the MCP panel.
     pub fn start_mcp(&mut self) {
         if self.server.is_some() || self.store.is_none() {
             return;
@@ -85,6 +87,7 @@ impl Shell {
         }
     }
 
+    /// Stops the server.
     pub fn stop_mcp(&mut self) {
         self.server = None;
     }

@@ -5,7 +5,7 @@
 
 use crate::document::{Command, Context, Store};
 use crate::forms::Form;
-use crate::library::{Element, Kind};
+use crate::library::{DocKind, Element, Kind};
 use crate::theme::{self, *};
 use crate::widgets::*;
 use egui::{
@@ -48,11 +48,11 @@ fn views(document: &str) -> &'static [(View, &'static str)] {
         &[(View::Campaign, "Campaign")]
     } else if crate::lab::is_lab(document) {
         &[(View::Lab, "Lab")]
-    } else if is_atmosphere(document) {
+    } else if DocKind::of(document) == DocKind::Atmosphere {
         &[(View::Atmosphere, "Workbench")]
-    } else if is_ability(document) {
+    } else if DocKind::of(document) == DocKind::Ability {
         &[(View::Overview, "Overview"), (View::Stage, "Stage")]
-    } else if is_effect(document) {
+    } else if DocKind::of(document) == DocKind::Effect {
         &[
             (View::Stage, "Stage"),
             (View::Graph, "Graph"),
@@ -122,33 +122,20 @@ impl Doc {
 
     /// Shows the ability stage (abilities only).
     pub fn show_stage(&mut self) {
-        if is_ability(&self.document) || is_effect(&self.document) {
+        if matches!(
+            DocKind::of(&self.document),
+            DocKind::Ability | DocKind::Effect
+        ) {
             self.view = View::Stage;
         }
     }
 
     /// Shows an effect's graph view (captures).
     pub fn show_graph(&mut self) {
-        if is_effect(&self.document) {
+        if DocKind::of(&self.document) == DocKind::Effect {
             self.view = View::Graph;
         }
     }
-}
-
-/// Whether `document` is an ability (it has a stage).
-pub fn is_ability(document: &str) -> bool {
-    document.starts_with("abilities/") && document.ends_with(".json")
-}
-
-/// Whether `document` is an atmosphere (it has a workbench).
-pub fn is_atmosphere(document: &str) -> bool {
-    canopy_content::kinds::of_path(document)
-        .is_some_and(|(kind, _)| kind.collection == canopy_content::collections::ATMOSPHERES)
-        && document.ends_with(".json")
-}
-
-pub fn is_effect(document: &str) -> bool {
-    document.starts_with("effects/") && document.ends_with(".json")
 }
 
 /// Whether `document`'s element has unsaved changes: for a map, any file of its package
@@ -429,7 +416,7 @@ impl TabViewer for Viewer<'_> {
                     *self.map_size = Some((root, size));
                 }
             }
-            View::Stage if is_effect(&tab.document) => {
+            View::Stage if DocKind::of(&tab.document) == DocKind::Effect => {
                 let doc = self.graphs.entry(tab.document.clone()).or_default();
                 let (Some(content), Some(pack)) = (&self.content, self.pack) else {
                     return;

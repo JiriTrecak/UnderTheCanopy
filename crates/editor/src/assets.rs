@@ -303,3 +303,24 @@ pub struct ImportArgs {
     /// The new folder below assets/ (`units/example`).
     pub folder: String,
 }
+
+/// The file names an asset lists (`<role>.<format>`, `<role>_<n>.<format>`).
+pub fn asset_files(asset: &Value) -> Vec<String> {
+    asset
+        .get("resources")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            let role = r.get("role")?.as_str()?;
+            let format = r.get("format")?.as_str()?;
+            let index = r.get("index").and_then(Value::as_u64).unwrap_or(1);
+            Some(if index <= 1 {
+                format!("{role}.{format}")
+            } else {
+                format!("{role}_{index}.{format}")
+            })
+        })
+        .filter(|name| !name.contains(['/', '\\']) && !name.starts_with('.'))
+        .collect()
+}

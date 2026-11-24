@@ -6,7 +6,7 @@
 use canopy_content::map::grid::{Element, Grid};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// One change to one document. Pointers are JSON pointers (`/ranks/0/damage`); `""` is
@@ -136,86 +136,17 @@ pub struct GridData {
     pub bytes: Vec<u8>,
 }
 
-/// Whether `path` is an asset's `asset.json`.
-fn is_asset(path: &str) -> bool {
-    path.starts_with("assets/") && path.ends_with("/asset.json")
-}
+/// Where a package path lives on disk.
+pub type FileOf<'a> = dyn Fn(&str) -> PathBuf + 'a;
 
-/// The file names an asset lists (`<role>.<format>`, `<role>_<n>.<format>`).
-pub fn asset_files(asset: &Value) -> Vec<String> {
-    asset
-        .get("resources")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|r| {
-            let role = r.get("role")?.as_str()?;
-            let format = r.get("format")?.as_str()?;
-            let index = r.get("index").and_then(Value::as_u64).unwrap_or(1);
-            Some(if index <= 1 {
-                format!("{role}.{format}")
-            } else {
-                format!("{role}_{index}.{format}")
-            })
-        })
-        .filter(|name| !name.contains(['/', '\\']) && !name.starts_with('.'))
-        .collect()
-}
-
-/// Removes the files a deleted asset listed beside its `asset.json` (`manifest`), and the
-/// folder when that leaves it empty.
-fn remove_asset_files(manifest: &Path, asset: &Value) -> std::io::Result<()> {
-    let Some(folder) = manifest.parent() else {
-        return Ok(());
-    };
-    for name in asset_files(asset) {
-        match std::fs::remove_file(folder.join(name)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-    }
-    if std::fs::read_dir(folder)?.next().is_none() {
-        std::fs::remove_dir(folder)?;
-    }
-    Ok(())
-}
-
-/// The `outlines` folder of an outline document (`<campaign>.utcc/outlines/<step>.json`).
-fn outlines_folder(path: &str) -> Option<&str> {
-    let (folder, file) = path.rsplit_once('/')?;
-    (folder.ends_with(".utcc/outlines") && file.ends_with(".json")).then_some(folder)
-}
-
-/// Removes the pictures in `outlines/images/` that no outline file beside it names.
-fn sweep_pictures(outlines: &Path) -> std::io::Result<()> {
-    let images = outlines.join("images");
-    if !images.is_dir() {
-        return Ok(());
-    }
-    let mut named = BTreeSet::new();
-    for entry in std::fs::read_dir(outlines)?.flatten() {
-        let path = entry.path();
-        if path.extension().is_some_and(|e| e == "json")
-            && let Ok(text) = std::fs::read_to_string(&path)
-            && let Ok(outline) = serde_json::from_str::<Value>(&text)
-        {
-            for picture in outline["images"].as_array().into_iter().flatten() {
-                if let Some(file) = picture["file"].as_str() {
-                    named.insert(file.to_string());
-                }
-            }
-        }
-    }
-    for entry in std::fs::read_dir(&images)?.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if entry.path().is_file() && !name.starts_with('.') && !named.contains(&name) {
-            std::fs::remove_file(entry.path())?;
-        }
-    }
-    if std::fs::read_dir(&images)?.next().is_none() {
-        std::fs::remove_dir(&images)?;
-    }
-    Ok(())
+/// What saving does besides writing documents: the package's own rules, given by the
+/// shell (`crate::save_rules`). The store itself knows no kinds of content.
+#[derive(Clone, Copy)]
+pub struct SaveRules {
+    /// After a document's file is removed: its path, its file and its last saved value.
+    pub deleted: fn(&str, &Path, &Value) -> std::io::Result<()>,
+    /// After a save, with the documents written and where a path lives on disk.
+    pub saved: fn(&[String], &FileOf<'_>) -> std::io::Result<()>,
 }
 
 /// A grid document; its unsaved state is worked out once per change.
@@ -354,6 +285,7 @@ pub struct Store {
     revision: u64,
     /// Counts changes to what libraries list: documents created or deleted, and ids.
     structure: u64,
+    rules: Option<SaveRules>,
 }
 
 /// What a mounted document's name starts with (`@labs/rush.lab.json`).
@@ -416,7 +348,14 @@ impl Store {
             undone: Vec::new(),
             revision: 0,
             structure: 0,
+            rules: None,
         }
+    }
+
+    /// The store, keeping `rules` when it saves.
+    pub fn with_rules(mut self, rules: SaveRules) -> Self {
+        self.rules = Some(rules);
+        self
     }
 
     /// Edits the documents of `folder` too, named `@<name>/…` (`mount("labs", …)`).
@@ -458,62 +397,13 @@ impl Store {
         Ok(self.documents.get_mut(document).expect("just loaded"))
     }
 
-    /// The text library's files of `language` (D96) in the package and its nested map
-    /// and campaign packages, on disk or created in this session.
-    pub fn text_documents(&self, language: &str) -> Vec<String> {
-        let mut out: Vec<String> = self
-            .documents
+    /// The documents held in memory that exist (read or created) and `keep` lets through.
+    pub fn held_where(&self, keep: impl Fn(&str) -> bool) -> Vec<String> {
+        self.documents
             .iter()
-            .filter(|(path, doc)| path.contains("text/") && doc.value.is_some())
+            .filter(|(path, doc)| doc.value.is_some() && keep(path))
             .map(|(path, _)| path.clone())
-            .collect();
-        let suffix = format!("text/{language}");
-        let mut packages = vec![String::new()];
-        for pattern in ["campaigns", "maps"] {
-            let Ok(entries) = std::fs::read_dir(self.root.join(pattern)) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let name = entry.file_name().to_string_lossy().to_string();
-                if name.ends_with(".utcc") || name.ends_with(".utcm") {
-                    packages.push(format!("{pattern}/{name}/"));
-                    if let Ok(missions) = std::fs::read_dir(entry.path().join("missions")) {
-                        for mission in missions.flatten() {
-                            let m = mission.file_name().to_string_lossy().to_string();
-                            packages.push(format!("{pattern}/{name}/missions/{m}/"));
-                        }
-                    }
-                } else if let Ok(inner) = std::fs::read_dir(entry.path()) {
-                    for map in inner.flatten() {
-                        let m = map.file_name().to_string_lossy().to_string();
-                        if m.ends_with(".utcm") {
-                            packages.push(format!("{pattern}/{name}/{m}/"));
-                        }
-                    }
-                }
-            }
-        }
-        for package in packages {
-            let dir = format!("{package}{suffix}");
-            let mut stack = vec![dir];
-            while let Some(dir) = stack.pop() {
-                let Ok(entries) = std::fs::read_dir(self.root.join(&dir)) else {
-                    continue;
-                };
-                for entry in entries.flatten() {
-                    let name = entry.file_name().to_string_lossy().to_string();
-                    let path = format!("{dir}/{name}");
-                    if entry.path().is_dir() {
-                        stack.push(path);
-                    } else if name.ends_with(".json") {
-                        out.push(path);
-                    }
-                }
-            }
-        }
-        out.sort();
-        out.dedup();
-        out
+            .collect()
     }
 
     /// A document's current value (`None` when it does not exist).
@@ -933,11 +823,8 @@ impl Store {
                 }
                 None => {
                     std::fs::remove_file(&file).map_err(failed)?;
-                    // An asset goes with its files, and its folder once nothing else is in it.
-                    if is_asset(path)
-                        && let Some(saved) = &document.saved
-                    {
-                        remove_asset_files(&file, saved).map_err(failed)?;
+                    if let (Some(rules), Some(saved)) = (&self.rules, &document.saved) {
+                        (rules.deleted)(path, &file, saved).map_err(failed)?;
                     }
                 }
             }
@@ -970,20 +857,14 @@ impl Store {
             grid.compared.set(Some((grid.revision, false)));
             written.push(path.clone());
         }
-        // Outline pictures (D110) no saved outline of their campaign names any more go too.
-        let mut swept = BTreeSet::new();
-        for path in &written {
-            if let Some(folder) = outlines_folder(path)
-                && swept.insert(folder.to_string())
-            {
-                let dir = mounted_file(&self.root, &self.mounts, folder);
-                sweep_pictures(&dir).map_err(|e| Error::Write {
-                    document: path.clone(),
-                    message: e.to_string(),
-                })?;
-            }
-        }
         written.sort();
+        if let Some(rules) = &self.rules {
+            let file = |path: &str| mounted_file(&self.root, &self.mounts, path);
+            (rules.saved)(&written, &file).map_err(|e| Error::Write {
+                document: written.join(", "),
+                message: e.to_string(),
+            })?;
+        }
         Ok(written)
     }
 
@@ -1473,89 +1354,6 @@ mod tests {
             )
             .unwrap();
         assert!(store.structure() > before, "a new id is listed again");
-    }
-
-    #[test]
-    fn saving_outlines_removes_the_pictures_none_of_them_names() {
-        let folder = Folder::new("outline-pictures");
-        let outlines = folder.0.join("campaigns/c.utcc/outlines");
-        std::fs::create_dir_all(outlines.join("images")).unwrap();
-        let other = json!({"images": [{"file": "b.webp"}]});
-        std::fs::write(outlines.join("other.json"), format(&other)).unwrap();
-        for name in ["a.webp", "b.webp", "c.webp"] {
-            std::fs::write(outlines.join("images").join(name), b"x").unwrap();
-        }
-        let mut store = Store::new(&folder.0);
-        let document = "campaigns/c.utcc/outlines/yard.json";
-        store
-            .run(
-                "Outline",
-                here(document),
-                vec![Command::Create {
-                    document: document.into(),
-                    value: json!({"images": [{"file": "a.webp"}]}),
-                }],
-            )
-            .unwrap();
-        store.save().unwrap();
-        // Each outline's pictures stay, the one nobody names goes.
-        let images = outlines.join("images");
-        assert!(images.join("a.webp").exists() && images.join("b.webp").exists());
-        assert!(!images.join("c.webp").exists());
-    }
-
-    #[test]
-    fn a_deleted_asset_takes_its_files_and_empty_folder_on_save() {
-        let folder = Folder::new("asset-delete");
-        let dir = folder.0.join("assets/props/rock");
-        std::fs::create_dir_all(&dir).unwrap();
-        let asset = json!({"id": "asset.rock", "kind": "prop", "resources": [
-            {"role": "geometry", "index": 1, "format": "glb"},
-            {"role": "albedo", "index": 2, "format": "png"}
-        ]});
-        std::fs::write(dir.join("asset.json"), format(&asset)).unwrap();
-        std::fs::write(dir.join("geometry.glb"), b"g").unwrap();
-        std::fs::write(dir.join("albedo_2.png"), b"a").unwrap();
-        let mut store = Store::new(&folder.0);
-        let document = "assets/props/rock/asset.json";
-        store.get(document).unwrap();
-        store
-            .run(
-                "Delete",
-                here(document),
-                vec![Command::Delete {
-                    document: document.into(),
-                }],
-            )
-            .unwrap();
-        assert!(
-            dir.join("geometry.glb").exists(),
-            "nothing goes before the save"
-        );
-        store.save().unwrap();
-        assert!(!dir.exists());
-        // A folder holding something else stays, with that file.
-        let other = folder.0.join("assets/props/log");
-        std::fs::create_dir_all(&other).unwrap();
-        std::fs::write(
-            other.join("asset.json"),
-            format(&json!({"id": "asset.log", "resources": []})),
-        )
-        .unwrap();
-        std::fs::write(other.join("notes.txt"), b"keep").unwrap();
-        let document = "assets/props/log/asset.json";
-        store.get(document).unwrap();
-        store
-            .run(
-                "Delete",
-                here(document),
-                vec![Command::Delete {
-                    document: document.into(),
-                }],
-            )
-            .unwrap();
-        store.save().unwrap();
-        assert!(other.join("notes.txt").exists() && !other.join("asset.json").exists());
     }
 
     fn grid_of<'a>(store: &'a mut Store, path: &str) -> &'a GridData {

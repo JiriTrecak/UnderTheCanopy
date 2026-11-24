@@ -32,6 +32,7 @@ pub mod previews;
 mod reference_overlay;
 mod references;
 mod sandbox;
+mod save_rules;
 mod shell;
 mod sound;
 mod stage;
@@ -359,7 +360,7 @@ impl Editor {
         self.shell.active_document()
     }
 
-    /// Runs `commands` as one undo step in the current editor (captures; MCP later).
+    /// Runs `commands` as one undo step in the current editor (captures).
     pub fn run_step(&mut self, label: &str, commands: Vec<Command>) -> Result<(), String> {
         self.shell.run_step(label, commands)
     }
@@ -447,11 +448,6 @@ impl Editor {
         self.shell.open_block_picker();
     }
 
-    /// Selects a map placement by id, so the map's panel shows it (captures).
-    pub fn select_placement(&mut self, id: &str) {
-        self.shell.select_placement(id);
-    }
-
     /// What the open map's view shows: "blocks", "generated", "split", "pathing" or
     /// "tech" (captures).
     pub fn map_view(&mut self) -> Option<&'static str> {
@@ -497,11 +493,6 @@ impl Editor {
         self.shell.map_screen_point(point)
     }
 
-    /// Shows Place's category and group by name (captures).
-    pub fn set_place_group(&mut self, category: &str, group: &str) {
-        self.shell.set_place_group(category, group);
-    }
-
     /// The block editor's lasso (captures).
     pub fn set_block_lasso(&mut self, lasso: bool) {
         self.shell.set_block_lasso(lasso);
@@ -510,12 +501,6 @@ impl Editor {
     /// The block editor's symmetry (off, point, x, z) and brush (captures).
     pub fn set_block_symmetry(&mut self, symmetry: &str, brush: bool) {
         self.shell.set_block_symmetry(symmetry, brush);
-    }
-
-    /// Selects a mission's saved camera, looking through it or not, the view standing
-    /// over `focus` at `distance` (captures).
-    pub fn show_camera(&mut self, id: &str, look_through: bool, focus: [f32; 2], distance: f32) {
-        self.shell.show_camera(id, look_through, focus, distance);
     }
 
     /// Takes back every step (captures).
@@ -619,12 +604,11 @@ impl Editor {
         self.shell.play_clip(index);
     }
 
+    /// Opens or closes the assistant's sidebar (captures).
     pub fn set_assistant(&mut self, open: bool) {
         self.shell.set_assistant(open);
     }
 
-    /// Shows the assistant with `messages` as its thread (in the API's form) and, when
-    /// `settings`, its settings (captures).
     /// Sends `text` to the assistant as the composer would (live tests).
     pub fn assistant_send(&mut self, text: &str) {
         self.shell.assistant_send(text);
@@ -645,15 +629,17 @@ impl Editor {
             .map(|a| a.name.clone())
     }
 
+    /// Answers the call waiting for the user's Allow (captures).
     pub fn assistant_approve(&mut self, allow: bool) {
         self.shell.chat_mut().approve(allow);
     }
 
-    /// The thread's messages (the API's form) and why its last turn stopped early.
+    /// The thread's messages (the API's form).
     pub fn assistant_messages(&self) -> Vec<serde_json::Value> {
         self.shell.chat_ref().thread.messages.clone()
     }
 
+    /// Why the thread's last turn stopped early, if it did.
     pub fn assistant_error(&self) -> Option<String> {
         self.shell.chat_ref().error.clone()
     }
@@ -670,6 +656,8 @@ impl Editor {
         self.shell.assistant_provider(id);
     }
 
+    /// Shows the assistant with `messages` as its thread (in the API's form) and, when
+    /// `settings`, its settings (captures).
     pub fn assistant_thread(
         &mut self,
         title: &str,

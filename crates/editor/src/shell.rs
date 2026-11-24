@@ -8,7 +8,7 @@ use crate::document::{Command, Context, Outside, Store};
 use crate::forms::Form;
 use crate::icons::{self, Icon};
 use crate::inspector::{self, Inspect, Request};
-use crate::library::{Element, KINDS, Kind, Library, Node};
+use crate::library::{DocKind, Element, KINDS, Kind, Library, Node};
 use crate::references::{self, Use};
 use crate::tabs::{self, Doc, Edit, Viewer};
 use crate::theme::*;
@@ -374,7 +374,10 @@ impl Shell {
         data: Option<std::path::PathBuf>,
     ) -> Self {
         let _span = tracing::info_span!("editor_shell").entered();
-        let mut store = package.as_ref().ok().map(|p| Store::new(&p.root));
+        let mut store = package
+            .as_ref()
+            .ok()
+            .map(|p| Store::new(&p.root).with_rules(crate::save_rules::RULES));
         let checker = package.as_ref().ok().cloned().map(Checker::new);
         let watch = package.as_ref().ok().and_then(|p| Watch::new(&p.root));
         // The combat lab's scenarios live beside the package, never in it (never shipped).
@@ -542,7 +545,7 @@ impl Shell {
                 collection.form == Storage::Files
                     || active
                         .as_deref()
-                        .is_some_and(|d| d.starts_with("assets/") && d.ends_with("/asset.json")),
+                        .is_some_and(|d| DocKind::of(d) == DocKind::Asset),
             ),
             None => (false, false),
         };
@@ -558,7 +561,7 @@ impl Shell {
         // An atmosphere's workbench sees it on a map's generated world.
         let atmosphere_map = active
             .as_deref()
-            .filter(|d| crate::tabs::is_atmosphere(d))
+            .filter(|d| DocKind::of(d) == DocKind::Atmosphere)
             .and_then(|d| {
                 self.refresh_map_list();
                 self.atmospheres
@@ -630,14 +633,9 @@ impl Shell {
         } else {
             LibraryAction::default()
         };
-        // The Maps editor's own panel (the map's settings, or what is selected) stands in
-        // for the properties.
-        let request = if !panels.properties
-            || kind == Kind::Maps
-            || kind == Kind::Atmospheres
-            || kind == Kind::Campaigns
-            || kind == Kind::Lab
-        {
+        // A workbench's own panel (a map's settings, what is selected) stands in for the
+        // properties.
+        let request = if !panels.properties || kind.spec().own_panel {
             None
         } else {
             let _span = tracing::info_span!("shell_inspector").entered();
@@ -1043,10 +1041,9 @@ impl Shell {
         self.load_map(root);
         // The biomes' documents as checked: a change to one places the scene again, and
         // makes its world again only when it changed more than the terrain takes in place.
-        let biomes = self
-            .store
-            .as_ref()
-            .map_or(0, |s| s.latest_revision(crate::ground::is_biome));
+        let biomes = self.store.as_ref().map_or(0, |s| {
+            s.latest_revision(|p| DocKind::of(p) == DocKind::Biome)
+        });
         let checked = !self.checking();
         let Some(session) = self.maps.get_mut(root) else {
             return;
@@ -1282,7 +1279,7 @@ impl Shell {
             let revision = self.store.as_ref().map_or(0, |s| {
                 // Biomes count by what they make ([`crate::map::WorldKey`]): a ground
                 // layer's numbers and tiles change the terrain in place (D171).
-                s.latest_revision(|p| !p.starts_with(&prefix) && !crate::ground::is_biome(p))
+                s.latest_revision(|p| !p.starts_with(&prefix) && DocKind::of(p) != DocKind::Biome)
             });
             session.outside = (source, revision);
         }
@@ -1803,11 +1800,51 @@ impl Shell {
             }
         }
         // The text library names elements by id (D96), so a rename carries its keys.
-        if let Some(store) = &self.store {
-            out.extend(store.text_documents(crate::text::LANGUAGE));
-        }
+        out.extend(self.text_documents());
         out.sort();
         out.dedup();
+        out
+    }
+
+    /// The text library's files (D96) of the package and of the map and campaign packages
+    /// in it, on disk or made in this session.
+    fn text_documents(&self) -> Vec<String> {
+        let Some(store) = &self.store else {
+            return Vec::new();
+        };
+        let folder = format!(
+            "{}/{}",
+            canopy_content::kinds::TEXT_DIR,
+            crate::text::LANGUAGE
+        );
+        let mut out = store.held_where(|p| {
+            DocKind::of(p) == DocKind::Text
+                && (p.starts_with(&folder) || p.contains(&format!("/{folder}/")))
+        });
+        let packages = [Kind::Maps, Kind::Campaigns]
+            .into_iter()
+            .filter_map(|kind| self.workspaces.get(&kind))
+            .flat_map(|w| w.library.elements())
+            .map(|e| format!("{}/", e.path));
+        let root = store.file("");
+        for package in std::iter::once(String::new()).chain(packages) {
+            let mut stack = vec![format!("{package}{folder}")];
+            while let Some(dir) = stack.pop() {
+                for entry in std::fs::read_dir(root.join(&dir))
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                {
+                    let name = entry.file_name().to_string_lossy().to_string();
+                    let path = format!("{dir}/{name}");
+                    if entry.path().is_dir() {
+                        stack.push(path);
+                    } else if name.ends_with(".json") {
+                        out.push(path);
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -2373,7 +2410,7 @@ impl Shell {
                             });
                     }
                     ui.label(RichText::new("Id").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(id).font(egui::TextStyle::Monospace).hint_text("unit.ants.scout").desired_width(f32::INFINITY));
+                    ui.add(TextEdit::singleline(id).font(egui::TextStyle::Monospace).hint_text("kind.group.name").desired_width(f32::INFINITY));
                     ui.label(RichText::new("Folder").color(MUTED).size(11.0));
                     ui.add(TextEdit::singleline(folder).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
                     let dir = kind.sections()[*section].1.dir;
@@ -3171,12 +3208,12 @@ impl Shell {
             .and_then(|d| crate::map::root_of(&d).map(str::to_string))
     }
 
-    /// The block editor's tool by name (captures).
     /// Shows or hides the library (captures).
     pub fn set_library(&mut self, shown: bool) {
         self.library = shown;
     }
 
+    /// The block editor's tool by name (captures).
     pub fn set_block_tool(&mut self, name: &str) {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
@@ -3310,18 +3347,6 @@ impl Shell {
         }
     }
 
-    /// Selects the map placement `id` with the Select tool, so the map's panel shows it
-    /// (captures).
-    pub fn select_placement(&mut self, id: &str) {
-        if let Some(root) = self.active_map_root()
-            && let Some(session) = self.maps.get_mut(&root)
-        {
-            session.blocks.tool = crate::world::BlockTool::Select;
-            session.blocks.category = crate::world::toolbar::Category::Select;
-            session.blocks.selection = vec![(crate::map::tools::Picked::Entity, id.to_string())];
-        }
-    }
-
     /// What the open map's view shows (captures).
     pub fn map_view(&mut self) -> Option<&'static str> {
         use crate::world::View;
@@ -3423,26 +3448,6 @@ impl Shell {
         crate::map::view::project(view_projection, rect, glam::Vec3::from(point))
     }
 
-    /// Shows Place's category and group by name (captures).
-    pub fn set_place_group(&mut self, category: &str, group: &str) {
-        if let Some(root) = self.active_map_root()
-            && let Some(session) = self.maps.get_mut(&root)
-            && let Some(c) = session
-                .blocks
-                .catalog
-                .categories
-                .iter()
-                .position(|c| c.name == category)
-        {
-            session.blocks.place_category = c;
-            session.blocks.place_group = session.blocks.catalog.categories[c]
-                .groups
-                .iter()
-                .position(|g| g.name == group)
-                .unwrap_or(0);
-        }
-    }
-
     /// The block editor's lasso (captures).
     pub fn set_block_lasso(&mut self, lasso: bool) {
         if let Some(root) = self.active_map_root()
@@ -3461,7 +3466,7 @@ impl Shell {
             _ => Layout::One,
         };
         let active = self.active_document();
-        if let Some(document) = active.filter(|d| crate::tabs::is_atmosphere(d)) {
+        if let Some(document) = active.filter(|d| DocKind::of(d) == DocKind::Atmosphere) {
             self.atmospheres
                 .entry(document.clone())
                 .or_insert_with(|| crate::atmosphere::workbench::Session::new(&document));
@@ -3497,26 +3502,6 @@ impl Shell {
                     state.view = state.mode_view();
                 }
                 View::Pathing | View::Tech => state.view = view,
-            }
-            session.stale = true;
-        }
-    }
-
-    /// Selects saved camera `id` (looking through it or not), the view over `focus`.
-    pub fn show_camera(&mut self, id: &str, look_through: bool, focus: [f32; 2], distance: f32) {
-        if let Some(root) = self.active_map_root()
-            && let Some(session) = self.maps.get_mut(&root)
-        {
-            if let Some((_, before)) = session.blocks.looking.take() {
-                session.camera = before;
-            }
-            session.camera.focus = focus;
-            session.camera.distance = distance;
-            session.blocks.tool = crate::world::BlockTool::Select;
-            session.blocks.category = crate::world::toolbar::Category::Select;
-            session.blocks.selection = vec![(crate::map::tools::Picked::Camera, id.to_string())];
-            if look_through {
-                session.blocks.looking = Some((id.to_string(), session.camera));
             }
             session.stale = true;
         }
@@ -3627,19 +3612,7 @@ impl Shell {
                     );
                     ui.add_space(10.0);
                     for kind in KINDS {
-                        let icon = match kind {
-                            Kind::Maps => Icon::Map,
-                            Kind::Campaigns => Icon::Campaign,
-                            Kind::Lab => Icon::Lab,
-                            Kind::Units => Icon::Units,
-                            Kind::Abilities => Icon::Abilities,
-                            Kind::Effects => Icon::Effects,
-                            Kind::Buildings => Icon::Buildings,
-                            Kind::Races => Icon::Races,
-                            Kind::Assets => Icon::Assets,
-                            Kind::Atmospheres => Icon::Atmosphere,
-                        };
-                        if rail_item(ui, icon, kind.label(), self.current == kind)
+                        if rail_item(ui, kind.spec().icon, kind.label(), self.current == kind)
                             .on_hover_text(kind.name())
                             .clicked()
                         {
@@ -4131,7 +4104,7 @@ impl Shell {
 /// lists may be anything). A campaign also orders the Maps library's missions.
 fn libraries_of<'a>(documents: impl Iterator<Item = &'a str>, kinds: &mut Vec<Kind>) -> bool {
     for document in documents {
-        let text = document.starts_with("text/") || document.contains("/text/");
+        let text = DocKind::of(document) == DocKind::Text;
         let Some(kind) = Kind::of_document(document).filter(|_| !text) else {
             return true;
         };

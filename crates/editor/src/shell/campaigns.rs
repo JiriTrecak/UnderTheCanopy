@@ -354,10 +354,7 @@ impl Shell {
         };
         let list = campaign::steps(&value);
         let words = self
-            .held(&format!(
-                "{root}/text/{}/campaign.json",
-                crate::text::LANGUAGE
-            ))
+            .held(&campaign::text_file(&root))
             .unwrap_or(Value::Null);
         let say = |s: &Value| {
             let key = campaign::text(s, "title");
@@ -523,10 +520,7 @@ impl Shell {
                 None => list.len().saturating_sub(1),
             };
             let words = self
-                .held(&format!(
-                    "{root}/text/{}/campaign.json",
-                    crate::text::LANGUAGE
-                ))
+                .held(&campaign::text_file(&root))
                 .unwrap_or(Value::Null);
             let say = |key: &str| {
                 words
@@ -651,15 +645,7 @@ impl Shell {
                 let words = self
                     .store
                     .as_mut()
-                    .and_then(|s| {
-                        s.get(&format!(
-                            "{root}/text/{}/campaign.json",
-                            crate::text::LANGUAGE
-                        ))
-                        .ok()
-                        .flatten()
-                        .cloned()
-                    })
+                    .and_then(|s| s.get(&campaign::text_file(&root)).ok().flatten().cloned())
                     .unwrap_or(Value::Null);
                 let numbers = campaign::mission_numbers(&value);
                 let steps: Vec<Value> = campaign::steps(&value)
@@ -907,10 +893,7 @@ impl Shell {
                 let document = campaign::outline_document(&root, campaign::text(step, "id"));
                 let outline = self.held(&document).unwrap_or_else(|| json!({}));
                 let words = self
-                    .held(&format!(
-                        "{root}/text/{}/campaign.json",
-                        crate::text::LANGUAGE
-                    ))
+                    .held(&campaign::text_file(&root))
                     .unwrap_or(Value::Null);
                 let say = |s: &Value| {
                     let key = campaign::text(s, "title");
@@ -1001,7 +984,7 @@ impl Shell {
                         if map.is_empty() {
                             return Err(format!("Step {index} of {root} is not a mission"));
                         }
-                        format!("{root}/{}/{map}.utcm", campaign::MISSIONS)
+                        campaign::map_root(&root, map)
                     }
                     _ => return Err("Name the mission: map, or campaign and step".into()),
                 };

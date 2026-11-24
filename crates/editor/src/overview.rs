@@ -52,10 +52,17 @@ pub struct Overview<'a> {
 
 /// Whether `document` has an Overview.
 pub fn has(document: &str) -> bool {
+    use crate::library::DocKind;
     matches!(
-        document.split('/').next(),
-        Some("units" | "buildings" | "items" | "abilities" | "effects" | "races")
-    ) || (document.starts_with("assets/") && document.ends_with("/asset.json"))
+        DocKind::of(document),
+        DocKind::Unit
+            | DocKind::Building
+            | DocKind::Item
+            | DocKind::Ability
+            | DocKind::Effect
+            | DocKind::Race
+            | DocKind::Asset
+    )
 }
 
 fn number(value: &Value, pointer: &str) -> Option<f64> {
@@ -598,7 +605,7 @@ impl<'a> Overview<'a> {
         Self::card(ui, &kind, |ui| Self::stats(ui, "asset-stats", &rows));
         // Its files: `<role>.<format>` or `<role>_<n>.<format>`, beside asset.json.
         let folder = self.document.trim_end_matches("asset.json");
-        let files: Vec<(String, bool, Option<u64>)> = crate::document::asset_files(value)
+        let files: Vec<(String, bool, Option<u64>)> = crate::assets::asset_files(value)
             .into_iter()
             .map(|name| {
                 let role = name.split(['.', '_']).next().unwrap_or_default();

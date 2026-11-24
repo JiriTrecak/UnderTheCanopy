@@ -10,30 +10,23 @@ use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
 use crate::widgets::eyebrow;
+use canopy_content::map::Behaviour;
 use canopy_content::{Content, placement::MAX_PLAYERS};
 use egui::{Color32, FontId, Frame, Margin, RichText, Sense, Stroke, Ui, vec2};
 use serde_json::{Value, json};
 
-const BEHAVIOURS: [(&str, &str, &str); 4] = [
-    (
-        "passive",
-        "Passive",
-        "Holds its ground: nothing is trained or rebuilt",
-    ),
-    (
-        "base",
-        "Base",
-        "Keeps its defenders at full strength and rebuilds, never attacks",
-    ),
-    ("waves", "Waves", "A base that also sends attack waves"),
-    (
-        "skirmish",
-        "Skirmish",
-        "The skirmish AI, held back by the limits below",
-    ),
-];
-
-const STYLES: [&str; 4] = ["standard", "rush", "expand", "tech"];
+/// A behaviour's label and hint in the panel; the behaviours are the format's own.
+fn behaviour_label(behaviour: Behaviour) -> (&'static str, &'static str) {
+    match behaviour {
+        Behaviour::Passive => ("Passive", "Holds its ground: nothing is trained or rebuilt"),
+        Behaviour::Base => (
+            "Base",
+            "Keeps its defenders at full strength and rebuilds, never attacks",
+        ),
+        Behaviour::Waves => ("Waves", "A base that also sends attack waves"),
+        Behaviour::Skirmish => ("Skirmish", "The skirmish AI, held back by the limits below"),
+    }
+}
 
 /// A unit a wave can send: id, name, pack picture.
 #[derive(Debug, Clone)]
@@ -304,7 +297,7 @@ pub fn show(
 ) {
     let link = session.mission.clone();
     let default_race = link.as_ref().map_or_else(
-        || content.map_or_else(|| "ants".to_string(), |c| c.rules.default_race.clone()),
+        || content.map_or_else(String::new, |c| c.rules.default_race.clone()),
         |l| l.race().to_string(),
     );
     ui.add_space(14.0);
@@ -447,7 +440,11 @@ pub fn show(
                 let ai = &mut player["ai"];
                 let behaviour = ai["behaviour"].as_str().unwrap_or("passive").to_string();
                 ui.label(RichText::new("Behaviour").size(11.0).color(MUTED));
-                if let Some(b) = segments(ui, &behaviour, &BEHAVIOURS) {
+                let behaviours = Behaviour::ALL.map(|b| {
+                    let (label, hint) = behaviour_label(b);
+                    (b.name(), label, hint)
+                });
+                if let Some(b) = segments(ui, &behaviour, &behaviours) {
                     ai["behaviour"] = json!(b);
                 }
                 ui.horizontal(|ui| {
@@ -789,7 +786,7 @@ fn skirmish(ui: &mut Ui, ai: &mut Value, drag: &mut bool) {
                 {
                     limits.shift_remove("style");
                 }
-                for s in STYLES {
+                for s in canopy_content::map::players::STYLES {
                     if ui.selectable_label(style == s, s).clicked() {
                         limits.insert("style".into(), json!(s));
                     }

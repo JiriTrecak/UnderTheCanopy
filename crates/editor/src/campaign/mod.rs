@@ -78,6 +78,7 @@ pub fn id_of(root: &str) -> &str {
     name.strip_suffix(".utcc").unwrap_or(name)
 }
 
+/// The campaign.json of the campaign at `root`.
 pub fn document(root: &str) -> String {
     format!("{root}/{FILE}")
 }
