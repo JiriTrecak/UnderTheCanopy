@@ -17,14 +17,12 @@ use super::{
 };
 use crate::settings::Chord;
 use canopy_content::{game::Kind, placement::Owner};
-use canopy_sim::{Action, economy::lane::Item, view::EntityView};
+use canopy_sim::{Action, economy::lane::Item, mission::TICKS_PER_SECOND, view::EntityView};
 use canopy_ui::{ActionKind, Color, Cost, NodeId, PointerButton, Tooltip, Ui};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// Seconds a chat line shows while the chat is closed.
 pub const CHAT_SECONDS: f32 = 10.0;
-/// Game seconds of deliveries the observer income covers.
-pub const INCOME_TICKS: u32 = 2400;
 
 fn find(ui: &Ui, path: &str) -> Option<NodeId> {
     let id = ui.find(path);
@@ -242,9 +240,6 @@ pub struct Hud {
     queue: Vec<QueueEntry>,
     active: Option<QueueEntry>,
     chat_was_open: bool,
-    /// Observer income: deliveries per tick seen, by owner and item.
-    deliveries: BTreeMap<u32, Vec<(Owner, String, u32)>>,
-    first_tick: Option<u32>,
     /// Colonies for the observer panel (from the simulation thread).
     pub colonies: Option<std::sync::Arc<Vec<crate::sim::ColonyStats>>>,
     /// A replay shows its own statistics instead of the observer panel (D60).
@@ -361,8 +356,6 @@ impl Hud {
             queue: Vec::new(),
             active: None,
             chat_was_open: false,
-            deliveries: BTreeMap::new(),
-            first_tick: None,
             colonies: None,
             hide_observer: false,
         }
@@ -1940,24 +1933,9 @@ impl Hud {
         if !observing {
             return;
         }
-        // Income: gross deliveries over the last 60 s of game time.
-        let tick = k.view.tick;
-        self.first_tick.get_or_insert(tick);
-        if let std::collections::btree_map::Entry::Vacant(slot) = self.deliveries.entry(tick) {
-            slot.insert(
-                k.view
-                    .deliveries
-                    .iter()
-                    .map(|d| (d.owner, d.item.to_string(), d.amount))
-                    .collect(),
-            );
-        }
-        self.deliveries.retain(|&t, _| t + INCOME_TICKS > tick);
-        let sampled = tick
-            .saturating_sub(self.first_tick.unwrap_or(tick))
-            .min(INCOME_TICKS);
-        let seconds = sampled as f32 * 0.025;
+        // Income: the simulation thread's tally of every tick's deliveries.
         let colonies = self.colonies.clone().unwrap_or_default();
+        let sampled = colonies.first().map_or(0, |c| c.sampled);
         // One column per currency (old `observerResources`, in display order).
         let currencies: Vec<String> = colonies
             .first()
@@ -2035,18 +2013,7 @@ impl Hud {
                     let Some(cell) = ui.child(goods, j) else {
                         continue;
                     };
-                    let income: u32 = self
-                        .deliveries
-                        .values()
-                        .flatten()
-                        .filter(|(o, item, _)| *o == owner && item == g.item.as_str())
-                        .map(|(_, _, a)| a)
-                        .sum();
-                    let per_minute = if seconds >= 1.0 {
-                        (income as f32 * 60.0 / seconds).round() as u32
-                    } else {
-                        0
-                    };
+                    let per_minute = stats.income.get(j).copied().unwrap_or(0);
                     let d = k.content.definition(g.item.as_str());
                     if let (Some(icon), Some(d)) = (ui.find_in(cell, "icon"), d) {
                         let key = self.image(ui, k, d.icon.as_str());
@@ -2155,10 +2122,10 @@ impl Hud {
         }
         ui.set_text(
             n.observer_footer,
-            &if sampled >= INCOME_TICKS {
+            &if sampled >= crate::replay::tally::INCOME_TICKS / TICKS_PER_SECOND {
                 tr!("hud.income-footer")
             } else {
-                tr!("hud.income-footer-sampled", seconds = seconds.floor())
+                tr!("hud.income-footer-sampled", seconds = sampled)
             },
         );
         ui.set_tooltip(
