@@ -222,7 +222,7 @@ impl Playing {
                 ready: start.ready,
                 groups: start.groups,
                 name: Some(start.name),
-                chat_server: networked,
+                networked,
             },
         )?;
         game.set_options(options);

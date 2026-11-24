@@ -11,7 +11,7 @@
 
 use super::{
     Event, Play,
-    card::{self, Command, MANA},
+    card::{self, Command, CostKind},
     keys::{Keymap, Shortcut},
     know::Knowledge,
 };
@@ -1808,18 +1808,15 @@ impl Hud {
     fn cost_rows(&mut self, ui: &mut Ui, k: &Knowledge, costs: &[card::CostView]) -> Vec<Cost> {
         costs
             .iter()
-            .map(|cost| {
-                if cost.icon.as_str() == MANA {
-                    Cost {
-                        image: None,
-                        amount: tr!("hud.mana-cost", amount = cost.amount),
-                    }
-                } else {
-                    Cost {
-                        image: self.image(ui, k, cost.icon.as_str()),
-                        amount: cost.amount.to_string(),
-                    }
-                }
+            .map(|cost| match &cost.kind {
+                CostKind::Mana => Cost {
+                    image: None,
+                    amount: tr!("hud.mana-cost", amount = cost.amount),
+                },
+                CostKind::Item(icon) => Cost {
+                    image: self.image(ui, k, icon.as_str()),
+                    amount: cost.amount.to_string(),
+                },
             })
             .collect()
     }

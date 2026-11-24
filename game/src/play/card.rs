@@ -94,10 +94,19 @@ pub enum Activate {
     Menu(Option<String>),
 }
 
-/// One cost row: the icon id and the amount.
+/// What a cost row is paid in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CostKind {
+    /// An item (a currency, supply), shown by this icon.
+    Item(Id),
+    /// The caster's mana (no icon: the amount says it).
+    Mana,
+}
+
+/// One cost row: what it is paid in and the amount.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CostView {
-    pub icon: Id,
+    pub kind: CostKind,
     pub amount: u32,
     /// Lower first (currency `displayOrder`; supply and mana last).
     pub order: i64,
@@ -178,13 +187,6 @@ impl Command {
     }
 }
 
-/// The cost row icon id that stands for mana (no content icon exists).
-pub const MANA: &str = "mana";
-
-fn mana_icon() -> Id {
-    Id::new(MANA).expect("a valid id")
-}
-
 fn seconds(ticks: u32) -> String {
     let s = f64::from(ticks) * SECONDS_PER_TICK;
     if s.fract() == 0.0 {
@@ -256,7 +258,7 @@ pub fn item_costs(k: &Knowledge, items: &[canopy_content::game::Cost]) -> Vec<Co
         .filter_map(|c| {
             let d = k.content.definition(c.item.as_str())?;
             Some(CostView {
-                icon: d.icon.clone(),
+                kind: CostKind::Item(d.icon.clone()),
                 amount: c.amount,
                 order: currency_order(k, c.item.as_str()),
             })
@@ -284,7 +286,7 @@ fn creation_costs(k: &Knowledge, d: &Definition) -> Vec<CostView> {
         .unwrap_or_default();
     if let Some(supply) = d.supply_cost.filter(|&s| s > 0) {
         costs.push(CostView {
-            icon: k.content.rules.supply_icon.clone(),
+            kind: CostKind::Item(k.content.rules.supply_icon.clone()),
             amount: supply,
             order: i64::MAX,
         });
@@ -754,7 +756,7 @@ pub fn commands(k: &Knowledge, selection: &[u32]) -> Vec<Command> {
                 let supply = hd.supply_cost.unwrap_or(0);
                 if supply > 0 {
                     c.costs.push(CostView {
-                        icon: k.content.rules.supply_icon.clone(),
+                        kind: CostKind::Item(k.content.rules.supply_icon.clone()),
                         amount: supply,
                         order: i64::MAX,
                     });
@@ -1201,7 +1203,7 @@ fn spells(
         c.description = description;
         if mana > 0 {
             c.costs.push(CostView {
-                icon: mana_icon(),
+                kind: CostKind::Mana,
                 amount: mana,
                 order: i64::MAX,
             });

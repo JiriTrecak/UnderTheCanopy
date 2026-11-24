@@ -206,7 +206,7 @@ impl Rig {
                 ready: None,
                 groups: None,
                 name: None,
-                chat_server: false,
+                networked: false,
             },
         )?;
         if let Some(fov) = options.fov {

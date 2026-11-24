@@ -21,7 +21,7 @@ use super::{
 };
 use crate::{
     live::LiveScene,
-    settings::{Chord, keys::key_code},
+    settings::Chord,
     sim::{self, Feed, Seat, SimThread},
     view,
     world::{Loaded, Match},
@@ -62,8 +62,9 @@ pub struct Start {
     pub groups: Option<Vec<Vec<u32>>>,
     /// The player's name in the chat.
     pub name: Option<String>,
-    /// A chat server echoes the player's lines (networked); otherwise they show at once.
-    pub chat_server: bool,
+    /// A networked match (a lobby's, or one spectated online): the server echoes chat,
+    /// paces the match and decides its pause; speed and vision tools stay off.
+    pub networked: bool,
 }
 
 /// Player settings the match follows.
@@ -127,7 +128,9 @@ pub struct InMatch {
     /// clock).
     clock: Option<Duration>,
     last_frame: Instant,
-    keys: BTreeSet<KeyCode>,
+    /// The keys held, by the bindings' codes (the camera's holds read them even while
+    /// the interface has the keyboard).
+    keys: BTreeSet<&'static str>,
     modifiers: ModifiersState,
     images: BTreeSet<String>,
     /// Render targets plugged in, registered with the UI on the next frame.
@@ -354,7 +357,7 @@ impl InMatch {
             &loaded.scene.world.statics,
             &loaded.scene.tree_slots,
         )));
-        play.echo_chat = !start.chat_server;
+        play.echo_chat = !start.networked;
         play.scripted = scripted;
         play.name = start.name;
         for (slot, ids) in start.groups.iter().flatten().enumerate() {
@@ -420,7 +423,7 @@ impl InMatch {
                 perspective: start.me,
                 network: false,
             },
-            networked: start.chat_server,
+            networked: start.networked,
             lens: cinematic::Lens::default(),
             scene_targets: None,
             generation: 0,
@@ -429,7 +432,7 @@ impl InMatch {
             camera_moved: None,
             sounds,
         };
-        this.stats.networked = start.chat_server;
+        this.stats.networked = start.networked;
         this.stats.players = this
             .hud
             .players
@@ -437,7 +440,7 @@ impl InMatch {
             .map(|(slot, name, _)| (*slot, name.clone()))
             .collect();
         // Sandbox maps start revealed for a local player, as in the old game.
-        if loaded_sandbox && start.me.is_some() && !start.chat_server {
+        if loaded_sandbox && start.me.is_some() && !start.networked {
             this.set_tools(MatchTools {
                 reveal: true,
                 ..this.tools
@@ -720,13 +723,15 @@ impl InMatch {
         // The world keeps track of keys and modifiers even when the UI took the event.
         match event {
             WindowEvent::KeyboardInput { event: key, .. } => {
-                if let PhysicalKey::Code(code) = key.physical_key {
+                if let PhysicalKey::Code(code) = key.physical_key
+                    && let Some(code) = crate::settings::keys::code_name(code)
+                {
                     match key.state {
                         ElementState::Pressed => {
                             self.keys.insert(code);
                         }
                         ElementState::Released => {
-                            self.keys.remove(&code);
+                            self.keys.remove(code);
                         }
                     }
                 }
@@ -864,8 +869,7 @@ impl InMatch {
         self.play
             .keymap
             .codes(shortcut)
-            .filter_map(key_code)
-            .any(|k| self.keys.contains(&k))
+            .any(|k| self.keys.contains(k))
     }
 
     fn update_camera(&mut self, size: [u32; 2], scale: f32, dt_ms: f32, free: bool, typing: bool) {
@@ -952,10 +956,10 @@ impl InMatch {
         let step = dt_ms.min(MAX_STEP_MS);
         if self.me.is_none() && steer {
             // Spectators may turn the view.
-            if self.keys.contains(&KeyCode::KeyQ) {
+            if self.keys.contains("KeyQ") {
                 self.camera.yaw += TURN_SPEED * step / 1000.0;
             }
-            if self.keys.contains(&KeyCode::KeyE) {
+            if self.keys.contains("KeyE") {
                 self.camera.yaw -= TURN_SPEED * step / 1000.0;
             }
         }

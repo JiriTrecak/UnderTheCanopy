@@ -1022,7 +1022,10 @@ fn the_portrait_tooltip_prices_the_definition_with_its_supply() {
     let costs = super::card::definition_costs(k, hero);
     let amounts: Vec<u32> = costs.iter().map(|c| c.amount).collect();
     assert_eq!(amounts.last(), Some(&4), "supply comes last: {amounts:?}");
-    assert_eq!(costs.last().unwrap().icon, k.content.rules.supply_icon);
+    assert_eq!(
+        costs.last().unwrap().kind,
+        super::card::CostKind::Item(k.content.rules.supply_icon.clone())
+    );
     assert!(costs.len() >= 2, "a price and the supply");
     let hall = k.content.definition(fx::HALL).expect("hall");
     assert!(!super::card::definition_costs(k, hall).is_empty());
