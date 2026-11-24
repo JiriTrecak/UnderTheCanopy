@@ -116,7 +116,7 @@ pub enum CookedSpawner {
         duration: f32,
     },
     /// As `Rate`, times a curve over the stream's span (even samples from its start to
-    /// its end): a spray that tapers off. Last, so packs cooked before it still read.
+    /// its end): a spray that tapers off.
     Curved {
         rate: f32,
         start: f32,
