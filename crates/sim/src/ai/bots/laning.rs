@@ -173,11 +173,7 @@ fn deny<'f, 'a>(c: &Ctx<'_, 'f, 'a>, bot: &Bot) -> Option<&'f crate::ai::frame::
         .filter(|x| x.k.owner != f.me && x.lane.is_some() && x.hp < 0.49)
         .filter(|x| {
             // The rules refuse a deny above their share of health (D221).
-            f.input
-                .state
-                .entities
-                .get(crate::entity::EntityId(x.k.id))
-                .is_some_and(|e| !crate::combat::deny_blocked(f.catalog(), f.input.state, false, e))
+            !f.deny_blocked(x.k)
         })
         .filter(|x| dist(x.k.p, bot.k.p) <= near(1200.0).min(bot.reach + 4.0))
         .filter(|x| {

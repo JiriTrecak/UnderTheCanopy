@@ -1264,7 +1264,7 @@ fn heroes<'f, 'a>(cx: &Colony<'f, 'a>) -> Heroes<'f, 'a> {
         ref defs,
         ..
     } = *cx;
-    let roster = Roster::of(f.input.state, catalog, f.me);
+    let roster = f.roster();
     let hero_buildings: Vec<Def> = (0..definitions.len())
         .map(|i| Def(i as u16))
         .filter(|&d| {
@@ -1562,9 +1562,7 @@ fn revive_fallen(p: &mut Planner, cx: &Colony, promised: &Bill) -> bool {
         });
         let hero_def = catalog.get(hero.definition);
         if let Some(altar) = altar.filter(|_| cx.admitted(hero_def)) {
-            let level =
-                crate::stats::Stats::of(catalog, hero, crate::stats::research(f.input.state, f.me))
-                    .level;
+            let level = crate::stats::Stats::of(catalog, hero, f.researched).level;
             let policy = f.def(altar).behaviors.revival.as_ref().expect("revival");
             let (terms, _) = revival::terms(policy, level);
             if terms.iter().all(|(item, n)| f.balance(item.as_str()) >= *n)

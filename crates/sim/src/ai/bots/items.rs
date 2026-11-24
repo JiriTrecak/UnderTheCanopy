@@ -30,8 +30,7 @@ fn shops<'f, 'a>(f: &'f Frame<'a>) -> Vec<(&'f Known<'a>, Vec<Def>)> {
         .iter()
         .filter(|k| !k.remembered && k.alive())
         .filter_map(|k| {
-            let shop = f.input.state.entities.get(crate::entity::EntityId(k.id))?;
-            let stalls = &shop.shop.as_ref()?.stalls;
+            let stalls = &f.shop(k)?.stalls;
             let wares = stalls
                 .iter()
                 .filter(|s| s.stock > 0 && !s.ware.hidden)
@@ -44,14 +43,8 @@ fn shops<'f, 'a>(f: &'f Frame<'a>) -> Vec<(&'f Known<'a>, Vec<Def>)> {
 
 /// The price of `ware` at `shop`, if it sells it.
 fn price(f: &Frame, shop: &Known, ware: Def) -> Option<Vec<(canopy_content::Id, u32)>> {
-    let e = f
-        .input
-        .state
-        .entities
-        .get(crate::entity::EntityId(shop.id))?;
     let id = f.catalog().id(ware);
-    e.shop
-        .as_ref()?
+    f.shop(shop)?
         .stalls
         .iter()
         .find(|s| &s.ware.item == id)

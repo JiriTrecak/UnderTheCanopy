@@ -38,7 +38,8 @@ use std::{
 };
 
 /// Read-only world parts an AI decision may consult. Only [`Frame`] reads them, and only
-/// within the player's knowledge.
+/// within the player's knowledge (D27): a decision never reads `state` itself but asks the
+/// frame, whose methods answer from what the player sees and its own private state.
 pub struct Input<'a> {
     pub state: &'a State,
     pub catalog: &'a Catalog,
@@ -414,6 +415,35 @@ impl<'a> Frame<'a> {
     /// Own entity state; `None` for others' entities.
     pub fn own_entity(&self, k: &Known<'a>) -> Option<&'a Entity> {
         if k.owner == self.me { k.live } else { None }
+    }
+
+    /// The wares of a known shop: what anyone who sees a shop knows.
+    pub fn shop(&self, k: &Known<'a>) -> Option<&'a crate::items::shop::Shop> {
+        let e = self
+            .input
+            .state
+            .entities
+            .get(crate::entity::EntityId(k.id))?;
+        e.shop.as_deref()
+    }
+
+    /// Whether `action` is a purchase: a `produce` addressed to a shop, whoever owns it.
+    pub fn buys(&self, action: &crate::action::Action) -> bool {
+        crate::items::shop::buys(self.input.state, action)
+    }
+
+    /// Whether the rules refuse a deny of ally `k` now (D221): its health share is public.
+    pub fn deny_blocked(&self, k: &Known<'a>) -> bool {
+        self.input
+            .state
+            .entities
+            .get(crate::entity::EntityId(k.id))
+            .is_none_or(|e| crate::combat::deny_blocked(self.catalog(), self.input.state, false, e))
+    }
+
+    /// The player's own hero roster.
+    pub fn roster(&self) -> crate::heroes::Roster {
+        crate::heroes::Roster::of(self.input.state, self.catalog(), self.me)
     }
 
     pub fn own_unit(&self, k: &Known<'a>) -> Option<&'a Unit> {

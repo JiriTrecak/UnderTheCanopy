@@ -238,7 +238,7 @@ impl<'f, 'a> Beat<'f, 'a> {
             match f.get(id) {
                 Some(e) if e.owner == f.me => units.push(e),
                 // A purchase is addressed to the shop, whoever owns it.
-                Some(_) if crate::items::shop::buys(f.input.state, &action) => {}
+                Some(_) if f.buys(&action) => {}
                 _ => return false,
             }
         }
