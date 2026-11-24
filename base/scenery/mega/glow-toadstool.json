@@ -1,0 +1,35 @@
+{
+  "id": "scenery.mega.glow-toadstool",
+  "name": "Glowing toadstool",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.mega.glow-toadstool",
+  "blockers": [
+    {
+      "width": 11.6,
+      "depth": 10.47,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": 0.47
+    }
+  ],
+  "light": {
+    "x": 0,
+    "y": 9,
+    "z": 0,
+    "color": "#5fd8ff",
+    "intensity": 1.4,
+    "range": 22,
+    "falloff": "linear",
+    "flicker": {
+      "amount": 0.12,
+      "rate": 0.4
+    }
+  },
+  "effects": [
+    {
+      "effect": "effect.environment.glow-spores",
+      "y": 4
+    }
+  ]
+}

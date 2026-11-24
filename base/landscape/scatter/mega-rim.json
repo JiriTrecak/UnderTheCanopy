@@ -1,0 +1,30 @@
+{
+  "id": "scatter.mega-rim",
+  "name": "Megapieces: rims",
+  "pieces": [
+    {
+      "scenery": "scenery.mega.acorn",
+      "weight": 3,
+      "radius": 4
+    },
+    {
+      "scenery": "scenery.mega.acorn-cup",
+      "weight": 2,
+      "radius": 3.5
+    },
+    {
+      "scenery": "scenery.mega.glow-mushrooms",
+      "weight": 2,
+      "radius": 5
+    },
+    {
+      "scenery": "scenery.mega.dew-drop",
+      "weight": 2,
+      "radius": 1.6
+    }
+  ],
+  "scale": [
+    0.85,
+    1.15
+  ]
+}

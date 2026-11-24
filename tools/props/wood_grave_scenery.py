@@ -1,8 +1,12 @@
-"""Writes the placeable scenery for Wood Grave's dressing (D161): one
-`base/scenery/wood-grave/<group>/<name>.json` per item of `tools/props/wood_grave.json`, from
-the models `import_tripo.py` built.
+"""Writes the placeable scenery for a set of pieces `import_tripo.py` built: one
+`<sceneryOut>/<group>/<name>.json` per item of the spec (Wood Grave's dressing, D161, by
+default: `base/scenery/wood-grave/`; the megapieces' `tools/props/megapieces.json` writes
+`base/scenery/mega/`).
 
-    python3 tools/props/wood_grave_scenery.py
+    python3 tools/props/wood_grave_scenery.py [<spec.json>]
+
+An item's `scenery` may also give its `id` (the item's `id` names the model), and the piece's
+`light` and `effects` as scenery files hold them (skill canopy-assets).
 
 Each item's `scenery` says `group` (the folder: mushrooms, landmarks, logs, cover, plants),
 `label` (the editor's name), and how it blocks, measured from the model in its own metres:
@@ -20,7 +24,6 @@ import json, math, os, struct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPEC = os.path.join(ROOT, 'tools', 'props', 'wood_grave.json')
-OUT = os.path.join(ROOT, 'base', 'scenery', 'wood-grave')
 FOOT = 0.12
 
 
@@ -85,8 +88,10 @@ def along(points, share):
 
 
 def main():
-    spec = json.load(open(SPEC))
+    import sys
+    spec = json.load(open(sys.argv[1] if len(sys.argv) > 1 else SPEC))
     out_assets = os.path.join(ROOT, spec['out'])
+    out = os.path.join(ROOT, spec.get('sceneryOut', 'base/scenery/wood-grave'))
     for item in spec['items']:
         scenery = item['scenery']
         name = item['name']
@@ -94,9 +99,9 @@ def main():
         if not os.path.exists(glb):
             print('missing', name)
             continue
-        piece = {'id': 'scenery.' + name, 'name': scenery['label'],
+        piece = {'id': scenery.get('id', 'scenery.' + name), 'name': scenery['label'],
                  'category': scenery.get('category', 'foliage'), 'type': scenery.get('type', 'prop'),
-                 'model': 'asset.models.environment.' + name}
+                 'model': item.get('id', 'asset.models.environment.' + name)}
         mode, share = scenery.get('blocker'), scenery.get('share', 1.0)
         if mode:
             pts = positions(glb)
@@ -110,7 +115,10 @@ def main():
             elif mode == 'trunk':
                 at = scenery['at']
                 piece['blockers'] = [cross_section([p for p in pts if abs(p[1] - at) < 1.5], share)]
-        folder = os.path.join(OUT, scenery['group'])
+        for key in ('light', 'effects'):
+            if key in scenery:
+                piece[key] = scenery[key]
+        folder = os.path.join(out, scenery.get('group', ''))
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, name.removeprefix('wood-grave-') + '.json'), 'w') as f:
             json.dump(piece, f, indent=2, ensure_ascii=False)

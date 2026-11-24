@@ -1,0 +1,40 @@
+{
+  "id": "asset.models.mega.dew-drop",
+  "name": "Dew drop",
+  "kind": "prop",
+  "tags": [
+    "megapiece",
+    "enchanted-forest",
+    "water",
+    "drop"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "materials": [
+      {
+        "material": "drop",
+        "blend": "drop"
+      }
+    ]
+  },
+  "license": "Original artwork for Under the Canopy (tools/props/build_drops.py)."
+}

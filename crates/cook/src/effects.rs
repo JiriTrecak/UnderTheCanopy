@@ -456,10 +456,19 @@ pub fn convert(effects: &[VisualEffect], assets: &AssetIndex) -> Converted {
     }
 }
 
-/// Resident bytes of an effect image as the old player counted them (RGBA8 with mips,
-/// `w · h · 4 · 4/3`).
+/// GPU bytes of an effect image as the cook stores it: BC7 (16 bytes a 4×4 block) with
+/// its full mip chain, the source size rounded to whole blocks as the cook rounds it.
 fn resident_bytes(width: u32, height: u32) -> u64 {
-    (u64::from(width) * u64::from(height) * 16).div_ceil(3)
+    let whole = |size: u32| ((size + 2) / 4 * 4).max(4);
+    let (mut w, mut h) = (whole(width), whole(height));
+    let mut bytes = 0;
+    loop {
+        bytes += u64::from(w.div_ceil(4)) * u64::from(h.div_ceil(4)) * 16;
+        if w == 1 && h == 1 {
+            return bytes;
+        }
+        (w, h) = ((w / 2).max(1), (h / 2).max(1));
+    }
 }
 
 /// The problem with an effect image file of `file_bytes` and this size, if any (old
@@ -474,8 +483,8 @@ fn image_problem(width: u32, height: u32, file_bytes: u64) -> Option<String> {
         .then(|| format!("effect image file of {file_bytes} bytes exceeds {MAX_IMAGE_BYTES}"))
 }
 
-/// Resident bytes of every effect image together (old `residentBytes`).
-pub const MAX_RESIDENT_BYTES: u64 = 64 * 1024 * 1024;
+/// GPU bytes every effect image may take together, compressed as stored.
+pub const MAX_RESIDENT_BYTES: u64 = 128 * 1024 * 1024;
 
 /// The problems of the effect images at `images` (read by `read`): each image's size and
 /// file, and all of them together against `budget` resident bytes.
@@ -504,8 +513,24 @@ pub fn check_images(
     }
     if resident > budget {
         problems.push(format!(
-            "effect images need {resident} resident bytes (at most {budget})"
+            "effect images need {resident} GPU bytes (at most {budget})"
         ));
     }
     Ok(problems)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_budgets_count_compressed_bytes() {
+        // A 4×4 image is one block, its 2×2 and 1×1 mips one block each.
+        assert_eq!(resident_bytes(4, 4), 48);
+        // 256²: 4096 blocks, then a quarter each level down to one block a level.
+        assert_eq!(
+            resident_bytes(256, 256),
+            (4096 + 1024 + 256 + 64 + 16 + 4 + 1 + 1 + 1) * 16
+        );
+    }
 }
