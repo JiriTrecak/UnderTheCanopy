@@ -242,7 +242,7 @@ pub fn wait_for<T>(
 }
 
 /// The old repository, if it is checked out beside this one with its dependencies:
-/// `old_lockstep.rs` compares the lockstep messages against its TypeScript code.
+/// `lockstep_traces.rs` compares the outbox against its TypeScript client.
 pub fn old_repository() -> Option<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     std::env::var_os("CANOPY_OLD_REPO")
