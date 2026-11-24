@@ -192,7 +192,8 @@ pub struct Step {
     inverse: Vec<Command>,
     /// Continuous edits with the same key fold into this step ([`Store::run_merging`]).
     merge: Option<String>,
-    at: std::time::Instant,
+    /// When it last grew, on the store's clock.
+    at: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -286,6 +287,8 @@ pub struct Store {
     /// Counts changes to what libraries list: documents created or deleted, and ids.
     structure: u64,
     rules: Option<SaveRules>,
+    /// Seconds on the editor's clock for folding steps ([`Store::set_clock`]).
+    clock: f64,
 }
 
 /// What a mounted document's name starts with (`@labs/rush.lab.json`).
@@ -349,7 +352,15 @@ impl Store {
             revision: 0,
             structure: 0,
             rules: None,
+            clock: 0.0,
         }
+    }
+
+    /// Sets the clock that decides whether an edit comes moments after the last
+    /// ([`Store::run_merging`]): the window's time, or in a headless editor the time its
+    /// input has taken, so folding never depends on how long a frame took.
+    pub fn set_clock(&mut self, seconds: f64) {
+        self.clock = seconds;
     }
 
     /// The store, keeping `rules` when it saves.
@@ -605,11 +616,11 @@ impl Store {
         if commands.is_empty() {
             return Ok(());
         }
-        let now = std::time::Instant::now();
+        let now = self.clock;
         if let (Some(key), Some(last)) = (merge, self.done.last_mut())
             && self.undone.is_empty()
             && last.merge.as_deref() == Some(key)
-            && now.duration_since(last.at) < std::time::Duration::from_millis(1500)
+            && now - last.at < 1.5
         {
             last.done.extend(commands);
             last.inverse.extend(inverse);

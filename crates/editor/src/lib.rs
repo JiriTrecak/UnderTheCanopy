@@ -138,6 +138,9 @@ pub struct Editor {
     data: PathBuf,
     /// The last headless frame's widgets, from egui's accessibility tree (UI tests).
     widgets: Vec<Widget>,
+    /// A headless editor's clock: a frame's time passes only with input, so whether
+    /// edits fold into one step never depends on how many frames a test waited.
+    input_clock: f64,
 }
 
 /// The model and map viewports' last requests, and a paused stage's.
@@ -222,6 +225,7 @@ impl Editor {
             thumbs: None,
             data: setup.data,
             widgets: Vec::new(),
+            input_clock: 0.0,
         }
     }
 
@@ -287,6 +291,7 @@ impl Editor {
             return Output::default();
         };
         let input = state.take_egui_input(window);
+        self.shell.set_edit_clock(input.time.unwrap_or_default());
         let size = window.inner_size();
         let (output, platform) = self.frame(input, [size.width, size.height], gpu);
         if let Some(state) = &mut self.state {
@@ -308,6 +313,10 @@ impl Editor {
         gpu: &canopy_render::Gpu,
         events: Vec<egui::Event>,
     ) -> Output {
+        if !events.is_empty() {
+            self.input_clock += 1.0 / 30.0;
+        }
+        self.shell.set_edit_clock(self.input_clock);
         let mut input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,

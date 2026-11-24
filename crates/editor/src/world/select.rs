@@ -689,9 +689,10 @@ fn nudge(f: &Frame, session: &mut Session, edits: &mut Vec<crate::tabs::Edit>) {
         }
         return;
     }
+    // A block's 4 cells, Shift a cell, a base by its building lattice.
     let cells = if lattice(session, content) {
         2.0
-    } else if !shift {
+    } else if shift {
         1.0
     } else {
         4.0

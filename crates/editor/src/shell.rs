@@ -3223,6 +3223,13 @@ impl Shell {
             .and_then(|d| crate::map::root_of(&d).map(str::to_string))
     }
 
+    /// The editor's clock for folding continuous edits into one step.
+    pub fn set_edit_clock(&mut self, seconds: f64) {
+        if let Some(store) = &mut self.store {
+            store.set_clock(seconds);
+        }
+    }
+
     /// Shows or hides the library (captures).
     pub fn set_library(&mut self, shown: bool) {
         self.library = shown;
