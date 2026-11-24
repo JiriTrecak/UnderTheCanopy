@@ -7,28 +7,27 @@
 //! navigation geometry or the terrain projection belong to the simulation.
 //!
 //! Terrain grids hold raw samples ([`grid::Grid`]); [`TerrainData::decode`] and the
-//! per-grid helpers turn them into typed buffers.
+//! per-grid helpers turn them into typed buffers. The terrain maker (`terrain`: blocks,
+//! ramps, slopes, shape, outlines, curves, paint) makes those grids from what a map is
+//! authored as.
 
 mod authoring;
 pub mod bases;
-pub mod blocks;
 mod camera;
 mod check;
-pub mod curves;
 pub mod grid;
 mod library;
 pub mod look;
 mod mission;
-pub mod outline;
 pub mod package;
-pub mod paint;
 pub mod patch;
 pub mod players;
-pub mod ramp;
-pub mod shape;
-pub mod slope;
 mod stamp;
+mod terrain;
 mod validate;
+
+// The terrain maker's modules keep their paths beside the format's (`map::blocks`, …).
+pub use terrain::{blocks, curves, outline, paint, ramp, shape, slope};
 
 pub use authoring::{
     AuthoredObject, DRY_WATER_HEIGHT, DecodedPaint, DecodedTerrain, Detail, GridError, HEIGHT_MAX,
