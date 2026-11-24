@@ -14,21 +14,30 @@ use canopy_render::terrain::rocks::RockLayout;
 use canopy_render::terrain::{CapVertex, WallCaps};
 use glam::{Vec2, Vec3};
 
-/// What [`cliffs`] makes: the clean walls by look, their tops, the cells they cross, the
-/// kits' rocks.
-type Walls = (
-    Vec<CliffMesh>,
-    WallCaps,
-    Vec<SteepCell>,
-    Option<RockLayout>,
-    Vec<f32>,
-    Vec<bool>,
-);
+/// What [`cliffs`] makes.
+#[derive(Default)]
+pub(super) struct Walls {
+    /// The walls' sheets, one mesh per wall look.
+    pub(super) meshes: Vec<CliffMesh>,
+    /// The clean walls' tops (a rock kit's wall's top is the ground's own, [`super::tops`]).
+    pub(super) caps: WallCaps,
+    /// The cells the walls cross, with the drop that made each a wall.
+    pub(super) steep: Vec<SteepCell>,
+    /// Whether each of `steep` is a rock kit's.
+    pub(super) rocky: Vec<bool>,
+    /// The kits' rocks along the walls.
+    pub(super) rocks: Option<RockLayout>,
+    /// Per terrain cell, how high the top of the rock before its ground stands (−∞: none):
+    /// what the tests check no sheer ground shows above.
+    #[cfg(test)]
+    pub(super) rock: Vec<f32>,
+}
 
 /// Marks the cells whose ground a wall's rock stands before (D159), with how high the
 /// rock's top stands there: from its face back over its steep cell and the cells the
 /// drop moves into ([`BACK`]), along it and a cell past each end. `rock` holds one top a
 /// terrain cell (−∞: no rock), `span` a row.
+#[cfg(test)]
 fn mark_rock(rock: &mut [f32], span: usize, s: &Segment) {
     let halo = MAP_HALO as f32;
     let (a, b) = (s.face_at(0.0), s.face_at(1.0));
@@ -555,10 +564,16 @@ pub(super) fn cliffs(
 ) -> Walls {
     let _span = tracing::info_span!("blocks_cliffs").entered();
     let mut caps = WallCaps::default();
+    #[cfg(test)]
     let span = heights.side - 1;
+    #[cfg(test)]
     let mut rock = vec![f32::NEG_INFINITY; span * span];
     let Some(own) = recipe.cliff.as_ref() else {
-        return (Vec::new(), caps, Vec::new(), None, rock, Vec::new());
+        return Walls {
+            #[cfg(test)]
+            rock,
+            ..Walls::default()
+        };
     };
     let looks: Vec<&CliffLook> = std::iter::once(own).chain(&recipe.walls).collect();
     let mut meshes: Vec<MeshBuilder> = looks
@@ -646,6 +661,7 @@ pub(super) fn cliffs(
         // A rock kit's wall (D193) stands straight down from its top edge, the plain wall's
         // sheet with the ground's top out to it, its rocks laid over the sheet.
         if rocky[i] && placed.as_ref().is_some_and(|p| p.covered[i]) {
+            #[cfg(test)]
             mark_rock(&mut rock, span, s);
             if !s.tail {
                 // The sheet only: its top is the ground's own, cell by cell (`ground_tops`).
@@ -657,6 +673,7 @@ pub(super) fn cliffs(
             continue;
         }
         // No kit stands here: the plain wall is its rock.
+        #[cfg(test)]
         mark_rock(&mut rock, span, s);
         let mesh = &mut meshes[looks_of[i]];
         if into_void(s) {
@@ -693,5 +710,13 @@ pub(super) fn cliffs(
         .map(|(s, &r)| ((s.cell, s.step), r))
         .unzip();
     let rocks = placed.map(|p| p.layout).filter(|l| !l.kits.is_empty());
-    (meshes, caps, steep, rocks, rock, rocky)
+    Walls {
+        meshes,
+        caps,
+        steep,
+        rocky,
+        rocks,
+        #[cfg(test)]
+        rock,
+    }
 }

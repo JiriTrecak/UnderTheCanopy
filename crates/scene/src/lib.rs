@@ -10,6 +10,7 @@ pub mod details;
 pub mod effects;
 pub mod fog;
 pub mod generate;
+pub mod ground;
 pub mod interpolate;
 pub mod live;
 pub mod models;
@@ -460,42 +461,13 @@ pub fn build(
         );
     }
     let content: &Content = &world.catalog().content;
-    // A map shaped in blocks is dressed from them (D80).
-    let generated = generate::generate(map, &look.biome);
-    let ground_map = generated.as_ref().map_or(map, |g| &g.map);
-    // What units and scenery stand on: the ground the generator sculpted (D122).
-    let surface = Arc::new(surface::GroundSurface::from_offsets(
-        map.authoring.terrain.vertices() as usize,
-        generated.as_ref().and_then(|g| g.surface.clone()),
-    ));
-    let (mut terrain, water) = terrain::build(
-        ground_map,
-        &content.landscape,
-        &look.biome,
-        generated.as_ref().map(|g| g.standing.as_slice()),
-    )
-    .map_err(anyhow::Error::msg)?;
-    // The camera follows the ground units stand on (the levels and the shape), not the
-    // ground the generator drops behind a cliff kit's rock.
-    terrain.walkable = generated
-        .as_ref()
-        .and_then(|_| map.authoring.terrain.heights().ok())
-        .map(|mut heights| {
-            if let Some(offsets) = surface.offsets() {
-                for (h, o) in heights.iter_mut().zip(offsets) {
-                    *h += o;
-                }
-            }
-            heights
-        });
-    terrain.caps = generated.as_ref().map(|g| g.caps.clone());
-    terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
-    terrain.lit = generated.as_ref().map(|g| g.standing.clone());
-    terrain.grass = terrain::grass(
-        ground_map,
-        generated.as_ref().map(|g| g.standing.as_slice()),
-        &look.biome,
-    );
+    let ground::MapGround {
+        terrain,
+        water,
+        surface,
+        dressing,
+        standing,
+    } = ground::build(map, &content.landscape, &look.biome).map_err(anyhow::Error::msg)?;
     let scenery: statics::SceneryModels = pack
         .scenery()?
         .prototypes
@@ -505,15 +477,7 @@ pub fn build(
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
     let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
-    let details = details::of_map(
-        map,
-        generated.as_ref().map(|g| g.standing.as_slice()),
-        &look.biome.details,
-    );
-    let mut dressing = None;
-    if let Some(generated) = generated {
-        dressing = Some(generated.dressing);
-    }
+    let details = details::of_map(map, standing.as_deref(), &look.biome.details);
     for m in &scene.missing {
         tracing::warn!(what = %m, "not shown");
     }

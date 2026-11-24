@@ -6,7 +6,6 @@
 use super::cells::Cells;
 use super::{RAMP_STEP, STEEPEST_GROUND, steep};
 use canopy_content::map::blocks::Blocks;
-use canopy_content::map::{TerrainData, grid::Grid};
 use canopy_render::environment::BlockLook;
 use glam::Vec2;
 
@@ -32,15 +31,12 @@ pub(super) type SteepCell = ((usize, usize), f32);
 /// another wall's. Returns how far that lowered each vertex, and which vertices are a
 /// wall's (its steep cell's corners and the ground bounding its sheet).
 pub(super) fn behind_walls(
-    heights: &mut Grid,
-    levels: &[u8],
+    heights: &mut [f32],
+    levels: &[f32],
     side: usize,
     cells: &[SteepCell],
 ) -> (Vec<f32>, Vec<bool>) {
-    let read = |b: &[u8], i: usize| {
-        f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])
-    };
-    let drawn: Vec<f32> = (0..side * side).map(|i| read(&heights.0, i)).collect();
+    let drawn = heights.to_vec();
     let mut sunk = drawn.clone();
     let mut walled = vec![false; side * side];
     // Each top corner a wall sinks to its floor: the corner, its floor, its level, the
@@ -57,15 +53,9 @@ pub(super) fn behind_walls(
     for &((x, z), step) in cells {
         let corners = [(x, z), (x + 1, z), (x + 1, z + 1), (x, z + 1)]
             .map(|(cx, cz)| cz.min(side - 1) * side + cx.min(side - 1));
-        let lowest = corners
-            .iter()
-            .map(|&i| read(levels, i))
-            .fold(f32::MAX, f32::min);
-        let highest = corners
-            .iter()
-            .map(|&i| read(levels, i))
-            .fold(f32::MIN, f32::max);
-        let high = |i: usize| steep(read(levels, i) - lowest, step);
+        let lowest = corners.iter().map(|&i| levels[i]).fold(f32::MAX, f32::min);
+        let highest = corners.iter().map(|&i| levels[i]).fold(f32::MIN, f32::max);
+        let high = |i: usize| steep(levels[i] - lowest, step);
         let floor = corners
             .iter()
             .filter(|&&i| !high(i))
@@ -76,7 +66,7 @@ pub(super) fn behind_walls(
         let top = |level: f32| {
             corners
                 .iter()
-                .filter(|&&i| high(i) && !steep((read(levels, i) - level).abs(), step))
+                .filter(|&&i| high(i) && !steep((levels[i] - level).abs(), step))
                 .map(|&i| drawn[i])
                 .fold(f32::MAX, f32::min)
         };
@@ -116,10 +106,10 @@ pub(super) fn behind_walls(
             // Where three heights meet (a T), a middle corner with no drop beside it
             // is the ground at the higher wall's foot, not a wall's top: it stays, a
             // touch under the lower wall's rock.
-            let level = read(levels, i);
+            let level = levels[i];
             let dropping = [corners[(k + 1) % 4], corners[(k + 3) % 4]]
                 .iter()
-                .any(|&n| steep(level - read(levels, n), step));
+                .any(|&n| steep(level - levels[n], step));
             if level > highest - step || dropping {
                 sinks.push(Sink {
                     i,
@@ -158,7 +148,7 @@ pub(super) fn behind_walls(
             }
             let n = z as usize * side + x as usize;
             // Only the plateau's own ground, at its very level: never into a hill's flank.
-            if !sinking[n] && (read(levels, n) - s.level).abs() < 0.05 {
+            if !sinking[n] && (levels[n] - s.level).abs() < 0.05 {
                 sinking[n] = true;
                 deeper.push(Sink { i: n, ..*s });
             }
@@ -176,7 +166,7 @@ pub(super) fn behind_walls(
         for nz in cz.saturating_sub(1)..=(cz + 1).min(side - 1) {
             for nx in cx.saturating_sub(1)..=(cx + 1).min(side - 1) {
                 let n = nz * side + nx;
-                if !sinking[n] && steep(s.level - read(levels, n), s.step) {
+                if !sinking[n] && steep(s.level - levels[n], s.step) {
                     floor[s.i] = floor[s.i].max(drawn[n]);
                 }
             }
@@ -193,7 +183,7 @@ pub(super) fn behind_walls(
             for nx in cx.saturating_sub(1)..=(cx + 1).min(side - 1) {
                 let n = nz * side + nx;
                 walled[n] = true;
-                if !sinking[n] && !steep(read(levels, n) - s.level, s.step) {
+                if !sinking[n] && !steep(levels[n] - s.level, s.step) {
                     bound[n] = bound[n].max(drawn[s.i].min(s.top));
                 }
             }
@@ -213,7 +203,7 @@ pub(super) fn behind_walls(
             by
         })
         .collect();
-    *heights = Grid(sunk.iter().flat_map(|v| v.to_le_bytes()).collect());
+    heights.copy_from_slice(&sunk);
     (lowered, walled)
 }
 
@@ -222,13 +212,9 @@ pub(super) fn behind_walls(
 /// [`STEEPEST_GROUND`] across a cell edge, as where a hill's flank and a sculpted tilt
 /// steepen together: a free vertex beside a fixed one comes to within that of it, two free
 /// ones meet halfway. Returns how far each vertex moved.
-pub(super) fn ease_bare_ground(heights: &mut Grid, walled: &[bool], side: usize) -> Vec<f32> {
+pub(super) fn ease_bare_ground(heights: &mut [f32], walled: &[bool], side: usize) -> Vec<f32> {
     let _span = tracing::info_span!("blocks_ease_ground").entered();
-    let start: Vec<f32> = heights
-        .0
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
+    let start = heights.to_vec();
     let mut h = start.clone();
     // Each pass settles every edge in a fixed order; a change reaches a cell or two a pass.
     for _ in 0..64 {
@@ -261,25 +247,14 @@ pub(super) fn ease_bare_ground(heights: &mut Grid, walled: &[bool], side: usize)
             break;
         }
     }
-    *heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
+    heights.copy_from_slice(&h);
     h.iter().zip(&start).map(|(a, b)| a - b).collect()
 }
 
 /// Beside a ramp, where the drop is too low for a wall, the ground slopes instead of
 /// stepping cell by cell down a diagonal side (the look only).
-pub(super) fn soften_ramp_sides(terrain: &mut TerrainData, cells: &Cells) {
-    let side = terrain.vertices() as usize;
-    let read = |bytes: &[u8], i: usize| {
-        f32::from_le_bytes([
-            bytes[i * 4],
-            bytes[i * 4 + 1],
-            bytes[i * 4 + 2],
-            bytes[i * 4 + 3],
-        ])
-    };
-    let src: Vec<f32> = (0..side * side)
-        .map(|i| read(&terrain.heights.0, i))
-        .collect();
+pub(super) fn soften_ramp_sides(heights: &mut [f32], side: usize, cells: &Cells) {
+    let src = heights.to_vec();
     let soft: Vec<bool> = (0..side * side)
         .map(|i| {
             let (vx, vz) = (i % side, i / side);
@@ -315,44 +290,22 @@ pub(super) fn soften_ramp_sides(terrain: &mut TerrainData, cells: &Cells) {
             h[i] = sum / n;
         }
     }
-    terrain.heights = Grid(h.iter().flat_map(|v| v.to_le_bytes()).collect());
+    heights.copy_from_slice(&h);
 }
 
 /// The voids fall away (the look only: the simulation keeps the void's low ground): every
 /// vertex inside one sinks to the abyss's floor under the rim of its nearest ledge, so the
 /// ledges' faces drop into it ([`cliffs`]) and `scene_out` fades all of it into the
 /// abyss's colour.
-pub(super) fn abyss(
-    terrain: &mut canopy_content::map::TerrainData,
-    blocks: &Blocks,
-    recipe: &BlockLook,
-) {
-    let heights: Vec<f32> = terrain
-        .heights
-        .0
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
-    let Some(abyss) = blocks.abyss(&heights) else {
+pub(super) fn abyss(heights: &mut [f32], water: &mut [f32], blocks: &Blocks, recipe: &BlockLook) {
+    let Some(abyss) = blocks.abyss(heights) else {
         return;
     };
-    let mut bytes = std::mem::take(&mut terrain.heights.0);
-    let mut water = std::mem::take(&mut terrain.water_heights.0);
     for (i, &state) in abyss.state.iter().enumerate() {
         if state == canopy_content::map::blocks::Abyss::INSIDE {
-            let h = abyss.rim[i] - recipe.abyss.depth;
-            bytes[i * 4..i * 4 + 4].copy_from_slice(&h.to_le_bytes());
+            heights[i] = abyss.rim[i] - recipe.abyss.depth;
             // Dry: the water's surface stays under the sunken floor.
-            let w = f32::from_le_bytes([
-                water[i * 4],
-                water[i * 4 + 1],
-                water[i * 4 + 2],
-                water[i * 4 + 3],
-            ])
-            .min(h - 1.0);
-            water[i * 4..i * 4 + 4].copy_from_slice(&w.to_le_bytes());
+            water[i] = water[i].min(heights[i] - 1.0);
         }
     }
-    terrain.heights = Grid(bytes);
-    terrain.water_heights = Grid(water);
 }

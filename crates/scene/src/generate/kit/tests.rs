@@ -74,13 +74,15 @@ fn model(name: &str) -> PieceModel {
 /// The clean walls' triangles and the kits' layout for `blocks`.
 fn walls(blocks: &Blocks) -> (usize, RockLayout) {
     let terrain = blocks.terrain(128);
+    let terrain_heights = terrain.heights().unwrap();
     let side = terrain.vertices() as usize;
     let heights = Heights {
-        bytes: &terrain.heights.0,
+        values: &terrain_heights,
         side,
     };
     let cells = classify(blocks, terrain.span() as usize);
-    let (meshes, _, _, rocks, _, _) = cliffs(&heights, &heights, &cells, None, &recipe());
+    let walls = cliffs(&heights, &heights, &cells, None, &recipe());
+    let (meshes, rocks) = (walls.meshes, walls.rocks);
     let clean = meshes.iter().map(|m| m.indices.len() / 3).sum();
     (clean, rocks.unwrap_or_default())
 }
@@ -126,9 +128,10 @@ fn a_circle_outline_walls_follow_its_curve() {
     blocks.outlines = vec![outline];
     blocks.lay_outlines();
     let terrain = blocks.terrain(128);
+    let terrain_heights = terrain.heights().unwrap();
     let side = terrain.vertices() as usize;
     let heights = Heights {
-        bytes: &terrain.heights.0,
+        values: &terrain_heights,
         side,
     };
     let cells = classify(&blocks, terrain.span() as usize);
@@ -175,12 +178,13 @@ fn an_outline_reroll_changes_the_rocks_of_its_stretch_alone() {
         blocks.outlines = vec![outline.clone()];
         blocks.lay_outlines();
         let terrain = blocks.terrain(128);
+        let terrain_heights = terrain.heights().unwrap();
         let heights = Heights {
-            bytes: &terrain.heights.0,
+            values: &terrain_heights,
             side: terrain.vertices() as usize,
         };
         let cells = classify(&blocks, terrain.span() as usize);
-        let (_, _, _, rocks, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
+        let rocks = cliffs(&heights, &heights, &cells, None, &recipe).rocks;
         let mut rocks: Vec<(String, [f32; 4], [f32; 4])> = rocks
             .unwrap_or_default()
             .kits
@@ -244,13 +248,21 @@ fn a_rock_kit_lays_face_rocks_lip_slabs_and_rubble() {
     let mut blocks = Blocks::flat(128);
     plateau(&mut blocks, 40, 40, 83, 83, 3);
     let terrain = blocks.terrain(128);
+    let terrain_heights = terrain.heights().unwrap();
     let side = terrain.vertices() as usize;
     let heights = Heights {
-        bytes: &terrain.heights.0,
+        values: &terrain_heights,
         side,
     };
     let cells = classify(&blocks, terrain.span() as usize);
-    let (meshes, caps, steep, rocks, _, rocky) = cliffs(&heights, &heights, &cells, None, &recipe);
+    let walls = cliffs(&heights, &heights, &cells, None, &recipe);
+    let (meshes, caps, steep, rocks, rocky) = (
+        walls.meshes,
+        walls.caps,
+        walls.steep,
+        walls.rocks,
+        walls.rocky,
+    );
     assert!(
         meshes.iter().any(|m| !m.indices.is_empty()),
         "a sheet straight down under the rocks"
@@ -469,9 +481,10 @@ fn a_cliff_dies_into_the_slope_it_meets() {
 /// the same along it as at the wall it ends.
 fn tails_sunk(blocks: &Blocks) -> Vec<f32> {
     let terrain = blocks.terrain(128);
+    let terrain_heights = terrain.heights().unwrap();
     let side = terrain.vertices() as usize;
     let heights = Heights {
-        bytes: &terrain.heights.0,
+        values: &terrain_heights,
         side,
     };
     let (segments, _) = laid(blocks);
@@ -501,9 +514,10 @@ fn tails_sunk(blocks: &Blocks) -> Vec<f32> {
 /// them.
 fn laid(blocks: &Blocks) -> (Vec<Segment>, Placed) {
     let terrain = blocks.terrain(128);
+    let terrain_heights = terrain.heights().unwrap();
     let side = terrain.vertices() as usize;
     let heights = Heights {
-        bytes: &terrain.heights.0,
+        values: &terrain_heights,
         side,
     };
     let cells = classify(blocks, terrain.span() as usize);

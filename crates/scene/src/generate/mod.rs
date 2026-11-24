@@ -1,21 +1,22 @@
-//! The world made from a map's blocks (D80, D125). Every map is built the same way: the
-//! blocks give the levels, every drop between levels is a sheer wall from its top to its
-//! foot in the biome's wall texture, the ground is the map's own paint, cell by cell, and
-//! everything standing on it is placed by hand. Nothing is scattered, strewn or painted
-//! by rule. The simulation never sees any of it; it reads the heights, water and closed
-//! cells the blocks made (`Blocks::apply`).
+//! The world made from a map's blocks (D80, D125, D159, D193, D196), the look only: the
+//! simulation reads the heights, water and closed cells the blocks made (`Blocks::apply`),
+//! never this. Every map is built the same way, a pure function of the map and its biome:
 //!
-//! - **Ground**: the painted layers' weights (`terrain/paint.grid`, D188), for the map preview
-//!   and the grass.
-//! - **Walls**: a mesh along every steep drop, from contours of the heights between
-//!   levels: a flat cap over the drop's steep cell, then straight down past its foot.
-//! - **Water**: shallow and deep water side by side at one level, the surface under the
-//!   banks.
-//! - **Voids** fall into the biome's abyss.
+//! - **Water** ([`water`]): shallow and deep water side by side at one level, the surface
+//!   reaching in under its banks; soft banks where a lake's or river's curve divides water
+//!   from ground with a step lower than a wall (D196).
+//! - **Walls** ([`walls`]): every steep drop between levels, by one rule ([`steep`]), as a
+//!   sheet straight down, with the biome's rock kit laid along it ([`kit`], D193) or, where no
+//!   kit stands, the plain wall and its top in the wall's texture.
+//! - **Sinking** ([`sink`]): the drop moves a cell in behind every wall, ground no wall stands
+//!   on is never sheer, ramps' low sides slope, and the voids fall into the biome's abyss;
+//!   a rock kit's walls' tops are the ground as it stood ([`tops`]).
+//! - **Paint**: the painted layers' weights (`terrain/paint.grid`, D188), for the map
+//!   preview and the grass.
 
 use canopy_content::map::blocks::{BlockKind, Blocks, LEVEL_HEIGHT};
 use canopy_content::map::{PaintLayer, TerrainData, UtcMap, grid::Grid, paint};
-use canopy_render::dressing::{CliffMesh, DressingDesc};
+use canopy_render::dressing::DressingDesc;
 use canopy_render::environment::{BiomeConfig, BlockLook};
 use canopy_render::terrain::WallCaps;
 use canopy_render::terrain::rocks::RockLayout;
@@ -95,13 +96,16 @@ const _: () = {
     assert!(LEVEL_HEIGHT / (CELLS_PER_LEVEL as f32) < RAMP_STEP);
 };
 
-/// What the generator made: the map with its ground and the walls the renderer draws.
+/// What the generator made: the map's terrain with its ground, and the walls the renderer
+/// draws.
 pub struct Generated {
-    pub map: UtcMap,
+    /// The map's terrain as drawn: its heights sunk behind the walls, its water levelled,
+    /// its painted layers' weights.
+    pub terrain: TerrainData,
     pub dressing: DressingDesc,
     /// The walls' tops, drawn as the ground ([`canopy_render::terrain::TerrainDesc::caps`]).
     pub caps: WallCaps,
-    /// The cliff kits' pieces along the walls ([`canopy_render::terrain::TerrainDesc::rocks`]).
+    /// The rock kits' rocks along the walls ([`canopy_render::terrain::TerrainDesc::rocks`]).
     pub rocks: Option<RockLayout>,
     /// The sculpted ground's offset per vertex (D122, centimetres) the ground was raised
     /// by, when the map has a shape: what units and scenery stand on too.
@@ -115,71 +119,99 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// The world made from `map`'s blocks for `biome`, when the map has blocks and the biome
-/// a `blocks` look.
-pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Option<Generated> {
-    let recipe = biome.blocks.as_ref()?;
+/// The world made from `map`'s blocks for `biome`: none when the map has no blocks or the
+/// biome no `blocks` look, an error when its grids do not decode.
+pub fn generate(map: &UtcMap, biome: &BiomeConfig) -> Result<Option<Generated>, String> {
     let terrain = &map.authoring.terrain;
-    let blocks = Blocks::of(terrain)?.ok()?;
+    let (Some(recipe), Some(blocks)) = (biome.blocks.as_ref(), Blocks::of(terrain)) else {
+        return Ok(None);
+    };
+    let blocks = blocks.map_err(|e| format!("blocks: {e}"))?;
     let _span = tracing::info_span!("blocks_generate").entered();
-    let span = terrain.span() as usize;
-    let cells = classify(&blocks, span);
-    let mut out = map.clone();
-    ground(&mut out.authoring.terrain, &cells);
+    let side = terrain.vertices() as usize;
+    let cells = classify(&blocks, terrain.span() as usize);
+    let mut heights = terrain.heights().map_err(|e| e.to_string())?;
+    let mut water = terrain.water_heights().map_err(|e| e.to_string())?;
+    // The ground as the blocks made it: its water levelled and lying under its banks, and
+    // ramps' low sides sloping.
+    level_water(&mut water, &heights, side, terrain);
+    soften_ramp_sides(&mut heights, side, &cells);
     let banks = soft_banks(
-        &out.authoring.terrain,
+        Heights {
+            values: &heights,
+            side,
+        },
+        Heights {
+            values: &water,
+            side,
+        },
         &cells,
         blocks.surface_offsets().as_deref(),
     );
     let shaped = shape(
-        &mut out.authoring.terrain,
+        Ground {
+            heights: &mut heights,
+            water: &mut water,
+            side,
+        },
+        terrain.walls.as_ref(),
         &blocks,
         &cells,
         recipe,
         banks.as_deref(),
     );
-    let terrain = &mut out.authoring.terrain;
-    terrain.paint = painted_layers(terrain, biome);
-    Some(Generated {
-        map: out,
+    let mut out = terrain.clone();
+    out.heights = Grid::from_floats(&heights);
+    out.water_heights = Grid::from_floats(&water);
+    out.paint = painted_layers(terrain, biome);
+    Ok(Some(Generated {
+        terrain: out,
         dressing: DressingDesc {
-            cliffs: shaped.cliffs,
+            cliffs: shaped.walls.meshes,
         },
-        caps: shaped.caps,
-        rocks: shaped.rocks,
+        caps: shaped.walls.caps,
+        rocks: shaped.walls.rocks,
         surface: shaped.surface,
         standing: shaped.standing,
-    })
+    }))
+}
+
+/// The ground being shaped: heights and water per vertex, `side` a row (the map's halo
+/// included).
+struct Ground<'a> {
+    heights: &'a mut Vec<f32>,
+    water: &'a mut Vec<f32>,
+    side: usize,
 }
 
 /// What [`shape`] made of the ground.
 struct Shaped {
-    cliffs: Vec<CliffMesh>,
-    caps: WallCaps,
-    rocks: Option<RockLayout>,
+    walls: walls::Walls,
     surface: Option<Vec<i16>>,
     standing: Vec<f32>,
-    /// Per terrain cell, how high the top of the rock before its ground stands (−∞: none,
-    /// [`cliffs`]).
-    #[cfg_attr(not(test), expect(dead_code))]
-    rock: Vec<f32>,
 }
 
 /// The ground's shape and the walls on it, in one pass from one decision (D159): the
 /// abyss, the sculpted surface, the walls and where their rock stands ([`cliffs`]), the
 /// drop behind that rock, under its top ([`behind_walls`]), and the ground no wall stands
-/// on never sheer ([`ease_bare_ground`]).
+/// on never sheer ([`ease_bare_ground`]). `painted` is the map's wall paint.
 fn shape(
-    terrain: &mut canopy_content::map::TerrainData,
+    ground: Ground,
+    painted: Option<&Grid>,
     blocks: &Blocks,
     cells: &Cells,
     recipe: &BlockLook,
     banks: Option<&[f32]>,
 ) -> Shaped {
-    abyss(terrain, blocks, recipe);
+    let Ground {
+        heights,
+        water,
+        side,
+    } = ground;
+    abyss(heights, water, blocks, recipe);
     // The sculpted ground (D122) and the soft banks ([`soft_banks`]) over all of it: walls
     // are still found where the levels drop (`base`), and everything stands on the surface.
-    let base = terrain.heights.0.clone();
+    let base = heights.clone();
     let mut surface = blocks.surface_offsets();
     if let Some(banks) = banks {
         let offsets = surface.get_or_insert_with(|| vec![0; banks.len()]);
@@ -188,81 +220,59 @@ fn shape(
         }
     }
     if let Some(offsets) = &surface {
-        let bytes = &mut terrain.heights.0;
-        for (i, &cm) in offsets.iter().enumerate() {
+        for (h, &cm) in heights.iter_mut().zip(offsets) {
             if cm != 0 {
-                let at = i * 4;
-                let h =
-                    f32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
-                        + f32::from(cm) / 100.0;
-                bytes[at..at + 4].copy_from_slice(&h.to_le_bytes());
+                *h += f32::from(cm) / 100.0;
             }
         }
     }
-    let vertices = terrain.vertices() as usize;
-    let heights = Heights {
-        bytes: &terrain.heights.0,
-        side: vertices,
-    };
-    let levels = Heights {
-        bytes: &base,
-        side: vertices,
-    };
-    let mut standing: Vec<f32> = terrain
-        .heights
-        .0
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
-    let (cliffs, mut caps, steep, rocks, rock, rocky) =
-        cliffs(&heights, &levels, cells, terrain.walls.as_ref(), recipe);
-    let (lowered, mut walled) = behind_walls(&mut terrain.heights, &base, vertices, &steep);
+    let mut standing = heights.clone();
+    let mut walls = cliffs(
+        &Heights {
+            values: heights,
+            side,
+        },
+        &Heights {
+            values: &base,
+            side,
+        },
+        cells,
+        painted,
+        recipe,
+    );
+    let (lowered, mut walled) = behind_walls(heights, &base, side, &walls.steep);
     // Where no wall stands the ground is never sheer; the voids fall into the abyss.
-    let span = vertices - 1;
+    let span = side - 1;
     for z in 0..span {
         for x in 0..span {
             if cells.kind.get(z * cells.span + x) == Some(&BlockKind::Void) {
                 for (cx, cz) in [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)] {
-                    walled[cz * vertices + cx] = true;
+                    walled[cz * side + cx] = true;
                 }
             }
         }
     }
-    let eased = ease_bare_ground(&mut terrain.heights, &walled, vertices);
+    let eased = ease_bare_ground(heights, &walled, side);
     // A rock kit's walls' tops: the ground as it stood, over all the walls' sinking and
     // the easing round it moved.
     ground_tops(
-        &mut caps,
+        &mut walls.caps,
         &standing,
-        &terrain.heights,
+        heights,
         &base,
-        vertices,
-        &steep,
-        &rocky,
+        side,
+        &walls.steep,
+        &walls.rocky,
     );
     // What stood on ground the walls' sheets lowered, or the easing moved, follows it.
     for ((h, d), e) in standing.iter_mut().zip(lowered).zip(eased) {
         *h += e - d;
     }
     Shaped {
-        cliffs,
-        caps,
-        rocks,
+        walls,
         surface,
         standing,
-        rock,
     }
-}
-
-/// The map's ground as the blocks made it: its water levelled and lying under its banks,
-/// and ramps' low sides sloping.
-fn ground(terrain: &mut TerrainData, cells: &Cells) {
-    level_water(terrain);
-    soften_ramp_sides(terrain, cells);
-}
-
-fn floats(values: impl Iterator<Item = f32>) -> Grid {
-    Grid(values.flat_map(f32::to_le_bytes).collect())
 }
 
 /// The painted ground (`terrain/paint.grid`, D188) as one weight layer per painted biome
@@ -287,7 +297,12 @@ fn painted_layers(terrain: &TerrainData, biome: &BiomeConfig) -> Vec<PaintLayer>
         }
         out.push(PaintLayer {
             material: layer.albedo.clone(),
-            weights: floats(weights.iter().map(|&w| f32::from(w) / 255.0)),
+            weights: Grid::from_floats(
+                &weights
+                    .iter()
+                    .map(|&w| f32::from(w) / 255.0)
+                    .collect::<Vec<_>>(),
+            ),
         });
     }
     out

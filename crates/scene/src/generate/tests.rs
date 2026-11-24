@@ -2,6 +2,46 @@
 
 use super::walls::contours;
 use super::*;
+
+/// The ground of `blocks` as the generator shapes it for `recipe` (no soft banks): the
+/// cells, the ground before the walls, after them, and what the walls made.
+struct Laid {
+    cells: Cells,
+    side: usize,
+    before: Vec<f32>,
+    heights: Vec<f32>,
+    shaped: Shaped,
+}
+
+fn laid(blocks: &Blocks, recipe: &BlockLook) -> Laid {
+    let terrain = blocks.terrain(128);
+    let side = terrain.vertices() as usize;
+    let cells = classify(blocks, terrain.span() as usize);
+    let mut heights = terrain.heights().unwrap();
+    let mut water = terrain.water_heights().unwrap();
+    level_water(&mut water, &heights, side, &terrain);
+    soften_ramp_sides(&mut heights, side, &cells);
+    let before = heights.clone();
+    let shaped = shape(
+        Ground {
+            heights: &mut heights,
+            water: &mut water,
+            side,
+        },
+        None,
+        blocks,
+        &cells,
+        recipe,
+        None,
+    );
+    Laid {
+        cells,
+        side,
+        before,
+        heights,
+        shaped,
+    }
+}
 use canopy_content::map::MAP_HALO;
 use glam::{Vec2, Vec3};
 
@@ -61,24 +101,19 @@ fn a_rock_kits_tops_cover_all_the_ground_its_walls_sank() {
         cut: 0,
         edges: Edges::Straight,
     });
-    let mut terrain = blocks.terrain(128);
-    let vertices = terrain.vertices() as usize;
+    let Laid {
+        side: vertices,
+        before: stood,
+        heights: now,
+        shaped,
+        ..
+    } = laid(&blocks, &recipe);
     let span = vertices - 1;
-    let cells = classify(&blocks, terrain.span() as usize);
-    ground(&mut terrain, &cells);
-    let read = |grid: &Grid| -> Vec<f32> {
-        grid.0
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .collect()
-    };
-    let stood = read(&terrain.heights);
-    let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
-    let now = read(&terrain.heights);
     let halo = MAP_HALO as f32;
+    let caps = &shaped.walls.caps;
     let mut topped = vec![false; span * span];
-    for t in shaped.caps.indices.chunks(3) {
-        let p = [t[0], t[1], t[2]].map(|i| shaped.caps.vertices[i as usize].position);
+    for t in caps.indices.chunks(3) {
+        let p = [t[0], t[1], t[2]].map(|i| caps.vertices[i as usize].position);
         let centre = [
             (p[0][0] + p[1][0] + p[2][0]) / 3.0 + halo,
             (p[0][2] + p[1][2] + p[2][2]) / 3.0 + halo,
@@ -191,19 +226,16 @@ fn no_ground_stands_sheer_with_no_rock_before_it() {
         canopy_content::map::slope::check(&blocks)
     );
     let recipe = kit::tests::recipe();
-    let mut terrain = blocks.terrain(128);
-    let span = terrain.span() as usize;
-    let cells = classify(&blocks, span);
-    ground(&mut terrain, &cells);
-    let before = terrain.heights.clone();
-    let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
-    let vertices = terrain.vertices() as usize;
-    assert!(shaped.rocks.is_some(), "the kit stands along the walls");
-    let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
-    let bare = bare_sheer(&terrain.heights, &shaped.rock, &void, vertices);
+    let laid = laid(&blocks, &recipe);
+    let walls = &laid.shaped.walls;
+    assert!(walls.rocks.is_some(), "the kit stands along the walls");
+    let bare = bare_sheer(&laid);
     assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
-    assert!(shaped.rock.iter().any(|&t| t > f32::NEG_INFINITY));
-    assert_ne!(before, terrain.heights, "the walls' drop moved behind them");
+    assert!(walls.rock.iter().any(|&t| t > f32::NEG_INFINITY));
+    assert_ne!(
+        laid.before, laid.heights,
+        "the walls' drop moved behind them"
+    );
 }
 
 /// A plateau whose edge curves round in steps of one block (D190: a stair of 1 m cells,
@@ -224,19 +256,15 @@ fn a_curved_cliff_of_one_metre_steps_stands_in_rock() {
         }
     }
     let recipe = kit::tests::recipe();
-    let mut terrain = blocks.terrain(128);
-    let span = terrain.span() as usize;
-    let cells = classify(&blocks, span);
-    ground(&mut terrain, &cells);
-    let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
-    let vertices = terrain.vertices() as usize;
-    let rocks = shaped
+    let laid = laid(&blocks, &recipe);
+    let rocks = laid
+        .shaped
+        .walls
         .rocks
         .as_ref()
         .expect("the kit stands along the walls");
     assert!(rocks.kits.iter().map(|k| k.pieces.len()).sum::<usize>() > 20);
-    let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
-    let bare = bare_sheer(&terrain.heights, &shaped.rock, &void, vertices);
+    let bare = bare_sheer(&laid);
     assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
 }
 
@@ -275,21 +303,17 @@ fn placed_ramps_leave_no_sheer_ground_without_rock() {
         assert_eq!(fits, Ok((2, 1)), "{r:?}");
         blocks.ramps.push(r);
     }
-    let recipe = kit::tests::recipe();
-    let mut terrain = blocks.terrain(128);
-    let span = terrain.span() as usize;
-    let cells = classify(&blocks, span);
-    assert!(cells.kind.contains(&BlockKind::Ramp));
+    let laid = laid(&blocks, &kit::tests::recipe());
+    assert!(laid.cells.kind.contains(&BlockKind::Ramp));
     assert!(
-        cells.kind.contains(&BlockKind::Slope),
+        laid.cells.kind.contains(&BlockKind::Slope),
         "the natural one spills"
     );
-    ground(&mut terrain, &cells);
-    let shaped = shape(&mut terrain, &blocks, &cells, &recipe, None);
-    let vertices = terrain.vertices() as usize;
-    assert!(shaped.rocks.is_some(), "the kit stands along the walls");
-    let void: Vec<bool> = cells.kind.iter().map(|&k| k == BlockKind::Void).collect();
-    let bare = bare_sheer(&terrain.heights, &shaped.rock, &void, vertices);
+    assert!(
+        laid.shaped.walls.rocks.is_some(),
+        "the kit stands along the walls"
+    );
+    let bare = bare_sheer(&laid);
     assert!(bare.is_empty(), "sheer with no rock before it: {bare:?}");
 }
 
@@ -330,8 +354,9 @@ fn ramps_on_a_round_outline_end_its_cliff_where_they_meet_it() {
     blocks.settle_outlines(&prior);
     let terrain = blocks.terrain(128);
     let side = terrain.vertices() as usize;
+    let values = terrain.heights().unwrap();
     let heights = Heights {
-        bytes: &terrain.heights.0,
+        values: &values,
         side,
     };
     let cells = classify(&blocks, terrain.span() as usize);
@@ -376,7 +401,7 @@ fn shallow_water_meets_its_banks_on_its_curve() {
     let prior = blocks.clone();
     let level = blocks.terrain(128);
     let ground_at = Heights {
-        bytes: &level.heights.0,
+        values: &level.heights().unwrap(),
         side: level.vertices() as usize,
     }
     .at(10.0, 10.0);
@@ -410,25 +435,31 @@ fn shallow_water_meets_its_banks_on_its_curve() {
         depth: vec![0.7],
     }];
     blocks.settle_outlines(&prior);
-    let mut terrain = blocks.terrain(128);
-    let simulated = terrain.heights.clone();
-    let cells = classify(&blocks, terrain.span() as usize);
-    ground(&mut terrain, &cells);
-    let banks = soft_banks(&terrain, &cells, None).expect("the water has soft banks");
-    assert_eq!(
-        terrain.heights, simulated,
-        "the simulation's ground is the cells'"
-    );
+    let terrain = blocks.terrain(128);
     let side = terrain.vertices() as usize;
-    let drawn: Vec<u8> = terrain
-        .heights
-        .0
-        .chunks_exact(4)
-        .zip(&banks)
-        .flat_map(|(b, m)| (f32::from_le_bytes([b[0], b[1], b[2], b[3]]) + m).to_le_bytes())
-        .collect();
+    let cells = classify(&blocks, terrain.span() as usize);
+    let simulated = terrain.heights().unwrap();
+    let mut heights = simulated.clone();
+    let mut water = terrain.water_heights().unwrap();
+    level_water(&mut water, &heights, side, &terrain);
+    soften_ramp_sides(&mut heights, side, &cells);
+    let banks = soft_banks(
+        Heights {
+            values: &heights,
+            side,
+        },
+        Heights {
+            values: &water,
+            side,
+        },
+        &cells,
+        None,
+    )
+    .expect("the water has soft banks");
+    assert_eq!(heights, simulated, "the simulation's ground is the cells'");
+    let drawn: Vec<f32> = heights.iter().zip(&banks).map(|(h, m)| h + m).collect();
     let drawn = Heights {
-        bytes: &drawn,
+        values: &drawn,
         side,
     };
     // Along the lake's curve and the river's banks, the drawn ground passes through the
@@ -496,12 +527,14 @@ fn a_void_sinks_under_its_ledges_and_their_faces_end_in_the_abyss() {
         }
     }
     let blocks = blocks.refined(4);
-    let mut terrain = blocks.terrain(128);
+    let terrain = blocks.terrain(128);
     let side = terrain.vertices() as usize;
     let cells = classify(&blocks, terrain.span() as usize);
-    abyss(&mut terrain, &blocks, &recipe);
+    let mut values = terrain.heights().unwrap();
+    let mut water = terrain.water_heights().unwrap();
+    abyss(&mut values, &mut water, &blocks, &recipe);
     let heights = Heights {
-        bytes: &terrain.heights.0,
+        values: &values,
         side,
     };
     let rim = LEVEL_HEIGHT;
@@ -513,15 +546,15 @@ fn a_void_sinks_under_its_ledges_and_their_faces_end_in_the_abyss() {
         "the ledge keeps its top"
     );
     let water = Heights {
-        bytes: &terrain.water_heights.0,
+        values: &water,
         side,
     };
     assert!(
         water.vertex(18 * 4 + 2, 18 * 4 + 2) < rim - a.depth,
         "no water in a void"
     );
-    let (meshes, _, _, _, _, _) = cliffs(&heights, &heights, &cells, None, &recipe);
-    let lowest = meshes[0]
+    let walls = cliffs(&heights, &heights, &cells, None, &recipe);
+    let lowest = walls.meshes[0]
         .vertices
         .iter()
         .map(|v| v.position[1])
@@ -547,19 +580,21 @@ fn sculpted_slopes_make_no_walls_and_cliffs_keep_their_place() {
     let walls = |blocks: &Blocks| {
         let terrain = blocks.terrain(128);
         let side = terrain.vertices() as usize;
+        let levels = terrain.heights().unwrap();
         let base = Heights {
-            bytes: &terrain.heights.0,
+            values: &levels,
             side,
         };
         let cells = classify(blocks, terrain.span() as usize);
-        let mut bytes = terrain.heights.0.clone();
-        for (i, cm) in blocks.surface_offsets().iter().flatten().enumerate() {
-            let h = f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
-                + f32::from(*cm) / 100.0;
-            bytes[i * 4..i * 4 + 4].copy_from_slice(&h.to_le_bytes());
+        let mut sculpted = levels.clone();
+        for (h, cm) in sculpted
+            .iter_mut()
+            .zip(blocks.surface_offsets().iter().flatten())
+        {
+            *h += f32::from(*cm) / 100.0;
         }
         let surface = Heights {
-            bytes: &bytes,
+            values: &sculpted,
             side,
         };
         contours(&surface, &base, &cells, side, &|_| false)
@@ -609,8 +644,9 @@ fn a_slope_region_makes_no_walls_and_the_cliff_beside_it_stays() {
         let blocks = &blocks.refined(4);
         let terrain = blocks.terrain(128);
         let side = terrain.vertices() as usize;
+        let values = terrain.heights().unwrap();
         let heights = Heights {
-            bytes: &terrain.heights.0,
+            values: &values,
             side,
         };
         let cells = classify(blocks, terrain.span() as usize);
@@ -654,27 +690,22 @@ fn a_slope_region_makes_no_walls_and_the_cliff_beside_it_stays() {
     );
 }
 
+/// How far over its wall's top the rock before a cell may reach and still count as before it
+/// ([`bare_sheer`]): a rock's top stands just under the plateau, its slab's just over it.
+const ROCK_TOP: f32 = 0.1;
+
 /// The triangles of the drawn ground (two a cell, split as the terrain's mesh is) steeper
 /// than 60° (the shader's backing) that show with no rock before them: in a cell no
 /// wall's rock stands before, or standing higher than that rock's top (past its own
 /// [`ROCK_TOP`]); a void's cells (the abyss) aside. Zero, by [`shape`].
-/// How far over its wall's top the rock before a cell may reach and still count as before it
-/// ([`bare_sheer`]): a rock's top stands just under the plateau, its slab's just over it.
-#[cfg(test)]
-const ROCK_TOP: f32 = 0.1;
-
-#[cfg(test)]
-fn bare_sheer(heights: &Grid, rock: &[f32], void: &[bool], side: usize) -> Vec<(usize, usize)> {
-    let read = |x: usize, z: usize| {
-        let i = (z * side + x) * 4;
-        let b = &heights.0[i..i + 4];
-        f32::from_le_bytes([b[0], b[1], b[2], b[3]])
-    };
+fn bare_sheer(laid: &Laid) -> Vec<(usize, usize)> {
+    let (side, rock) = (laid.side, &laid.shaped.walls.rock);
+    let read = |x: usize, z: usize| laid.heights[z * side + x];
     let span = side - 1;
     let mut out = Vec::new();
     for z in 0..span {
         for x in 0..span {
-            if void[z * span + x] {
+            if laid.cells.kind[z * span + x] == BlockKind::Void {
                 continue;
             }
             let p = |cx: usize, cz: usize| Vec3::new(cx as f32, read(cx, cz), cz as f32);

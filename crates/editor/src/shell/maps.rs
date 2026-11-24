@@ -161,15 +161,21 @@ impl Shell {
             .unwrap_or_default();
         let package = self.package.as_ref().map_err(Clone::clone)?.root.clone();
         let data = self.data.clone();
-        let map = self.loaded_map(root)?.clone();
+        let mut map = self.loaded_map(root)?.clone();
         // The ground its biome generates from the blocks, as the game shows it.
-        let map = data
+        if let Some(generated) = data
             .zip(self.checked_content())
             .and_then(|(data, content)| {
                 canopy_scene::Look::of_biome(&data, &content, map.biome.as_deref()).ok()
             })
-            .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
-            .map_or(map, |generated| generated.map);
+            .and_then(|look| {
+                canopy_scene::generate::generate(&map, &look.biome)
+                    .ok()
+                    .flatten()
+            })
+        {
+            map.authoring.terrain = generated.terrain;
+        }
         let is_tree = |asset: &str| {
             trees.iter().any(|t| t == asset) || asset.contains("pine") || asset.contains("tree")
         };

@@ -212,9 +212,17 @@ mod tests {
         assert_eq!(detail_sets(&biome).collect::<Vec<_>>(), ["stones", "own"]);
         let kit = &biome["blocks"]["kit"];
         assert_eq!(kit["rocks"][0]["model"], "asset.rock");
-        assert_eq!(kit["rock"], json!({"face": "#000000"}), "the biome's own grade wins");
+        assert_eq!(
+            kit["rock"],
+            json!({"face": "#000000"}),
+            "the biome's own grade wins"
+        );
         let wall = &biome["blocks"]["walls"][0]["kit"];
-        assert_eq!(wall["rock"], json!({"face": "#ffffff"}), "else the manifest's");
+        assert_eq!(
+            wall["rock"],
+            json!({"face": "#ffffff"}),
+            "else the manifest's"
+        );
         let mut missing = json!({"details": ["absent"]});
         let error = resolve_details(&mut missing, &details).unwrap_err();
         assert!(error.contains("absent"), "{error}");

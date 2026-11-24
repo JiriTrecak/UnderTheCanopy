@@ -54,21 +54,16 @@ impl Cells {
     }
 }
 
-/// The map's heights, sampled.
+/// Heights per vertex (`side` a row, the map's halo included), sampled.
+#[derive(Clone, Copy)]
 pub(super) struct Heights<'a> {
-    pub(super) bytes: &'a [u8],
+    pub(super) values: &'a [f32],
     pub(super) side: usize,
 }
 
 impl Heights<'_> {
     pub(super) fn vertex(&self, x: usize, z: usize) -> f32 {
-        let i = (z.min(self.side - 1) * self.side + x.min(self.side - 1)) * 4;
-        f32::from_le_bytes([
-            self.bytes[i],
-            self.bytes[i + 1],
-            self.bytes[i + 2],
-            self.bytes[i + 3],
-        ])
+        self.values[z.min(self.side - 1) * self.side + x.min(self.side - 1)]
     }
 
     pub(super) fn at(&self, wx: f32, wz: f32) -> f32 {
@@ -84,14 +79,11 @@ impl Heights<'_> {
     }
 }
 
-/// What each cell is: its block's kind, or what a placed ramp makes of it (D160): its
-/// middle a ramp's, its spill a hill's, so its walls and ground follow the rules every
-/// ramp and hill does.
-/// Every outline's curve and both edges of every river, sampled at most a quarter metre
-/// apart, each point with its direction.
 /// Points of drawn curves with their direction, and waterfalls' points with their reach.
 type Drawn = (Vec<(Vec2, Vec2)>, Vec<(Vec2, f32)>);
 
+/// Every outline's curve and both edges of every river, sampled at most a quarter metre
+/// apart, each point with its direction; and where the rivers fall.
 fn drawn_curves(blocks: &Blocks) -> Drawn {
     let v = |p: [f64; 2]| Vec2::new(p[0] as f32, p[1] as f32);
     let mut out = Vec::new();
@@ -123,6 +115,9 @@ fn drawn_curves(blocks: &Blocks) -> Drawn {
     (out, falls)
 }
 
+/// What each cell is: its block's kind, or what a placed ramp makes of it (D160): its
+/// middle a ramp's, its spill a hill's, so its walls and ground follow the rules every
+/// ramp and hill does.
 pub(crate) fn classify(blocks: &Blocks, span: usize) -> Cells {
     let (curves, falls) = drawn_curves(blocks);
     let ramps = blocks.ramp_ground();

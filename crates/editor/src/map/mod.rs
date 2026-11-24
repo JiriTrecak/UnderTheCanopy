@@ -233,36 +233,25 @@ pub fn build_world(
         }
     };
     drop(blocks_span);
-    // Otherwise the world generated from the blocks, as the game builds it (D80).
-    let generated = blockout
-        .is_none()
-        .then(|| canopy_scene::generate::generate(map, &look.biome))
-        .flatten();
-    let ground_map = generated.as_ref().map_or(map, |g| &g.map);
-    let (terrain, water) = if blockout.is_some() {
-        (None, None)
-    } else {
-        let (mut terrain, water) = canopy_scene::terrain::build(
-            ground_map,
+    // Otherwise the ground as the game builds it (D80).
+    let generated = match blockout {
+        None => Some(canopy_scene::ground::build(
+            map,
             &content.landscape,
             &look.biome,
-            generated.as_ref().map(|g| g.standing.as_slice()),
-        )?;
-        terrain.caps = generated.as_ref().map(|g| g.caps.clone());
-        terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
-        terrain.grass = canopy_scene::terrain::grass(
-            ground_map,
-            generated.as_ref().map(|g| g.standing.as_slice()),
-            generated.as_ref().map_or(&[][..], |g| g.lips.as_slice()),
-            &look.biome,
-        );
-        (Some(terrain), Some(water))
+        )?),
+        Some(_) => None,
     };
     let field = HeightField::decode(&map.authoring.terrain).map_err(|e| format!("{e:?}"))?;
     // On the sculpted ground (D122): the generated surface, or the block view's.
-    let surface = canopy_scene::surface::GroundSurface::from_offsets(
-        map.authoring.terrain.vertices() as usize,
-        generated.as_ref().and_then(|g| g.surface.clone()),
+    let surface = generated.as_ref().map_or_else(
+        || {
+            canopy_scene::surface::GroundSurface::from_offsets(
+                map.authoring.terrain.vertices() as usize,
+                None,
+            )
+        },
+        |g| (*g.surface).clone(),
     );
     let ground = |x: f64, z: f64| {
         field.sample(x, z)
@@ -373,15 +362,16 @@ pub fn build_world(
         .then(|| {
             canopy_scene::details::of_map(
                 map,
-                generated.as_ref().map(|g| g.standing.as_slice()),
+                generated.as_ref().and_then(|g| g.standing.as_deref()),
                 &look.biome.details,
             )
         })
         .flatten();
-    let standing = blockout
-        .is_none()
-        .then(|| generated.as_ref().map(|g| g.standing.clone()))
-        .flatten();
+    let standing = generated.as_ref().and_then(|g| g.standing.clone());
+    let (terrain, water, dressing) = match generated {
+        Some(g) => (Some(g.terrain), Some(g.water), g.dressing),
+        None => (None, None, None),
+    };
     let world = World {
         terrain,
         landscape: None,
@@ -391,7 +381,7 @@ pub fn build_world(
         actor_models: Vec::new(),
         water,
         blockout,
-        dressing: generated.map(|g| g.dressing),
+        dressing,
         details,
     };
     Ok(Built {

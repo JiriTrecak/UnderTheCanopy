@@ -5,20 +5,15 @@
 use super::cells::{Cells, Heights};
 use super::{WALL_STEP, steep};
 use canopy_content::map::blocks::BlockKind;
-use canopy_content::map::{MAP_HALO, TerrainData, grid::Grid};
+use canopy_content::map::{MAP_HALO, STILL_FLOW, TerrainData};
 use glam::Vec2;
 
 /// The water as the blocks made it, levelled: shallow and deep water side by side lie at one
 /// level (the higher), and the surface reaches in under the banks round it, where the ground
 /// hides it, so it meets every wall and bank without a gap.
-pub(super) fn level_water(terrain: &mut TerrainData) {
-    let side = terrain.vertices() as usize;
-    let read = |b: &[u8], i: usize| {
-        f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])
-    };
+/// `ground` and `water` per vertex, `side` a row; `terrain` gives the rivers and their flow.
+pub(super) fn level_water(water: &mut [f32], ground: &[f32], side: usize, terrain: &TerrainData) {
     let n = side * side;
-    let ground: Vec<f32> = (0..n).map(|i| read(&terrain.heights.0, i)).collect();
-    let mut water: Vec<f32> = (0..n).map(|i| read(&terrain.water_heights.0, i)).collect();
     let wet: Vec<bool> = (0..n).map(|i| water[i] > ground[i] + 0.05).collect();
     // A river's surface slopes along it (D191): its vertices keep their own level.
     let span = side - 1;
@@ -28,7 +23,7 @@ pub(super) fn level_water(terrain: &mut TerrainData) {
         } else {
             let still = |cx: usize, cz: usize| {
                 let k = (cz.min(span - 1) * span + cx.min(span - 1)) * 4;
-                terrain.water_flow.0[k..k + 3] == [128, 128, 0]
+                terrain.water_flow.0[k..k + 3] == STILL_FLOW[..3]
             };
             (0..n)
                 .map(|i| {
@@ -58,7 +53,7 @@ pub(super) fn level_water(terrain: &mut TerrainData) {
         })
     };
     for _ in 0..4 {
-        let prev = water.clone();
+        let prev = water.to_vec();
         for i in (0..n).filter(|&i| wet[i] && !flowing[i]) {
             for j in neighbours(i).take(4) {
                 if wet[j] && prev[j] > water[i] && prev[j] - water[i] < 0.5 {
@@ -73,7 +68,7 @@ pub(super) fn level_water(terrain: &mut TerrainData) {
     // vertices anyway (`canopy_render::water::medium`); there the ground's own
     // meeting with that plane is the waterline.
     for _ in 0..2 {
-        let prev = water.clone();
+        let prev = water.to_vec();
         for i in (0..n).filter(|&i| !wet[i]) {
             if let Some(level) = neighbours(i)
                 .filter(|&j| prev[j] > ground[j] + 0.05 || wet[j])
@@ -86,7 +81,6 @@ pub(super) fn level_water(terrain: &mut TerrainData) {
             }
         }
     }
-    terrain.water_heights = Grid(water.iter().flat_map(|v| v.to_le_bytes()).collect());
 }
 
 /// How steeply a soft bank falls at its curve at the most, metres per metre, and how far
@@ -138,7 +132,8 @@ struct BankSample {
 /// neither side is closed, and one side is water: steps a wall ([`WALL_STEP`]) or more keep
 /// their walls and their rock.
 pub(super) fn soft_banks(
-    terrain: &canopy_content::map::TerrainData,
+    ground: Heights,
+    water: Heights,
     cells: &Cells,
     sculpt: Option<&[i16]>,
 ) -> Option<Vec<f32>> {
@@ -146,26 +141,19 @@ pub(super) fn soft_banks(
         return None;
     }
     let _span = tracing::info_span!("soft_banks").entered();
-    let side = terrain.vertices() as usize;
+    let side = ground.side;
     // The ground as drawn: the sculpted shape (D122) over the cells' heights, so a step the
     // shape smooths away is none, and one it makes is.
-    let drawn: Option<Vec<u8>> = sculpt.map(|offsets| {
-        terrain
-            .heights
-            .0
-            .chunks_exact(4)
+    let drawn: Option<Vec<f32>> = sculpt.map(|offsets| {
+        ground
+            .values
+            .iter()
             .zip(offsets)
-            .flat_map(|(b, &cm)| {
-                (f32::from_le_bytes([b[0], b[1], b[2], b[3]]) + f32::from(cm) / 100.0).to_le_bytes()
-            })
+            .map(|(&h, &cm)| h + f32::from(cm) / 100.0)
             .collect()
     });
     let heights = Heights {
-        bytes: drawn.as_deref().unwrap_or(&terrain.heights.0),
-        side,
-    };
-    let water = Heights {
-        bytes: &terrain.water_heights.0,
+        values: drawn.as_deref().unwrap_or(ground.values),
         side,
     };
     let kind = |p: Vec2| cells.at(p.x, p.y).map(|i| cells.kind[i]);
