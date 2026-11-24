@@ -156,7 +156,7 @@ pub fn problem(
     base: &Base,
 ) -> Option<String> {
     if let Some(start) = base.start()
-        && let Err(why) = canopy_sim::spawn::start_problem(map, content, terrain, &start)
+        && let Err(why) = canopy_sim::mapcheck::start_problem(map, content, terrain, &start)
     {
         return Some(why);
     }
@@ -178,7 +178,7 @@ pub fn problem(
         .filter(|b| b.id != base.id)
         .cloned()
         .collect();
-    canopy_sim::spawn::base_problem_among(map, content, terrain, base, &others, &bases)
+    canopy_sim::mapcheck::base_problem_among(map, content, terrain, base, &others, &bases)
         .err()
         .map(|why| {
             why.split_once(": ")

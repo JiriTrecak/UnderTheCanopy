@@ -2218,7 +2218,7 @@ fn taken_cells(
         if skip(Picked::Start, &s.player.to_string()) {
             continue;
         }
-        if let Some(cells) = canopy_sim::spawn::start_area(map, content, terrain, s) {
+        if let Some(cells) = canopy_sim::mapcheck::start_area(map, content, terrain, s) {
             out.push((format!("start {}", s.player), cells));
         }
     }
@@ -2260,7 +2260,7 @@ fn problem(
         Placing::Scenery(_) | Placing::Camera => return None,
     }?;
     if let Some(error) =
-        canopy_sim::spawn::site_problem(map, terrain, definition, land.x, land.z, land.rotation)
+        canopy_sim::mapcheck::site_problem(map, terrain, definition, land.x, land.z, land.rotation)
     {
         return Some(error);
     }
@@ -2833,7 +2833,7 @@ fn turn_selection(
                 let mut turned = start_at(&map, content, start.player, start.x, start.z);
                 turned.rotation = (rotation != 0.0).then_some(rotation as u32);
                 if let Some(t) = &terrain
-                    && let Err(why) = canopy_sim::spawn::start_problem(&map, content, t, &turned)
+                    && let Err(why) = canopy_sim::mapcheck::start_problem(&map, content, t, &turned)
                 {
                     refused = Some(why);
                     continue;

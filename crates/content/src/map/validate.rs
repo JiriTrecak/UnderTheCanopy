@@ -555,7 +555,7 @@ fn camps(v: &mut Validator, declared: &[Declared]) {
 /// Bases (D167): each base's fruit is a fruit site (a definition with gnaw spots) with
 /// the base's footprint, and its decal's set is one of the biome's detail sets. The terrain
 /// rules (a hall can stand on the spot, the gnaw spots are reached from its door, the
-/// ground between is open) are the simulation's (`spawn::playable`).
+/// ground between is open) are the simulation's (`mapcheck::playable`).
 fn bases(v: &mut Validator) {
     use super::bases::{FRUIT_SITE, fruit_site};
     let map = v.map;
