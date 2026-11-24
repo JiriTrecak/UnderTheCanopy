@@ -6,7 +6,7 @@
 //! its inputs are consumed. Cancelling refunds the configured share.
 
 use super::{
-    Ctx, JobKind, active, alive, distance2,
+    Ctx, JobKind, distance2,
     jobs::{self, Spec},
     sites, stock,
     supply::{self},
@@ -106,7 +106,7 @@ pub fn can_build(
         .is_some_and(|w| {
             let wd = ctx.catalog.get(w.definition);
             w.owner == owner
-                && alive(w)
+                && w.alive()
                 && wd.behaviors.player_control.is_some()
                 && wd
                     .behaviors
@@ -196,7 +196,7 @@ pub fn can_build(
             .find(|e| {
                 Some(e.definition) == source
                     && e.position == at
-                    && alive(e)
+                    && e.alive()
                     && e.resource.as_ref().is_some_and(|r| r.amount > 0)
                     && sight.seen(owner, e)
             });
@@ -239,7 +239,7 @@ fn ground(
     let blocked_body = ctx.index.units.iter().any(|&id| {
         ctx.state.entities.get(id).is_some_and(|e| {
             let body = ctx.spatial.profiles.get(e.definition).body;
-            active(e, tick)
+            e.active(tick)
                 && !body.air
                 && body_overlaps_bounds(
                     f64::from(e.position.x) / 1000.0,
@@ -423,7 +423,7 @@ fn near_fruit(ctx: &Ground, def: Def, x: f64, y: f64) -> bool {
         .filter_map(|id| ctx.state.entities.get(id))
         .any(|r| {
             let rd = ctx.catalog.get(r.definition);
-            alive(r)
+            r.alive()
                 && bases::fruit_site(rd)
                 && bases::drop_off_for(&ctx.catalog.content, d, rd.id.as_str())
                 && bases::too_near_fruit(
@@ -469,7 +469,7 @@ fn access_blocked(ctx: &Ground, bounds: &crate::terrain::CellBounds) -> bool {
             let Some(clearance) = d.construction_clearance else {
                 return false;
             };
-            if !alive(r) || !r.resource.as_ref().is_some_and(|res| res.amount > 0) {
+            if !r.alive() || !r.resource.as_ref().is_some_and(|res| res.amount > 0) {
                 return false;
             }
             let rb = footprint_cells(
@@ -632,7 +632,7 @@ fn builds(ctx: &Ctx, worker: EntityId, site: EntityId) -> bool {
         return false;
     };
     b.construction.is_some()
-        && alive(b)
+        && b.alive()
         && b.owner == w.owner
         && ctx
             .catalog
@@ -651,7 +651,7 @@ pub fn construction_orders(ctx: &mut Ctx) {
         let Some(e) = ctx.state.entities.get(id) else {
             continue;
         };
-        if !active(e, tick) {
+        if !e.active(tick) {
             continue;
         }
         let u = e.unit.as_ref().expect("unit");

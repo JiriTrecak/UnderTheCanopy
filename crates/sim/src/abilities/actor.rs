@@ -100,10 +100,6 @@ pub fn within(a: Milli, b: Milli, radius_milli: i64) -> bool {
     distance2(a, b) <= radius_milli * radius_milli
 }
 
-pub fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0) && !e.fallen
-}
-
 /// Whether the unit can be targeted: not held, garrisoned or waiting for release.
 pub fn targetable(e: &Entity) -> bool {
     e.unit
@@ -170,7 +166,7 @@ pub fn of(senses: &Senses, state: &State, e: &Entity) -> Actor {
         max_hp: stats.max_hp,
         mana: e.caster.as_ref().map_or(0, |c| c.mana),
         max_mana: stats.max_mana,
-        alive: alive(e),
+        alive: e.alive(),
         unit: e.unit.is_some(),
         hero: d.is_hero(),
         summoned: summoned(e),

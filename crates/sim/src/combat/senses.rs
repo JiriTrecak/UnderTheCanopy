@@ -108,10 +108,6 @@ fn owner_slot(owner: Owner) -> usize {
     }
 }
 
-fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
 /// Neither held inside something nor waiting to be placed, nor in a lookout.
 fn exposed(e: &Entity) -> bool {
     e.unit
@@ -175,7 +171,7 @@ impl<'a> Senses<'a> {
     pub fn hostile_as(&self, a: &Entity, owner: Owner, b: &Entity) -> bool {
         a.id != b.id
             && b.hp.is_some()
-            && alive(b)
+            && b.alive()
             && exposed(b)
             && self.opponents(owner, camp(a), b.owner, camp(b))
     }

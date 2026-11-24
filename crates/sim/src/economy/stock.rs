@@ -102,7 +102,7 @@ pub fn balance(state: &State, catalog: &Catalog, index: &Index, owner: Owner, it
         .buildings
         .iter()
         .filter_map(|&id| state.entities.get(id))
-        .filter(|e| e.owner == owner && super::alive(e))
+        .filter(|e| e.owner == owner && e.alive())
         .map(|e| available(catalog, e, item))
         .sum()
 }
@@ -183,7 +183,7 @@ pub fn reserve(
             let Some(source) = state.entities.get(id) else {
                 continue;
             };
-            if source.owner != owner || !super::alive(source) {
+            if source.owner != owner || !source.alive() {
                 continue;
             }
             let amount = left.min(available(catalog, source, item));
@@ -243,7 +243,7 @@ pub fn refund(ctx: &mut Ctx, project: EntityId, bill: &[(Id, u32)]) {
         .filter(|&id| {
             id != project
                 && ctx.state.entities.get(id).is_some_and(|h| {
-                    super::alive(h)
+                    h.alive()
                         && h.owner == owner
                         && h.construction.is_none()
                         && dropoff(ctx.catalog, h)

@@ -55,7 +55,7 @@ pub fn staff(ctx: &mut crate::abilities::Ctx, state: &mut State) {
     let tick = state.tick;
     let catalog = ctx.catalog();
     let mut posted: std::collections::BTreeMap<EntityId, (EntityId, bool)> = Default::default();
-    for e in state.entities.iter().filter(|e| alive(e)) {
+    for e in state.entities.iter().filter(|e| e.alive()) {
         if let Some(g) = e.unit.as_ref().and_then(|u| u.garrison.as_ref()) {
             posted.insert(g.building, (e.id, g.crew));
         }
@@ -66,7 +66,7 @@ pub fn staff(ctx: &mut crate::abilities::Ctx, state: &mut State) {
         let Some(crew) = crew_of(catalog, host) else {
             continue;
         };
-        if !alive(host) || host.construction.is_some() || host.ready_tick > tick {
+        if !host.alive() || host.construction.is_some() || host.ready_tick > tick {
             continue;
         }
         match posted.get(&host.id) {
@@ -85,14 +85,14 @@ pub fn staff(ctx: &mut crate::abilities::Ctx, state: &mut State) {
         }
     }
     // Crews of lookouts that are gone or lost their crew leave with them.
-    for e in state.entities.iter().filter(|e| alive(e)) {
+    for e in state.entities.iter().filter(|e| e.alive()) {
         let Some(g) = e.unit.as_ref().and_then(|u| u.garrison.as_ref()) else {
             continue;
         };
         let keeps = state
             .entities
             .get(g.building)
-            .is_some_and(|h| alive(h) && crew_of(catalog, h).is_some());
+            .is_some_and(|h| h.alive() && crew_of(catalog, h).is_some());
         if g.crew && !keeps && !dismissed.contains(&e.id) {
             dismissed.push(e.id);
         }
@@ -234,10 +234,6 @@ pub fn evict(state: &mut State, spatial: &mut Spatial, host: EntityId) {
     }
 }
 
-fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
 /// Whether `e` may stand in `host` (old `Garrisons.eligible`).
 pub fn eligible(
     state: &State,
@@ -261,7 +257,7 @@ pub fn eligible(
         && u.contained.is_none()
         && u.release.is_none()
         && u.work.cargo.is_none()
-        && alive(host)
+        && host.alive()
         && host.ready_tick <= state.tick
         && host.construction.is_none()
         && !spatial.body_of(e).air
@@ -295,7 +291,7 @@ pub fn tick(state: &mut State, catalog: &Catalog, spatial: &mut Spatial) {
     let units: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| alive(e) && e.unit.is_some())
+        .filter(|e| e.alive() && e.unit.is_some())
         .map(|e| e.id)
         .collect();
     for id in units {
@@ -440,7 +436,7 @@ pub fn command(
                 .entities
                 .iter()
                 .find(|e| {
-                    alive(e)
+                    e.alive()
                         && e.unit
                             .as_ref()
                             .and_then(|u| u.garrison.as_ref())

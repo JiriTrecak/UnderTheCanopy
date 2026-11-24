@@ -7,7 +7,7 @@
 //! [`crate::abilities::world_ops`].
 
 use super::{
-    Ctx, RevivalEntry, alive,
+    Ctx, RevivalEntry,
     lane::{self, Lane},
     production, ready, stock,
     supply::{self, colony},
@@ -184,7 +184,7 @@ pub fn advance(ctx: &mut Ctx) {
         let Some(entry) = e.revival.as_ref().and_then(|r| r.queue.first()).cloned() else {
             continue;
         };
-        if !alive(e)
+        if !e.alive()
             || e.construction.is_some()
             || e.upgrade.is_some()
             || e.production.as_ref().is_some_and(|p| p.paused)

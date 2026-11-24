@@ -74,7 +74,7 @@ fn owned_summons(
         .iter()
         .filter(|e| {
             e.unit.is_some()
-                && actor::alive(e)
+                && e.alive()
                 && e.owner == owner
                 && e.links
                     .as_ref()
@@ -139,7 +139,7 @@ fn create(
     let ends = op.ends_with_caster == Some(true);
     if ends {
         let parent_ok = state.entities.get(caster.id).is_some_and(|p| {
-            actor::alive(p)
+            p.alive()
                 && p.owner == owner
                 && (owner != Owner::Nobody || actor::camp(p).map(str::to_string) == caster.camp)
         });
@@ -312,7 +312,7 @@ pub fn end_channel(ctx: &mut Ctx, state: &mut State, source: EntityId, cast: u32
         .entities
         .iter()
         .filter(|e| {
-            actor::alive(e)
+            e.alive()
                 && e.links
                     .as_ref()
                     .and_then(|l| l.summoned.as_ref())
@@ -335,7 +335,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
     let mut doomed: Vec<EntityId> = Vec::new();
     let mut children: Vec<(EntityId, EntityId)> = Vec::new();
     for e in state.entities.iter() {
-        if e.unit.is_none() || !actor::alive(e) {
+        if e.unit.is_none() || !e.alive() {
             continue;
         }
         let Some(s) = e.links.as_ref().and_then(|l| l.summoned.as_ref()) else {
@@ -347,7 +347,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
         if let Some((owner, camp)) = &s.link {
             children.push((s.source, e.id));
             let source_ok = state.entities.get(s.source).is_some_and(|src| {
-                actor::alive(src)
+                src.alive()
                     && src.owner == *owner
                     && (src.owner != Owner::Nobody || actor::camp(src).map(str::to_string) == *camp)
             });

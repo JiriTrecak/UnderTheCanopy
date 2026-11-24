@@ -3,7 +3,7 @@
 //! forms land and pools follow the rebuilt auras first.
 
 use crate::{
-    abilities::{Ctx, actor, forms},
+    abilities::{Ctx, forms},
     entity::EntityId,
     state::State,
     stats::Stats,
@@ -19,7 +19,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
     let units: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| e.unit.is_some() && actor::alive(e))
+        .filter(|e| e.unit.is_some() && e.alive())
         .map(|e| e.id)
         .collect();
     for id in units {

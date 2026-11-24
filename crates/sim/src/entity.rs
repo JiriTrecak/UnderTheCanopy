@@ -230,6 +230,24 @@ pub struct Entity {
     pub scripted: Option<Box<crate::mission::unit::ScriptUnit>>,
 }
 
+impl Entity {
+    /// Without a health pool or with health left, and not a fallen hero waiting for revival.
+    pub fn alive(&self) -> bool {
+        self.hp.is_none_or(|hp| hp > 0) && !self.fallen
+    }
+
+    /// Alive, past its first tick and in the world: not held inside another unit nor
+    /// waiting to be released.
+    pub fn active(&self, tick: u32) -> bool {
+        self.alive()
+            && self.ready_tick <= tick
+            && self
+                .unit
+                .as_ref()
+                .is_some_and(|u| u.contained.is_none() && u.release.is_none())
+    }
+}
+
 /// Entities ordered by id with O(1) lookup. Removal leaves a hole that later compaction
 /// closes, so ids keep their order without shifting the whole table on every death.
 #[derive(Debug, Clone, Default)]

@@ -210,9 +210,8 @@ pub fn on_death(
     if state.cleared_camps.contains(&camp.id) {
         return Vec::new();
     }
-    let alive = |e: &Entity| e.hp.is_none_or(|hp| hp > 0);
     if state.entities.iter().any(|e| {
-        alive(e)
+        e.alive()
             && e.unit
                 .as_ref()
                 .and_then(|u| u.camp.as_ref())

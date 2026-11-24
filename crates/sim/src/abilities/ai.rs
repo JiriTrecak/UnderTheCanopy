@@ -931,7 +931,7 @@ pub fn ambient(ctx: &mut Ctx, state: &mut State) {
         let neutral = e.owner == Owner::Nobody
             && e.ready_tick <= tick
             && crate::spatial::present(e)
-            && actor::alive(e);
+            && e.alive();
         let Some(policy) = ctx.catalog().spells.caster(e.definition) else {
             continue;
         };
@@ -982,7 +982,7 @@ pub fn ambient(ctx: &mut Ctx, state: &mut State) {
             let mut observed: Vec<Actor> = Vec::new();
             for t in state.entities.iter() {
                 if t.hp.is_some()
-                    && actor::alive(t)
+                    && t.alive()
                     && (t.owner == caster.owner
                         || actor::within(t.position, caster.position, reach))
                     && known.visible(ctx, state, &caster, t.id)

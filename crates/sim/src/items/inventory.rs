@@ -5,7 +5,7 @@
 
 use super::{effects, equipment};
 use crate::{
-    abilities::{Ctx, actor},
+    abilities::Ctx,
     action::Action,
     catalog::Def,
     entity::Place,
@@ -131,7 +131,7 @@ fn pickers(state: &State) -> Vec<(EntityId, EntityId)> {
     state
         .entities
         .iter()
-        .filter(|e| actor::alive(e) && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
         .filter_map(|e| match e.unit.as_ref()?.order.as_ref()? {
             Order::Pickup { target } => Some((e.id, *target)),
             _ => None,
@@ -581,7 +581,7 @@ fn handover_error(
     let Some(t) = state
         .entities
         .get(*target)
-        .filter(|t| actor::alive(t) && !t.fallen)
+        .filter(|t| t.alive() && !t.fallen)
     else {
         return Some("message.target-is-not-visible");
     };
@@ -658,7 +658,7 @@ fn deliverers(state: &State) -> Vec<(EntityId, u8, Def, Handover)> {
     state
         .entities
         .iter()
-        .filter(|e| actor::alive(e) && e.ready_tick <= tick && crate::spatial::present(e))
+        .filter(|e| e.alive() && e.ready_tick <= tick && crate::spatial::present(e))
         .filter_map(|e| match e.unit.as_ref()?.order.as_ref()? {
             Order::Deliver { slot, item, to } => Some((e.id, *slot, *item, to.clone())),
             _ => None,

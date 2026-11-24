@@ -3,7 +3,7 @@
 
 use super::{
     Cargo, Economy, Index, JobKind, Phase, Production, ResearchQueue, RevivalQueue, Status,
-    UpgradeTask, alive, coarse, distance2, stock, supply,
+    UpgradeTask, coarse, distance2, stock, supply,
 };
 use crate::{
     catalog::Catalog,
@@ -134,7 +134,7 @@ pub struct WorkViews {
 fn assignments(state: &State, index: &Index) -> BTreeMap<EntityId, EntityId> {
     let mut out = BTreeMap::new();
     for e in index.units.iter().filter_map(|&id| state.entities.get(id)) {
-        if !alive(e) {
+        if !e.alive() {
             continue;
         }
         let Some(u) = e.unit.as_ref() else {
@@ -220,7 +220,7 @@ fn base_gathering(
         .filter_map(|&id| state.entities.get(id))
         .filter(|e| {
             e.owner != Owner::Nobody
-                && alive(e)
+                && e.alive()
                 && e.construction.is_none()
                 && catalog
                     .get(e.definition)
@@ -245,7 +245,7 @@ fn base_gathering(
         let (Some(resource), Some(policy)) = (&source.resource, &d.harvesting) else {
             continue;
         };
-        if !alive(source) {
+        if !source.alive() {
             continue;
         }
         let mut owners: BTreeMap<Owner, (i64, EntityId)> = BTreeMap::new();
@@ -398,7 +398,7 @@ pub fn public(
     // A harvest building works while workers gather from it (a well pumps, D65).
     let gathered = site.is_some_and(|s| s.workers > 0);
     // A building with income works for as long as it earns (D62: a well pumps by itself).
-    let earning = d.income.is_some() && e.owner != Owner::Nobody && alive(e);
+    let earning = d.income.is_some() && e.owner != Owner::Nobody && e.alive();
     // A tunnel mound works while ants pass through it.
     let tunnelling = state.tunnels.busy(e.id, state.tick);
     let busy = e.construction.is_none()

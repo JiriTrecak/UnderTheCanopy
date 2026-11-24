@@ -44,7 +44,7 @@ pub fn actor_of(ctx: &Ctx, state: &State, owner: Owner, actor: u32) -> Result<En
     if e.owner != owner {
         return Err("message.not-your-actors".into());
     }
-    let ok = super::actor::alive(e)
+    let ok = e.alive()
         && ctx
             .catalog()
             .get(e.definition)
@@ -132,7 +132,7 @@ pub fn learn(
     let Some((index, b)) = found.filter(|(_, b)| b.learning.is_some()) else {
         return Err("message.cannot-learn-this-ability");
     };
-    if !super::actor::alive(e) || c.pending.is_some() || c.weapon_order.is_some() {
+    if !e.alive() || c.pending.is_some() || c.weapon_order.is_some() {
         return Err("message.cannot-learn-this-ability");
     }
     let level = Stats::of(ctx.catalog(), e, crate::stats::research(state, e.owner)).level;

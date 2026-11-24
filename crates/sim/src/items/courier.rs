@@ -88,7 +88,7 @@ fn hero_of(ctx: &Ctx, state: &State, e: &Entity) -> Option<EntityId> {
             h.owner == e.owner
                 && h.id != e.id
                 && h.progression.is_some()
-                && actor::alive(h)
+                && h.alive()
                 && h.unit.is_some()
                 && crate::spatial::present(h)
                 && actor::illusion(h).is_none()
@@ -145,7 +145,7 @@ fn couriers(state: &State) -> Vec<EntityId> {
     state
         .entities
         .iter()
-        .filter(|e| actor::alive(e) && e.ready_tick <= tick && stage_of(e).is_some())
+        .filter(|e| e.alive() && e.ready_tick <= tick && stage_of(e).is_some())
         .map(|e| e.id)
         .collect()
 }

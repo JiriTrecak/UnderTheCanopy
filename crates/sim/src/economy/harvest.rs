@@ -9,7 +9,7 @@
 //! ones regrow when nothing stands in their way.
 
 use super::{
-    Ctx, Felling, JobKind, Phase, active, alive, coarse, distance2,
+    Ctx, Felling, JobKind, Phase, coarse, distance2,
     jobs::{self, Spec},
     precise, production, sites, stock,
     work::{self, RETRY_TICKS, abandon, apply_pending, deposit},
@@ -55,7 +55,7 @@ pub fn harvest_item<'c>(
 
 /// Whether a worker can be sent to harvest `resource` now (old `canAssignGather`).
 pub fn can_assign_gather(catalog: &Catalog, worker: &Entity, resource: &Entity) -> bool {
-    alive(resource)
+    resource.alive()
         && resource.resource.as_ref().is_some_and(|r| r.amount > 0)
         && harvest_item(catalog, worker, resource).is_some()
 }
@@ -65,7 +65,7 @@ pub fn building_on(ctx: &Ctx, resource: &Entity) -> Option<EntityId> {
     let source = ctx.catalog.id(resource.definition);
     ctx.index.buildings.iter().copied().find(|&id| {
         ctx.state.entities.get(id).is_some_and(|b| {
-            alive(b)
+            b.alive()
                 && b.position == resource.position
                 && ctx
                     .catalog
@@ -91,7 +91,7 @@ pub fn resource_under(ctx: &Ctx, building: &Entity) -> Option<EntityId> {
         .into_iter()
         .find(|&id| {
             ctx.state.entities.get(id).is_some_and(|r| {
-                r.definition == source && r.position == building.position && alive(r)
+                r.definition == source && r.position == building.position && r.alive()
             })
         })
 }
@@ -163,7 +163,7 @@ pub fn assignments(ctx: &Ctx) -> BTreeMap<EntityId, EntityId> {
         let Some(e) = ctx.state.entities.get(id) else {
             continue;
         };
-        if !alive(e) {
+        if !e.alive() {
             continue;
         }
         let Some(u) = e.unit.as_ref() else {
@@ -216,7 +216,7 @@ fn standing_near(
         .into_iter()
         .filter(|&id| {
             ctx.state.entities.get(id).is_some_and(|e| {
-                alive(e)
+                e.alive()
                     && ctx.catalog.family(e.definition) == def
                     && e.resource.as_ref().is_some_and(|r| r.amount > 0)
                     && distance2(coarse(e), around) <= (radius * 1000).pow(2)
@@ -235,7 +235,7 @@ pub fn gather_orders(ctx: &mut Ctx) {
         let Some(w) = ctx.state.entities.get(id) else {
             continue;
         };
-        if !active(w, tick) {
+        if !w.active(tick) {
             continue;
         }
         let u = w.unit.as_ref().expect("unit");
@@ -284,7 +284,7 @@ pub fn gather_orders(ctx: &mut Ctx) {
                 .into_iter()
                 .filter(|&c| {
                     ctx.state.entities.get(c).is_some_and(|e| {
-                        alive(e)
+                        e.alive()
                             && e.definition == origin.definition
                             && e.resource.as_ref().is_some_and(|r| r.amount > 0)
                             && (distance2(coarse(e), here) as f64) <= (radius * 1000.0).powi(2)
@@ -477,12 +477,16 @@ pub fn admit_harvesters(ctx: &mut Ctx) {
             .state
             .entities
             .get(job.worker)
-            .filter(|w| w.unit.is_some() && alive(w))
+            .filter(|w| w.unit.is_some() && w.alive())
             .map(|w| w.owner);
         let valid = worker_owner.is_some()
-            && ctx.state.entities.get(job.target).is_some_and(alive)
+            && ctx
+                .state
+                .entities
+                .get(job.target)
+                .is_some_and(crate::entity::Entity::alive)
             && ctx.state.entities.get(source).is_some_and(|s| {
-                alive(s)
+                s.alive()
                     && s.resource.as_ref().is_some_and(|r| r.amount > 0)
                     && worker_owner.is_some_and(|o| open_to(ctx, o, s))
             });
@@ -719,7 +723,7 @@ pub fn advance_harvest(ctx: &mut Ctx, id: u32) {
     };
     let owner = ctx.state.entities.get(worker).map(|w| w.owner);
     let standing = ctx.state.entities.get(source).is_some_and(|s| {
-        alive(s)
+        s.alive()
             && s.resource.as_ref().is_some_and(|r| r.amount > 0)
             && owner.is_some_and(|o| open_to(ctx, o, s))
     });
@@ -892,7 +896,7 @@ pub fn advance_regrowth(ctx: &mut Ctx) {
         .copied()
         .filter(|&id| {
             ctx.state.entities.get(id).is_some_and(|e| {
-                alive(e)
+                e.alive()
                     && e.resource
                         .as_ref()
                         .and_then(|r| r.growing_until)
@@ -973,7 +977,7 @@ fn can_regrow(ctx: &mut Ctx, id: EntityId) -> bool {
         let Some(building) = ctx.state.entities.get(b) else {
             continue;
         };
-        if !alive(building) {
+        if !building.alive() {
             continue;
         }
         let (x, y) = sites::entrance_of(ctx.catalog, building).cell();
@@ -998,7 +1002,7 @@ fn can_regrow(ctx: &mut Ctx, id: EntityId) -> bool {
         let Some(unit) = e.unit.as_ref() else {
             continue;
         };
-        if !alive(e) || unit.contained.is_some() || unit.release.is_some() {
+        if !e.alive() || unit.contained.is_some() || unit.release.is_some() {
             continue;
         }
         let (cx, cy) = e.position.cell();

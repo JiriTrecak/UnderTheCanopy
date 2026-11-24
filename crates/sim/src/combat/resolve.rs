@@ -73,18 +73,6 @@ pub struct Outcome {
     pub dead: Vec<Dead>,
 }
 
-fn alive(e: &Entity) -> bool {
-    e.hp.is_none_or(|hp| hp > 0)
-}
-
-fn active(e: &Entity, tick: u32) -> bool {
-    alive(e)
-        && e.ready_tick <= tick
-        && e.unit
-            .as_ref()
-            .is_some_and(|u| u.contained.is_none() && u.release.is_none())
-}
-
 fn forced(e: &Entity) -> bool {
     e.unit
         .as_ref()
@@ -197,7 +185,7 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
     let units: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| active(e, tick))
+        .filter(|e| e.active(tick))
         .map(|e| e.id)
         .collect();
     for a in units {
@@ -209,7 +197,7 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
         let keep = match (weapon, victim) {
             (Some(_), Some(b)) => {
                 !standing_down(&senses, state, ea)
-                    && alive(b)
+                    && b.alive()
                     && b.hp.is_some()
                     && senses.weapon_eligible(ea, b)
                     && senses.perceives(state, ea, b)
@@ -435,11 +423,11 @@ pub fn resolve(ctx: &mut Ctx, state: &mut State) -> Outcome {
         let hit = extra[i].clone();
         i += 1;
         let source = state.entities.get(hit.source);
-        let source_alive = source.is_some_and(alive);
+        let source_alive = source.is_some_and(crate::entity::Entity::alive);
         let Some(b) = state.entities.get(hit.target) else {
             continue;
         };
-        if !alive(b) || b.hp.is_none() || b.unit.as_ref().is_some_and(|u| u.garrison.is_some()) {
+        if !b.alive() || b.hp.is_none() || b.unit.as_ref().is_some_and(|u| u.garrison.is_some()) {
             continue;
         }
         if super::damage::immune(&senses, state, hit.target, hit.damage_type) {
@@ -690,7 +678,7 @@ fn cleave_hits(
     let mut chosen: Vec<(f64, EntityId)> = state
         .entities
         .iter()
-        .filter(|t| t.hp.is_some() && alive(t))
+        .filter(|t| t.hp.is_some() && t.alive())
         .filter(|t| {
             if t.id == primary
                 || !senses.weapon_eligible(s, t)
@@ -742,7 +730,7 @@ pub fn finish_witnessed(senses: &Senses, state: &mut State, dead: EntityId) {
     let witnesses: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|a| active(a, tick))
+        .filter(|a| a.active(tick))
         .filter(|a| {
             let u = a.unit.as_ref().expect("unit");
             (u.target == Some(dead)

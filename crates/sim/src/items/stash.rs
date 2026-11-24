@@ -93,7 +93,7 @@ pub fn collect(catalog: &Catalog, state: &mut State) {
             || e.fallen
             || e.ready_tick > tick
             || !crate::spatial::present(e)
-            || !crate::abilities::actor::alive(e)
+            || !e.alive()
             || crate::abilities::actor::illusion(e).is_some()
             || catalog.get(e.definition).behaviors.inventory.is_none()
         {

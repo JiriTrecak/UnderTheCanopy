@@ -1,7 +1,7 @@
 //! Taunts (old `taunt.ts`): a taunted combat unit attacks the living source of its newest
 //! taunt status, then resumes. The taunt owns navigation, never the saved orders.
 
-use super::{Ctx, actor, cast, library::control, statuses};
+use super::{Ctx, cast, library::control, statuses};
 use crate::{
     entity::EntityId,
     orders::{discard_navigation, release_combat},
@@ -25,7 +25,7 @@ fn taunter(ctx: &Ctx, state: &State, id: EntityId) -> Option<EntityId> {
     let e = state.entities.get(id)?;
     let u = e.unit.as_ref()?;
     let tick = state.tick;
-    if !actor::alive(e)
+    if !e.alive()
         || u.contained.is_some()
         || u.garrison.is_some()
         || u.release.is_some()
@@ -52,7 +52,7 @@ fn taunter(ctx: &Ctx, state: &State, id: EntityId) -> Option<EntityId> {
     candidates.into_iter().find_map(|s| {
         let source = state.entities.get(s.source)?;
         let su = source.unit.as_ref();
-        (actor::alive(source)
+        (source.alive()
             && source.owner == s.owner
             && su.is_none_or(|u| {
                 u.contained.is_none() && u.garrison.is_none() && u.release.is_none()

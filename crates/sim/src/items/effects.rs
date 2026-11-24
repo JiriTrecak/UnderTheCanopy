@@ -19,10 +19,6 @@ fn allies(ctx: &Ctx, a: &Entity, b: &Entity) -> bool {
     ctx.senses.allied(a.owner, b.owner)
 }
 
-fn active_unit(e: &Entity, tick: u32) -> bool {
-    actor::alive(e) && e.ready_tick <= tick && crate::spatial::present(e)
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Relation {
     Caster,
@@ -46,7 +42,7 @@ fn targets(
     state
         .entities
         .iter()
-        .filter(|t| active_unit(t, tick))
+        .filter(|t| t.active(tick))
         .filter(|t| match relation {
             Relation::Caster => t.id == source,
             Relation::Allies => actor::within(s.position, t.position, r) && allies(ctx, s, t),
@@ -232,7 +228,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
         if e.unit.is_none() {
             continue;
         }
-        let living = actor::alive(e);
+        let living = e.alive();
         if let Some(q) = &mut e.equipment
             && !q.statuses.is_empty()
         {
@@ -244,7 +240,7 @@ pub fn tick(ctx: &mut Ctx, state: &mut State) {
     let sources: Vec<EntityId> = state
         .entities
         .iter()
-        .filter(|e| active_unit(e, tick))
+        .filter(|e| e.active(tick))
         .map(|e| e.id)
         .collect();
     for &source in &sources {
@@ -316,7 +312,7 @@ pub fn power_up(ctx: &Ctx, state: &mut State, hero: EntityId, item: Def) -> bool
         }) => p.clone(),
         _ => return false,
     };
-    if !actor::alive(e) || e.progression.is_none() {
+    if !e.alive() || e.progression.is_none() {
         return false;
     }
     let e = state.entities.get_mut(hero).expect("hero");
@@ -388,7 +384,7 @@ pub fn use_item(
     if effect.active().is_none() && !consumable {
         return Err("message.this-item-cannot-be-used");
     }
-    if !actor::alive(e)
+    if !e.alive()
         || actor::illusion(e).is_some()
         || crate::abilities::statuses::stunned(catalog, e)
         || crate::abilities::statuses::item_blocked(catalog, e)
@@ -569,7 +565,7 @@ pub fn drain_hits(state: &mut State) -> Vec<crate::combat::resolve::Hit> {
             continue;
         }
         let list = std::mem::take(&mut q.hits);
-        if actor::alive(e) {
+        if e.alive() {
             for h in list {
                 hits.push(crate::combat::resolve::Hit {
                     source: e.id,

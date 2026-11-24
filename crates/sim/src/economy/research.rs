@@ -2,7 +2,7 @@
 //! and the effects the economy owns.
 
 use super::{
-    Ctx, ResearchEntry, alive,
+    Ctx, ResearchEntry,
     lane::{self, Lane},
     ready, stock, supply,
 };
@@ -35,7 +35,7 @@ pub fn enqueue(ctx: &mut Ctx, b: EntityId, id: &Id) -> Result<(), String> {
     let queued = ctx.index.buildings.iter().any(|&other| {
         ctx.state.entities.get(other).is_some_and(|o| {
             o.owner == owner
-                && alive(o)
+                && o.alive()
                 && o.research
                     .as_ref()
                     .is_some_and(|r| r.queue.iter().any(|q| &q.id == id))
@@ -169,7 +169,7 @@ pub fn advance(ctx: &mut Ctx) {
         let Some(e) = ctx.state.entities.get(b) else {
             continue;
         };
-        if !alive(e)
+        if !e.alive()
             || !ready(e, tick)
             || e.construction.is_some()
             || e.upgrade.is_some()

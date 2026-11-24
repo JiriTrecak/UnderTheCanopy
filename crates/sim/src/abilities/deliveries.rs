@@ -361,7 +361,7 @@ fn candidates_of<'s>(
 ) -> Vec<Actor> {
     let r2 = radius * radius;
     entities
-        .filter(|e| e.hp.is_some() && actor::alive(e))
+        .filter(|e| e.hp.is_some() && e.alive())
         .filter(|e| {
             let (dx, dy) = (
                 f64::from(e.position.x) / 1000.0 - point.0,
@@ -803,8 +803,8 @@ fn charge_step(
     };
     if held(a)
         || held(b)
-        || !actor::alive(a)
-        || !actor::alive(b)
+        || !a.alive()
+        || !b.alive()
         || super::forms::airborne(catalog, a)
         || super::forms::airborne(catalog, b)
         || super::statuses::rooted(catalog, a)
@@ -989,7 +989,7 @@ fn swarm(
             let mut options: Vec<Actor> = state
                 .entities
                 .iter()
-                .filter(|e| e.hp.is_some() && actor::alive(e))
+                .filter(|e| e.hp.is_some() && e.alive())
                 .map(|e| actor::of(&ctx.senses, state, e))
                 .filter(|t| can_bite(ctx, state, t) && count(t.id) < *max_per_target)
                 .collect();

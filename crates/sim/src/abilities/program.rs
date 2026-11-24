@@ -408,7 +408,7 @@ fn bodies_near_where(
     state
         .entities
         .iter()
-        .filter(|e| e.hp.is_some() && actor::alive(e))
+        .filter(|e| e.hp.is_some() && e.alive())
         .filter(|e| actor::within(e.position, center, radius_milli))
         .filter(|e| keep(e))
         .map(|e| actor::of(&ctx.senses, state, e))
@@ -1043,8 +1043,7 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                 // A blow that leaves its recipient dead counts as a kill (D215).
                 let killed = matches!(effect, Effect::Damage(_) | Effect::Drain(_))
                     && applied > 0
-                    && target_id
-                        .is_some_and(|t| state.entities.get(t).is_none_or(|e| !actor::alive(e)));
+                    && target_id.is_some_and(|t| state.entities.get(t).is_none_or(|e| !e.alive()));
                 record(&mut results, effect, live.as_ref(), applied, killed);
                 let traits = traits(effect);
                 let Some(kind) = traits.event else {

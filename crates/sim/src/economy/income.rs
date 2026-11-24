@@ -8,7 +8,7 @@
 //!
 //! A definition's `bounty` pays the owner of whoever kills it (Warcraft III's bounty).
 
-use super::{Ctx, Delivery, alive, stock};
+use super::{Ctx, Delivery, stock};
 use crate::state::FactKind;
 use crate::{catalog::Catalog, entity::EntityId, state::State};
 use canopy_content::placement::Owner;
@@ -25,7 +25,7 @@ pub fn advance(ctx: &mut Ctx) {
         let Some(income) = ctx.catalog.get(e.definition).income.as_ref() else {
             continue;
         };
-        if !alive(e)
+        if !e.alive()
             || e.construction.is_some()
             || e.owner == Owner::Nobody
             || ctx.network.unpowered(id)
