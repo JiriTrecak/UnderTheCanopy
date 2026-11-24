@@ -58,15 +58,13 @@ pub struct WorldKey {
     outside: u64,
     /// The biome the world is made in, without what its terrain draws by itself
     /// ([`world_biome`]).
-    biome: canopy_render::environment::BiomeConfig,
+    biome: canopy_content::look::BiomeConfig,
 }
 
 /// `biome` without its ground layers' numbers and tiles (tiling, blend, edge, breakup,
 /// tint, rotation, offset, albedo and normal): the terrain takes those without being made again (the
 /// Ground textures window, D171), so a world made in one serves the other.
-pub fn world_biome(
-    biome: &canopy_render::environment::BiomeConfig,
-) -> canopy_render::environment::BiomeConfig {
+pub fn world_biome(biome: &canopy_content::look::BiomeConfig) -> canopy_content::look::BiomeConfig {
     let mut out = biome.clone();
     let t = &mut out.terrain;
     for layer in [
@@ -84,7 +82,7 @@ pub fn world_biome(
         layer.blend = 0.0;
         layer.edge = 0.0;
         layer.breakup = 0.0;
-        layer.tint = canopy_render::environment::Hex([255; 3]);
+        layer.tint = canopy_content::look::Hex([255; 3]);
         layer.rotation = 0.0;
         layer.offset = [0.0; 2];
         layer.albedo.clear();
@@ -98,7 +96,7 @@ impl WorldKey {
         map: &UtcMap,
         view: crate::world::View,
         outside: u64,
-        biome: &canopy_render::environment::BiomeConfig,
+        biome: &canopy_content::look::BiomeConfig,
     ) -> Self {
         let mut map = map.clone();
         map.authoring.details.clear();
@@ -127,7 +125,7 @@ impl WorldKey {
         map: &UtcMap,
         view: crate::world::View,
         outside: u64,
-        biome: &canopy_render::environment::BiomeConfig,
+        biome: &canopy_content::look::BiomeConfig,
     ) -> bool {
         let _span = tracing::info_span!("world_key").entered();
         let (a, b) = (&self.map, map);

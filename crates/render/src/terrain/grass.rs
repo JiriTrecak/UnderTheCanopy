@@ -21,8 +21,8 @@
 
 use super::{TerrainDesc, box_visible};
 use crate::camera::CameraView;
-use crate::environment::{GRASS_MAX_KINDS, GrassKind};
 use bytemuck::{Pod, Zeroable};
+use canopy_content::look::{GRASS_MAX_KINDS, GrassKind};
 use glam::{Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
@@ -773,8 +773,8 @@ mod tests {
             height: [0.2, 0.4],
             width: 0.03,
             density: 40.0,
-            color: crate::environment::Hex([60, 80, 30]),
-            tip: crate::environment::Hex([120, 130, 60]),
+            color: canopy_content::look::Hex([60, 80, 30]),
+            tip: canopy_content::look::Hex([120, 130, 60]),
             root: 0.3,
             variation: 0.1,
             lean: 0.3,

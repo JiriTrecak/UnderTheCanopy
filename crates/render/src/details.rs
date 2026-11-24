@@ -1,6 +1,6 @@
 //! Ground details (D133): flat cut-outs pressed onto the ground, a map's stones, pebbles,
 //! stains, cracks and fallen leaves. Each is a piece of a set's atlas
-//! ([`crate::environment::DetailSet`]): colour with coverage, and a relief (a normal and a
+//! ([`canopy_content::look::DetailSet`]): colour with coverage, and a relief (a normal and a
 //! height) the sun shades it by and it casts a small contact shadow from. The scene
 //! (`canopy_scene::details`) lays every detail on the ground as triangles that follow it,
 //! in drawing order, cut into runs by layer and place; the renderer draws the runs in

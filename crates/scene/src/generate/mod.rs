@@ -14,10 +14,10 @@
 //! - **Paint**: the painted layers' weights (`terrain/paint.grid`, D188), for the map
 //!   preview and the grass.
 
+use canopy_content::look::{BiomeConfig, BlockLook};
 use canopy_content::map::blocks::{BlockKind, Blocks, LEVEL_HEIGHT};
 use canopy_content::map::{PaintLayer, TerrainData, UtcMap, grid::Grid, paint};
 use canopy_render::dressing::DressingDesc;
-use canopy_render::environment::{BiomeConfig, BlockLook};
 use canopy_render::terrain::WallCaps;
 use canopy_render::terrain::rocks::RockLayout;
 

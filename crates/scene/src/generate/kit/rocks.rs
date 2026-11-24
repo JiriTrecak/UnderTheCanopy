@@ -3,8 +3,8 @@
 //! slabs and rubble along it, ZeroSpace's Canyon, measured.
 
 use super::runs::{Line, Node, project};
+use canopy_content::look::{KitRock, KitRocks};
 use canopy_content::map::outline::Stretches;
-use canopy_render::environment::{KitRock, KitRocks};
 use canopy_render::terrain::rocks::{RockEdge, RockPiece};
 use glam::Vec2;
 use std::collections::BTreeMap;

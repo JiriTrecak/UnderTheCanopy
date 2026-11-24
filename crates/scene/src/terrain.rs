@@ -9,10 +9,10 @@
 
 use canopy_content::{
     assets::landscape::{AssetKind, LandscapeAsset},
+    look::{BiomeConfig, TREE_COVER_RADIUS},
     map::{MAP_HALO, TerrainData, UtcMap, paint::Paint},
 };
 use canopy_render::{
-    environment::{BiomeConfig, TREE_COVER_RADIUS},
     terrain::{LayerKind, PAINT_PER_CELL, TerrainDesc, TerrainLayer},
     water::WaterDesc,
 };

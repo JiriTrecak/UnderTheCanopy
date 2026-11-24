@@ -158,7 +158,7 @@ pub struct Readback {
 /// A look to light a stage with: a composed biome under its atmosphere.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneLight {
-    pub biome: canopy_render::environment::BiomeConfig,
+    pub biome: canopy_content::look::BiomeConfig,
 }
 
 /// Which light a stage draws in.

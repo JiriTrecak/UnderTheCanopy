@@ -9,12 +9,13 @@
 
 use crate::{
     camera::CameraView,
-    environment::{Bloom, GRADE_SIZE},
+    environment::GRADE_SIZE,
     graph::FrameFeatures,
     quality::Quality,
     targets::{HDR_FORMAT, Targets},
 };
 use bytemuck::{Pod, Zeroable};
+use canopy_content::look::Bloom;
 
 const BLOOM_LEVELS: usize = 4;
 /// The tone mapper's picture under the finishing passes: display colour with a luma in
@@ -34,8 +35,8 @@ pub struct PostFrame<'a> {
     pub quality: &'a Quality,
     pub exposure: f32,
     /// The atmosphere's fog of war, when the viewer has one.
-    pub fog_of_war: Option<crate::environment::FogOfWarLook>,
-    pub finish: Option<crate::environment::FinishLook>,
+    pub fog_of_war: Option<canopy_content::look::FogOfWarLook>,
+    pub finish: Option<canopy_content::look::FinishLook>,
     /// Cells per side of the fog of war.
     pub fog_side: u32,
 }
@@ -940,7 +941,7 @@ impl PostStack {
         };
         queue.write_buffer(&self.post_buffer, 0, bytemuck::bytes_of(&post));
         if self.finish.is_some() {
-            let f = finish.unwrap_or(crate::environment::FinishLook {
+            let f = finish.unwrap_or(canopy_content::look::FinishLook {
                 sharpen_intensity: 0.0,
                 sharpen_clamp: 0.0,
                 sharpen_relaxation: 0.0,

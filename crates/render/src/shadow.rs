@@ -73,7 +73,7 @@ pub fn cascades(
     camera: &CameraView,
     towards_sun: Vec3,
     distance: f32,
-    config: &crate::environment::Cascades,
+    config: &canopy_content::look::Cascades,
 ) -> CascadeViews {
     let resolution = config.resolution.max(64) as f32;
     let split = UNREAL_NEAR + (distance - UNREAL_NEAR) / (1.0 + config.exponent.max(0.0));
@@ -208,7 +208,7 @@ mod tests {
             &camera,
             sun(),
             140.0,
-            &crate::environment::Cascades::default(),
+            &canopy_content::look::Cascades::default(),
         )
         .far;
         let cull = CasterCull::new(

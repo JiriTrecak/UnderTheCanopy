@@ -21,10 +21,10 @@
 //!   them is its vertex colour with the kit's rock texture as grain.
 
 use crate::dressing::box_visible;
-use crate::environment::RockLook;
 use crate::{shadow::CasterCull, targets};
 use anyhow::{Context, Result};
 use bytemuck::{Pod, Zeroable};
+use canopy_content::look::RockLook;
 use glam::{Vec2, Vec3, Vec4};
 use std::collections::BTreeMap;
 use std::ops::Range;

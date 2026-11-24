@@ -15,7 +15,7 @@ fn every_config_file_validates() {
     assert!(!looks.biomes.is_empty() && !looks.atmospheres.is_empty());
     for (biome, document) in &looks.biomes {
         for (atmosphere, light) in &looks.atmospheres {
-            canopy_render::look::load(biome, document.clone(), atmosphere, light.clone())
+            canopy_content::look::load(biome, document.clone(), atmosphere, light.clone())
                 .unwrap_or_else(|e| panic!("{biome} under {atmosphere}: {e}"));
         }
     }

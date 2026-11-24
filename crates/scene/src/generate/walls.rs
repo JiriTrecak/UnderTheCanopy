@@ -6,10 +6,10 @@
 use super::cells::{Cells, Heights};
 use super::sink::SteepCell;
 use super::{RAMP_STEP, SLOPE_STEP, TAIL_END, TAIL_FALL, WALL_STEP, kit, steep};
+use canopy_content::look::{BlockLook, CliffLook};
 use canopy_content::map::blocks::BlockKind;
 use canopy_content::map::{MAP_HALO, grid::Grid};
 use canopy_render::dressing::{CliffMesh, CliffVertex};
-use canopy_render::environment::{BlockLook, CliffLook};
 use canopy_render::terrain::rocks::RockLayout;
 use canopy_render::terrain::{CapVertex, WallCaps};
 use glam::{Vec2, Vec3};
@@ -593,7 +593,7 @@ pub(super) fn cliffs(
         if value < looks.len() { value } else { 0 }
     };
     // The kit each look's wall has.
-    let kit_looks: Vec<Option<&canopy_render::environment::KitLook>> =
+    let kit_looks: Vec<Option<&canopy_content::look::KitLook>> =
         std::iter::once(recipe.kit.as_ref())
             .chain(recipe.walls.iter().map(|w| w.kit.as_ref()))
             .collect();

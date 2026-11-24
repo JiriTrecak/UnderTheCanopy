@@ -68,7 +68,7 @@ pub struct Loaded {
     pub obstacles: canopy_scene::obstruction::Obstacles,
     /// The map's music and its biome's ambience (sound event ids, D97).
     pub music: Vec<String>,
-    pub ambience: Option<canopy_render::environment::Ambience>,
+    pub ambience: Option<canopy_content::look::Ambience>,
     /// The world's GPU resources, when the loader built them (see
     /// [`canopy_render::WorldUploader`]); the window thread uploads it otherwise.
     pub upload: Option<canopy_render::WorldUpload>,

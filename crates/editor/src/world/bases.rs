@@ -7,6 +7,7 @@ use super::Session;
 use crate::document::Command;
 use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
+use canopy_content::look::DetailSet;
 use canopy_content::{
     Content,
     map::{
@@ -14,7 +15,6 @@ use canopy_content::{
         bases::{self, Base, BaseDecal, BaseKind, FRUIT_SITE, HALL_SPOT, Turn},
     },
 };
-use canopy_render::environment::DetailSet;
 use egui::{Color32, Pos2, Stroke as Line};
 use glam::{Vec2, Vec3};
 use serde_json::{Value, json};

@@ -24,16 +24,22 @@ pub mod terrain;
 pub mod world_ui;
 
 use anyhow::{Context, Result, bail};
-use canopy_content::{Content, map::UtcMap};
+use canopy_content::{
+    Content,
+    look::{BiomeConfig, Hex},
+    map::UtcMap,
+};
 use canopy_render::{
     World,
-    environment::{BiomeConfig, CONFIG_FOLDER, Hex},
     statics::{Glow, GlowTerm},
     terrain::TerrainDesc,
 };
 use canopy_sim::{MatchSetup, Slot, SlotKind};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path, sync::Arc};
+
+/// Folder of the engine's configuration, relative to the data folder.
+pub const CONFIG_FOLDER: &str = "config";
 
 /// `config/players.json`: player colours by slot.
 pub const PLAYERS_FILE: &str = "players.json";
@@ -241,7 +247,7 @@ impl Look {
             );
             atmosphere_file.push_str(" with the map's fog");
         }
-        let biome = canopy_render::look::load(
+        let biome = canopy_content::look::load(
             &file(&canopy_content::biome::biome_key(chosen.biome)),
             biome.clone(),
             &atmosphere_file,

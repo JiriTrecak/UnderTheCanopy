@@ -11,10 +11,11 @@
 use crate::{
     actors::{ActorInstance, ActorsGpu},
     camera::CameraView,
-    environment::{Light, Lighting},
+    environment::Lighting,
     frame::{FrameParams, FrameUniform},
     targets,
 };
+use canopy_content::look::Light;
 use glam::{Mat4, Vec3};
 
 /// The share of a model's size a close portrait frames, from its top.
@@ -143,11 +144,11 @@ pub fn lighting() -> Lighting {
         exposure: EXPOSURE,
         reflection_average: None,
         ambient_occlusion: None,
-        dynamic_shadow_distance: crate::environment::DEFAULT_SHADOW_DISTANCE,
+        dynamic_shadow_distance: canopy_content::look::DEFAULT_SHADOW_DISTANCE,
         shadow_cascades: Default::default(),
         fog_of_war: None,
         finish: None,
-        shadow_ceiling: crate::environment::DEFAULT_SHADOW_CEILING,
+        shadow_ceiling: canopy_content::look::DEFAULT_SHADOW_CEILING,
         vignette: 0.0,
         lut: None,
     };

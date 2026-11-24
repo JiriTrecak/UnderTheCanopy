@@ -29,7 +29,7 @@ use crate::{
     camera::CameraView,
     device::Gpu,
     effects::{EffectFrame, EffectsGpu},
-    environment::{BiomeConfig, Bloom, Lighting},
+    environment::Lighting,
     fog::FogGpu,
     frame::PointLight,
     graph::{self, FrameGraph},
@@ -45,6 +45,7 @@ use crate::{
     world_ui::{AtlasImage, WorldUiFrame, WorldUiGpu},
 };
 use anyhow::Result;
+use canopy_content::look::{BiomeConfig, Bloom};
 use glam::Vec3;
 use std::time::Instant;
 

@@ -81,7 +81,7 @@ pub struct Layers {
 }
 
 impl Layers {
-    pub fn of(biome: &canopy_render::environment::BiomeConfig) -> Self {
+    pub fn of(biome: &canopy_content::look::BiomeConfig) -> Self {
         let mut grounds: Vec<(u8, String, String)> = Vec::new();
         let mut seen: Vec<&str> = Vec::new();
         for (i, layer) in biome.terrain.ordered().iter().enumerate() {
@@ -111,7 +111,7 @@ impl Layers {
             .blocks
             .as_ref()
             .map(|b| {
-                let named = |kit: Option<&canopy_render::environment::KitLook>, wall: &str| {
+                let named = |kit: Option<&canopy_content::look::KitLook>, wall: &str| {
                     kit.map(|k| k.name.clone())
                         .filter(|n| !n.is_empty())
                         .unwrap_or_else(|| wall.to_owned())

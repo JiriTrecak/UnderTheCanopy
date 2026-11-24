@@ -7,12 +7,12 @@ use canopy_assets::{
     MaterialModel, MaterialTextures, ModelMeta, PackWriter, Prototype, Section, TextureAlpha,
     TextureDimension, TextureFormat, TextureMeta, Vertex, VertexColor,
 };
+use canopy_content::look::BiomeConfig;
 use canopy_render::{
     Environment, Gpu, Renderer, World,
     camera::{CameraView, RtsCamera},
     capture::{CAPTURE_FORMAT, Capture},
     device::DeviceOptions,
-    environment::BiomeConfig,
     statics::StaticInstance,
     terrain::{LayerKind, PAINT_PER_CELL, TerrainDesc, TerrainLayer},
     water::{SurfaceField, UnrealWater, WaterDesc},

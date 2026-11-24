@@ -34,11 +34,11 @@ use crate::map::tools::Picked;
 use crate::map::view::Docs;
 use crate::tabs::Edit;
 use canopy_content::Content;
+use canopy_content::look::{BiomeConfig, DetailSet};
 use canopy_content::map::MAP_HALO;
 use canopy_content::map::paint::PAINT_PER_CELL;
 use canopy_content::map::{Detail, MAX_DETAILS, Patch, UtcMap};
 use canopy_content::patch::{PatchRecipe, Window};
-use canopy_render::environment::{BiomeConfig, DetailSet};
 use egui::{Color32, Pos2, Stroke as Line, Ui};
 use glam::Vec3;
 use serde_json::{Value, json};
@@ -827,7 +827,7 @@ fn lay(
                 .push(format!("the biome has no detail set {}", band.set));
             continue;
         };
-        let pieces: Vec<&canopy_render::environment::DetailPiece> = set
+        let pieces: Vec<&canopy_content::look::DetailPiece> = set
             .pieces
             .iter()
             .filter(|p| p.group == band.group)

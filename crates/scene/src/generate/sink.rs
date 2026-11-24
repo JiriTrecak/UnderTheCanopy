@@ -5,8 +5,8 @@
 
 use super::cells::Cells;
 use super::{RAMP_STEP, STEEPEST_GROUND, steep};
+use canopy_content::look::BlockLook;
 use canopy_content::map::blocks::Blocks;
-use canopy_render::environment::BlockLook;
 use glam::Vec2;
 
 /// How far under the plateau the ground stays where three heights meet at a wall's top

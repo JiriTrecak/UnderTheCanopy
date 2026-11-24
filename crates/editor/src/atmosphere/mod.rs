@@ -93,14 +93,14 @@ pub fn describe_light(light: Option<&Value>) -> Value {
     let defaults = [
         (
             "dynamicShadowDistance",
-            json!(canopy_render::environment::DEFAULT_SHADOW_DISTANCE),
+            json!(canopy_content::look::DEFAULT_SHADOW_DISTANCE),
         ),
         (
             "shadowCeiling",
-            json!(canopy_render::environment::DEFAULT_SHADOW_CEILING),
+            json!(canopy_content::look::DEFAULT_SHADOW_CEILING),
         ),
         ("shadowCascades", {
-            let c = canopy_render::environment::Cascades::default();
+            let c = canopy_content::look::Cascades::default();
             json!({"resolution": c.resolution, "exponent": c.exponent, "transition": c.transition})
         }),
         ("vignette", json!(0.0)),

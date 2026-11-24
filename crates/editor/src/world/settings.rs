@@ -677,7 +677,7 @@ pub struct AtmosphereInfo {
 fn atmosphere_swatch(ui: &Ui, rect: egui::Rect, atmosphere: Option<&AtmosphereInfo>) {
     let display = |c: [f32; 3]| {
         let s = |v: f32| {
-            (canopy_render::environment::linear_to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8
+            (canopy_colour::linear_to_srgb(f64::from(v.clamp(0.0, 1.0))) * 255.0).round() as u8
         };
         Color32::from_rgb(s(c[0]), s(c[1]), s(c[2]))
     };

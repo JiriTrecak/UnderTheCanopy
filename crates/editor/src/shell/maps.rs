@@ -1347,10 +1347,7 @@ impl Shell {
     }
 
     /// The detail sets of the map's biome: the built scene's, else read as a scene reads them.
-    fn biome_sets(
-        &mut self,
-        root: &str,
-    ) -> Result<Vec<canopy_render::environment::DetailSet>, String> {
+    fn biome_sets(&mut self, root: &str) -> Result<Vec<canopy_content::look::DetailSet>, String> {
         let content = self.content()?;
         let data = self.data.clone();
         let session = self.maps.get(root).ok_or("The map has no session")?;

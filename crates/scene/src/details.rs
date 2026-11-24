@@ -7,9 +7,9 @@
 //! list is cut into runs by layer and place, so the renderer draws what is in view.
 //! Nothing here is simulation: the game never reads a detail.
 
+use canopy_content::look::{DetailPiece, DetailSet};
 use canopy_content::map::{Detail, MAP_HALO, UtcMap};
 use canopy_render::details::{DetailBatch, DetailRecord, DetailRun, DetailVertex, DetailsDesc};
-use canopy_render::environment::{DetailPiece, DetailSet};
 use glam::{Vec2, Vec3};
 
 /// How far over the ground a detail lies, metres (with the pipeline's depth bias, clear

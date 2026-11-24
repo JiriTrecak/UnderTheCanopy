@@ -11,8 +11,8 @@
 use crate::document::Command;
 use crate::map::Session;
 use crate::tabs::Edit;
+use canopy_content::look::{DetailPiece, DetailSet};
 use canopy_content::map::{Detail, MAX_DETAILS};
-use canopy_render::environment::{DetailPiece, DetailSet};
 use serde_json::json;
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};

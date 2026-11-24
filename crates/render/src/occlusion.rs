@@ -15,32 +15,8 @@ const NOTHING: f32 = 1.0e6;
 /// Unreal's centimetres to a world unit (a metre).
 const CENTIMETRES: f32 = 100.0;
 
-/// Unreal's ambient occlusion settings (its post-process volume's), as the occlusion passes
-/// take them. Its quality picks the levels and the sample set: above 70 three levels (quarter,
-/// half, the picture's own), else two; above 75 six directions at the picture's own level,
-/// else three (the lower levels always take six).
-#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Settings {
-    pub intensity: f32,
-    /// Its radius, in the 400ths of the depth Unreal counts it in.
-    pub radius: f32,
-    pub power: f32,
-    pub bias: f32,
-    /// Centimetres.
-    pub fade_distance: f32,
-    pub fade_radius: f32,
-    pub mip_blend: f32,
-    pub mip_scale: f32,
-    pub mip_threshold: f32,
-    /// Unreal's quality, 0 to 100, already capped by the player's setting.
-    #[serde(default = "full_quality")]
-    pub quality: f32,
-}
-
-fn full_quality() -> f32 {
-    100.0
-}
+/// Unreal's ambient occlusion settings, as an atmosphere authors them.
+pub use canopy_content::look::AmbientOcclusion as Settings;
 
 /// The colour targets of the prepass's pipelines.
 pub fn targets() -> [Option<wgpu::ColorTargetState>; 2] {

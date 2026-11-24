@@ -16,6 +16,7 @@ pub mod id;
 pub mod items;
 pub mod kinds;
 pub mod lab;
+pub mod look;
 pub mod map;
 pub mod outline;
 pub mod package;

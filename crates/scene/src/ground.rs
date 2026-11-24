@@ -4,10 +4,9 @@
 
 use crate::{generate, surface::GroundSurface, terrain};
 use canopy_content::assets::landscape::LandscapeAsset;
+use canopy_content::look::BiomeConfig;
 use canopy_content::map::UtcMap;
-use canopy_render::{
-    dressing::DressingDesc, environment::BiomeConfig, terrain::TerrainDesc, water::WaterDesc,
-};
+use canopy_render::{dressing::DressingDesc, terrain::TerrainDesc, water::WaterDesc};
 use std::sync::Arc;
 
 /// A map's ground: its terrain and water, the walls' meshes, and what stands on it.

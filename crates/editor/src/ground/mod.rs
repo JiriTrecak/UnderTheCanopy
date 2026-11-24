@@ -312,7 +312,7 @@ impl Lab {
         {
             return Some(shot.clone());
         }
-        let terrain: canopy_render::environment::TerrainLayers =
+        let terrain: canopy_content::look::TerrainLayers =
             serde_json::from_value(document.get("terrain")?.clone()).ok()?;
         let looks = terrain
             .ordered()

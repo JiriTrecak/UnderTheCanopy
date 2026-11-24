@@ -17,8 +17,8 @@ mod runs;
 pub(super) use runs::round;
 
 use super::walls::Segment;
+use canopy_content::look::KitLook;
 use canopy_content::map::outline::Stretches;
-use canopy_render::environment::KitLook;
 use canopy_render::terrain::rocks::{RockKit, RockLayout, RockTops};
 use glam::Vec2;
 use rocks::{Edges, rocks_along};
