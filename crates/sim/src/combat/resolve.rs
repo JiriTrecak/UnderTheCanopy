@@ -260,9 +260,7 @@ fn swing(ctx: &mut Ctx, state: &mut State, a: EntityId, tally: &mut Tally, extra
     let b = victim.expect("victim").id;
     let Some(attack) = &u.combat.attack else {
         let eb = state.entities.get(b).expect("victim");
-        if u.combat.cooldown == 0
-            && ctx.spatial.body_range(ea, eb) <= weapon.range * weapon.range
-        {
+        if u.combat.cooldown == 0 && ctx.spatial.body_range(ea, eb) <= weapon.range * weapon.range {
             begin_attack(&senses, state, a, b);
         }
         return;

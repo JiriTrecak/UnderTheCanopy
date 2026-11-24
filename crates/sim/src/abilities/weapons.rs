@@ -247,12 +247,39 @@ fn bonus_scale(
         .clamp(0.0, 1_000_000.0) as u32
 }
 
+/// Where a weapon policy comes from: an ability, or one status of it. Grants are ordered
+/// as the text `ability` or `ability:status` orders, without building that text.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct GrantKey<'a>(&'a str, Option<&'a str>);
+
+impl GrantKey<'_> {
+    fn bytes(&self) -> impl Iterator<Item = u8> + '_ {
+        let status = self
+            .1
+            .into_iter()
+            .flat_map(|s| b":".iter().chain(s.as_bytes()));
+        self.0.bytes().chain(status.copied())
+    }
+}
+
+impl Ord for GrantKey<'_> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.bytes().cmp(other.bytes())
+    }
+}
+
+impl PartialOrd for GrantKey<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 /// The unit's weapon policies (old `combatModifiers`): learned passives and live statuses,
 /// one per ability (or ability and status) at the strongest rank, in key order.
-pub fn grants(catalog: &Catalog, holder: &Entity, tick: u32) -> Vec<Grant> {
-    let mut entries: Vec<(String, AbilityId, u8, &CombatModifiers)> = Vec::new();
+pub fn grants<'c>(catalog: &'c Catalog, holder: &Entity, tick: u32) -> Vec<Grant> {
+    let mut entries: Vec<(GrantKey<'c>, AbilityId, u8, &CombatModifiers)> = Vec::new();
     let library = &catalog.content.abilities.abilities;
-    let mut push = |key: String, ability: AbilityId, rank: u8, m| {
+    let mut push = |key: GrantKey<'c>, ability: AbilityId, rank: u8, m| {
         if library::parameters(&library[usize::from(ability.0)], rank).is_none() {
             return;
         }
@@ -270,7 +297,7 @@ pub fn grants(catalog: &Catalog, holder: &Entity, tick: u32) -> Vec<Grant> {
         if let (Activation::Passive, Some(m), true) =
             (a.activation, &a.combat_modifiers, b.rank > 0)
         {
-            push(a.id.as_str().to_string(), b.decl.ability, b.rank, m);
+            push(GrantKey(a.id.as_str(), None), b.decl.ability, b.rank, m);
         }
     }
     for s in &holder.statuses {
@@ -281,7 +308,7 @@ pub fn grants(catalog: &Catalog, holder: &Entity, tick: u32) -> Vec<Grant> {
         if let Some(m) = &d.source.combat_modifiers {
             let a = &library[usize::from(s.key.ability.0)];
             push(
-                format!("{}:{}", a.id.as_str(), d.name),
+                GrantKey(a.id.as_str(), Some(d.name.as_str())),
                 s.key.ability,
                 s.rank,
                 m,

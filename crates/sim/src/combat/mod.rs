@@ -208,7 +208,8 @@ pub fn deny_blocked(
     let Some(hp) = b.hp else {
         return false;
     };
-    let most = crate::stats::Stats::of(catalog, b, crate::stats::research(state, b.owner)).max_hp;
+    let most =
+        crate::stats::Stats::pools(catalog, b, crate::stats::research(state, b.owner)).max_hp;
     u64::from(hp) * 1000 >= u64::from(most) * u64::from(deny.below_permille)
 }
 
