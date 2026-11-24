@@ -8,7 +8,8 @@ Design of `canopy-sim` (milestone M2). Behaviour comes from the old game ([surve
 - `World::new(content, map, setup)` → `world.tick(commands)` → `world.view(owner)` / `world.hash()` / `world.save()`.
 - Input is the frozen protocol's `Action` (same JSON shape as the TypeScript `actionSchema`, so `canopy-net` sends it unchanged), stamped with `(tick, player, seq)`.
 - Output is a per-owner `View`: everything the renderer and HUD may know, already fog-filtered, plus the events of the tick. The renderer never reads simulation state directly.
-- AI players run inside the simulation on every peer, deterministically, from their own player's knowledge (the entities its view lists, read through `Sight` without building a `View`); their commands are ordinary `Action`s queued for the next tick (`ai`, D27).
+- AI players run inside the simulation on every peer, deterministically, from their own player's knowledge (the entities its view lists, read through `Sight` without building a `View`); their commands are ordinary `Action`s queued for the next tick (`ai`, D27). The campaign AI that plays a mission's own computer players is the exception: it reads the whole state and acts on it directly ([campaign](campaign.md)).
+- Statistics resolve on every call, never cached (`stats`): every modifier source is walked once by `stats::each_modifier`, and every stat-modifier key is listed once, in `canopy_content::modifier_keys!`.
 
 ## Numbers
 
@@ -30,15 +31,15 @@ Design of `canopy-sim` (milestone M2). Behaviour comes from the old game ([surve
 
 One function per system, called in a fixed order (from the old game, `Game.tick`):
 
-1. Apply due commands, sorted by (tick, player, seq); rejected commands become error facts.
+1. Apply due commands, sorted by (tick, player, seq); rejected commands become error facts. Ability and item commands first, then purchases (a `produce` addressed to a shop), economy commands, then orders.
 2. Ability lifecycle → cast orders → ambient effects → taunts.
-3. Item effects → regeneration → springs and shop restocking (`neutrals`).
+3. Item effects (with charge regain and stash collection) → health regeneration → springs and shop restocking (`neutrals`).
 4. Order advance → economy assignment.
-5. Garrisons → inventory → combat planning → separation → idle motion → movement.
-6. Cast orders (second pass) → item effects.
+5. Garrisons → tunnels → tower crews → inventory and courier plans → combat planning → separation → idle motion → movement.
+6. Cast orders (second pass) → item effects again.
 7. Combat resolution (sight sensors brought up to date after movement; shells, then missiles, then swings), deaths.
 8. Ability delivery → taunts.
-9. Revival → economy → inventory → upgrades → research.
+9. Hero returns → economy (revival → jobs → training → regrowth → upgrades → research → income) → inventory → couriers → recipe combining.
 10. Mission script, then the mission's computer players (campaign AI, [campaign](campaign.md)).
 11. Observation (fog and knowledge) → defeat and victory.
 12. AI decisions, enqueued for the next tick.
