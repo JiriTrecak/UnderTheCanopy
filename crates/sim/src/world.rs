@@ -194,27 +194,7 @@ impl World {
         }
         if let Some(start) = start {
             crate::campaign::begin(&mut state, &catalog, start);
-            // A computer player of the campaign's race playing the held-back skirmish AI
-            // keeps to the mission's tech too (docs/campaign.md "Campaign AI").
-            let race = |player: u8| {
-                setup.slots.iter().find(|s| s.player == player).map(|s| {
-                    s.race
-                        .clone()
-                        .unwrap_or_else(|| catalog.content.rules.default_race.clone())
-                })
-            };
-            let skirmish = map.mission.iter().flat_map(|m| &m.players).filter(|p| {
-                p.ai.behaviour == canopy_content::map::Behaviour::Skirmish
-                    && p.player > 1
-                    && race(p.player - 1) == race(start.player)
-            });
-            for p in skirmish {
-                crate::campaign::lock(
-                    &mut state,
-                    Owner::Player(p.player - 1),
-                    start.locked.iter().cloned(),
-                );
-            }
+            lock_skirmish_ais(&mut state, &catalog, map, &setup, start);
         }
         let rules = match_rules(map);
         for (owner, goods) in &placements.stock {
@@ -830,30 +810,41 @@ impl World {
         let s = step!("vision");
         self.observe();
         drop(s);
-        let _s = step!("victory");
-        victory::settle(&mut self.state, self.rules, &self.teams);
-        if self.rules == victory::Rules::Mission {
-            victory::mission_vital(&mut self.state, &self.vital, &self.teams);
-        }
-        if self.rules == victory::Rules::Skirmish {
-            let present: BTreeSet<u8> = self
-                .setup
-                .slots
-                .iter()
-                .filter(|s| s.kind == crate::setup::SlotKind::Human)
-                .map(|s| s.player)
-                .filter(|p| !self.state.away.contains(p))
-                .collect();
-            let mut ctx =
-                self.economy
-                    .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
-            if victory::advance(&mut ctx, &self.teams, &self.vital, &present) {
-                self.motion.spatial.sync_static(&self.state);
-                self.observe();
-            }
+        {
+            let _s = step!("victory");
+            self.decide();
         }
         self.economy.index(&self.state, &self.catalog);
         self.state.tick += 1;
+    }
+
+    /// Step 11's verdicts: the scripts', a mission's vital buildings (D198), then a
+    /// skirmish's players, whose defeat removes their colonies.
+    fn decide(&mut self) {
+        victory::settle(&mut self.state, self.rules, &self.teams);
+        match self.rules {
+            victory::Rules::Mission => {
+                victory::mission_vital(&mut self.state, &self.vital, &self.teams);
+            }
+            victory::Rules::Skirmish => {
+                let present: BTreeSet<u8> = self
+                    .setup
+                    .slots
+                    .iter()
+                    .filter(|s| s.kind == crate::setup::SlotKind::Human)
+                    .map(|s| s.player)
+                    .filter(|p| !self.state.away.contains(p))
+                    .collect();
+                let mut ctx =
+                    self.economy
+                        .ctx(&mut self.state, &self.catalog, &mut self.motion.spatial);
+                if victory::advance(&mut ctx, &self.teams, &self.vital, &present) {
+                    self.motion.spatial.sync_static(&self.state);
+                    self.observe();
+                }
+            }
+            victory::Rules::Sandbox => {}
+        }
     }
 
     /// Owners whose slot an AI plays.
@@ -1258,7 +1249,6 @@ impl World {
             ));
         }
         let mut state = save.state;
-        crate::economy::lane::order_legacy(&mut state);
         let campaign = ai::campaign::Campaign::new(map);
         campaign.check(&state.campaign_ai).map_err(SetupError)?;
         let teams = Teams::new(&save.setup);
@@ -1338,7 +1328,6 @@ impl World {
             .check(&save.state.campaign_ai)
             .map_err(SetupError)?;
         let mut state = save.state;
-        crate::economy::lane::order_legacy(&mut state);
         let vision = Vision::restore(
             &mut state,
             &self.catalog,
@@ -1356,6 +1345,36 @@ impl World {
         }
         self.resync();
         Ok(())
+    }
+}
+
+/// A computer player of the campaign's race playing the held-back skirmish AI keeps to the
+/// mission's tech too (docs/campaign.md "Campaign AI").
+fn lock_skirmish_ais(
+    state: &mut State,
+    catalog: &Catalog,
+    map: &UtcMap,
+    setup: &MatchSetup,
+    start: &crate::campaign::CampaignStart,
+) {
+    let race = |player: u8| {
+        setup.slots.iter().find(|s| s.player == player).map(|s| {
+            s.race
+                .clone()
+                .unwrap_or_else(|| catalog.content.rules.default_race.clone())
+        })
+    };
+    let skirmish = map.mission.iter().flat_map(|m| &m.players).filter(|p| {
+        p.ai.behaviour == canopy_content::map::Behaviour::Skirmish
+            && p.player > 1
+            && race(p.player - 1) == race(start.player)
+    });
+    for p in skirmish {
+        crate::campaign::lock(
+            state,
+            Owner::Player(p.player - 1),
+            start.locked.iter().cloned(),
+        );
     }
 }
 

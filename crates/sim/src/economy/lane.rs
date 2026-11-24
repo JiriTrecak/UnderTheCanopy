@@ -117,18 +117,3 @@ pub fn next(state: &mut State) -> u32 {
     state.counters.queue += 1;
     id
 }
-
-/// Numbers research queued before D73 (saves without `order`) after everything queued at
-/// its building, in entity order: research then waits for the training queued with it.
-pub fn order_legacy(state: &mut State) {
-    let mut counter = state.counters.queue;
-    for e in state.entities.iter_mut() {
-        for r in e.research.iter_mut().flat_map(|r| r.queue.iter_mut()) {
-            if r.order == 0 {
-                r.order = counter;
-                counter += 1;
-            }
-        }
-    }
-    state.counters.queue = counter;
-}
