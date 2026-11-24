@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.mourncap.pulse.pulse",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.magic-1"
+  ],
+  "volume": 0.7,
+  "pitch": 0.6,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.2
+}

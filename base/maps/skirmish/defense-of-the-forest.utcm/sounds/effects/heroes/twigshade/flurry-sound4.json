@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.twigshade.flurry.sound4",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-2"
+  ],
+  "volume": 0.4,
+  "pitch": 1.2,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

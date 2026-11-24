@@ -334,7 +334,6 @@ impl Units {
                 seed: hero.0.wrapping_mul(0x9e37_79b1) ^ tick,
                 at,
                 from: None,
-                radius: None,
             });
             let length = content
                 .effects

@@ -217,12 +217,11 @@ pub enum Action {
     Ping {
         position: Option<CellPoint>,
     },
-    /// Skips the mission scene in play (`{"type": "skipScene"}`, Escape). Campaign
-    /// missions only: they never meet the match server, whose frozen protocol (D10) does
-    /// not know it.
+    /// Skips the mission scene in play (`{"type": "skipScene"}`, Escape). Never sent
+    /// online: the match server's frozen protocol (D10) does not know it.
     SkipScene,
     /// The player clicked an entity to select it (`{"type": "clicked", "actor": 12}`),
-    /// sent on campaign missions only, for `mission.clicks` (easter eggs).
+    /// sent while the script listens for `UnitClicked`. Never sent online, as `SkipScene`.
     Clicked {
         actor: Actor,
     },
@@ -320,6 +319,47 @@ impl Action {
             | Self::CancelUpgrade { .. }
             | Self::Revive { .. }
             | Self::CancelRevival { .. } => Route::Economy,
+        }
+    }
+
+    /// The command's kind: its `type` on the wire.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::AbilityAutocast { .. } => "abilityAutocast",
+            Self::CastAbility { .. } => "castAbility",
+            Self::Garrison { .. } => "garrison",
+            Self::Unload { .. } => "unload",
+            Self::Research { .. } => "research",
+            Self::CancelResearch { .. } => "cancelResearch",
+            Self::Upgrade { .. } => "upgrade",
+            Self::CancelUpgrade { .. } => "cancelUpgrade",
+            Self::Revive { .. } => "revive",
+            Self::CancelRevival { .. } => "cancelRevival",
+            Self::LearnAbility { .. } => "learnAbility",
+            Self::Gather { .. } => "gather",
+            Self::Construct { .. } => "construct",
+            Self::Pickup { .. } => "pickup",
+            Self::DropItem { .. } => "dropItem",
+            Self::UseItem { .. } => "useItem",
+            Self::Move { .. } => "move",
+            Self::Attack { .. } => "attack",
+            Self::Stop { .. } => "stop",
+            Self::Hold { .. } => "hold",
+            Self::Patrol { .. } => "patrol",
+            Self::Follow { .. } => "follow",
+            Self::Build { .. } => "build",
+            Self::Produce { .. } => "produce",
+            Self::Cancel { .. } => "cancel",
+            Self::Rally { .. } => "rally",
+            Self::Pause { .. } => "pause",
+            Self::Noop => "noop",
+            Self::Ping { .. } => "ping",
+            Self::SkipScene => "skipScene",
+            Self::Clicked { .. } => "clicked",
+            Self::Interface { .. } => "interface",
+            Self::Say { .. } => "say",
+            Self::Away => "away",
+            Self::Back => "back",
         }
     }
 
@@ -565,6 +605,7 @@ mod tests {
     fn round_trip(value: serde_json::Value) -> Action {
         let action: Action = serde_json::from_value(value.clone()).unwrap();
         assert_eq!(serde_json::to_value(&action).unwrap(), value);
+        assert_eq!(action.kind(), value["type"], "a kind is its wire type");
         action
     }
 

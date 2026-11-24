@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.moonleap.moon-arrow-cast.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.pierce-2"
+  ],
+  "volume": 0.5,
+  "pitch": 0.9,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

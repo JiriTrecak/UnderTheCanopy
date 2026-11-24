@@ -1424,6 +1424,9 @@ impl<'a> Check<'a> {
                     "Trigger conditions require a hit, damage, targeted, cast or released trigger",
                 );
             }
+            if trigger.item_charges == Some(0) {
+                self.fail("A trigger's item charges must be positive");
+            }
             if trigger.weapon.is_some() && event != TriggerEvent::WeaponRelease {
                 self.fail("Weapon-kind restrictions require weaponRelease");
             }

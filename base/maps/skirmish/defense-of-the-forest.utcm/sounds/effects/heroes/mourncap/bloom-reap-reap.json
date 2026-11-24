@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.mourncap.bloom-reap.reap",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-3"
+  ],
+  "volume": 0.9,
+  "pitch": 0.55,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.2
+}

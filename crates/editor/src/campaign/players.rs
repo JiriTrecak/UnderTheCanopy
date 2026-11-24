@@ -454,7 +454,7 @@ pub fn show(
                     let mut dormant = ai["dormant"].as_bool().unwrap_or(false);
                     if ui
                         .checkbox(&mut dormant, "Dormant")
-                        .on_hover_text("Starts with nothing until the script wakes it (Ai.Wake)")
+                        .on_hover_text("Starts with nothing until the script starts it (Ai.Start)")
                         .changed()
                     {
                         if dormant {

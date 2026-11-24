@@ -122,7 +122,7 @@ fn check(content: &Arc<Content>, map: &UtcMap, cap: u32) -> (u32, Option<Outcome
         );
         println!(
             "  player {}: {} | {} | {:?}",
-            summary.player, summary.mission, summary.plan.economy, summary.metrics
+            summary.player, summary.operation, summary.plan.economy, summary.metrics
         );
     }
     println!(

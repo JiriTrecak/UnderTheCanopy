@@ -485,11 +485,13 @@ pub fn statuses(world: &World, placement: &str) -> Vec<String> {
 pub fn command(world: &mut World, player: u8, action: Value) {
     let action: Action = serde_json::from_value(action).expect("action");
     let tick = world.tick();
+    // Each command of a tick under its own number, in the order issued.
+    let seq = world.pending().len() as u32;
     world
         .enqueue(Queued {
             tick,
             player: player - 1,
-            seq: 0,
+            seq,
             action,
         })
         .expect("scheduled");
@@ -589,6 +591,43 @@ pub fn passive(id: &str, on_release: Value) -> Value {
         "onRelease": on_release,
         "presentation": format!("presentation.{}", id.trim_start_matches("ability.")),
     })
+}
+
+/// Makes `unit.hero` a caster (a mana pool and one spell of its own): item abilities need
+/// one.
+pub fn casting_hero(spec: &mut Spec) {
+    spec.abilities.push(spell(
+        "ability.test.spark",
+        "unit",
+        &["enemy"],
+        8,
+        10,
+        40,
+        4,
+        4,
+        json!([{"op": "damage", "target": "target", "amount": 5, "damageType": "spell"}]),
+    ));
+    spec.hero.push(bind("spark", "ability.test.spark", 1));
+}
+
+/// A potion's use: restores `heal` health and `mana` mana to its drinker, every `cooldown`
+/// ticks at most.
+pub fn potion(id: &str, heal: u32, mana: u32, cooldown: u32) -> Value {
+    let mut release = vec![json!({"op": "heal", "target": "caster", "amount": heal})];
+    if mana > 0 {
+        release.push(json!({"op": "mana", "target": "caster", "amount": mana}));
+    }
+    spell(
+        id,
+        "self",
+        &["ally"],
+        0,
+        0,
+        cooldown,
+        0,
+        0,
+        Value::Array(release),
+    )
 }
 
 /// Merges `extra` into `base` (shallow).

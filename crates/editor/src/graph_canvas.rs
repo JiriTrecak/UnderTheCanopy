@@ -38,9 +38,10 @@ const EFFECT_ASPECT: f32 = 184.0 / 115.0;
 const EFFECT_GAP: f32 = 160.0;
 
 /// Nodes whose preview would show nothing new: they decide when and how long particles
-/// live, not how they look.
+/// live, not how they look, or they light, place models or sound, which the previews'
+/// particles do not show.
 fn previewed(kind: &str) -> bool {
-    !matches!(kind, "spawner" | "emit")
+    !matches!(kind, "spawner" | "emit" | "light" | "mesh" | "sound")
 }
 
 /// Where the palette opened (on screen), the lane, the node to insert after (`None`: the
@@ -187,6 +188,9 @@ fn shown(def: &FlowDef, node: &Node, graph: &Graph) -> Vec<&'static Setting> {
                 }
                 ("spawner", Some("event")) => matches!(s.name, "mode" | "layer" | "life"),
                 ("billboard" | "ribbon", _) => s.name == "texture",
+                ("light", _) => s.name == "strength",
+                ("mesh", _) => s.name == "model",
+                ("sound", _) => s.name == "sound",
                 _ => false,
             };
             always
@@ -525,7 +529,7 @@ fn starter_layer(id: &str) -> Value {
 
 /// The layer's nodes and wires replaced, as one undo step.
 fn replace(document: &str, layer: usize, graph: &Graph, label: String) -> Change {
-    let base = format!("/graphs/{layer}/graph");
+    let base = format!("/layers/{layer}/graph");
     Change {
         label,
         pointer: format!("{base}/nodes"),
@@ -683,7 +687,7 @@ fn drive(graph: &Graph, target: &str, setting: &Setting, kind: &str) -> Graph {
             };
             json!({"min": lo, "max": hi})
         }
-        "curveOverLife" if setting.kind == Kind::Curve => {
+        "curveOverLife" | "curveOverTime" if setting.kind == Kind::Curve => {
             json!({"curve": serde_json::to_value(keys_of(setting, node_now)).unwrap_or(Value::Null)})
         }
         "gradientOverLife" if setting.kind == Kind::Gradient => {
@@ -740,7 +744,7 @@ impl Canvas {
     ) -> Out {
         let mut out = Out::default();
         let layers: Vec<&Value> = value
-            .get("graphs")
+            .get("layers")
             .and_then(Value::as_array)
             .map(|a| a.iter().collect())
             .unwrap_or_default();
@@ -750,24 +754,24 @@ impl Canvas {
                     .map(|n| format!("layer{n}"))
                     .find(|id| !layers.iter().any(|l| l.get("id").and_then(Value::as_str) == Some(id)))
                     .unwrap_or_default();
-                let command = if value.get("graphs").is_some() {
+                let command = if value.get("layers").is_some() {
                     Command::Insert {
                         document: document.into(),
-                        pointer: "/graphs".into(),
+                        pointer: "/layers".into(),
                         index: layers.len(),
                         value: starter_layer(&id),
                     }
                 } else {
                     Command::Set {
                         document: document.into(),
-                        pointer: "/graphs".into(),
+                        pointer: "/layers".into(),
                         value: json!([starter_layer(&id)]),
                         at: None,
                     }
                 };
                 out.changes.push(Change {
                     label: "Add a layer".into(),
-                    pointer: "/graphs".into(),
+                    pointer: "/layers".into(),
                     commands: vec![command],
                     merge: false,
                 });
@@ -1552,7 +1556,7 @@ impl Canvas {
                                 }
                             }
                             let pointer =
-                                format!("/graphs/{l}/graph/nodes/{index}/inputs/{}", s.name);
+                                format!("/layers/{l}/graph/nodes/{index}/inputs/{}", s.name);
                             ui.add_space(2.0);
                             if let Some(w) = wire_into(&lane.graph, id, s.name) {
                                 let from = Wire::split(&lane.graph.wires[w].from)
@@ -1579,7 +1583,7 @@ impl Canvas {
                                 let command = if node.inputs.is_empty() {
                                     Command::Set {
                                         document: document.into(),
-                                        pointer: format!("/graphs/{l}/graph/nodes/{index}/inputs"),
+                                        pointer: format!("/layers/{l}/graph/nodes/{index}/inputs"),
                                         value: json!({ s.name: value }),
                                         at: None,
                                     }
@@ -1653,10 +1657,10 @@ impl Canvas {
                     if ui.text_edit_singleline(&mut name).changed() {
                         out.changes.push(Change {
                             label: "Rename the layer".into(),
-                            pointer: format!("/graphs/{l}/name"),
+                            pointer: format!("/layers/{l}/name"),
                             commands: vec![Command::Set {
                                 document: document.into(),
-                                pointer: format!("/graphs/{l}/name"),
+                                pointer: format!("/layers/{l}/name"),
                                 value: json!(name),
                                 at: None,
                             }],
@@ -1671,10 +1675,10 @@ impl Canvas {
                 if ui.button("Remove the layer").clicked() {
                     out.changes.push(Change {
                         label: format!("Remove layer {}", lane.name),
-                        pointer: "/graphs".into(),
+                        pointer: "/layers".into(),
                         commands: vec![Command::Remove {
                             document: document.into(),
-                            pointer: format!("/graphs/{l}"),
+                            pointer: format!("/layers/{l}"),
                         }],
                         merge: false,
                     });
@@ -1687,9 +1691,19 @@ impl Canvas {
 /// The value nodes that can drive a setting.
 fn drivers(s: &Setting) -> &'static [&'static str] {
     match s.kind {
-        Kind::Curve => &["curveOverLife", "randomRange", "particleValue"],
+        Kind::Curve => &[
+            "curveOverLife",
+            "curveOverTime",
+            "randomRange",
+            "particleValue",
+        ],
         Kind::Gradient => &["gradientOverLife"],
-        _ => &["randomRange", "curveOverLife", "particleValue"],
+        _ => &[
+            "randomRange",
+            "curveOverLife",
+            "curveOverTime",
+            "particleValue",
+        ],
     }
 }
 

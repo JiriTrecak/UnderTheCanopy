@@ -720,7 +720,6 @@ impl Stage {
         let mut live = LiveScene::default();
         live.attach_effects(
             &mut renderer,
-            gpu,
             &loaded.pack,
             game.presenter.effects.effect_table().clone(),
         );

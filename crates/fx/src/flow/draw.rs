@@ -45,6 +45,7 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
         };
         let along = out.mul(owner, along, Val::Lit(vec![tiling]));
         out.feed(&p, "along", along);
+        shade(out, owner, &p, look);
         return;
     }
     let p = out.prim(owner, "billboard", &[("size", size), ("colour", colour)]);
@@ -54,6 +55,19 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     if let (Some(f), Some(fb)) = (look.frame.clone(), look.flipbook) {
         out.feed(&p, "frame", f);
         out.feed(&p, "flipbook", Val::Lit(fb.to_vec()));
+        if look.next_frame.is_some() {
+            out.feed(&p, "crossfade", Val::Lit(vec![1.0]));
+        }
+    }
+    shade(out, owner, &p, look);
+    if let Some(ramp) = &look.ramp
+        && let Some(n) = out.nodes.iter_mut().find(|n| n.id == p)
+    {
+        n.inputs
+            .insert("ramp".into(), crate::Value::Curve(ramp.clone()));
+    }
+    if let Some(softness) = look.softness {
+        out.feed(&p, "softness", Val::Lit(vec![softness]));
     }
     let Some(node) = node else {
         return;
@@ -64,14 +78,28 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     out.text(&p, "blend", &blend);
     let soft = out.number(node, "soft");
     out.feed(&p, "soft", Val::Lit(vec![soft]));
+    for name in ["core", "aspect"] {
+        if out.setting(node, name).is_some() {
+            let v = out.number(node, name);
+            out.feed(&p, name, Val::Lit(vec![v]));
+        }
+    }
     let facing = out.choice(node, "facing");
     let (mode, axis) = match facing.as_str() {
         "ground" => ("plane", Some(Val::Lit(vec![0.0, 1.0, 0.0]))),
         "axis" => ("axis", Some(out.plain(node, "axis"))),
         "velocity" => {
             let v = out.out(owner, "velocity", &[]);
-            let k = look.stretch.clone().unwrap_or(Val::Lit(vec![0.05]));
-            ("spheroid", Some(out.mul(owner, v, k)))
+            let aspect = out.number(node, "aspect");
+            if look.stretch.is_none() && aspect != 1.0 {
+                // As long as `aspect` times its width, along its velocity.
+                let along = out.out(owner, "normalize", &[("x", v)]);
+                let reach = out.mul(owner, size_of(look), Val::Lit(vec![aspect - 1.0]));
+                ("spheroid", Some(out.mul(owner, along, reach)))
+            } else {
+                let k = look.stretch.clone().unwrap_or(Val::Lit(vec![0.05]));
+                ("spheroid", Some(out.mul(owner, v, k)))
+            }
         }
         _ => match look.stretch.clone() {
             Some(k) => {
@@ -85,4 +113,35 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     if let Some(a) = axis {
         out.feed(&p, "axis", a);
     }
+}
+
+/// The size the chain hands down (the small white dots' when unset).
+fn size_of(look: &Look) -> Val {
+    look.size.clone().unwrap_or(Val::Lit(vec![0.3]))
+}
+
+/// Feeds renderer primitive `p` the chain's shading: additivity (below 0: the renderer's
+/// blend), erosion threshold, heat and the next flipbook frame.
+fn shade(out: &mut Out, owner: &str, p: &str, look: &Look) {
+    let parts = [
+        look.additive.clone(),
+        look.erosion.clone(),
+        look.heat.clone(),
+        look.next_frame.clone(),
+    ];
+    if parts.iter().all(Option::is_none) {
+        return;
+    }
+    let [additive, erosion, heat, next] = parts;
+    let shade = out.out(
+        owner,
+        "compose",
+        &[
+            ("x", additive.unwrap_or(Val::Lit(vec![-1.0]))),
+            ("y", erosion.unwrap_or(Val::Lit(vec![0.0]))),
+            ("z", heat.unwrap_or(Val::Lit(vec![1.0]))),
+            ("w", next.unwrap_or(Val::Lit(vec![0.0]))),
+        ],
+    );
+    out.feed(p, "shade", shade);
 }

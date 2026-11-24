@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.scythe-dancer.cuts-slash.swish",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-4"
+  ],
+  "volume": 0.9,
+  "pitch": 1.1,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

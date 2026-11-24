@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.scythe-dancer.keen-crit.crit",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-3"
+  ],
+  "volume": 0.9,
+  "pitch": 1.2,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

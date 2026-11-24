@@ -74,7 +74,6 @@ impl Overhead {
                 seed: e.start ^ (e.position.x as u32).wrapping_mul(0x9e37_79b9),
                 at,
                 from: None,
-                radius: None,
             });
             self.point_effects.insert(key.to_string(), (e.start, cues));
         }

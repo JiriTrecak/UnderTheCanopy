@@ -474,7 +474,6 @@ impl Buildings {
                     seed: seed.wrapping_add((i + 1).wrapping_mul(7919)),
                     at: actor.position + actor.rotation * root,
                     from: None,
-                    radius: None,
                 }));
             }
             dust.last = now;

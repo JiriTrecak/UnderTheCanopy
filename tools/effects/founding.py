@@ -13,8 +13,12 @@ base/assets/effects/environment/butterfly/ (a 4 x 2 wingbeat, drawn here: no oth
 import json
 import math
 import os
+import sys
 import struct
 import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import convert_layers  # noqa: E402  (beside this script; -I leaves it off the path)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FX = 'asset.effects.fx.'
@@ -130,7 +134,8 @@ WINGS = ('flipbook', {'columns': 4, 'rows': 2, 'last': 7, 'play': 'rate', 'fps':
 
 
 def light(id, colour, reach, height, intensity, period=0, low=1.0, start=0, ticks=40, sustain=True, over=None):
-    """A point light (a legacy layer: the graphs have no light node)."""
+    """A point light, as the old light layer said it (`convert_layers.converted` makes it a
+    graph with a Light node)."""
     out = {'id': id, 'shape': 'light', 'colour': colour, 'accent': colour, 'durationTicks': ticks, 'count': 1,
            'size': reach, 'height': height, 'intensity': intensity}
     if sustain:
@@ -149,7 +154,7 @@ def effect(id, name, description, ticks, graphs, lights=(), looping=True):
     if lights:
         e['layers'] = list(lights)
     e['graphs'] = graphs
-    return e
+    return convert_layers.converted(e)
 
 
 # Ground decals float this high (m): the glade's grass hides anything lower.

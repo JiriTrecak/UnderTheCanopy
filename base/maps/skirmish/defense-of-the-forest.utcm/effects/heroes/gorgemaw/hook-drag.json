@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 8,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "line",
       "name": "Silk line",

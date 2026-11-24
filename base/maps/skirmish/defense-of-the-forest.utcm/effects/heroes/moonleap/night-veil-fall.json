@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 60,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "beam",
       "name": "Column",

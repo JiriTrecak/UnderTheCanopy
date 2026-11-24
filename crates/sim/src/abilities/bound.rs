@@ -27,7 +27,9 @@ pub fn item_binding(slot: usize) -> String {
     format!("item-{slot}")
 }
 
-fn item_slot(id: &str) -> Option<usize> {
+/// The inventory slot whose use the binding id `item-<slot>` casts; `None` for a
+/// definition's own binding. Binding ids are the commands' wire form (D10), parsed here once.
+pub fn item_slot(id: &str) -> Option<usize> {
     id.strip_prefix("item-")?.parse().ok()
 }
 

@@ -170,7 +170,12 @@ fn abilities() -> Value {
 
 /// A held glow (looping) and a burst (once) for `mission.effect_at`.
 fn effects() -> Value {
-    let light = |duration: u32| json!({"id": "light", "shape": "light", "colour": "#ffffff", "accent": "#ffffff", "durationTicks": duration, "count": 1, "size": 4, "height": 1});
+    let light = |_: u32| {
+        json!({"id": "light", "graph": {"nodes": [
+        {"id": "spawn", "kind": "spawner", "inputs": {"count": 1}},
+        {"id": "glow", "kind": "light"}
+    ], "wires": [{"from": "spawn.out", "to": "glow.in"}]}})
+    };
     json!([
         {"id": "effect.glow", "name": "Glow", "durationTicks": 40, "loop": true, "layers": [light(40)]},
         {"id": "effect.burst", "name": "Burst", "durationTicks": 20, "loop": false, "layers": [light(20)]},

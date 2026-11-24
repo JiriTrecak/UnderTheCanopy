@@ -146,7 +146,6 @@ impl Hits {
                     seed: blow.seed,
                     at,
                     from: Some(at - blow.direction),
-                    radius: None,
                 });
             }
         }

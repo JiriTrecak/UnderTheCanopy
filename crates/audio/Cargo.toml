@@ -1,6 +1,6 @@
 [package]
 name = "canopy-audio"
-description = "Audio: playback, positional world sounds, voice limiting, buses, music and effect sounds"
+description = "Audio: playback, positional world sounds, voice limiting, buses and music"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 canopy-assets = { path = "../assets" }
 canopy-content = { path = "../content" }
-canopy-sim = { path = "../sim" }
 kira.workspace = true
 serde.workspace = true
 tracing.workspace = true
@@ -18,6 +17,8 @@ tracing.workspace = true
 [dev-dependencies]
 assert_no_alloc.workspace = true
 canopy-content = { path = "../content", features = ["testing"] }
+# The sound checks build their data folders with the simulation's ability fixture.
+canopy-sim = { path = "../sim" }
 serde_json.workspace = true
 
 [lints]

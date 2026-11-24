@@ -306,8 +306,7 @@ impl Renderer {
             self.output_format.is_srgb(),
         );
         report.effects = self.effects.stats;
-        report.triangles.effects =
-            2 * u64::from(self.effects.stats.parts + self.effects.stats.ribbons);
+        report.triangles.effects = 2 * u64::from(self.effects.stats.particles);
         if let Some(water) = &mut self.world.water {
             report.water = water.prepare(camera);
             report.triangles.water = water.triangles();

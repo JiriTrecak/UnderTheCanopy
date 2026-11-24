@@ -130,7 +130,7 @@ impl Api<'_> {
                 .filter(|e| e.unit.is_some() && alive(e) && e.ready_tick <= self.state.tick)
                 .filter(|e| {
                     let (x, y) = cell(e);
-                    (x - cx).powi(2) + (y - cy).powi(2) <= radius * radius
+                    crate::math::sq(x - cx) + crate::math::sq(y - cy) <= radius * radius
                 })
                 .map(|e| (script_name(e), e.owner))
                 .collect();
@@ -317,6 +317,10 @@ fn payload(event: MapEvent, hero: impl Fn(&Id) -> bool) -> Scalar {
             Scalar::List(winners.into_iter().map(player_handle).collect()),
         )]),
         MapEvent::Raised { name, data } => t(vec![("name", Scalar::String(name)), ("data", data)]),
+        MapEvent::Clicked { unit, player } => t(vec![
+            ("unit", unit_handle(unit)),
+            ("player", player_handle(player)),
+        ]),
     }
 }
 
@@ -414,6 +418,10 @@ mod tests {
             MapEvent::Raised {
                 name: "n".into(),
                 data: Scalar::Integer(1),
+            },
+            MapEvent::Clicked {
+                unit: "a".into(),
+                player: p,
             },
         ];
         for event in events {

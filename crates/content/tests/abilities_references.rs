@@ -93,9 +93,10 @@ fn world() -> World {
             "animations": {"prepare": "cast", "release": "cast", "recover": "idle", "fallback": "idle"},
             "effects": [{"id": "hit", "effect": "effect.test.spark", "event": "damaged", "anchor": "target"}]}]}});
     let effects = json!({"schemaVersion": 1, "effects": [{"schemaVersion": 1, "id": "effect.test.spark",
-        "name": "Spark", "durationTicks": 10, "layers": [{"id": "flash", "shape": "billboard",
-            "colour": "#ffffff", "accent": "#ffcc00", "durationTicks": 10, "count": 1, "size": 1, "height": 1,
-            "texture": {"asset": "asset.test.spark", "role": "image", "index": 1}}]}]});
+        "name": "Spark", "durationTicks": 10, "layers": [{"id": "flash", "graph": {"nodes": [
+            {"id": "spawn", "kind": "spawner", "inputs": {"count": 1}},
+            {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.test.spark"}}
+        ], "wires": [{"from": "spawn.out", "to": "draw.in"}]}}]}]});
     World {
         game,
         abilities,
@@ -241,11 +242,12 @@ fn state_effects_name_their_kind_s_states_known_effects_and_sockets() {
 #[test]
 fn effect_resources_must_be_published() {
     let mut w = world();
-    w.effects["effects"][0]["layers"][0]["texture"]["index"] = json!(2);
+    w.effects["effects"][0]["layers"][0]["graph"]["nodes"][1]["inputs"]["texture"] =
+        json!("asset.test.absent");
     assert_reports(
         &w,
         "resource",
-        "Missing published effect image asset.test.spark/image:2",
+        "Missing published effect image asset.test.absent/image:1",
     );
 }
 

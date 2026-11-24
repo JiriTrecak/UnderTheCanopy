@@ -488,7 +488,8 @@ pub fn get(world: &World, id: u32) -> &Entity {
 pub fn command_for(world: &mut World, player: u8, action: Value) {
     let action: Action = serde_json::from_value(action).expect("action");
     let tick = world.tick();
-    let seq = world.state().counters.fact;
+    // Each command of a tick under its own number, in the order issued.
+    let seq = world.pending().len() as u32;
     world
         .enqueue(Queued {
             tick,

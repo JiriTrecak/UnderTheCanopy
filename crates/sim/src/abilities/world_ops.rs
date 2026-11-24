@@ -1239,9 +1239,6 @@ fn enter_split(
     fresh.combat.cooldown = old.combat.cooldown;
     e.unit = Some(Box::new(fresh));
     e.statuses.clear();
-    if let Some(q) = &mut e.equipment {
-        q.statuses.clear();
-    }
     let record = Split {
         owner,
         camp,
@@ -1849,13 +1846,7 @@ fn illusions(
     let progression = t.progression.clone();
     let scripted = t.scripted.clone();
     let mana = t.caster.as_ref().map(|c| c.mana);
-    let items = t.equipment.as_ref().map(|q| crate::items::Equipment {
-        slots: q.slots.clone(),
-        runtime: q.runtime.clone(),
-        bonuses: q.bonuses,
-        upgrades: q.upgrades.clone(),
-        ..Default::default()
-    });
+    let items = t.equipment.as_deref().cloned();
     let body = ctx.spatial.profiles.get(def).body;
     let mut made = 0;
     for i in 0..count {

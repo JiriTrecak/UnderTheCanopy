@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.silkbow.chill-hit.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.35,
+  "pitch": 1.4,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

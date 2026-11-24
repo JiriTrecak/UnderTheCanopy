@@ -4,8 +4,7 @@
   "description": "A crackle of static on a nearby foe.",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "arcs",
       "name": "Arcs",

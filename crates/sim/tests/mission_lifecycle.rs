@@ -54,12 +54,12 @@ local ambusher, guard = Unit.Get("ambusher"), Unit.Get("guard")
 Event.On(Enum.Event.MatchStart, function()
   Store.Set("before", true)
   Objective.Begin("reach")
-  Scene.Begin(10, 10)
+  Camera.FadeOut(1)
   Scene.SetCinematic(true)
-  ambusher:Spawn()
+  ambusher:Activate()
   guard:SetOwner(Player.None())
   Timer.After(1, "later")
-  Match.Win()
+  Match.Win(Player.Get(1))
   guard:IssueAttack(Unit.Get("missing"))
 end)
 Event.On(Enum.Event.Tick, function() Store.Set("ran", true) end)"#;
@@ -75,7 +75,7 @@ Event.On(Enum.Event.Tick, function() Store.Set("ran", true) end)"#;
     assert!(state.timers.is_empty());
     assert!(state.objective_states.is_empty());
     assert!(state.spawned.is_empty());
-    assert_eq!(state.scene, None);
+    assert_eq!(state.cinema.fade, None);
     assert!(!state.cinema.on);
     assert!(!state.started);
     assert_eq!(world.state().entities.len(), entities);
@@ -89,18 +89,18 @@ Event.On(Enum.Event.Tick, function() Store.Set("ran", true) end)"#;
 }
 
 #[test]
-fn an_error_clears_the_scene_and_turning_but_keeps_progress() {
+fn an_error_clears_cinematics_and_turning_but_keeps_progress() {
     let script = r#"
 Event.On(Enum.Event.MatchStart, function()
   Store.Set("kept", 1)
-  Scene.Begin(5, 5)
+  Camera.FadeOut(1)
   Scene.SetCinematic(true)
   Unit.Get("hero"):IssueFace(70, 60)
 end)
 Event.On(Enum.Event.Tick, function(e) if e.tick > 0 then Store.Get(function() end) end end)"#;
     let mut world = world(script);
     world.step();
-    assert!(mission(&world).scene.is_some());
+    assert!(mission(&world).cinema.fade.is_some());
     assert!(mission(&world).cinema.on);
     assert_eq!(mission(&world).facing.len(), 1);
     steps(&mut world, 4);
@@ -111,7 +111,7 @@ Event.On(Enum.Event.Tick, function(e) if e.tick > 0 then Store.Get(function() en
             .ends_with("The API takes nil, booleans, numbers, strings, handles and tables of them"),
         "{error}"
     );
-    assert_eq!(state.scene, None);
+    assert_eq!(state.cinema.fade, None);
     assert!(!state.cinema.on, "the player gets the game back");
     assert!(state.facing.is_empty());
     assert_eq!(variable(&world, "kept"), int(1));
@@ -200,7 +200,7 @@ fn limits_stop_the_script() {
             "A string of the script is longer than 64 KiB".to_string(),
         ),
         (
-            "Match.Win()".to_string(),
+            "Match.Win(Player.Get(1))".to_string(),
             format!("{at}Match.Win changes the match: call it from a handler or a scene, not the script's top level"),
         ),
         (
@@ -312,12 +312,12 @@ fn cinematic_dialogue_pauses_the_game_but_not_the_clock() {
     let script = r#"
 local hero = Unit.Get("hero")
 Event.On(Enum.Event.MatchStart, function()
-  Talk.Say("Marshal", "unit.marshal", "Hold.", {seconds = 2, cinematic = true, actor = hero})
+  Talk.Show("Marshal", "unit.marshal", "Hold.", {seconds = 2, cinematic = true, actor = hero})
 end)
 Event.On(Enum.Event.Tick, function(e) Store.Set("busy", Talk.IsBusy()) Store.Set("at", e.tick) end)"#;
     let mut world = world(script);
     world.step();
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert_eq!(
         (line.duration_ticks, line.remaining, line.until),
         (80, 80, 80)
@@ -331,7 +331,7 @@ Event.On(Enum.Event.Tick, function(e) Store.Set("busy", Talk.IsBusy()) Store.Set
         assert_eq!(world.tick(), 1 + paused, "the clock runs on");
     }
     assert_eq!(refusals(&world), 80);
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert_eq!((line.remaining, line.until), (0, 1));
     assert_eq!(mission(&world).paused_ticks, 80);
     ping(&mut world);
@@ -345,14 +345,14 @@ Event.On(Enum.Event.Tick, function(e) Store.Set("busy", Talk.IsBusy()) Store.Set
 #[test]
 fn ordinary_dialogue_does_not_pause() {
     let script = r#"
-Event.On(Enum.Event.MatchStart, function() Talk.Say("Guard", "unit.warrior", "Over here.", {seconds = 1}) end)
+Event.On(Enum.Event.MatchStart, function() Talk.Show("Guard", "unit.warrior", "Over here.", {seconds = 1}) end)
 Event.On(Enum.Event.Tick, function()
   if Store.Get("first") == nil then Store.Set("first", Talk.IsBusy()) end
   Store.Set("busy", Talk.IsBusy())
 end)"#;
     let mut world = world(script);
     world.step();
-    let line = mission(&world).dialogue.clone().unwrap();
+    let line = mission(&world).dialogue.last().cloned().unwrap();
     assert!(!line.cinematic);
     assert_eq!(
         (line.duration_ticks, line.remaining, line.until),
@@ -365,28 +365,11 @@ end)"#;
 }
 
 #[test]
-fn scenes_refuse_commands_until_they_end() {
-    let script = r#"
-Event.On(Enum.Event.MatchStart, function() Scene.Begin(30, 30) Timer.After(0.2, "cut") end)
-Event.On(Enum.Event.Timer, function() Scene.End() end, {name = "cut"})"#;
-    let mut world = world(script);
-    world.step();
-    ping(&mut world);
-    world.step();
-    assert_eq!(refusals(&world), 1);
-    steps(&mut world, 8);
-    assert_eq!(mission(&world).scene, None);
-    ping(&mut world);
-    world.step();
-    assert_eq!(refusals(&world), 1);
-}
-
-#[test]
 fn winning_ends_the_script() {
     let script = r#"
 Event.On(Enum.Event.Tick, function(e)
   Store.Set("ran", e.tick)
-  if e.tick == 8 then Match.Win() end
+  if e.tick == 8 then Match.Win(Player.Get(1)) end
 end)"#;
     let mut world = world(script);
     steps(&mut world, 20);
@@ -415,9 +398,9 @@ end)
 Event.On(Enum.Event.Tick, function(e)
   local t = e.tick
   Store.Set("t" .. (t % 3), t / 7)
-  if t == 12 then Talk.Say("Marshal", "unit.marshal", "Onward.", {seconds = 1, cinematic = true}) end
-  if t == 40 then Objective.Complete("reach") Objective.Begin("hold") ambusher:Spawn() end
-  if t == 60 then Scene.Follow(hero) end
+  if t == 12 then Talk.Show("Marshal", "unit.marshal", "Onward.", {seconds = 1, cinematic = true}) end
+  if t == 40 then Objective.Complete("reach") Objective.Begin("hold") ambusher:Activate() end
+  if t == 60 then Camera.Shot(Enum.Shot.Single, {hero}) end
 end)
 Event.On(Enum.Event.Timer, function(e)
   Store.Set("beats", (Store.Get("beats") or 0) + e.data.step * Rng.Integer(1, 6))
@@ -444,7 +427,7 @@ fn missions_are_deterministic_and_survive_save_and_restore() {
     assert_eq!(error(&reference), None);
     assert_eq!(mission(&reference).paused_ticks, 40);
     assert!(entity(&reference, "ambusher").is_some());
-    assert!(mission(&reference).scene.is_some());
+    assert!(mission(&reference).cinema.shot.is_some());
     assert_eq!(variable(&reference, "hold"), string("Active"));
     assert!(matches!(
         variable(&reference, "beats"),
@@ -481,7 +464,8 @@ fn saves_belong_to_their_map() {
 
 #[test]
 fn the_runtime_reports_its_latest_effects() {
-    let mut world = world("Event.On(Enum.Event.MatchStart, function() Match.Win() end)");
+    let mut world =
+        world("Event.On(Enum.Event.MatchStart, function() Match.Win(Player.Get(1)) end)");
     world.step();
     assert_eq!(
         world.mission().unwrap().effects(),

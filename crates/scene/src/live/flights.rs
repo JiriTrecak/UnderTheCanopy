@@ -9,7 +9,7 @@ use super::{
     units::Units,
 };
 use crate::effects::Play;
-use canopy_content::{Content, effects::VisualLayer};
+use canopy_content::{Content, effects::Layer as EffectLayer};
 use canopy_sim::{
     catalog::Def,
     combat::{Missile, Shell, projectiles::Aim},
@@ -340,7 +340,6 @@ impl Flights {
                 seed: cue.id.wrapping_mul(0x9e37_79b1) ^ cue.tick,
                 at: cue.at,
                 from: Some(cue.from),
-                radius: None,
             };
             match cue.launch {
                 Some(flight) => stage.effects.play_flight(play, flight, cue.target),
@@ -353,28 +352,36 @@ impl Flights {
     }
 }
 
-/// An effect layer's model as a projectile draws it, its model loaded.
-fn layer_of(stage: &mut Stage<'_>, content: &Content, layer: &VisualLayer) -> Option<Layer> {
-    let model = layer.model.as_ref()?;
-    let path = content.asset_file(
-        model.asset.as_str(),
-        canopy_content::assets::FileRole::Geometry,
-        model.index,
-    )?;
-    let r = &model.rotation;
+/// A projectile effect layer's model as drawn: the model its Mesh draws, turned and sized
+/// as the layer says, where its Shape places it, arcing as it travels; its model loaded.
+fn layer_of(stage: &mut Stage<'_>, content: &Content, layer: &EffectLayer) -> Option<Layer> {
+    let track = canopy_fx::track::track(&layer.graph).ok()??;
+    let (asset, index, rotation) = track.outputs.iter().find_map(|o| match o {
+        canopy_fx::track::Output::Mesh {
+            model,
+            index,
+            rotation,
+            ..
+        } => Some((model.as_str(), *index, *rotation)),
+        _ => None,
+    })?;
+    let path = content.asset_file(asset, canopy_content::assets::FileRole::Geometry, index)?;
     let offset = layer.offset.as_ref().map_or(Vec3::ZERO, |o| {
         Vec3::new(o.x as f32, o.y as f32, o.z as f32)
-    }) + Vec3::Y * layer.height as f32;
+    }) + Vec3::from_array(track.offset);
+    let size = match track.size {
+        canopy_fx::track::Scalar::Fixed(size) => size,
+        _ => 1.0,
+    };
     Some(Layer {
         model: stage.models.index(stage.shared.pack.as_deref(), &path),
-        arc: layer.arc_height.unwrap_or(0.0) as f32,
-        local: Quat::from_euler(
-            EulerRot::XYZ,
-            (r.x as f32).to_radians(),
-            (r.y as f32).to_radians(),
-            (r.z as f32).to_radians(),
-        ),
-        size: layer.size as f32,
+        arc: layer
+            .travel
+            .as_ref()
+            .and_then(|t| t.arc_height)
+            .unwrap_or(0.0) as f32,
+        local: Quat::from_euler(EulerRot::XYZ, rotation[0], rotation[1], rotation[2]),
+        size,
         offset,
     })
 }

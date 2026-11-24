@@ -1322,7 +1322,7 @@ impl Hud {
                 let c = e.magic.as_ref()?.caster.as_ref()?;
                 c.cooldowns.iter().find(|(x, _)| *x == a).map(|(_, t)| *t)
             });
-            let ready_tick = runtime.as_ref().map(|r| r.ready_tick).max(ability_ready);
+            let ready_tick = ability_ready;
             if let Some(count) = ui.find_in(cell, "count") {
                 let ready = ready_tick.filter(|&t| t > k.tick());
                 let charges = runtime.as_ref().and_then(|r| r.charges);
@@ -1344,10 +1344,10 @@ impl Hud {
             let charges = runtime.as_ref().and_then(|r| r.charges);
             let usable = use_ability.is_some()
                 || item.is_some_and(|d| {
-                    d.item_effect.as_ref().is_some_and(|x| {
-                        matches!(x, canopy_content::items::ItemEffect::Consumable { .. })
-                            || x.active().is_some()
-                    })
+                    matches!(
+                        d.item_effect,
+                        Some(canopy_content::items::ItemEffect::Consumable { .. })
+                    )
                 });
             let can_use = own && usable && ready.is_none() && k.view.outcome.is_none();
             ui.set_tooltip(
@@ -1635,11 +1635,9 @@ impl Hud {
         }
     }
 
-    /// Item statuses on the focus (old `itemStatusCard`): auras, active item effects and
-    /// rescue, with their modifiers and remaining time.
+    /// Item statuses on the focus (old `itemStatusCard`): what its carried items' abilities
+    /// and the auras it stands in do to it, with their modifiers and remaining time.
     fn statuses(&mut self, ui: &mut Ui, n: &Nodes, k: &Knowledge, e: &EntityView) {
-        use canopy_content::items::ItemEffect;
-        use canopy_sim::items::ItemStatusKind;
         let statuses = match e.magic.as_ref() {
             Some(m) if !e.remembered => m.item_statuses.as_slice(),
             _ => &[],
@@ -1654,27 +1652,23 @@ impl Hud {
                 let key = self.image(ui, k, d.icon.as_str());
                 ui.set_image(node, key);
             }
-            let (aura, active) = match &d.item_effect {
-                Some(ItemEffect::Equipment { aura, active, .. })
-                | Some(ItemEffect::Consumable { aura, active, .. }) => {
-                    (aura.as_ref(), active.as_ref())
-                }
-                None => (None, None),
-            };
-            let modifiers = match s.kind {
-                ItemStatusKind::Aura => aura.map(|a| modifier_text(&a.modifiers)),
-                ItemStatusKind::Rescue => Some(tr!("hud.invulnerable")),
-                ItemStatusKind::Active => active
-                    .and_then(|a| a.status.as_ref())
-                    .map(|st| modifier_text(&st.modifiers)),
-            };
-            let mut parts: Vec<String> = modifiers.into_iter().filter(|m| !m.is_empty()).collect();
+            let ability = &k.content.abilities.abilities[usize::from(s.ability.0)];
+            let status = ability.status(&s.status);
+            let mut parts: Vec<String> = status
+                .map(|st| modifier_text(&st.modifiers))
+                .into_iter()
+                .filter(|m| !m.is_empty())
+                .collect();
+            if status.is_some_and(|st| st.modifiers.invulnerable == Some(true)) {
+                parts.push(tr!("hud.invulnerable"));
+            }
             if let Some(shield) = s.shield {
                 parts.push(tr!("hud.shield-remaining", amount = shield));
             }
-            parts.push(match (s.kind, aura) {
-                (ItemStatusKind::Aura, Some(a)) => tr!("hud.aura-range", radius = a.radius),
-                _ => tr!(
+            let aura = ability.aura.as_ref().filter(|_| s.aura);
+            parts.push(match aura {
+                Some(a) => tr!("hud.aura-range", radius = a.radius),
+                None => tr!(
                     "hud.seconds-remaining",
                     seconds = s.expires.saturating_sub(k.tick()).div_ceil(40)
                 ),
@@ -1682,7 +1676,7 @@ impl Hud {
             ui.set_tooltip(
                 cell,
                 Some(Tooltip {
-                    title: if s.kind == ItemStatusKind::Aura {
+                    title: if aura.is_some() {
                         tr!("hud.aura-title", name = &d.name)
                     } else {
                         d.name.clone()

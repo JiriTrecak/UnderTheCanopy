@@ -652,6 +652,7 @@ impl Presenter {
             world.catalog(),
         );
         effects.lights = overhead::point_lights(&self.shared, view);
+        self.sounds.extend(self.effects.take_sounds());
         self.scratch.anchors = anchors;
         self.scratch.teams = teams;
         let mut posed = std::mem::take(&mut frame.posed);

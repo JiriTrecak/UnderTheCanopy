@@ -1,6 +1,5 @@
 //! Scenes and their statements (docs/scripting.md "Scenes"), and what scenes use: cinematic
-//! mode, the scripted camera, saved cameras and shot presets, fades, effects and lights at
-//! points.
+//! mode, saved cameras and shot presets, fades, effects and lights at points.
 //!
 //! A scene is a function of the script's `Scenes` table, started with `Scene.Play`. Every
 //! run calls it from the top. Each call it makes to the API, other than a query, is a
@@ -11,7 +10,7 @@
 //! made, lines are dropped, cameras cut and fades jump to their end, so the world stands as
 //! if the scene had played.
 
-use super::{Api, Arg, Args, Reply, alive, cell, milli, none, one, round};
+use super::{Api, Arg, Args, Reply, alive, milli, none, one, round};
 use crate::entity::Milli;
 use crate::mission::{
     TICKS_PER_SECOND,
@@ -23,7 +22,6 @@ use crate::mission::{
     entity_by_placement,
     sandbox::{SUSPEND, Scalar},
     spec::{Function, Step},
-    state::{Camera, Scene},
 };
 use canopy_content::game::Kind as DefKind;
 
@@ -227,7 +225,9 @@ impl Api<'_> {
                 target: facing.target,
             });
         }
-        self.draft.dialogue = None;
+        self.draft
+            .dialogue
+            .retain(|d| !d.audience.overlaps(&play.audience));
         self.draft.cinema.animations.retain(|a| a.looping);
         self.draft.cinema.skipped = Some(tick);
     }
@@ -310,13 +310,14 @@ impl Api<'_> {
 
 pub fn play(api: &mut Api, a: &Args) -> Reply {
     let name = a.get(0).text()?.to_string();
-    let skippable = a
-        .get(1)
+    let options = a.get(1);
+    let skippable = options
         .field("skippable")
         .opt()
         .map(Arg::flag)
         .transpose()?
         .unwrap_or(true);
+    let audience = api.audience(options.field("players"))?;
     if api.draft.cinema.scene.is_some() {
         return Err("A scene is already playing".into());
     }
@@ -325,6 +326,7 @@ pub fn play(api: &mut Api, a: &Args) -> Reply {
         done: 0,
         since: api.state.tick,
         skippable,
+        audience,
         skipping: false,
         moves: Vec::new(),
     });
@@ -410,44 +412,7 @@ pub fn wait_line(api: &mut Api, _: &Args) -> Reply {
     one(Scalar::Boolean(!api.dialogue_busy()))
 }
 
-/// A scripted camera scene at a point: player commands are refused while it is set.
-pub fn begin(api: &mut Api, a: &Args) -> Reply {
-    api.draft.scene = Some(Scene {
-        position: milli(a.get(0).number()?, a.get(1).number()?),
-        camera: None,
-    });
-    none()
-}
-
-/// A scripted camera scene on a unit, the view looking at it.
-pub fn follow(api: &mut Api, a: &Args) -> Reply {
-    let name = a.get(0).unit()?;
-    let named = api.named(name)?;
-    if named.definition.kind != DefKind::Unit {
-        return Err("Only a unit is followed".into());
-    }
-    let position = match named.entity {
-        Some(entity) => {
-            let (x, y) = cell(entity);
-            milli(x, y)
-        }
-        None => milli(named.position.0, named.position.1),
-    };
-    api.draft.scene = Some(Scene {
-        position,
-        camera: Some(Camera {
-            entity: name.to_string(),
-        }),
-    });
-    none()
-}
-
-pub fn end(api: &mut Api, _: &Args) -> Reply {
-    api.draft.scene = None;
-    none()
-}
-
-pub fn camera_to(api: &mut Api, a: &Args) -> Reply {
+pub fn camera_show(api: &mut Api, a: &Args) -> Reply {
     let id = a.get(0).text()?;
     if !api.cameras().any(|c| c.id == id) {
         return Err(format!("Unknown camera: {id}"));
@@ -550,7 +515,7 @@ pub fn camera_pan(api: &mut Api, a: &Args) -> Reply {
         .shot
         .as_ref()
         .and_then(|s| s.to.camera.clone())
-        .ok_or("Pans a saved camera: cut to one with Camera.To first")?;
+        .ok_or("Pans a saved camera: cut to one with Camera.Show first")?;
     api.shoot(
         Pose {
             camera: Some(camera),
@@ -647,7 +612,7 @@ pub fn effect_play(api: &mut Api, a: &Args) -> Reply {
 }
 
 /// A point light under a key: one already shining ramps on from where it stands.
-pub fn effect_light(api: &mut Api, a: &Args) -> Reply {
+pub fn effect_play_light(api: &mut Api, a: &Args) -> Reply {
     let tick = api.state.tick;
     let key = a.get(0).text()?.to_string();
     let position = milli(a.get(1).number()?, a.get(2).number()?);
@@ -682,7 +647,7 @@ pub fn effect_light(api: &mut Api, a: &Args) -> Reply {
     none()
 }
 
-pub fn effect_stop(api: &mut Api, a: &Args) -> Reply {
+pub fn effect_remove(api: &mut Api, a: &Args) -> Reply {
     let key = a.get(0).text()?;
     api.draft.cinema.effects.retain(|e| e.key != key);
     api.draft.cinema.lights.retain(|l| l.key != key);

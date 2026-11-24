@@ -4,8 +4,7 @@
   "durationTicks": 160,
   "loop": true,
   "description": "Substance turning in the pool and seeping from its roots.",
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "swirl",
       "name": "Swirl",

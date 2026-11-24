@@ -4,8 +4,7 @@
   "description": "Magenta venom seeping from a poisoned unit.",
   "durationTicks": 60,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "drips",
       "name": "Venom drips",

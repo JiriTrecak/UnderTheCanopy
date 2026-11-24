@@ -15,6 +15,8 @@ disallowed-methods = [
     { path = "f64::log10", reason = "platform libm differs; use canopy_sim::math" },
     { path = "f64::log2", reason = "platform libm differs; use canopy_sim::math" },
     { path = "f64::mul_add", reason = "fused results differ from separate operations" },
+    { path = "f64::powi", reason = "rounding is unspecified for most exponents; use canopy_sim::math::sq" },
+    { path = "f32::powi", reason = "rounding is unspecified for most exponents; use canopy_sim::math::sq" },
     { path = "f32::sin", reason = "platform libm differs; use canopy_sim::math" },
     { path = "f32::cos", reason = "platform libm differs; use canopy_sim::math" },
     { path = "f32::atan2", reason = "platform libm differs; use canopy_sim::math" },

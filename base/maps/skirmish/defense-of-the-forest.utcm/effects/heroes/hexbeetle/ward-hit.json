@@ -4,8 +4,7 @@
   "description": "A small violet crack of light on the struck.",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "flash",
       "name": "Flash",

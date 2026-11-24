@@ -670,6 +670,7 @@ dependencies = [
  "bytemuck",
  "canopy-assets",
  "canopy-content",
+ "canopy-fx",
  "canopy-ui",
  "glam 0.30.10",
  "image",
@@ -691,10 +692,12 @@ dependencies = [
  "canopy-assets",
  "canopy-colour",
  "canopy-content",
+ "canopy-fx",
  "canopy-render",
  "canopy-sim",
  "cosmic-text",
  "glam 0.30.10",
+ "image",
  "rapier3d",
  "serde",
  "serde_json",
@@ -706,6 +709,7 @@ name = "canopy-sim"
 version = "0.5.2"
 dependencies = [
  "canopy-content",
+ "canopy-sim",
  "libm",
  "mlua",
  "rayon",

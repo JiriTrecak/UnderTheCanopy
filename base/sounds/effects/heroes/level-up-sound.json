@@ -1,0 +1,14 @@
+{
+  "id": "sound.heroes.level-up.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.level-up"
+  ],
+  "volume": 0.85,
+  "pitch": 1.0,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

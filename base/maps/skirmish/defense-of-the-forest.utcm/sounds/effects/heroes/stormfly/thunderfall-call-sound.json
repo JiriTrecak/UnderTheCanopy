@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.stormfly.thunderfall-call.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.spark-1"
+  ],
+  "volume": 1.0,
+  "pitch": 0.6,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

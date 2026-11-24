@@ -4,8 +4,7 @@
   "description": "A violet burst of rot on an enemy.",
   "durationTicks": 24,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "flash",
       "name": "Flash",

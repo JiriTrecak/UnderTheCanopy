@@ -103,6 +103,11 @@ impl SoundBank {
         self.events.is_empty()
     }
 
+    /// Whether the event loops until what plays it ends.
+    pub fn looping(&self, event: EventId) -> bool {
+        self.events[event.0 as usize].looping
+    }
+
     pub fn category(&self, event: EventId) -> Category {
         self.events[event.0 as usize].category
     }
@@ -167,7 +172,7 @@ impl SoundBank {
                 looping: e.looping,
                 distances: e.distances,
                 fade_in: if e.looping { e.fade } else { 0.0 },
-                fade_out: if e.looping { e.fade } else { 0.0 },
+                fade_out: e.fade,
                 priority: 1.0,
                 group: e.limit.map(|l| (event.0, l)),
             },

@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.stormfly.thunderfall.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.spark-4"
+  ],
+  "volume": 1.0,
+  "pitch": 0.55,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

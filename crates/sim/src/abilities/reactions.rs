@@ -73,9 +73,56 @@ fn spell_lifesteal(ctx: &Ctx, state: &mut State, source: EntityId, damage: u32) 
         return;
     }
     let e = state.entities.get_mut(source).expect("source");
-    if let Some(hp) = &mut e.hp {
-        *hp = (u64::from(*hp) + heal).min(u64::from(stats.max_hp)) as u32;
+    crate::pools::heal(e, heal, stats.max_hp);
+}
+
+/// What a damaging weapon blow sets off (old `onHit`): the target's melee reflection,
+/// returned as a hit, and the striker's lifesteal.
+pub fn weapon_hit(
+    ctx: &mut Ctx,
+    state: &mut State,
+    source: EntityId,
+    target: EntityId,
+    damage: u32,
+) -> Vec<crate::combat::resolve::Hit> {
+    let mut hits = Vec::new();
+    let catalog = ctx.catalog();
+    let (Some(s), Some(t)) = (state.entities.get(source), state.entities.get(target)) else {
+        return hits;
+    };
+    if damage == 0 || ctx.senses.allied(s.owner, t.owner) {
+        return hits;
     }
+    let stats = crate::stats::Stats::of(catalog, s, crate::stats::research(state, s.owner));
+    let profile = super::forms::weapon_def(catalog, s);
+    let melee = catalog
+        .get(profile)
+        .behaviors
+        .combat
+        .as_ref()
+        .is_some_and(|c| c.projectile.is_none() && c.shell.is_none());
+    if melee {
+        let reflection =
+            crate::stats::Stats::of(catalog, t, crate::stats::research(state, t.owner))
+                .melee_reflection_permille;
+        let reflected = u64::from(damage) * u64::from(reflection) / 1000;
+        if reflected > 0 {
+            hits.push(crate::combat::resolve::Hit {
+                source: target,
+                owner: t.owner,
+                target: source,
+                damage_milli: reflected * 1000,
+                damage_type: ctx.senses.combat.spell,
+                weapon: false,
+                ..crate::combat::resolve::Hit::default()
+            });
+        }
+    }
+    let healed =
+        u64::from(t.hp.unwrap_or(0).min(damage)) * u64::from(stats.lifesteal_permille) / 1000;
+    let s = state.entities.get_mut(source).expect("source");
+    crate::pools::heal(s, healed, stats.max_hp);
+    hits
 }
 
 /// A holder's source of triggers: a learned passive or a status.
@@ -217,17 +264,29 @@ fn qualifies(
     if *counter != 0 {
         return false;
     }
-    if trigger.chance_permille < 1000
-        && crate::camps::random_below(state, 1000) >= trigger.chance_permille
-    {
+    if trigger.chance_permille < 1000 && state.random_below(1000) >= trigger.chance_permille {
         return false;
     }
     let cost = library::value(spell, entry.rank, &trigger.mana_cost).max(0) as u32;
+    let catalog = ctx.catalog();
     let e = state.entities.get_mut(holder).expect("holder");
     let mana = e.caster.as_ref().map_or(0, |c| c.mana);
     if mana < cost {
         return false;
     }
+    // A trigger that spends its item's charges needs them (D213).
+    let item = match trigger.item_charges {
+        Some(charges) => {
+            let slot = crate::items::effects::slot_giving(catalog, e, entry.ability);
+            match slot.filter(|&slot| {
+                crate::items::effects::charges(catalog, e, slot).unwrap_or(0) >= charges
+            }) {
+                Some(slot) => Some((slot, charges)),
+                None => return false,
+            }
+        }
+        None => None,
+    };
     if cost > 0
         && let Some(c) = &mut e.caster
     {
@@ -248,6 +307,9 @@ fn qualifies(
                 expires: tick + duration,
             };
         }
+    }
+    if let Some((slot, charges)) = item {
+        crate::items::effects::take_charges(catalog, state, holder, slot, Some(charges));
     }
     true
 }
@@ -716,6 +778,36 @@ fn run(
             ctx.suppress -= 1;
         }
     }
+}
+
+/// Damage would kill `holder`: its first `lethal` trigger that qualifies saves it. It lives
+/// on at 1 health, and the trigger's operations run on it at once, before any later blow
+/// of the step. Whether one did.
+pub fn lethal(ctx: &mut Ctx, state: &mut State, holder: EntityId) -> bool {
+    if !answers(ctx, state, holder, TriggerEvent::Lethal) {
+        return false;
+    }
+    for entry in &entries(ctx, state, holder) {
+        for (index, trigger) in triggers(ctx, entry, TriggerEvent::Lethal) {
+            if !qualifies(ctx, state, holder, entry, index, trigger) {
+                continue;
+            }
+            state.entities.get_mut(holder).expect("holder").hp = Some(1);
+            ctx.suppress += 1;
+            invoke(
+                ctx,
+                state,
+                holder,
+                holder,
+                entry.ability,
+                entry.rank,
+                &trigger.operations,
+            );
+            ctx.suppress -= 1;
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether `other` is within a nearby trigger's radius of `holder` (other triggers: always).

@@ -16,7 +16,7 @@ Authority:
 
 `Scene.Play("name")` starts `function Scenes.name()` in the mission's Lua.
 - **The function is re-run from the top every run**, skipping the statements already done (every call that is not a query is one). So branch only on what was stored (`Store.Get`), never on live queries that change between runs.
-- **Escape skips:** walks become placements, waits pass, cameras cut, lines drop. Every scene must therefore end in a playable state: `Scene.SetCinematic(false)`, `Camera.Reset`, the objective set. `Scene.Play(name, {skippable = false})` can't be skipped.
+- **Escape skips:** walks become placements, waits pass, cameras cut, lines drop. Every scene must therefore end in a playable state: `Scene.SetCinematic(false)`, `Camera.Reset`, the objective set. `Scene.Play(name, {skippable = false})` can't be skipped; `{players = P1}` names who may skip (everyone by default). Online no scene can be skipped (the match protocol is frozen, D10).
 - **`Scene.SetCinematic(true)` holds the battle.** Only the cast acts: the units the scene moves, faces or animates. Everyone else freezes, and AI clocks stop.
 
 ## A scene, typically
@@ -36,10 +36,10 @@ function Scenes.meeting()
   OLEANDER:IssueFace(178, 238)
   Scene.WaitFacing()
   Camera.Shot(Enum.Shot.Over, {QUEEN, OLEANDER})       -- over her shoulder onto the speaker
-  Talk.Speak(OLEANDER, "line.founding.i-had-your-letter-i", {speaker = "speaker.oleander"})
+  Unit.Say(OLEANDER, "line.founding.i-had-your-letter-i", {speaker = "speaker.oleander"})
   Camera.Shot(Enum.Shot.Over, {OLEANDER, QUEEN})
-  Talk.Speak(QUEEN, "line.founding.then-tell-me-it-can", {speaker = "speaker.aurelith"})
-  KORRATH:Animate("kneel", true)                       -- held until his next order
+  Unit.Say(QUEEN, "line.founding.then-tell-me-it-can", {speaker = "speaker.aurelith"})
+  KORRATH:PlayAnimation("kneel", true)                       -- held until his next order
   Scene.SetCinematic(false)
   Camera.Reset(1.5)
 end
@@ -60,7 +60,7 @@ A speaker whose close portrait shows gear instead of a face gets `display.portra
 
 ## Saved cameras
 
-`mission.cameras[]` in map.json: `{id, x, y, height, distance, pitch, yaw, fov, roll}`. `Camera.To(id[, seconds])` cuts or blends to one, `Camera.Pan(x, y[, seconds])` turns it onto another point. Use them for places a scene shows for themselves (a building waking, a road), not for speakers. Generators keep them as SHOTS (eye point, target point, fov, roll) and convert with their own formula; mirror any change both ways.
+`mission.cameras[]` in map.json: `{id, x, y, height, distance, pitch, yaw, fov, roll}`. `Camera.Show(id[, seconds])` cuts or blends to one, `Camera.Pan(x, y[, seconds])` turns it onto another point. Use them for places a scene shows for themselves (a building waking, a road), not for speakers. Generators keep them as SHOTS (eye point, target point, fov, roll) and convert with their own formula; mirror any change both ways.
 
 ## Shot grammar
 
@@ -81,9 +81,10 @@ Staging:
 - Crowds: two angles, or move extras aside.
 
 Poses and effects:
-- `unit:Animate("kneel"|"sleep", true)` holds a pose until an order. Kneel exists for the ant marshal, warrior, archer and settler; sleep for the beetle worker and the winglancer. A sleeper fights nothing until an order or a wound wakes it, so an easter egg stays in place while a battle passes.
-- `Effect.Play(key, effect, x, y[, seconds])` and `Effect.Light(key, x, y, colour, intensity, radius[, {seconds, height}])`; `Effect.Stop(key)`. Keys take letters, digits and `_` only.
+- `unit:PlayAnimation("kneel"|"sleep", true)` holds a pose until an order. Kneel exists for the ant marshal, warrior, archer and settler; sleep for the beetle worker and the winglancer. The pose is only a pose: `unit:SetAsleep(true)` beside it keeps a sleeper out of fights until an order wakes it (hurt, it fights back), so an easter egg stays in place while a battle passes.
+- `Effect.Play(key, effect, x, y[, seconds])` and `Effect.PlayLight(key, x, y, colour, intensity, radius[, {seconds, height}])`; `Effect.Remove(key)`. Keys take letters, digits and `_` only.
 - `Camera.FadeOut([seconds][, colour])` and `Camera.FadeIn`.
+- A cinematic line (`Talk.Show(…, {cinematic = true})`) holds the whole game: only for a mission one person plays.
 
 Dialogue portraits are the speaker's live model. Humanoid rigs frame head and shoulders, by the head's length.
 

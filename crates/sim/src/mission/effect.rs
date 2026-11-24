@@ -43,7 +43,7 @@ pub enum MissionEffect {
         amount: u32,
     },
     /// Restore a living unit's health and mana.
-    Recover { placement: String },
+    Restore { placement: String },
     /// Health restored to a living unit, from what it has then (within 1 and its most).
     Heal { target: EntityId, amount: u32 },
     /// A death by the script's authority, past shields and immunity; settled after the run.
@@ -182,7 +182,7 @@ pub enum MissionEffect {
     /// Two players become allies or enemies whatever their teams, or (`allied` none) go
     /// back to the lobby's (`Player.SetAlliance`); the world realigns its teams after the run.
     Alliance { a: u8, b: u8, allied: Option<bool> },
-    /// A player shares its vision with another, or stops (`Player.ShareVision`).
+    /// A player shares its vision with another, or stops (`Player.SetSharedVision`).
     ShareVision { giver: u8, receiver: u8, on: bool },
     /// A scenery object shows or hides (`Doodad.SetVisible`); its ground opens or closes
     /// when the run is settled.
@@ -211,9 +211,6 @@ pub enum StockChange {
     /// Sets the amount.
     Set(u32),
 }
-
-/// The campaign player.
-pub const CAMPAIGN_PLAYER: Owner = Owner::Player(0);
 
 pub(super) fn apply(
     effect: &MissionEffect,
@@ -305,7 +302,7 @@ pub(super) fn apply(
                 amount: *amount,
             });
         }
-        MissionEffect::Recover { placement } => {
+        MissionEffect::Restore { placement } => {
             let research = entity_by_placement(state, placement)
                 .map(|e| crate::stats::research(state, e.owner).to_vec())
                 .unwrap_or_default();
@@ -580,10 +577,7 @@ pub(super) fn apply(
             entity.owner = *owner;
             // A fresh unit: orders and transient state end; position is kept.
             entity.unit = Some(Box::<Unit>::default());
-            // Item statuses end with the old body; spell statuses carry over (old game).
-            if let Some(equipment) = &mut entity.equipment {
-                equipment.statuses.clear();
-            }
+            // Statuses carry over to the new body (old game).
             crate::items::tidy(entity);
             join_camp(entity, camp.as_deref());
             let after = systems.max_hp(catalog, entity);

@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "swirl",
       "name": "Swirl",

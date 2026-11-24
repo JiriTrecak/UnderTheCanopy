@@ -43,7 +43,7 @@ impl Systems for Current {
     }
 
     fn fallen(&self, entity: &Entity) -> bool {
-        crate::heroes::fallen(entity)
+        entity.fallen
     }
 
     fn max_hp(&self, catalog: &Catalog, entity: &Entity) -> u32 {

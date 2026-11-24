@@ -4,7 +4,7 @@
   "description": "Violet-white arcs crackling between two coils at odd moments, sparks dropping.",
   "durationTicks": 400,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "corona-a",
       "name": "Terminal glow a",

@@ -88,7 +88,7 @@ local WHO = {
   oleander = { speaker = "speaker.oleander", portrait = "unit.ants.royal-alchemist", unit = OLEANDER },
   korrath = { speaker = "speaker.korrath", portrait = "unit.ants.marshal", unit = KORRATH },
   vosk = { speaker = "speaker.coilkeeper-vosk", portrait = "unit.beetles.coilkeeper", unit = VOSK },
-  engineer = { speaker = "Beetle engineer", portrait = "unit.beetles.worker", unit = ENGINEER },
+  engineer = { speaker = "speaker.beetle-engineer", portrait = "unit.beetles.worker", unit = ENGINEER },
 }
 local HEROES = { "queen", "oleander", "korrath" }
 -- Whose standing the scenes ask after (`live_<id>`).
@@ -99,17 +99,17 @@ local function line(id, text, seconds)
   local w = WHO[id]
   local actor = nil
   if w.unit:IsAlive() then actor = w.unit end
-  Talk.Say(w.speaker, w.portrait, text, { seconds = seconds, cinematic = false, actor = actor })
+  Talk.Show(w.speaker, w.portrait, text, { seconds = seconds, cinematic = false, actor = actor })
 end
 
 -- A line in a scene: it waits until spoken. Two statements on either branch.
 local function talk(id, text)
   local w = WHO[id]
   if Store.Get("live_" .. id) then
-    Talk.Speak(w.unit, text, { speaker = w.speaker })
+    Unit.Say(w.unit, text, { speaker = w.speaker })
   else
-    -- No seconds: the line reads as long as its text (the same rule as Talk.Speak).
-    Talk.Say(w.speaker, w.portrait, text, { cinematic = false })
+    -- No seconds: the line reads as long as its text (the same rule as Unit.Say).
+    Talk.Show(w.speaker, w.portrait, text, { cinematic = false })
   end
   Scene.WaitLine()
 end
@@ -207,10 +207,10 @@ function Scenes.opening()
   talk("queen", "line.glass-road.my-mother-is-not-here")
   Camera.Shot(Enum.Shot.Single, { KORRATH })
   Scene.Wait(1.2)
-  KORRATH:Animate("kneel", true)
+  KORRATH:PlayAnimation("kneel", true)
   Scene.Wait(1)
   talk("korrath", "line.glass-road.then-my-mandibles-are-yours")
-  KORRATH:Animate("idle")
+  KORRATH:PlayAnimation("idle")
   Camera.Shot(Enum.Shot.Wide, { OUTPOST }, { seconds = 4 })
   talk("oleander", "line.glass-road.the-road-runs-north-of")
   Store.Set("phase", "road")
@@ -228,7 +228,7 @@ function Scenes.tunnel()
   Scene.SetCinematic(true)
   Effect.Play("tunnel", fx.tunnel_opens, at.rubble[1], at.rubble[2])
   Scene.Wait(1)
-  Camera.To("tunnel-out", 0)
+  Camera.Show("tunnel-out", 0)
   Scene.Wait(1)
   talk("korrath", "line.glass-road.it-runs-under-the-road")
   talk("queen", "line.glass-road.then-we-have-not")
@@ -239,14 +239,14 @@ end
 function Scenes.gate()
   Scene.SetCinematic(true)
   -- Up the ramp at the shut gate, the station's lamps beyond; then in on the gate.
-  Camera.To("gate-rise", 0)
+  Camera.Show("gate-rise", 0)
   QUEEN:IssueMove(at.gate_q[1], at.gate_q[2])
   OLEANDER:IssueMove(at.gate_o[1], at.gate_o[2])
   KORRATH:IssueMove(at.gate_k[1], at.gate_k[2])
   VOSK:IssueMove(at.gate_vosk[1], at.gate_vosk[2]) -- on the ramp behind the gate, above it
   Camera.Shot(Enum.Shot.Wide, { GATE }, { seconds = 5 })
   -- The station's lamps light Vosk on his ramp: a cold violet over him, the night all round.
-  Effect.Light("vosk", at.gate_vosk[1], at.gate_vosk[2], "#c9a8ff", 14, 16, { seconds = 1, height = 5 })
+  Effect.PlayLight("vosk", at.gate_vosk[1], at.gate_vosk[2], "#c9a8ff", 14, 16, { seconds = 1, height = 5 })
   Scene.Wait(2)
   Scene.WaitArrived(VOSK) -- he comes down from the condenser to answer
   VOSK:IssueFace(at.gate_q[1], at.gate_q[2])
@@ -270,7 +270,7 @@ function Scenes.gate()
   else
     talk("korrath", "line.glass-road.they-re-opening-the-lodge")
   end
-  Effect.Light("vosk", at.gate_vosk[1], at.gate_vosk[2], "#c9a8ff", 0, 16, { seconds = 2, height = 5 })
+  Effect.PlayLight("vosk", at.gate_vosk[1], at.gate_vosk[2], "#c9a8ff", 0, 16, { seconds = 2, height = 5 })
   Store.Set("phase", "war")
   Objective.Complete("speak")
   Objective.Begin("condenser")
@@ -301,20 +301,20 @@ function Scenes.closing()
   -- profile, then Oleander over her shoulder.
   Camera.Shot(Enum.Shot.Two, { QUEEN, OLEANDER })
   Scene.Wait(1)
-  QUEEN:Animate("cast")
+  QUEEN:PlayAnimation("cast")
   talk("queen", "line.glass-road.it-s-warm-it-hums")
   Camera.Shot(Enum.Shot.Over, { QUEEN, OLEANDER })
   talk("oleander", "line.glass-road.now-we-can-learn-what")
-  Camera.To("cond-rise", 5)
+  Camera.Show("cond-rise", 5)
   -- The condenser wakes to her: its light rises, and keeps rising into the fade.
   Effect.Play("condenser_hum", fx.condenser_wakes, at.cond[1], at.cond[2])
-  Effect.Light("condenser", at.cond[1], at.cond[2], "#9b6cff", 40, 18, { seconds = 4, height = 3 })
+  Effect.PlayLight("condenser", at.cond[1], at.cond[2], "#9b6cff", 40, 18, { seconds = 4, height = 3 })
   Scene.Wait(2)
   Effect.Play("condenser_glow", fx.condenser_glow, at.cond[1], at.cond[2])
   Camera.FadeOut(3, "#2b1450")
   Scene.Wait(3)
   Objective.Complete("condenser")
-  Match.Win()
+  Match.Win(P1)
 end
 
 -- The caravans -------------------------------------------------------------------------
@@ -338,7 +338,7 @@ local function spill(x, z)
     end
     if best ~= nil then
       used = used | (1 << (best - 1))
-      Unit.Get("spill." .. (best - 1)):Spawn()
+      Unit.Get("spill." .. (best - 1)):Activate()
     end
   end
   Store.Set("spilled", used)
@@ -353,8 +353,8 @@ local function caravans()
     if Timer.Get("caravan") or n + 1 >= CARAVANS or Store.Get("fallen") then return end
     n = n + 1
     for i = 0, 1 do
-      member(n, "cart", i):Spawn()
-      member(n, "guard", i):Spawn()
+      member(n, "cart", i):Activate()
+      member(n, "guard", i):Activate()
     end
     Store.Set("caravan", n)
     Store.Set("caravan_live", true)
@@ -437,16 +437,17 @@ end
 -- seconds, timer `snore`); three clicks wake him.
 local function engineer()
   if Store.Get("woken") or not ENGINEER:IsAlive() then return end
-  if ENGINEER:GetClicks() >= 3 then
+  if (Store.Get("engineer.clicks") or 0) >= 3 then
     if start_talk("woken") then
       Store.Set("woken", true)
       local given = false
       for _, id in ipairs(HEROES) do
         local hero = WHO[id].unit
-        if not given and hero:IsAlive() then given = hero:GiveItem("item.moon-dew") end
+        if not given and hero:IsAlive() then given = hero:AddItem("item.moon-dew") end
       end
       local qx, qz = QUEEN:GetPosition()
-      ENGINEER:Animate("idle")
+      ENGINEER:PlayAnimation("idle")
+      ENGINEER:SetAsleep(false)
       if qx ~= nil then ENGINEER:IssueFace(qx, qz) end
     end
     return
@@ -474,8 +475,8 @@ local function tunnel()
   if t == 2 then return false end
   if not RUBBLE:IsAlive() then
     Store.Set("tunnel", 2)
-    Unit.Get("tunnel.in"):Spawn()
-    Unit.Get("tunnel.out"):Spawn()
+    Unit.Get("tunnel.in"):Activate()
+    Unit.Get("tunnel.out"):Activate()
     Scene.Play("tunnel")
     return true
   end
@@ -487,20 +488,26 @@ end
 
 -- Events -------------------------------------------------------------------------------
 
+-- Clicks on the engineer (the easter egg counts them).
+Event.On(Enum.Event.UnitClicked, function()
+  Store.Set("engineer.clicks", (Store.Get("engineer.clicks") or 0) + 1)
+end, { units = { ENGINEER } })
+
 Event.On(Enum.Event.MatchStart, function()
   Store.Set("phase", "opening")
   for _, id in ipairs(SPEAKERS) do Store.Set("live_" .. id, true) end
-  ENGINEER:Animate("sleep", true) -- until three clicks wake him
+  ENGINEER:PlayAnimation("sleep", true) -- until three clicks wake him
+  ENGINEER:SetAsleep(true)
   Camera.FadeOut(0)
   Scene.Play("opening")
 end)
 
 -- Lose: the camp's Nest falls, or the Queen falls with no Royal Chamber to revive her (she
 -- falls, or the last chamber does while she is down).
-Event.On(Enum.Event.UnitDied, function() Match.Lose() end, { units = { NEST } })
+Event.On(Enum.Event.UnitDied, function() Match.Lose(P1) end, { units = { NEST } })
 
 local function queen_lost()
-  if not QUEEN:IsAlive() and P1:CountUnits(ROYAL_CHAMBER) == 0 then Match.Lose() end
+  if not QUEEN:IsAlive() and P1:GetUnitCount(ROYAL_CHAMBER) == 0 then Match.Lose(P1) end
 end
 Event.On(Enum.Event.UnitDied, queen_lost, { units = { QUEEN } })
 Event.On(Enum.Event.UnitDied, queen_lost, { owners = { P1 }, definitions = { ROYAL_CHAMBER } })

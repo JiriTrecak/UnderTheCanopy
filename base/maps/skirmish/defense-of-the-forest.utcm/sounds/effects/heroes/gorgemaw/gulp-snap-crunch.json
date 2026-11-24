@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.gorgemaw.gulp-snap.crunch",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.bite-4"
+  ],
+  "volume": 1.0,
+  "pitch": 0.8,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

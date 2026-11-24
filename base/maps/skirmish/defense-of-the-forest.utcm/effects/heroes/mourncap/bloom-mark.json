@@ -7,40 +7,152 @@
   "layers": [
     {
       "id": "light",
-      "shape": "light",
-      "colour": "#9a4cff",
-      "accent": "#9a4cff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 10,
-      "height": 3.0,
-      "intensity": 4.0,
-      "sustain": true
+      "follow": false,
+      "sustain": true,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                3.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                10.0,
+                10.0
+              ]
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.323143,
+                      0.0722719,
+                      1.0,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.323143,
+                      0.0722719,
+                      1.0,
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "light",
+            "kind": "light",
+            "inputs": {
+              "strength": 4.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "light.in"
+          }
+        ]
+      }
     },
     {
       "id": "toll",
-      "shape": "sound",
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 60,
-      "count": 1,
-      "size": 0.5,
-      "height": 0,
-      "sound": {
-        "asset": "asset.audio.spells.frost-impact",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.6,
-        "pitch": 0.45,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 8,
-        "referenceDistance": 8,
-        "maxDistance": 60
+      "follow": false,
+      "sustain": true,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.mourncap.bloom-mark.toll"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
       }
-    }
-  ],
-  "graphs": [
+    },
     {
       "id": "under",
       "name": "Ground mark",

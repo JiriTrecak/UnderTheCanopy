@@ -7,97 +7,567 @@
   "layers": [
     {
       "id": "plate",
-      "enabled": true,
-      "shape": "billboard",
-      "colour": "#5b7bff",
-      "accent": "#b8c8ff",
-      "durationTicks": 80,
-      "count": 1,
-      "size": 1.4,
-      "height": 0.04,
-      "orientation": "ground",
-      "blend": "additive",
-      "texture": {
-        "asset": "asset.effects.marshal.chitin-ward",
-        "role": "image",
-        "index": 1
-      },
+      "follow": false,
       "sustain": true,
-      "intensity": 1.4,
-      "motion": {
-        "opacity": {
-          "periodTicks": 60,
-          "min": 0.6,
-          "max": 0.95,
-          "easing": "sine"
-        }
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.04,
+                0
+              ]
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                1.4,
+                1.4
+              ]
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.104616,
+                      0.198069,
+                      1.0,
+                      1.4
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.104616,
+                      0.198069,
+                      1.0,
+                      1.4
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "pulse-opacity",
+            "kind": "curveOverTime",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.6
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      0.60138
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      0.603363
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      0.605498
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      0.613321
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      0.61513
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      0.629493
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      0.651256
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      0.677775
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      0.70803
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      0.740859
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.775
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      0.809141
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      0.84197
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      0.872225
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      0.898744
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      0.920507
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      0.936679
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      0.946637
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.95
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      0.946637
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      0.936679
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      0.920507
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      0.898744
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      0.872225
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      0.84197
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      0.809141
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      0.775
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      0.740859
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      0.70803
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      0.677775
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      0.651256
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      0.629493
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      0.613321
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      0.605498
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      0.603363
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      0.60138
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      0.600345
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.6
+                    ]
+                  }
+                ]
+              },
+              "period": 1.5
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                -90.0,
+                -90.0
+              ],
+              "speed": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.marshal.chitin-ward",
+              "blend": "additive",
+              "facing": "ground",
+              "soft": 0.0
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          },
+          {
+            "from": "pulse-opacity.value",
+            "to": "colour.opacity"
+          }
+        ]
       }
     },
     {
       "id": "motes",
-      "enabled": true,
-      "shape": "particles",
-      "colour": "#b8c8ff",
-      "accent": "#5b7bff",
-      "durationTicks": 80,
-      "count": 3,
-      "size": 0.07,
-      "height": 0.1,
-      "startTick": 0,
-      "blend": "additive",
-      "intensity": 2.0,
-      "core": 0.7,
-      "texture": {
-        "asset": "asset.effects.vfx.mote",
-        "role": "image",
-        "index": 1
-      },
-      "emitter": {
-        "mode": "continuous",
-        "lifetimeTicks": 30,
-        "rate": 3,
-        "speed": 0.3,
-        "speedVariation": 0.6,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 30,
-        "gravity": -0.75,
-        "drag": 1.0,
-        "spawnRadius": 0.4,
-        "startSize": 0.07,
-        "endSize": 0.021,
-        "spin": 0,
-        "fadeIn": 0.0,
-        "fadeOut": 0.5,
-        "spawnInner": 0.1,
-        "opacityOverLife": [
+      "follow": false,
+      "sustain": true,
+      "graph": {
+        "nodes": [
           {
-            "at": 0,
-            "value": 0
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "stream",
+              "rate": 3.0,
+              "duration": 0,
+              "life": [
+                0.75,
+                0.75
+              ]
+            }
           },
           {
-            "at": 0.15,
-            "value": 1
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 0.4,
+              "offset": [
+                0,
+                0.1,
+                0
+              ],
+              "inner": 0.1
+            }
           },
           {
-            "at": 0.7,
-            "value": 0.8
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 60.0,
+              "speed": [
+                0.12,
+                0.48
+              ]
+            }
           },
           {
-            "at": 1,
-            "value": 0
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                0.75,
+                0
+              ],
+              "drag": 1.0,
+              "dragGravity": "off"
+            }
+          },
+          {
+            "id": "swirl",
+            "kind": "turbulence",
+            "inputs": {
+              "strength": 1.5,
+              "scale": 0.6,
+              "speed": 2.0
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.07
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.021
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.47932,
+                      0.57758,
+                      1.0,
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      0.423115,
+                      0.520654,
+                      1.0,
+                      2.0
+                    ]
+                  },
+                  {
+                    "t": 0.7,
+                    "v": [
+                      0.217028,
+                      0.311923,
+                      1.0,
+                      1.6
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.104616,
+                      0.198069,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.vfx.mote",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.7
+            }
           }
         ],
-        "turbulence": {
-          "strength": 0.25,
-          "scale": 0.6,
-          "speed": 2.0
-        }
-      },
-      "sustain": true
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "swirl.in"
+          },
+          {
+            "from": "swirl.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
+      }
     }
   ]
 }

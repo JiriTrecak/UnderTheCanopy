@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 80,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "dial",
       "name": "Slow dial",

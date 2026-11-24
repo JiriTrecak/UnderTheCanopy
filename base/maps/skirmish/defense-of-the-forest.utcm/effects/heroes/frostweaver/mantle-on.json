@@ -7,28 +7,53 @@
   "layers": [
     {
       "id": "chime",
-      "shape": "sound",
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 30,
-      "count": 1,
-      "size": 0.5,
-      "height": 0,
-      "sound": {
-        "asset": "asset.audio.spells.frost-impact",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.45,
-        "pitch": 1.5,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 8,
-        "referenceDistance": 8,
-        "maxDistance": 60
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.55,
+                0.55
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.frostweaver.mantle-on.chime"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
       }
-    }
-  ],
-  "graphs": [
+    },
     {
       "id": "close",
       "name": "Gathering ring",

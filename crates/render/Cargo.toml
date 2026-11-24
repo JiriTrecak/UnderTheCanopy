@@ -23,6 +23,7 @@ tracing.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
+canopy-fx = { path = "../fx" }
 image.workspace = true
 naga = { version = "30", features = ["wgsl-in"] }
 

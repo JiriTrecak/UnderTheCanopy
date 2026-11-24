@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 64,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "soul",
       "name": "Soul",

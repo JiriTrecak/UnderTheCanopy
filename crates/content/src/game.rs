@@ -1287,9 +1287,30 @@ pub struct Rules {
     /// What a hero gaining a level plays where it stands (it follows the hero).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_up: Option<LevelUp>,
+    /// What fights look like beyond their units (D46): the effects played where blows
+    /// land, along swung blades and on damaged buildings.
+    #[serde(default)]
+    pub fight_effects: FightEffects,
     /// `rules/sounds.json` (D97): menu music, end stings and interface sounds.
     #[serde(default)]
     pub sounds: crate::sounds::SoundRules,
+}
+
+/// The effects the scene plays at moments of a fight (D46). Each is played at the moment's
+/// place, turned along it (a blow's swing, its direction from the striker) and scaled by
+/// its strength (a blow's power, a fire's size).
+#[skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FightEffects {
+    /// Where a blow lands on a unit or building.
+    pub hit_spark: Option<Id>,
+    /// Where a melee blow lands, blown along the swing.
+    pub hit_dust: Option<Id>,
+    /// Along a swung blade's tip (it travels with it).
+    pub blade_trail: Option<Id>,
+    /// On each fire point of a damaged building while it burns.
+    pub burning: Option<Id>,
 }
 
 /// A hero's level-up as players see and hear it.

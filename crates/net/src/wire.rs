@@ -626,11 +626,144 @@ fn js_trim(text: &str) -> &str {
     text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
+/// Whether the match server's protocol carries an action a client sends. A mission's scene
+/// skips and clicks stay off the wire: the frozen protocol (D10) does not know them, and
+/// the server refuses a whole turn that holds one. `away` and `back` are the server's own.
+pub fn carried(action: &Action) -> bool {
+    match action {
+        Action::SkipScene | Action::Clicked { .. } | Action::Away | Action::Back => false,
+        Action::AbilityAutocast { .. }
+        | Action::CastAbility { .. }
+        | Action::Garrison { .. }
+        | Action::Unload { .. }
+        | Action::Research { .. }
+        | Action::CancelResearch { .. }
+        | Action::Upgrade { .. }
+        | Action::CancelUpgrade { .. }
+        | Action::Revive { .. }
+        | Action::CancelRevival { .. }
+        | Action::LearnAbility { .. }
+        | Action::Gather { .. }
+        | Action::Construct { .. }
+        | Action::Pickup { .. }
+        | Action::DropItem { .. }
+        | Action::UseItem { .. }
+        | Action::Move { .. }
+        | Action::Attack { .. }
+        | Action::Stop { .. }
+        | Action::Hold { .. }
+        | Action::Patrol { .. }
+        | Action::Follow { .. }
+        | Action::Build { .. }
+        | Action::Produce { .. }
+        | Action::Cancel { .. }
+        | Action::Rally { .. }
+        | Action::Pause { .. }
+        | Action::Noop
+        | Action::Ping { .. }
+        | Action::Interface { .. }
+        | Action::Say { .. } => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use canopy_sim::SlotKind;
     use serde_json::json;
+
+    /// The actions a client may send in the server's schema (`actionSchema` in
+    /// `server/src/protocol.ts`, less its `SERVER_ACTIONS`), read from its source.
+    fn server_actions() -> std::collections::BTreeSet<String> {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../server/src/protocol.ts");
+        let source = std::fs::read_to_string(path).expect("the server's protocol");
+        let schema = &source[source
+            .find("export const actionSchema")
+            .expect("the schema")..];
+        let schema = &schema[..schema.find("]);").expect("its end")];
+        let server = &source[source
+            .find("const SERVER_ACTIONS")
+            .expect("the server's own")..];
+        let server = &server[..server.find(';').expect("its end")];
+        let own: Vec<&str> = server.split('"').skip(1).step_by(2).collect();
+        schema
+            .split("type: z.literal(\"")
+            .skip(1)
+            .map(|rest| &rest[..rest.find('"').expect("a closing quote")])
+            .filter(|t| !own.contains(t))
+            .map(String::from)
+            .collect()
+    }
+
+    /// Every action a client sends online is one the match server takes, and the others
+    /// never reach the wire (SHELLNET-2): one action of every kind, each kind named by
+    /// serde itself.
+    #[test]
+    fn the_server_takes_every_action_a_client_sends_online() {
+        let unknown = serde_json::from_value::<Action>(json!({"type": "-"})).unwrap_err();
+        let unknown = unknown.to_string();
+        let kinds: std::collections::BTreeSet<&str> = unknown
+            [unknown.find("expected one of").expect("serde's list")..]
+            .split('`')
+            .skip(1)
+            .step_by(2)
+            .collect();
+        let samples: Vec<Action> = [
+            json!({"type": "abilityAutocast", "actor": 1, "binding": "a", "enabled": true}),
+            json!({"type": "castAbility", "actor": 1, "binding": "a", "target": {"kind": "unit", "entity": 2}}),
+            json!({"type": "garrison", "actors": [1], "target": 2}),
+            json!({"type": "unload", "actor": 1}),
+            json!({"type": "research", "actor": 1, "research": "research.a"}),
+            json!({"type": "cancelResearch", "actor": 1, "research": "research.a"}),
+            json!({"type": "upgrade", "actor": 1}),
+            json!({"type": "cancelUpgrade", "actor": 1}),
+            json!({"type": "revive", "actor": 1, "hero": 2}),
+            json!({"type": "cancelRevival", "actor": 1, "hero": 2}),
+            json!({"type": "learnAbility", "actor": 1, "ability": "a"}),
+            json!({"type": "gather", "actors": [1], "target": 2}),
+            json!({"type": "construct", "actors": [1], "target": 2}),
+            json!({"type": "pickup", "actor": 1, "target": 2}),
+            json!({"type": "dropItem", "actor": 1, "slot": 0}),
+            json!({"type": "useItem", "actor": 1, "slot": 0}),
+            json!({"type": "move", "actors": [1], "destination": {"x": 1, "y": 1}}),
+            json!({"type": "attack", "actors": [1], "target": 2}),
+            json!({"type": "stop", "actors": [1]}),
+            json!({"type": "hold", "actors": [1]}),
+            json!({"type": "patrol", "actors": [1], "destination": {"x": 1, "y": 1}}),
+            json!({"type": "follow", "actors": [1], "target": 2}),
+            json!({"type": "build", "actors": [1], "definition": "building.a", "position": {"x": 1, "y": 1}}),
+            json!({"type": "produce", "actor": 1, "definition": "unit.a"}),
+            json!({"type": "cancel", "actor": 1}),
+            json!({"type": "rally", "actor": 1, "destination": null}),
+            json!({"type": "pause", "actor": 1, "paused": true}),
+            json!({"type": "noop"}),
+            json!({"type": "ping"}),
+            json!({"type": "skipScene"}),
+            json!({"type": "clicked", "actor": 1}),
+            json!({"type": "interface", "node": "n", "action": "a"}),
+            json!({"type": "say", "text": "a"}),
+            json!({"type": "away"}),
+            json!({"type": "back"}),
+        ]
+        .into_iter()
+        .map(|sample| serde_json::from_value(sample).expect("a sample"))
+        .collect();
+        let kind = |a: &Action| {
+            serde_json::to_value(a).unwrap()["type"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        let sampled: std::collections::BTreeSet<String> = samples.iter().map(kind).collect();
+        let kinds: std::collections::BTreeSet<String> =
+            kinds.into_iter().map(String::from).collect();
+        assert_eq!(sampled, kinds, "one sample of every action");
+        let server = server_actions();
+        let sent: std::collections::BTreeSet<String> =
+            samples.iter().filter(|a| carried(a)).map(kind).collect();
+        assert_eq!(sent, server);
+        assert!(!carried(&Action::SkipScene) && !carried(&Action::Clicked { actor: 1 }));
+    }
 
     /// The exact text the TypeScript client sends for each client message (written from
     /// the object literals in the old `ws.ts`, `lockstep.ts`, `runtime.ts`, `session.ts`

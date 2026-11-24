@@ -564,11 +564,6 @@ impl Renderer {
         }
     }
 
-    /// Loads the effects' curve blocks (see [`EffectsGpu::load_curves`]).
-    pub fn load_effect_curves(&mut self, gpu: &Gpu, curves: &[[f32; 4]]) {
-        self.effects.load_curves(&gpu.device, &gpu.queue, curves);
-    }
-
     /// Steps the effect graphs of the effects set since the last frame without drawing one.
     /// A capture that simulates many ticks between its pictures sets each tick's effects
     /// and steps them, as the window's frames would: steps left to wait for a frame are

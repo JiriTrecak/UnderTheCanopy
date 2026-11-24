@@ -6,7 +6,6 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 0,
     "charges": 3,
     "stacks": true,
     "ai": {

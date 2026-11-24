@@ -215,7 +215,6 @@ impl Rig {
             }
             None => live.attach_effects(
                 &mut renderer,
-                &gpu,
                 &loaded.pack,
                 game.presenter.effects.effect_table().clone(),
             ),
@@ -845,7 +844,7 @@ impl Rig {
         let terrain = self.loaded.scene.terrain();
         // A saved-camera shot keeps the canopies whole.
         let mut close_camera = false;
-        // A saved-camera shot (`Camera.To`) frames the picture at this tick, blends
+        // A saved-camera shot (`Camera.Show`) frames the picture at this tick, blends
         // included, while cinematic mode lasts or a blend runs.
         let tick = self.game.world.state().tick as f32;
         let aspect = size[0] as f32 / size[1].max(1) as f32;
@@ -881,14 +880,9 @@ impl Rig {
             self.camera.look_at(x, z);
             screen.camera = view::frame(&mut self.camera, aspect, &self.loaded.scene);
         }
-        // A mission cinematic looks as the window would once its blends end: at the shot's
-        // unit or the scene through the narrower lens.
-        if let (None, Some(scene)) = (&framed, self.play.cinematic()) {
-            if let Some(scene) = scene {
-                let shot = self.play.scene_camera();
-                let [x, z] = super::cinematic::focus(scene, shot, targets.as_ref());
-                self.camera.look_at(x, z);
-            }
+        // A mission cinematic looks as the window would once its blends end: through the
+        // narrower lens.
+        if framed.is_none() && self.play.cinematic() {
             let lens = super::cinematic::Lens { blend: 1.0 };
             screen.camera = lens.apply(view::frame(&mut self.camera, aspect, &self.loaded.scene));
         }

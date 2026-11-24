@@ -4,7 +4,7 @@
   "description": "Pale spores rising from glowing mushrooms.",
   "durationTicks": 240,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "spores",
       "name": "Spores",

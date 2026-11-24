@@ -627,10 +627,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
     use canopy_render::{
         PortraitSubject,
         actors::ActorInstance,
-        effects::{
-            Blend, EffectDraw, EffectFrame, Emitter, Geometry, RibbonDraw, RibbonQuad, StripPoint,
-            kind,
-        },
+        effects::EffectFrame,
         fog::FogCells,
         world_ui::{OverlayVertex, WorldUiFrame, overlay},
     };
@@ -696,80 +693,73 @@ fn effects_fog_world_ui_and_hud_images_render() {
     );
     let before = luminance(&plain, centre.0, centre.1, centre.2, centre.3);
 
-    // A white soft sphere over the middle and a ribbon brighten it.
-    let mut effects = EffectFrame {
-        emitters: vec![Emitter {
-            position: [0.0, 3.0, 0.0, 0.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            color: [1.0, 1.0, 1.0, 1.0],
-            accent: [1.0, 1.0, 1.0, 2.0],
-            shape: [0.5, 0.0, 1.0, 1.0],
-            motion: [1.0, 0.0, 0.0, 0.0],
-            ints: [kind::BILLBOARD, 0, 1, 0],
-            ..Emitter::neutral()
-        }],
-        parts: vec![0],
-        draws: vec![EffectDraw {
-            geometry: Geometry::Quad,
-            blend: Blend::Additive,
+    // A burst of one big white sprite over the middle brightens it.
+    let graph: canopy_fx::Graph = serde_json::from_value(serde_json::json!({
+        "nodes": [
+            {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [5, 5]}},
+            {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [6, 6]}},
+            {"id": "draw", "kind": "billboard"}
+        ],
+        "wires": [
+            {"from": "spawn.out", "to": "size.in"},
+            {"from": "size.out", "to": "draw.in"}
+        ]
+    }))
+    .unwrap();
+    let program = canopy_fx::check(&canopy_fx::flow::expand(&graph, None).unwrap()).unwrap();
+    let layer = canopy_fx::compile::compile(&program, &[]);
+    renderer.load_effect_programs(&[&layer.wgsl]);
+    let sprite_at = |height: f32| {
+        use canopy_render::graph_fx::{GraphDraw, GraphLayerUniform, GraphMode, GraphStep};
+        let mut emitter = Mat4::from_translation(Vec3::new(0.0, height, 0.0)).to_cols_array_2d();
+        emitter[3][3] = 1.0;
+        let mut frame = EffectFrame::default();
+        frame.graph.clear_pool.push((0, 64 * layer.stride));
+        frame.graph.clear_parts.push((0, 64));
+        frame.graph.steps.push(GraphStep {
+            program: 0,
+            layer: GraphLayerUniform {
+                effect_time: 1.0 / 60.0,
+                dt: 1.0 / 60.0,
+                capacity: 64,
+                stride: layer.stride,
+                spawn_count: 1,
+                renderers: 1,
+                running: 1,
+                emitter,
+                team: [1.0; 4],
+                ..GraphLayerUniform::default()
+            },
+        });
+        frame.graph.draws.push(GraphDraw {
+            cue: 1,
             texture: None,
-            first: 0,
-            count: 1,
-        }],
-        ribbons: vec![RibbonQuad::segment(
-            [-6.0, 3.0, 0.0],
-            1.0,
-            [6.0, 3.0, 0.0],
-            1.0,
-            1.0,
-        )],
-        ..EffectFrame::default()
+            mode: GraphMode::Camera,
+            additive: true,
+            distort: false,
+            soft: 0.0,
+            flipbook: [1, 1],
+            crossfade: false,
+            core: 0.0,
+            ramp: [[0.0; 4]; canopy_render::graph_fx::RAMP_KEYS],
+            ramp_keys: 0,
+            softness: 0.1,
+            aspect: 1.0,
+            render_base: 0,
+            renderer: 0,
+            renderers: 1,
+            particles: 64,
+        });
+        frame
     };
-    let buried = effects.clone();
-    renderer.set_effects(&mut effects);
+    renderer.set_effects(&mut sprite_at(3.0));
     let (report, lit) = shoot(&mut renderer);
-    assert!(report.effects.draws >= 2, "{:?}", report.effects);
+    assert!(report.effects.draws >= 1, "{:?}", report.effects);
     let after = luminance(&lit, centre.0, centre.1, centre.2, centre.3);
     assert!(after > before + 20.0, "effects {before} → {after}");
 
-    // A textured strip (untextured: white) across the middle brightens it too.
-    let strip_point = |x: f32| StripPoint {
-        position: [x, 3.0, 0.0],
-        tangent: [1.0, 0.0, 0.0],
-        width: 3.0,
-        u: 0.0,
-        color: [1.0, 1.0, 1.0],
-        opacity: 1.0,
-    };
-    let mut strip = EffectFrame {
-        ribbons: vec![RibbonQuad::strip(
-            &strip_point(-6.0),
-            &strip_point(6.0),
-            1.0,
-            0.4,
-        )],
-        ribbon_draws: vec![RibbonDraw {
-            texture: None,
-            first: 0,
-            count: 1,
-        }],
-        ..EffectFrame::default()
-    };
-    renderer.set_effects(&mut strip);
-    let (_, striped) = shoot(&mut renderer);
-    let lit_by_strip = luminance(&striped, centre.0, centre.1, centre.2, centre.3);
-    assert!(
-        lit_by_strip > before + 10.0,
-        "strip {before} → {lit_by_strip}"
-    );
-
     // Effects read the scene's depth: the same sprite under the ground does not show.
-    let mut buried = EffectFrame {
-        ribbons: Vec::new(),
-        ..buried
-    };
-    buried.emitters[0].position[1] = -20.0;
-    renderer.set_effects(&mut buried);
+    renderer.set_effects(&mut sprite_at(-20.0));
     let (_, hidden) = shoot(&mut renderer);
     let under = luminance(&hidden, centre.0, centre.1, centre.2, centre.3);
     assert!(

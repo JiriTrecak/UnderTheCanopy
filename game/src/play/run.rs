@@ -745,7 +745,7 @@ impl InMatch {
         self.play.cinema_on()
     }
 
-    /// The view of a mission's saved-camera shot (`Camera.To`): while cinematic
+    /// The view of a mission's saved-camera shot (`Camera.Show`): while cinematic
     /// mode lasts, and while a blend back to the game's camera runs; once that blend
     /// ends, the game's camera looks where it returned to and is the player's again.
     fn shot_view(
@@ -798,29 +798,19 @@ impl InMatch {
         // A cinematic ignores panning and zoom: it looks at its scene and gives the view
         // back afterwards.
         let cinematic = self.play.cinematic();
-        self.lens.update(cinematic.is_some(), dt_ms);
+        self.lens.update(cinematic, dt_ms);
         match (cinematic, self.cinematic_focus) {
-            (Some(scene), saved) => {
-                if saved.is_none() {
-                    self.cinematic_focus = Some(self.camera.focus);
-                }
-                // The view looks at the shot's unit or the scene.
-                let camera = self.play.scene_camera();
-                if let Some(scene) = scene {
-                    let [x, z] = cinematic::focus(scene, camera, self.scene_targets.as_ref());
-                    self.camera.look_at(x, z);
-                }
-            }
-            (None, Some([x, z])) => {
+            (true, None) => self.cinematic_focus = Some(self.camera.focus),
+            (false, Some([x, z])) => {
                 self.camera.look_at(x, z);
                 self.cinematic_focus = None;
             }
-            (None, None) => {}
+            _ => {}
         }
         // Autoplay's camera follows the action (its fight, its hero, its army) unless the
         // viewer moved the view away lately.
         if let Some(a) = self.autoplay.as_ref().filter(|a| a.on)
-            && cinematic.is_none()
+            && !cinematic
         {
             let now = Instant::now();
             if let Some(f) = self.followed
@@ -842,7 +832,7 @@ impl InMatch {
         } else {
             self.followed = None;
         }
-        let steer = free && !typing && cinematic.is_none();
+        let steer = free && !typing && !cinematic;
         let mut dir = [0.0f32, 0.0];
         let mut edge_dir = [0.0f32, 0.0];
         if steer {
@@ -944,10 +934,9 @@ impl InMatch {
             self.last_tick = None;
         }
         if let Some(s) = &newest {
-            // Effect sounds hear every tick once, in order.
+            // One-shots of every tick, once, in order.
             for snap in self.live.snapshots() {
                 if self.last_tick.is_none_or(|t| snap.tick() > t) {
-                    host.audio.observe(&snap.view);
                     super::sounds::bodies(host.audio, &snap.presentation.sounds, false);
                 }
             }

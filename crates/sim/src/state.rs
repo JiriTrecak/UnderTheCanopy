@@ -146,7 +146,7 @@ pub struct State {
     /// Alliances a script set over the lobby's teams (`Player.SetAlliance`, D204).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alliances: Vec<crate::teams::Alliance>,
-    /// Players who see what another sees (`Player.ShareVision`, D204): `(giver, receiver)`,
+    /// Players who see what another sees (`Player.SetSharedVision`, D204): `(giver, receiver)`,
     /// ascending.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_vision: Vec<(u8, u8)>,
@@ -266,5 +266,18 @@ impl State {
         x ^= x << 5;
         self.random = x;
         x
+    }
+
+    /// A uniform integer below `count` from the state's generator, by rejection so every
+    /// value is equally likely (old `randomBelow`).
+    pub fn random_below(&mut self, count: u32) -> u32 {
+        assert!(count > 0, "empty random range");
+        let limit = (0x1_0000_0000u64 / u64::from(count)) * u64::from(count);
+        loop {
+            let value = u64::from(self.random());
+            if value < limit {
+                return (value % u64::from(count)) as u32;
+            }
+        }
     }
 }

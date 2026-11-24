@@ -6,10 +6,16 @@
   "behaviors": {},
   "itemEffect": {
     "type": "consumable",
-    "heal": 85,
     "modifiers": {
       "damage": 2
     },
-    "stacks": true
+    "stacks": true,
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.lanes.item-sunberry"
+    ]
   }
 }

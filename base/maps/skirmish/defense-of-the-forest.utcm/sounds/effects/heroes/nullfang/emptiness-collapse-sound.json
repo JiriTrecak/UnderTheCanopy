@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.nullfang.emptiness-collapse.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.6,
+  "pitch": 0.55,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

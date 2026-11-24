@@ -21,6 +21,12 @@ pub fn hypot(x: f64, y: f64) -> f64 {
     libm::hypot(x, y)
 }
 
+/// `x · x`, exactly: the one square the simulation takes (`powi` is banned, its rounding
+/// for other exponents being unspecified).
+pub fn sq(x: f64) -> f64 {
+    x * x
+}
+
 /// Largest integer whose square is at most `n`.
 ///
 /// Below 2^52 the hardware square root answers: `n` converts exactly, the root is
@@ -56,6 +62,13 @@ pub fn round_half_up(value: f64) -> f64 {
     } else {
         floor
     }
+}
+
+/// `floor(x + 0.5)`, the old game's rounding of ability and regeneration amounts. It
+/// differs from [`round_half_up`] only just below a half (0.49999999999999994 rounds up), so
+/// the two stay apart: each matches the arithmetic its callers always had.
+pub fn add_half_floor(x: f64) -> f64 {
+    (x + 0.5).floor()
 }
 
 /// Integer `round(a · b / c)` with halves up, as [`round_half_up`]; 0 when `c` is not

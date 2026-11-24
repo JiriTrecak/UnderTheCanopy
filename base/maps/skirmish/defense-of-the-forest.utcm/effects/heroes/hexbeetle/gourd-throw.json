@@ -4,8 +4,7 @@
   "description": "A violet spark at the throwing hand.",
   "durationTicks": 16,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "glow",
       "name": "Orb glow",

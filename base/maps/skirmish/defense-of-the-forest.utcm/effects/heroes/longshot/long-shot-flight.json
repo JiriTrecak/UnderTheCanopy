@@ -4,8 +4,7 @@
   "description": "",
   "durationTicks": 40,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "head",
       "name": "Slug",

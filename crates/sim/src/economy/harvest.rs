@@ -287,7 +287,8 @@ pub fn gather_orders(ctx: &mut Ctx) {
                         e.alive()
                             && e.definition == origin.definition
                             && e.resource.as_ref().is_some_and(|r| r.amount > 0)
-                            && (distance2(coarse(e), here) as f64) <= (radius * 1000.0).powi(2)
+                            && (distance2(coarse(e), here) as f64)
+                                <= crate::math::sq(radius * 1000.0)
                     })
                 })
                 .collect()

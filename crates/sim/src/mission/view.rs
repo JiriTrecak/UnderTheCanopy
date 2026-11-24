@@ -97,16 +97,10 @@ pub fn view(
     viewer: Option<Owner>,
 ) -> MissionView {
     let mut cinema = m.cinema.clone();
-    cinema.cues.retain(|c| c.reaches(viewer));
-    let player = match viewer {
-        Some(Owner::Player(p)) => Some(p),
-        _ => None,
-    };
-    let ui: Vec<super::ui::Setting> = match viewer {
-        // An observer sees what everyone is shown.
-        None => m.ui.for_player(None).into_iter().cloned().collect(),
-        Some(_) => m.ui.for_player(player).into_iter().cloned().collect(),
-    };
+    // An observer sees what everyone is shown.
+    let player = super::audience::viewer(viewer);
+    cinema.cues.retain(|c| c.audience.reaches(player));
+    let ui: Vec<super::ui::Setting> = m.ui.for_player(player).into_iter().cloned().collect();
     let bound = ui
         .iter()
         .filter(|s| s.field == super::ui::Field::Bind)
@@ -127,14 +121,33 @@ pub fn view(
         ui,
         bound,
         hidden_doodads: state.hidden_doodads.iter().cloned().collect(),
-        objective: m.objective.clone(),
-        objectives: m.objective_states.clone(),
-        dialogue: m.dialogue.clone(),
-        scene: m.scene.clone(),
-        paused: m
+        objective: m
+            .objective_lines
+            .iter()
+            .rev()
+            .find(|l| l.audience.reaches(player))
+            .map_or_else(String::new, |l| l.text.clone()),
+        objectives: m
+            .objective_states
+            .iter()
+            .filter(|(id, _)| {
+                m.objective_audiences
+                    .get(*id)
+                    .is_none_or(|a| a.reaches(player))
+            })
+            .map(|(id, state)| (id.clone(), *state))
+            .collect(),
+        dialogue: m
             .dialogue
-            .as_ref()
-            .is_some_and(|d| d.cinematic && d.remaining > 0),
+            .iter()
+            .rev()
+            .find(|d| d.audience.reaches(player))
+            .cloned(),
+        paused: m.dialogue.iter().any(|d| d.cinematic && d.remaining > 0),
+        clicks: m
+            .listening
+            .iter()
+            .any(|l| l == super::spec::Event::UnitClicked.name()),
         error: m.error.clone(),
     }
 }

@@ -9,6 +9,7 @@
 //!   what each node depends on.
 //! - [`compile`]: a checked layer to its WGSL birth and update kernels.
 //! - [`simplify`]: the same layer with its bookkeeping folded away (imported layers).
+//! - [`track`]: layers ending in a Light, a Mesh or a Sound, which the CPU plays.
 
 pub mod catalogue;
 pub mod check;
@@ -16,6 +17,7 @@ pub mod compile;
 pub mod flow;
 pub mod graph;
 pub mod simplify;
+pub mod track;
 
 pub use check::{Problem, Program, check};
 pub use graph::{Graph, Node, Value, Wire};

@@ -4,8 +4,7 @@
   "description": "Glints circling a stunned head.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "stars",
       "name": "Stun stars",

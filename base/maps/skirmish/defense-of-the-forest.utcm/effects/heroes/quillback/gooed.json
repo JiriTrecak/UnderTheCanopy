@@ -4,8 +4,7 @@
   "description": "Slime drips off a gooed unit.",
   "durationTicks": 60,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "drips",
       "name": "Drips",

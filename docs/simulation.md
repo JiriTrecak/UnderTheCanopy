@@ -33,13 +33,13 @@ One function per system, called in a fixed order (from the old game, `Game.tick`
 
 1. **commands**: apply due commands, sorted by (tick, player, seq), each routed to its system by `Action::route`; rejected commands become error facts. While cinematic dialogue pauses the game only the clock moves on, and a decided match only lets its script hear the end (`MatchEnded`).
 2. **abilities**: ability lifecycle → cast orders → ambient effects → taunts.
-3. **items**: item effects (with charge regain and stash collection) → health regeneration → springs and shop restocking (`neutrals`).
+3. **items**: item charges regained → health and mana follow their maxima → health regeneration (`pools`) → springs and shop restocking (`neutrals`).
 4. **orders**: queued orders start, replayed through the same command routing → **economy assign**.
 5. **garrisons**: garrisons → tunnels → staffing → inventory and courier planning; **combat plan** (with order navigation); **separation**; **idle**; **movement**.
-6. **cast approach**: cast orders (second pass) → item effects.
+6. **cast approach**: cast orders (second pass).
 7. **combat resolve**: sight sensors brought up to date after movement; shells, then missiles, then swings; deaths.
 8. **ability resolve**: ability delivery → taunts.
-9. **economy advance**: hero returns → economy (revival → jobs → training → regrowth → upgrades → research → income) → inventory and courier → item combining.
+9. **economy advance**: hero returns → economy (revival → jobs → training → regrowth → upgrades → research → income) → inventory and courier → stash collection → item combining.
 10. **mission**: the mission script, then its engine effects; **campaign ai**: the mission's computer players ([campaign](campaign.md)).
 11. **vision**: fog and knowledge; **victory**: defeat and victory.
 12. **ai**: AI decisions, enqueued for the next tick.
@@ -58,7 +58,7 @@ Differences from the old Lua 5.3 (fengari) runtime that scripts can notice:
 - Some error messages are worded differently.
 - `Match.GetTick()` starts at 0 (one lower than the old game).
 
-Vendored Lua 5.4 through `mlua`: the core language with `string`, `table` and `math` (no random numbers), a fresh state per run, an instruction limit (1,000,000) and string limit (64 KiB), values, handles and tables of them as arguments (at most 256 entries, 4 deep), ≤4,096 API calls per run, transactional effects (applied only when the run succeeds). The API is the map script API ([scripting](scripting.md), its spec `crates/sim/src/mission/spec.rs`, every function in [the reference](scripting-reference.md)): each run, every 4 ticks, runs the script's top level, which registers its handlers (`Event.On`), then the run's events in order (`MatchStart` once, first; `Tick` last), then the scene in play (D88, [campaign](campaign.md#scenes)): `Scenes[name]`, a table the script fills, called from its top, passing over the statements done in earlier runs; a wait that is not over raises a sentinel no script can catch, which ends the run there successfully (`sandbox::SUSPEND`), so scenes need no coroutines and save as a statement count. A skip (`Action::SkipScene`, the campaign player's Escape, outside the frozen match protocol: campaign missions never meet the match server) runs the rest at once on the next tick, off the 4-tick cadence; a skipped walk puts its unit at its destination. `Action::Clicked` counts the campaign player's clicks on placed entities (`unit:GetClicks()`). Cinematic mode refuses player commands like a scene does.
+Vendored Lua 5.4 through `mlua`: the core language with `string`, `table` and `math` (no random numbers; its transcendental functions and `pow` are libm's, and the `^` operator is refused when a script compiles), a fresh state per run, an instruction limit (1,000,000) and string limit (64 KiB), values, handles and tables of them as arguments (at most 256 entries, 4 deep), ≤4,096 API calls per run, transactional effects (applied only when the run succeeds). The API is the map script API ([scripting](scripting.md), its spec `crates/sim/src/mission/spec.rs`, every function in [the reference](scripting-reference.md)): each run, every 4 ticks, runs the script's top level, which registers its handlers (`Event.On`), then the run's events in order (`MatchStart` once, first; `Tick` last), then the scene in play (D88, [campaign](campaign.md#scenes)): `Scenes[name]`, a table the script fills, called from its top, passing over the statements done in earlier runs; a wait that is not over raises a sentinel no script can catch, which ends the run there successfully (`sandbox::SUSPEND`), so scenes need no coroutines and save as a statement count. A skip (`Action::SkipScene`, Escape from a player of the scene's audience) runs the rest at once on the next tick, off the 4-tick cadence; a skipped walk puts its unit at its destination. `Action::Clicked` is the event `UnitClicked` for a script that listens. Neither is in the frozen match protocol (D10): a networked game never sends them (`canopy_net::wire::carried`). Cinematic mode refuses player commands like a scene does.
 
 ## Saves and hashing
 

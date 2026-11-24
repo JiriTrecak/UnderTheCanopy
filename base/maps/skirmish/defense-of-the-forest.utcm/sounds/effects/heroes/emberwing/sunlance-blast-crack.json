@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.emberwing.sunlance-blast.crack",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.magic-3"
+  ],
+  "volume": 1.0,
+  "pitch": 0.7,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

@@ -13,11 +13,8 @@
     "modifiers": {
       "maxMana": 100
     },
-    "active": {
-      "cooldownTicks": 4000,
-      "target": "self",
-      "radius": 0,
-      "reduceAbilityCooldownTicks": 480
-    }
+    "abilities": [
+      "ability.items.amber-hourglass"
+    ]
   }
 }

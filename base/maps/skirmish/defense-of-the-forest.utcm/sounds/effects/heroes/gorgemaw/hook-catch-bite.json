@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.gorgemaw.hook-catch.bite",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.bite-2"
+  ],
+  "volume": 0.9,
+  "pitch": 1.0,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

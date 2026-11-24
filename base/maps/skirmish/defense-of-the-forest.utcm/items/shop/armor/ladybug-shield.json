@@ -12,20 +12,14 @@
     "modifiers": {
       "healthRegenPerSecond": 11.5
     },
-    "aura": {
-      "radius": 17,
-      "target": "allies",
-      "modifiers": {
-        "armor": 2
-      }
-    },
     "ai": {
       "preference": "wounded-ally",
       "intervalTicks": 20
     },
     "abilities": [
       "ability.lanes.item-ladybug-shield-passive",
-      "ability.lanes.item-ladybug-shield"
+      "ability.lanes.item-ladybug-shield",
+      "ability.lanes.item-ladybug-shield-aura"
     ]
   },
   "recipe": [

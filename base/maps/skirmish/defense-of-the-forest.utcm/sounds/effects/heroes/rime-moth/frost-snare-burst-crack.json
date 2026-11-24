@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.rime-moth.frost-snare-burst.crack",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.8,
+  "pitch": 1.15,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

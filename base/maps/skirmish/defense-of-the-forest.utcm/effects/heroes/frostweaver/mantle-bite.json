@@ -4,8 +4,7 @@
   "description": "Ice spikes bite back at an attacker.",
   "durationTicks": 24,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "flash",
       "name": "Flash",

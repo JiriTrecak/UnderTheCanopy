@@ -4,7 +4,7 @@
   "description": "Rubble bursting off an old tunnel: dust, pebbles, a cold breath, fireflies startled out.",
   "durationTicks": 60,
   "loop": false,
-  "graphs": [
+  "layers": [
     {
       "id": "breath",
       "name": "Cold breath",

@@ -1,0 +1,14 @@
+{
+  "id": "sound.core.holy-light-lite.released-1.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.radiant-chime"
+  ],
+  "volume": 0.65,
+  "pitch": 1.0,
+  "distance": {
+    "reference": 6.0,
+    "max": 35.0
+  },
+  "fade": 0.2
+}

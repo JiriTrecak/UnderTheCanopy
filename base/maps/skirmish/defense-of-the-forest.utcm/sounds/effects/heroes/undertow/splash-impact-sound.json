@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.undertow.splash-impact.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.acid-3"
+  ],
+  "volume": 0.6,
+  "pitch": 0.8,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.1
+}

@@ -4,8 +4,7 @@
   "description": "A pale arc of the greatsword passes through.",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "arc",
       "name": "Arc",

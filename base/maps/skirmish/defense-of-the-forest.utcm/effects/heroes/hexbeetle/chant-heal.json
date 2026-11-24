@@ -4,8 +4,7 @@
   "description": "A small golden lift on a mended ally.",
   "durationTicks": 30,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "glow",
       "name": "Orb glow",

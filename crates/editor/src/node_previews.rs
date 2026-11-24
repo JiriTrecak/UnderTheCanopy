@@ -7,7 +7,7 @@
 //! the layers it is born of), and drawn into a cell of the thumbnail atlas
 //! (`canopy_render::graph_thumbs`); finished layers take cells first.
 
-use canopy_assets::{CookedEffect, EffectLayer, EffectTable};
+use canopy_assets::{CookedEffect, EffectTable};
 use canopy_content::Content;
 use canopy_cook::graphs::{GraphPlacement, cook_graph, cook_program, link_events};
 use canopy_render::graph_fx::GraphFrame;
@@ -123,7 +123,7 @@ impl NodePreviews {
     /// (moving nodes changes nothing).
     pub fn update(&mut self, content: &Content, document: &Value) {
         let layers: Vec<&Value> = document
-            .get("graphs")
+            .get("layers")
             .and_then(Value::as_array)
             .map(|g| g.iter().collect())
             .unwrap_or_default();
@@ -149,6 +149,9 @@ impl NodePreviews {
             at_source: false,
             follow: true,
             offset: [0.0; 3],
+            sustain: false,
+            world: false,
+            travel: None,
         };
         let image = |asset: &str| content.image_path(asset).map(str::to_string);
         let id_of = |l: &Value| {
@@ -197,8 +200,8 @@ impl NodePreviews {
             }
         }
         // The layers an event-born layer plays under, root first (finished).
-        let ancestors_of = |l: usize| -> Vec<canopy_assets::CookedGraph> {
-            let mut out: Vec<canopy_assets::CookedGraph> = Vec::new();
+        let ancestors_of = |l: usize| -> Vec<canopy_assets::EffectLayer> {
+            let mut out: Vec<canopy_assets::EffectLayer> = Vec::new();
             let sprayer = |k: usize| {
                 sprayers[k].as_ref().and_then(|(id, g)| {
                     cook_graph(
@@ -252,7 +255,7 @@ impl NodePreviews {
         let mut last_birth = 0.0f32;
         let mut effects = Vec::new();
         // The whole effect first: every layer as the game cooks it.
-        let mut whole: Vec<canopy_assets::CookedGraph> = Vec::new();
+        let mut whole: Vec<canopy_assets::EffectLayer> = Vec::new();
         for (l, graph) in graphs.iter().enumerate() {
             let Some(graph) = graph else { continue };
             for (id, part) in sprayers[l]
@@ -297,22 +300,15 @@ impl NodePreviews {
                     })
                     .collect(),
             );
-            let layers_of = whole
-                .iter()
-                .enumerate()
-                .filter(|(_, g)| g.listens.is_none())
-                .map(|(i, g)| EffectLayer::for_graph(i as u32, g, duration))
-                .collect();
             effect_cell = Some(effects.len() as u32);
             effects.push(CookedEffect {
                 id: "whole".into(),
                 duration,
                 looping: false,
-                layers: layers_of,
-                graphs: whole,
+                layers: whole,
             });
         }
-        let mut ancestors: BTreeMap<usize, Vec<canopy_assets::CookedGraph>> = BTreeMap::new();
+        let mut ancestors: BTreeMap<usize, Vec<canopy_assets::EffectLayer>> = BTreeMap::new();
         for (l, until) in wanted {
             if effects.len() as u32 >= CELLS {
                 break;
@@ -379,8 +375,7 @@ impl NodePreviews {
                 id: format!("v{v:03}"),
                 duration,
                 looping: false,
-                layers: vec![EffectLayer::for_graph(0, &chain[0], duration)],
-                graphs: chain,
+                layers: chain,
             });
             match until {
                 Some(node) => {
@@ -463,8 +458,8 @@ impl NodePreviews {
         for v in 0..variants {
             // Every root layer of the variant (the whole effect has many; a node's chain
             // one, its event-born layers playing under it), each its own cue.
-            for layer in &self.table.effects[v as usize].layers {
-                let Some(g) = layer.graph else { continue };
+            let layers = &self.table.effects[v as usize].layers;
+            for g in (0..layers.len() as u32).filter(|&g| layers[g as usize].parent.is_none()) {
                 let cue = (v << 16) | g;
                 cells.insert(cue, v);
                 runtime.cue(
@@ -482,6 +477,8 @@ impl NodePreviews {
                         target: PREVIEW_TARGET,
                         team: PREVIEW_TEAM,
                         carrier: None,
+                        persistent: false,
+                        scale: 1.0,
                     },
                     &mut graph,
                 );
@@ -535,7 +532,7 @@ mod tests {
         let content = Content::load(data).unwrap_or_else(|e| panic!("{e}"));
         let document = serde_json::json!({
             "durationTicks": 40,
-            "graphs": [dots("a", 3), dots("b", 5), dots("c", 7)]
+            "layers": [dots("a", 3), dots("b", 5), dots("c", 7)]
         });
         let mut previews = NodePreviews::default();
         previews.update(&content, &document);

@@ -13,7 +13,7 @@ use std::collections::HashMap;
 /// What kind of sound something is: decides its bus, clock and voice budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Category {
-    /// Sound layers of ability effects (the only sounds the old game had).
+    /// Sounds effects play (their Sound nodes).
     Effect,
     /// Other sounds of the world the game plays (combat, units, buildings).
     World,
@@ -45,6 +45,7 @@ impl Category {
         use canopy_content::sounds::SoundCategory as S;
         match category {
             S::World => Category::World,
+            S::Effect => Category::Effect,
             S::Voice => Category::Voice,
             S::Interface => Category::Interface,
             S::Ambience => Category::Ambience,

@@ -10,15 +10,12 @@
     "damage": 0,
     "armor": 4,
     "maxHp": 0,
-    "active": {
-      "cooldownTicks": 1800,
-      "target": "self",
-      "radius": 0,
-      "status": {
-        "durationTicks": 320,
-        "modifiers": {},
-        "shield": 180
-      }
-    }
+    "ai": {
+      "preference": "wounded-ally",
+      "intervalTicks": 20
+    },
+    "abilities": [
+      "ability.items.amber-carapace"
+    ]
   }
 }

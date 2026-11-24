@@ -4,7 +4,7 @@
   "description": "Mist and pale motes over still water.",
   "durationTicks": 400,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "mist",
       "name": "Mist",

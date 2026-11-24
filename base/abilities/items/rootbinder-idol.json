@@ -1,0 +1,85 @@
+{
+  "id": "ability.items.rootbinder-idol",
+  "activation": "targeted",
+  "ranks": [
+    {}
+  ],
+  "targeting": {
+    "kind": "self",
+    "relations": [
+      "ally"
+    ],
+    "allowSelf": true,
+    "alive": true,
+    "visible": true,
+    "range": 0,
+    "outOfRange": "reject"
+  },
+  "cast": {
+    "prepareTicks": 0,
+    "recoverTicks": 0,
+    "cost": {
+      "resource": "mana",
+      "amount": 0,
+      "commit": "release"
+    },
+    "cooldown": {
+      "ticks": 1400,
+      "start": "release",
+      "scope": "ability"
+    },
+    "cancelBeforeRelease": "refund",
+    "revalidateAtRelease": [
+      "caster",
+      "target",
+      "range",
+      "visibility",
+      "relationship"
+    ]
+  },
+  "onRelease": [
+    {
+      "op": "status",
+      "id": "use",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 2,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false
+      },
+      "amount": 80,
+      "polarity": "negative",
+      "dispel": false,
+      "modifiers": {
+        "rooted": true
+      }
+    },
+    {
+      "op": "damage",
+      "target": "target",
+      "query": {
+        "center": "caster",
+        "radius": 2,
+        "relations": [
+          "enemy"
+        ],
+        "allowSelf": false
+      },
+      "amount": 60,
+      "damageType": "spell"
+    }
+  ],
+  "presentation": {
+    "icon": "asset.icons.item-rootbinder-idol",
+    "animations": {
+      "prepare": "idle",
+      "release": "idle",
+      "recover": "idle",
+      "fallback": "idle"
+    },
+    "effects": []
+  }
+}

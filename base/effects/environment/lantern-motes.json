@@ -4,7 +4,7 @@
   "description": "Amber motes drifting round a lantern.",
   "durationTicks": 200,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "halo",
       "name": "Halo",
