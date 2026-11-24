@@ -3023,6 +3023,7 @@ impl Shell {
     /// out of existence (an undone creation), whose tabs close instead.
     fn after_history(&mut self, context: &Context) {
         self.close_vanished_tabs();
+        self.drop_vanished_maps();
         if !self.vanished(&context.document) {
             self.reveal(context);
         }
@@ -3049,6 +3050,20 @@ impl Shell {
                 .is_ok_and(|p| p.root.join(document).exists()),
         };
         !on_disk
+    }
+
+    /// Forgets the sessions of maps that are gone altogether (an undone new map), so the
+    /// check no longer asks for them.
+    fn drop_vanished_maps(&mut self) {
+        let roots: Vec<String> = self.maps.keys().cloned().collect();
+        for root in roots {
+            if self.vanished(&format!(
+                "{root}/{}",
+                canopy_content::map::package::MAP_FILE
+            )) {
+                self.maps.remove(&root);
+            }
+        }
     }
 
     fn close_vanished_tabs(&mut self) {

@@ -884,6 +884,24 @@ mod tests {
     }
 
     #[test]
+    fn an_undone_new_map_leaves_nothing_to_check() {
+        let root = base_copy("undone-new-map");
+        let package = canopy_content::package::Package::open(&root).unwrap();
+        let data = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let mut shell = Shell::new(Ok(package), None, Some(data));
+        shell.wait_for_check();
+        let map = json!({"map": "undone-map"});
+        let made = json!({"id": "undone-map", "size": 128, "folder": "test"});
+        shell.run_tool("create_map", made).unwrap();
+        // Its session is open, as an agent's look at it opens it.
+        shell.run_tool("map_info", map).unwrap();
+        shell.run_tool("undo", json!({})).unwrap();
+        let problems = shell.run_tool("problems", json!({})).unwrap();
+        assert_eq!(problems["problems"], json!([]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn tokens_are_long_and_differ() {
         let (a, b) = (new_token(), new_token());
         assert_eq!(a.len(), 32);
