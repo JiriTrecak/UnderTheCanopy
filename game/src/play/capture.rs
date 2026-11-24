@@ -32,6 +32,7 @@
 
 use super::{
     Play,
+    card::{CommandId, verb},
     hud::Hud,
     input::{Button, Input, Mods},
     know::Knowledge,
@@ -515,7 +516,7 @@ impl Rig {
                     .collect();
                 self.play.select(ids, None);
             }
-            "cmd" => self.play.activate_id(arg, mods.shift),
+            "cmd" => self.play.activate_id(&CommandId::parse(arg), mods.shift),
             // A press of a node of the map's own interface (D202), as a click makes it:
             // `press:<path>` or `press:<path>=<layout action>` (`toggle:stats/board`).
             "press" => {
@@ -830,7 +831,8 @@ impl Rig {
                     .id()
                     .0;
                 self.play.select(vec![building], None);
-                self.play.activate_id(&format!("revive:{hero}"), false);
+                self.play
+                    .activate_id(&CommandId::of(verb::REVIVE, hero), false);
             }
             other => bail!("unknown step {other}"),
         }

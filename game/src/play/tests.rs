@@ -5,6 +5,7 @@
 
 use super::{
     Answer, Cue, Event, Mode, Play, Sink,
+    card::{CommandId, verb},
     input::{Button, Input, Mods},
     know::Knowledge,
     picking::{Body, Screen},
@@ -460,7 +461,7 @@ fn an_aim_completes_on_a_clicked_group_card_or_hero_button() {
     h.play.select(vec![hero, worker], None);
     // Nothing aimed: a card click selects as before.
     assert!(!h.play.target_unit(worker));
-    h.play.activate_id("attack", false);
+    h.play.activate_id(&CommandId::parse("attack"), false);
     assert!(matches!(h.play.mode, Mode::Target { .. }));
     // A card (or the hero button) clicked while aiming is the target.
     assert!(h.play.target_unit(worker));
@@ -484,12 +485,12 @@ fn attack_mode_issues_attack_move_and_escape_cancels() {
     let (x, z) = (fx::AWAY.0 as f32, fx::AWAY.1 as f32);
     h.click(hero);
     // The fixture binds no keys: press the card's command.
-    h.play.activate_id("attack", false);
+    h.play.activate_id(&CommandId::parse("attack"), false);
     assert!(matches!(h.play.mode, Mode::Target { .. }));
     assert!(h.play.hint().is_some_and(|t| t.contains("Esc cancels")));
     h.key("Escape");
     assert_eq!(h.play.mode, Mode::Idle);
-    h.play.activate_id("attack", false);
+    h.play.activate_id(&CommandId::parse("attack"), false);
     h.click_px(h.pixel(x - 15.0, z - 4.0), Button::Left);
     let sent = h.take();
     assert!(
@@ -504,12 +505,12 @@ fn attack_mode_issues_attack_move_and_escape_cancels() {
     );
     assert_eq!(h.play.mode, Mode::Idle);
     // Right-click cancels a mode without commanding.
-    h.play.activate_id("patrol", false);
+    h.play.activate_id(&CommandId::parse("patrol"), false);
     h.right_click_ground(x - 10.0, z);
     assert!(h.take().is_empty());
     assert_eq!(h.play.mode, Mode::Idle);
     // Hold sends at once.
-    h.play.activate_id("hold", false);
+    h.play.activate_id(&CommandId::parse("hold"), false);
     assert!(matches!(h.take().as_slice(), [Action::Hold { .. }]));
 }
 
@@ -519,7 +520,7 @@ fn placement_snaps_rotates_validates_and_builds() {
     let workers = h.mine(fx::WORKER);
     let (x, z) = (fx::AWAY.0 as f32, fx::AWAY.1 as f32);
     h.click(workers[0]);
-    let id = format!("build:{}", fx::BARRACKS);
+    let id = CommandId::of(verb::BUILD, fx::BARRACKS);
     assert!(
         h.play.commands.iter().any(|c| c.id == id),
         "{:?}",
@@ -619,7 +620,7 @@ fn selected_buildings_of_a_type_share_training_and_rally_as_a_group() {
     let mut selected = h.play.selection.ids().to_vec();
     selected.sort_unstable();
     assert_eq!(selected, [a, b]);
-    let train = format!("produce:{}", fx::SOLDIER);
+    let train = CommandId::of(verb::PRODUCE, fx::SOLDIER);
     let press = |h: &mut Harness| {
         let c = h
             .play
@@ -660,7 +661,7 @@ fn selected_buildings_of_a_type_share_training_and_rally_as_a_group() {
         .play
         .commands
         .iter()
-        .find(|c| c.id == "rally")
+        .find(|c| c.id == CommandId::verb("rally"))
         .expect("the barracks rally")
         .clone();
     h.play.activate(&rally, false);
@@ -686,7 +687,7 @@ fn a_selected_hall_offers_training_and_rally_and_the_card_reports_why() {
         .play
         .commands
         .iter()
-        .find(|c| c.id == format!("produce:{}", fx::WORKER))
+        .find(|c| c.id == CommandId::of(verb::PRODUCE, fx::WORKER))
         .expect("the hall trains workers")
         .clone();
 
@@ -706,7 +707,7 @@ fn a_selected_hall_offers_training_and_rally_and_the_card_reports_why() {
         .play
         .commands
         .iter()
-        .find(|c| c.id == format!("produce:{}", fx::WORKER))
+        .find(|c| c.id == CommandId::of(verb::PRODUCE, fx::WORKER))
         .unwrap()
         .clone();
     assert_eq!(produce.reason, None);
@@ -739,15 +740,15 @@ fn the_hero_learns_from_the_banner_menu_and_casts_from_the_bottom_row() {
     let mut h = Harness::new(vec![]);
     let hero = h.mine(fx::HERO)[0];
     h.click(hero);
-    let learn: Vec<String> = h
+    let learn: Vec<CommandId> = h
         .play
         .commands
         .iter()
-        .filter(|c| c.id.starts_with("learn:"))
+        .filter(|c| c.id.verb_name() == verb::LEARN)
         .map(|c| c.id.clone())
         .collect();
     assert_eq!(learn.len(), 3, "{learn:?}");
-    h.play.activate_id("learn:smite", false);
+    h.play.activate_id(&CommandId::parse("learn:smite"), false);
     let sent = h.take();
     assert!(
         matches!(sent.as_slice(), [Action::LearnAbility { .. }]),
@@ -759,7 +760,7 @@ fn the_hero_learns_from_the_banner_menu_and_casts_from_the_bottom_row() {
         .play
         .commands
         .iter()
-        .find(|c| c.id == "cast:smite")
+        .find(|c| c.id == CommandId::parse("cast:smite"))
         .expect("learned spells are cast from the card");
     assert_eq!(
         cast.placement,
@@ -770,7 +771,7 @@ fn the_hero_learns_from_the_banner_menu_and_casts_from_the_bottom_row() {
         .play
         .commands
         .iter()
-        .find(|c| c.id == "learn:rush")
+        .find(|c| c.id == CommandId::parse("learn:rush"))
         .unwrap();
     assert_eq!(rush.reason.as_deref(), Some("No skill points available"));
     // Aiming shows the spell's area and range at the cursor (old `gameAbilityTarget`).
@@ -887,7 +888,8 @@ fn a_well_snaps_onto_its_deposit_and_workers_sent_to_it_gather_there() {
     }
     // Build it there.
     h.click(workers[0]);
-    h.play.activate_id(&format!("build:{}", fx::WELL), false);
+    h.play
+        .activate_id(&CommandId::of(verb::BUILD, fx::WELL), false);
     h.click_px(h.pixel(at.0 as f32 + 2.0, at.1 as f32 + 1.0), Button::Left);
     let sent = h.take();
     assert!(
@@ -1089,9 +1091,14 @@ fn rebound_command_keys_press_their_commands() {
         .layout
         .slots
         .iter()
-        .position(|&i| i.is_some_and(|i| h.play.entries[i].id == "stop"))
+        .position(|&i| i.is_some_and(|i| h.play.entries[i].id == CommandId::verb("stop")))
         .expect("Stop is on the card");
-    let stop = h.play.entries.iter().find(|c| c.id == "stop").unwrap();
+    let stop = h
+        .play
+        .entries
+        .iter()
+        .find(|c| c.id == CommandId::verb("stop"))
+        .unwrap();
     assert_eq!(stop.chord, Some(Chord::key(super::card::GRID[cell])));
     h.key("Y");
     assert!(h.take().is_empty());
@@ -1120,7 +1127,7 @@ fn rebound_command_keys_press_their_commands() {
         .play
         .commands
         .iter()
-        .find(|c| c.id == "stop")
+        .find(|c| c.id == CommandId::verb("stop"))
         .and_then(|c| c.chord.as_ref().map(Chord::label));
     assert_eq!(label.as_deref(), Some("Y"));
     h.key("Y");
@@ -1353,7 +1360,7 @@ fn the_sanctuary_offers_to_revive_a_fallen_hero() {
     let sanctuary = ef::id(&world, "sanctuary");
     let revive = super::card::commands(&know, &[sanctuary])
         .into_iter()
-        .find(|c| c.id == format!("revive:{hero}"))
+        .find(|c| c.id == CommandId::of(verb::REVIVE, hero))
         .expect("a revive command");
     assert_eq!(revive.reason, None, "affordable and ready");
 
@@ -1793,4 +1800,74 @@ fn a_maps_interface_builds_beside_the_games_and_answers_presses() {
     assert!(ui.find("hud").is_some());
     MapInterface::clear(&mut ui);
     assert!(ui.find("relic").is_none());
+}
+
+#[test]
+fn an_item_carried_on_the_cursor_drops_on_the_ground_or_moves_to_another_slot() {
+    let (x, z) = (fx::AWAY.0.floor() as f32 + 6.0, fx::AWAY.1.floor() as f32);
+    let mut h = Harness::new(vec![serde_json::json!({
+        "id": "charm", "definition": fx::CHARM,
+        "position": {"x": x, "y": z}, "owner": "none",
+    })]);
+    let hero = h.mine(fx::HERO)[0];
+    let charm = h
+        .world
+        .state()
+        .entities
+        .iter()
+        .find(|e| e.placement.as_deref() == Some("charm"))
+        .expect("the charm")
+        .id
+        .0;
+    h.click(hero);
+    h.right_click(charm);
+    let pick = h.take();
+    h.apply(&pick, 600);
+    let carried = |h: &Harness| {
+        let k = &h.play.know;
+        let hero = k.entity(hero).expect("the hero");
+        super::slot_item(hero, 0).is_some()
+    };
+    assert!(carried(&h), "the hero picked up the charm: {pick:?}");
+
+    // A right click on the slot takes the charm onto the cursor; it stays there.
+    h.play.item(0, true);
+    h.advance(100);
+    assert!(
+        matches!(h.play.mode, Mode::Target { .. }),
+        "{:?}",
+        h.play.mode
+    );
+    // A click on the other slot moves it there.
+    h.play.item(1, false);
+    assert!(
+        matches!(
+            h.take().as_slice(),
+            [Action::DropItem {
+                slot: 0,
+                to_slot: Some(1),
+                ..
+            }]
+        ),
+        "moved to slot 1"
+    );
+
+    // Carried again, a right click on the ground lets it go there.
+    h.play.item(0, true);
+    h.advance(100);
+    h.right_click_ground(x + 2.0, z);
+    let sent = h.take();
+    assert!(
+        matches!(
+            sent.as_slice(),
+            [Action::DropItem {
+                slot: 0,
+                position: Some(_),
+                to_slot: None,
+                ..
+            }]
+        ),
+        "dropped on the ground: {sent:?}"
+    );
+    assert_eq!(h.play.mode, Mode::Idle);
 }

@@ -237,8 +237,8 @@ pub struct Hud {
     /// movement must not).
     minimap_look: bool,
     /// What the current card's cells and banners hold (command ids).
-    cells: [Option<String>; card::SLOTS],
-    banners: Vec<String>,
+    cells: [Option<card::CommandId>; card::SLOTS],
+    banners: Vec<card::CommandId>,
     queue: Vec<QueueEntry>,
     active: Option<QueueEntry>,
     chat_was_open: bool,
@@ -1696,10 +1696,15 @@ impl Hud {
 
     fn card(&mut self, ui: &mut Ui, n: &Nodes, play: &Play, k: &Knowledge) {
         let armed = match &play.mode {
-            super::Mode::Target { source, .. } | super::Mode::Place { source, .. } => {
-                Some(source.0.clone())
+            super::Mode::Target {
+                source: super::Source::Command { id, .. },
+                ..
             }
-            super::Mode::Idle => None,
+            | super::Mode::Place {
+                source: super::Source::Command { id, .. },
+                ..
+            } => Some(id.clone()),
+            _ => None,
         };
         ui.set_count(n.commands, card::SLOTS);
         for slot in 0..card::SLOTS {
@@ -1751,7 +1756,7 @@ impl Hud {
             ui.set_enabled(cell, c.enabled() || c.passive);
             ui.set_checked(
                 cell,
-                c.autocast == Some(true) || armed.as_deref() == Some(c.id.as_str()),
+                c.autocast == Some(true) || armed.as_ref() == Some(&c.id),
             );
             if let Some(cd) = ui.find_in(cell, "cooldown") {
                 match c.cooldown {

@@ -35,7 +35,7 @@ use crate::settings::Chord;
 use canopy_content::game::Kind;
 use canopy_render::camera::Ground;
 use canopy_sim::{Action, action::CellPoint, terrain::Terrain};
-use card::{Activate, Command};
+use card::{Activate, Command, CommandId};
 use glam::{Vec2, Vec3};
 use input::{Button, Input, Mods};
 use keys::{Keymap, Shortcut};
@@ -135,15 +135,25 @@ pub enum Mode {
     Idle,
     Target {
         targeting: Targeting,
-        /// The command that armed it (`id`, actors), dropped if it disappears.
-        source: (String, Vec<u32>),
+        /// What armed it; the mode is dropped when that goes away.
+        source: Source,
         name: String,
     },
     Place {
         placement: Placement,
-        source: (String, Vec<u32>),
+        source: Source,
         name: String,
     },
+}
+
+/// What armed a mode.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Source {
+    /// A card command of these actors: armed while the card offers it, enabled.
+    Command { id: CommandId, actors: Vec<u32> },
+    /// The item in `slot` of `actor`, carried on the cursor or aimed (D207): armed while
+    /// the slot holds an item.
+    Item { actor: u32, slot: usize },
 }
 
 /// Which health bars show besides selected and damaged units (Alt, `[`, `]` held).
@@ -513,40 +523,27 @@ impl Play {
         for c in self.commands.iter_mut().chain(self.entries.iter_mut()) {
             c.chord = self.keymap.command(&c.id, c.hotkey.as_deref());
         }
-        if self.menu.is_some() && !self.entries.iter().any(|c| c.id == "back") {
+        if self.menu.is_some() && !self.entries.iter().any(|c| c.id == CommandId::back()) {
             self.menu = None;
         }
         self.layout = card::layout(&self.entries, self.page);
         self.page = self.layout.page;
         card::grid_keys(&mut self.entries, &self.layout);
-        let source = match &self.mode {
-            Mode::Idle => None,
-            Mode::Target { source, .. } | Mode::Place { source, .. } => Some(source.clone()),
-        };
-        if let Some((id, actors)) = source {
-            let alive = match id
-                .strip_prefix("item-")
-                .and_then(|n| n.parse::<usize>().ok())
-            {
-                // An item's aimed use stays armed while the item is in its slot (D207).
-                Some(slot) => actors
-                    .first()
-                    .and_then(|&a| self.know.entity(a))
-                    .is_some_and(|e| {
-                        e.magic
-                            .as_ref()
-                            .and_then(|m| m.inventory.as_ref())
-                            .and_then(|i| i.slots.get(slot).copied().flatten())
-                            .is_some()
-                    }),
-                None => self
+        let alive = match &self.mode {
+            Mode::Idle => true,
+            Mode::Target { source, .. } | Mode::Place { source, .. } => match source {
+                Source::Command { id, actors } => self
                     .commands
                     .iter()
-                    .any(|c| c.id == id && c.actors == actors && c.enabled()),
-            };
-            if !alive {
-                self.mode = Mode::Idle;
-            }
+                    .any(|c| &c.id == id && &c.actors == actors && c.enabled()),
+                Source::Item { actor, slot } => self
+                    .know
+                    .entity(*actor)
+                    .is_some_and(|e| slot_item(e, *slot).is_some()),
+            },
+        };
+        if !alive {
+            self.mode = Mode::Idle;
         }
     }
 
@@ -1523,7 +1520,7 @@ impl Play {
                 if self.mode != Mode::Idle {
                     self.mode = Mode::Idle;
                 } else if self.menu.is_some() {
-                    self.activate_id("back", false);
+                    self.activate_id(&CommandId::back(), false);
                 } else {
                     self.events.push(Event::OpenMenu);
                 }
@@ -1791,12 +1788,12 @@ impl Play {
     }
 
     /// Presses the command `id` of the current card (button or hotkey).
-    pub fn activate_id(&mut self, id: &str, queue: bool) {
+    pub fn activate_id(&mut self, id: &CommandId, queue: bool) {
         let Some(c) = self
             .entries
             .iter()
             .chain(&self.commands)
-            .find(|c| c.id == id)
+            .find(|c| &c.id == id)
             .cloned()
         else {
             return;
@@ -1844,7 +1841,10 @@ impl Play {
             Activate::Target(targeting) => {
                 self.mode = Mode::Target {
                     targeting: targeting.clone(),
-                    source: (c.id.clone(), c.actors.clone()),
+                    source: Source::Command {
+                        id: c.id.clone(),
+                        actors: c.actors.clone(),
+                    },
                     name: c.name.clone(),
                 };
             }
@@ -1855,7 +1855,10 @@ impl Play {
                         actors: actors.clone(),
                         rotation: 0,
                     },
-                    source: (c.id.clone(), c.actors.clone()),
+                    source: Source::Command {
+                        id: c.id.clone(),
+                        actors: c.actors.clone(),
+                    },
                     name: c.name.clone(),
                 };
             }
@@ -1865,11 +1868,11 @@ impl Play {
     }
 
     /// Right-click on a command: its alternate (autocast toggle).
-    pub fn alternate(&mut self, id: &str) {
+    pub fn alternate(&mut self, id: &CommandId) {
         if let Some(action) = self
             .entries
             .iter()
-            .find(|c| c.id == id)
+            .find(|c| &c.id == id)
             .and_then(|c| c.alternate.clone())
         {
             self.send(vec![(action, None)]);
@@ -1887,14 +1890,16 @@ impl Play {
         self.refresh();
     }
 
-    /// Uses (or, with `drop`, drops) the focused hero's item in `slot`.
+    /// Uses the focused hero's item in `slot` (its inventory key).
     pub fn use_item(&mut self, slot: usize) {
         self.item(slot, false);
     }
 
-    pub fn item(&mut self, slot: usize, drop: bool) {
-        // An item on the cursor clicked onto a slot of its hero moves there (swapping);
-        // onto its own slot it goes back.
+    /// A click on the focused hero's inventory `slot`: with an item on the cursor it moves
+    /// there (swapping; onto its own slot it goes back); else `carry` (a right click) takes
+    /// the slot's item onto the cursor, and a left click uses it, aiming first when its use
+    /// is aimed.
+    pub fn item(&mut self, slot: usize, carry: bool) {
         if let Mode::Target {
             targeting: Targeting::Item { actor, slot: from },
             ..
@@ -1917,118 +1922,63 @@ impl Play {
             self.refresh();
             return;
         }
-        if drop {
-            self.carry_item(slot);
-            return;
-        }
-        if self.aim_item(slot) {
-            return;
-        }
-        let k = &self.know;
-        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
+        let Some((actor, item)) = self.focused_item(slot) else {
             return;
         };
-        if !k.controlled(focus) {
-            return;
-        }
-        let Some(inventory) = focus.magic.as_ref().and_then(|m| m.inventory.as_ref()) else {
-            return;
-        };
-        if inventory.slots.get(slot).copied().flatten().is_none() {
-            return;
-        }
-        let actor = focus.id().0;
-        let action = if drop {
-            Action::DropItem {
+        let name = self.know.catalog.get(item).name.clone();
+        let targeting = if carry {
+            Targeting::Item {
                 actor,
                 slot: slot as u32,
-                position: None,
-                target: None,
-                to_slot: None,
+            }
+        } else if let Some(unit) = self.aimed_use(item) {
+            Targeting::Cast {
+                actor,
+                binding: canopy_sim::abilities::bound::item_binding(slot),
+                unit,
             }
         } else {
-            Action::UseItem {
-                actor,
-                slot: slot as u32,
-            }
-        };
-        self.send(vec![(action, None)]);
-    }
-
-    /// Takes the focused hero's item in `slot` onto the cursor (a right-click on it, as in
-    /// Warcraft III): the next click lets it go on the ground, to a unit or a shop, or into
-    /// another slot.
-    fn carry_item(&mut self, slot: usize) {
-        let k = &self.know;
-        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
+            self.send(vec![(
+                Action::UseItem {
+                    actor,
+                    slot: slot as u32,
+                },
+                None,
+            )]);
             return;
         };
-        if !k.controlled(focus) {
-            return;
-        }
-        let Some(item) = focus
-            .magic
-            .as_ref()
-            .and_then(|m| m.inventory.as_ref())
-            .and_then(|i| i.slots.get(slot).copied().flatten())
-        else {
-            return;
-        };
-        let actor = focus.id().0;
         self.mode = Mode::Target {
-            targeting: orders::Targeting::Item {
-                actor,
-                slot: slot as u32,
-            },
-            source: (format!("item:{slot}"), vec![actor]),
-            name: k.catalog.get(item).name.clone(),
+            targeting,
+            source: Source::Item { actor, slot },
+            name,
         };
         self.refresh();
     }
 
-    /// Arms the aimed use of the focused hero's item in `slot` (D207): an item whose use is an
-    /// ability aimed at a unit or a point. Whether it did.
-    fn aim_item(&mut self, slot: usize) -> bool {
+    /// The focused hero (when the player controls it) and the item in its `slot`.
+    fn focused_item(&self, slot: usize) -> Option<(u32, canopy_sim::catalog::Def)> {
         let k = &self.know;
-        let Some(focus) = self.selection.focus().and_then(|id| k.entity(id)) else {
-            return false;
-        };
+        let focus = self.selection.focus().and_then(|id| k.entity(id))?;
         if !k.controlled(focus) {
-            return false;
+            return None;
         }
-        let Some(item) = focus
-            .magic
-            .as_ref()
-            .and_then(|m| m.inventory.as_ref())
-            .and_then(|i| i.slots.get(slot).copied().flatten())
-        else {
-            return false;
-        };
-        let Some(ability) = k.catalog.spells.item(item).iter().find_map(|b| {
+        Some((focus.id().0, slot_item(focus, slot)?))
+    }
+
+    /// Whether `item`'s use is an ability aimed at a unit (`Some(true)`) or a point
+    /// (`Some(false)`); `None` when it is used at once (D207).
+    fn aimed_use(&self, item: canopy_sim::catalog::Def) -> Option<bool> {
+        let k = &self.know;
+        let ability = k.catalog.spells.item(item).iter().find_map(|b| {
             let a = &k.content.abilities.abilities[usize::from(b.ability.0)];
             (!canopy_sim::abilities::library::passive(a)).then_some(a)
-        }) else {
-            return false;
-        };
+        })?;
         use canopy_content::abilities::TargetingKind;
-        let unit = match ability.targeting.kind {
-            TargetingKind::Caster => return false,
-            TargetingKind::Unit => true,
-            TargetingKind::Point => false,
-        };
-        let binding = canopy_sim::abilities::bound::item_binding(slot);
-        let actor = focus.id().0;
-        self.mode = Mode::Target {
-            targeting: orders::Targeting::Cast {
-                actor,
-                binding: binding.clone(),
-                unit,
-            },
-            source: (binding, vec![actor]),
-            name: k.catalog.get(item).name.clone(),
-        };
-        self.refresh();
-        true
+        match ability.targeting.kind {
+            TargetingKind::Caster => None,
+            TargetingKind::Unit => Some(true),
+            TargetingKind::Point => Some(false),
+        }
     }
 
     /// Buys `item` from `shop` (the shop panel, D207); the simulation picks the buyer.
@@ -2268,6 +2218,18 @@ fn script_pings(
         })
 }
 
+/// The item `e` carries in inventory `slot`.
+fn slot_item(e: &canopy_sim::view::EntityView, slot: usize) -> Option<canopy_sim::catalog::Def> {
+    e.magic
+        .as_ref()?
+        .inventory
+        .as_ref()?
+        .slots
+        .get(slot)
+        .copied()
+        .flatten()
+}
+
 /// The ability a cast binding of `caster` names and its rank: one of its definition's, or
 /// `item-<slot>`, the use of the item it carries there (D207).
 pub fn cast_binding(
@@ -2275,19 +2237,8 @@ pub fn cast_binding(
     caster: &canopy_sim::view::EntityView,
     binding: &str,
 ) -> Option<(canopy_sim::abilities::AbilityId, u8)> {
-    if let Some(slot) = binding
-        .strip_prefix("item-")
-        .and_then(|n| n.parse::<usize>().ok())
-    {
-        let item = caster
-            .magic
-            .as_ref()?
-            .inventory
-            .as_ref()?
-            .slots
-            .get(slot)
-            .copied()
-            .flatten()?;
+    if let Some(slot) = canopy_sim::abilities::bound::item_slot(binding) {
+        let item = slot_item(caster, slot)?;
         return k.catalog.spells.item(item).iter().find_map(|b| {
             let a = &k.content.abilities.abilities[usize::from(b.ability.0)];
             (!canopy_sim::abilities::library::passive(a)).then_some((b.ability, 1))

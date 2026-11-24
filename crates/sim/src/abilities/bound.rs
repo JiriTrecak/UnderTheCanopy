@@ -27,7 +27,8 @@ pub fn item_binding(slot: usize) -> String {
     format!("item-{slot}")
 }
 
-fn item_slot(id: &str) -> Option<usize> {
+/// The inventory slot whose item's use the binding `id` casts.
+pub fn item_slot(id: &str) -> Option<usize> {
     id.strip_prefix("item-")?.parse().ok()
 }
 

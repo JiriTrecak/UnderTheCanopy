@@ -7,6 +7,7 @@
 //! `"1"`, `"F1"`), the catalogue like `KeyboardEvent.code` (`"KeyA"`, `"Digit1"`,
 //! `"F1"`); [`code_of`] converts.
 
+use super::card::CommandId;
 use crate::settings::{
     Chord, KeyBindings,
     keys::{self, Entry},
@@ -157,7 +158,7 @@ impl Keymap {
 
     /// The chord of a command card entry: the player's binding of `command.<id>`, else
     /// the authored hotkey.
-    pub fn command(&self, id: &str, authored: Option<&str>) -> Option<Chord> {
+    pub fn command(&self, id: &CommandId, authored: Option<&str>) -> Option<Chord> {
         match self.commands.get(&keys::command_id(id)) {
             Some(chord) => chord.clone(),
             None => authored.and_then(keys::authored),
