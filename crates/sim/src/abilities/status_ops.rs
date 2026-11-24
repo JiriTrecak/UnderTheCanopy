@@ -162,23 +162,32 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: Apply) -> i64 {
             return 0;
         }
     }
-    if matches!(
-        a.effect,
+    match a.effect {
         Effect::Split(_)
-            | Effect::Teleport(_)
-            | Effect::Pull(_)
-            | Effect::Vision(_)
-            | Effect::Convert(_)
-            | Effect::Contain(_)
-            | Effect::ReleaseContained(_)
-            | Effect::Sacrifice(_)
-            | Effect::Found(_)
-            | Effect::ReplaceItem(_)
-            | Effect::ItemCharges(_)
-            | Effect::Courier(_)
-            | Effect::Illusion(_)
-    ) {
-        return world_ops::apply(ctx, state, &a);
+        | Effect::Teleport(_)
+        | Effect::Pull(_)
+        | Effect::Vision(_)
+        | Effect::Convert(_)
+        | Effect::Contain(_)
+        | Effect::ReleaseContained(_)
+        | Effect::Sacrifice(_)
+        | Effect::Found(_)
+        | Effect::ReplaceItem(_)
+        | Effect::ItemCharges(_)
+        | Effect::Courier(_)
+        | Effect::Illusion(_) => return world_ops::apply(ctx, state, &a),
+        Effect::Mana(_)
+        | Effect::Drain(_)
+        | Effect::Status(_)
+        | Effect::Dispel(_)
+        | Effect::RemoveStatus(_)
+        | Effect::Cooldown(_) => {}
+        // The interpreter carries these out itself.
+        Effect::Heal(_)
+        | Effect::Damage(_)
+        | Effect::Summon(_)
+        | Effect::Resurrect(_)
+        | Effect::Revive(_) => return 0,
     }
     let Some(t) = target else {
         return 0;
@@ -196,7 +205,7 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: Apply) -> i64 {
         Effect::Dispel(d) => dispel(ctx, state, &a, t, d),
         Effect::RemoveStatus(r) => remove_statuses(ctx, state, &a, t, &r.statuses),
         Effect::Cooldown(c) => shorten_cooldowns(state, &a, t, c),
-        _ => 0,
+        _ => unreachable!("routed above"),
     }
 }
 

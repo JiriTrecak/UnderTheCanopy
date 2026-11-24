@@ -726,21 +726,57 @@ fn counted(
     found.len().min(q.max_targets as usize) as i64
 }
 
-/// The event kind of an operation's recipients.
-fn event_kind(effect: &Effect) -> EventKind {
+/// How the interpreter shows an operation's recipients. One exhaustive answer per
+/// operation, so a new operation has to choose.
+#[derive(Clone, Copy)]
+struct OpTraits {
+    /// The event each recipient raises; `None` when the operation raises its own events
+    /// or shows nothing.
+    event: Option<EventKind>,
+    /// A recipient the operation changed nothing on (zero applied) raises no event.
+    zero_skips: bool,
+}
+
+fn traits(effect: &Effect) -> OpTraits {
+    let shown = |kind| OpTraits {
+        event: Some(kind),
+        zero_skips: false,
+    };
+    let changed = |kind| OpTraits {
+        event: Some(kind),
+        zero_skips: true,
+    };
+    let silent = OpTraits {
+        event: None,
+        zero_skips: false,
+    };
     match effect {
-        Effect::Heal(_) => EventKind::Healed,
-        Effect::Damage(_) => EventKind::Damaged,
-        Effect::Status(_) => EventKind::StatusApplied,
-        Effect::Dispel(_) => EventKind::Dispelled,
-        Effect::Drain(_) => EventKind::Drained,
-        Effect::Mana(_) => EventKind::ManaRestored,
-        Effect::Contain(_) => EventKind::Contained,
-        Effect::Sacrifice(_) => EventKind::Sacrificed,
-        Effect::Convert(_) => EventKind::Converted,
-        Effect::Teleport(_) => EventKind::Teleported,
-        Effect::Vision(_) => EventKind::VisionCreated,
-        _ => EventKind::Summoned,
+        Effect::Heal(_) => shown(EventKind::Healed),
+        Effect::Damage(_) => shown(EventKind::Damaged),
+        Effect::Drain(_) => shown(EventKind::Drained),
+        Effect::Mana(_) => shown(EventKind::ManaRestored),
+        Effect::Dispel(_) => shown(EventKind::Dispelled),
+        Effect::Teleport(_) => shown(EventKind::Teleported),
+        Effect::Vision(_) => shown(EventKind::VisionCreated),
+        Effect::Status(_) => changed(EventKind::StatusApplied),
+        Effect::Convert(_) => changed(EventKind::Converted),
+        Effect::Contain(_) => changed(EventKind::Contained),
+        Effect::Sacrifice(_) => changed(EventKind::Sacrificed),
+        // A founded building and conjured images are creations; they look like summons.
+        Effect::Found(_) | Effect::Illusion(_) => shown(EventKind::Summoned),
+        // These raise their own events.
+        Effect::Summon(_)
+        | Effect::Resurrect(_)
+        | Effect::Revive(_)
+        | Effect::Split(_)
+        | Effect::ReleaseContained(_) => silent,
+        // Pulls move units a little every pulse; item and courier work has no look.
+        Effect::Pull(_)
+        | Effect::RemoveStatus(_)
+        | Effect::Cooldown(_)
+        | Effect::ReplaceItem(_)
+        | Effect::ItemCharges(_)
+        | Effect::Courier(_) => silent,
     }
 }
 
@@ -750,6 +786,15 @@ pub(super) fn current(ctx: &Ctx, state: &State, caster: &Actor) -> Actor {
         Some(live) if live.owner == caster.owner => live,
         _ => caster.clone(),
     }
+}
+
+/// One operation of a run as it reaches its recipients: the caster as it was when the
+/// operation began, the aim it resolves against and the centre of the area it struck.
+struct Step<'s> {
+    effect: &'s Effect,
+    caster: &'s Actor,
+    aim: &'s Aim,
+    centre: Option<Milli>,
 }
 
 /// Runs a program (old `hit`).
@@ -883,7 +928,12 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
             {
                 targets = draw(state, targets, q.max_targets as usize);
             }
-            let centre = area_centre(state, effect, spell, selector, &run.aim, run.area_defaults);
+            let step = Step {
+                effect,
+                caster: &operation_caster,
+                aim: &operation_aim,
+                centre: area_centre(state, effect, spell, selector, &run.aim, run.area_defaults),
+            };
             for target in targets {
                 let live = target
                     .id()
@@ -894,35 +944,17 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                     let chosen = match decisions.iter().find(|(id, _)| *id == target.id()) {
                         Some((_, d)) => *d,
                         None => {
-                            let side = actor::relation(
-                                &ctx.senses,
-                                &caster,
-                                live.as_ref().unwrap_or(&caster),
-                            );
                             let judging = branch_caster.as_ref().expect("branch");
-                            let count = |n: &canopy_content::conditions::CountCondition| {
-                                counted(ctx, state, spell, rank, judging, &run.aim, n)
-                            };
-                            let result = |r: &canopy_content::conditions::ResultCondition| {
-                                result_of(&results, &r.id, r.stat)
-                            };
-                            let judge = actor::Judge {
-                                rank: library::parameters(spell, rank),
-                                count: Some(&count),
-                                result: Some(&result),
-                            };
-                            let d = match &live {
-                                Some(t) => {
-                                    actor::condition_with(&b.condition, side, judging, t, &judge)
-                                }
-                                None => actor::condition_with(
-                                    &b.condition,
-                                    side,
-                                    judging,
-                                    &actor::Nothing,
-                                    &judge,
-                                ),
-                            };
+                            let d = decide(
+                                ctx,
+                                state,
+                                &run,
+                                b,
+                                &caster,
+                                judging,
+                                live.as_ref(),
+                                &results,
+                            );
                             decisions.push((target.id(), d));
                             d
                         }
@@ -932,32 +964,7 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                     }
                 }
                 if let Effect::Revive(op) = effect {
-                    let duration = world_ops::schedule_revive(
-                        ctx,
-                        state,
-                        &caster,
-                        run.ability,
-                        rank,
-                        run.cast,
-                        op,
-                    );
-                    if duration > 0 {
-                        let extra = Extra {
-                            duration_ticks: Some(duration),
-                            ..Extra::default()
-                        };
-                        super::emit(
-                            ctx,
-                            state,
-                            &operation_caster,
-                            &target.mark(),
-                            run.cast,
-                            run.ability,
-                            EventKind::RevivalStarted,
-                            extra,
-                            run.origin_viewers.clone(),
-                        );
-                    }
+                    revive(ctx, state, &run, &caster, &step, op, &target);
                     continue;
                 }
                 if target.id().is_some() {
@@ -1008,199 +1015,19 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                         run.origin_viewers.as_deref(),
                     )
                 };
-                if let Effect::Summon(op) = effect {
-                    let groups = summons::groups(
-                        ctx,
-                        state,
-                        &caster,
-                        run.ability,
-                        rank,
-                        run.cast,
-                        op,
-                        target.position(),
-                    );
-                    for group in groups {
-                        let grants = op.grants.clone().unwrap_or_default();
-                        let duration = op
-                            .duration_ticks
-                            .as_ref()
-                            .map(|d| library::value(spell, rank, d).max(0) as u32);
-                        let audience: Vec<Owner> = audience
-                            .iter()
-                            .copied()
-                            .filter(|&o| {
-                                let live_caster = actor::get(&ctx.senses, state, caster.id);
-                                super::visible_point(
-                                    ctx,
-                                    state,
-                                    o,
-                                    group.point,
-                                    live_caster.as_ref(),
-                                )
-                            })
-                            .collect();
-                        let mark = Mark {
-                            id: if op.corpses.is_some() {
-                                None
-                            } else {
-                                target.id()
-                            },
-                            position: group.point,
-                            surface: None,
-                            height: None,
-                        };
-                        let extra = Extra {
-                            amount: Some(group.units.len() as i64),
-                            spawned: group.units.clone(),
-                            until_death: duration.is_none(),
-                            duration_ticks: duration,
-                            origin: run.visual_origin,
-                            ..Extra::default()
-                        };
-                        super::emit(
-                            ctx,
-                            state,
-                            &operation_caster,
-                            &mark,
-                            run.cast,
-                            run.ability,
-                            EventKind::Summoned,
-                            extra,
-                            Some(audience.clone()),
-                        );
-                        for unit in group.units {
-                            grant(
-                                ctx,
-                                state,
-                                &caster,
-                                unit,
-                                run.cast,
-                                run.ability,
-                                rank,
-                                &grants,
-                                &audience,
-                                run.visual_origin,
-                            );
-                        }
+                match effect {
+                    Effect::Summon(op) => {
+                        summon(ctx, state, &run, &caster, &step, op, &target, &audience);
+                        continue;
                     }
-                    continue;
-                }
-                if let Effect::Resurrect(op) = effect {
-                    let raised = super::corpses::resurrect(
-                        ctx,
-                        state,
-                        &caster,
-                        run.ability,
-                        rank,
-                        run.cast,
-                        op,
-                        target.position(),
-                    );
-                    let duration = op
-                        .duration_ticks
-                        .as_ref()
-                        .map(|d| library::value(spell, rank, d).max(0) as u32);
-                    let grants = op.grants.clone().unwrap_or_default();
-                    for unit in raised {
-                        let Some(raised_actor) = actor::get(&ctx.senses, state, unit) else {
-                            continue;
-                        };
-                        let live_caster = actor::get(&ctx.senses, state, caster.id);
-                        let audience: Vec<Owner> = audience
-                            .iter()
-                            .copied()
-                            .filter(|&o| {
-                                super::visible_point(
-                                    ctx,
-                                    state,
-                                    o,
-                                    raised_actor.position,
-                                    live_caster.as_ref(),
-                                )
-                            })
-                            .collect();
-                        let extra = Extra {
-                            amount: Some(1),
-                            duration_ticks: duration,
-                            origin: run.visual_origin,
-                            ..Extra::default()
-                        };
-                        super::emit(
-                            ctx,
-                            state,
-                            &operation_caster,
-                            &Mark::of(&raised_actor),
-                            run.cast,
-                            run.ability,
-                            EventKind::Resurrected,
-                            extra,
-                            Some(audience.clone()),
-                        );
-                        grant(
-                            ctx,
-                            state,
-                            &caster,
-                            unit,
-                            run.cast,
-                            run.ability,
-                            rank,
-                            &grants,
-                            &audience,
-                            run.visual_origin,
-                        );
+                    Effect::Resurrect(op) => {
+                        resurrect(ctx, state, &run, &caster, &step, op, &target, &audience);
+                        continue;
                     }
-                    continue;
+                    _ => {}
                 }
-                let n = (amount * i64::from(run.power) / 1000).max(0);
                 let target_id = target.id();
-                let applied: i64 = match effect {
-                    Effect::Heal(_) => {
-                        target_id.map_or(0, |t| status_ops::heal(ctx, state, t, n as u32))
-                    }
-                    Effect::Damage(d) => target_id.map_or(0, |t| {
-                        let kind = ctx.catalog().spells.damage_type(&d.damage_type);
-                        i64::from(status_ops::spell_damage(
-                            ctx,
-                            state,
-                            caster.id,
-                            caster.owner,
-                            t,
-                            n as u32,
-                            kind,
-                        ))
-                    }),
-                    _ => {
-                        let restore = match (effect, &run.carry) {
-                            (Effect::Drain(d), Some(_)) => d.restore_caster && false,
-                            (Effect::Drain(d), None) => d.restore_caster,
-                            _ => false,
-                        };
-                        status_ops::apply(
-                            ctx,
-                            state,
-                            status_ops::Apply {
-                                source: caster.id,
-                                owner: caster.owner,
-                                source_camp: caster.camp.clone(),
-                                target: &target,
-                                ability: run.ability,
-                                rank,
-                                cast: run.cast,
-                                effect,
-                                amount: if matches!(effect, Effect::Drain(_) | Effect::Mana(_)) {
-                                    n
-                                } else {
-                                    amount
-                                },
-                                restore_caster: restore,
-                                aura: run.aura,
-                                aim: &operation_aim,
-                                origin: &operation_caster,
-                                creation_grant: run.creation_grant,
-                            },
-                        )
-                    }
-                };
+                let applied = apply_to(ctx, state, &run, &caster, &step, &target, amount);
                 if let (Effect::Drain(d), Some(carry)) = (effect, run.carry.as_deref_mut())
                     && d.restore_caster
                 {
@@ -1219,84 +1046,375 @@ pub fn run(ctx: &mut Ctx, state: &mut State, mut run: Run) {
                     && target_id
                         .is_some_and(|t| state.entities.get(t).is_none_or(|e| !actor::alive(e)));
                 record(&mut results, effect, live.as_ref(), applied, killed);
-                if matches!(effect, Effect::ReleaseContained(_) | Effect::Split(_)) {
+                let traits = traits(effect);
+                let Some(kind) = traits.event else {
+                    continue;
+                };
+                if run.aura || (traits.zero_skips && applied == 0) {
                     continue;
                 }
-                let zero_skips = matches!(
-                    effect,
-                    Effect::Status(_)
-                        | Effect::Convert(_)
-                        | Effect::Contain(_)
-                        | Effect::Sacrifice(_)
-                );
-                // Pulls move units a little every pulse; they report no events.
-                if run.aura
-                    || (zero_skips && applied == 0)
-                    || matches!(
-                        effect,
-                        Effect::Pull(_) | Effect::RemoveStatus(_) | Effect::Cooldown(_)
-                    )
-                {
-                    continue;
-                }
-                let moved = match effect {
-                    Effect::Teleport(_) if applied != 0 => {
-                        target_id.and_then(|t| actor::get(&ctx.senses, state, t))
-                    }
-                    _ => None,
-                };
-                let mut extra = Extra {
-                    amount: Some(if matches!(effect, Effect::Contain(_)) {
-                        1
-                    } else {
-                        applied
-                    }),
-                    origin: run.visual_origin,
-                    centre,
-                    ..Extra::default()
-                };
-                if let (Some(_), Some(before)) = (&moved, &live) {
-                    extra.origin = Some(EventPoint {
-                        x: before.position.x,
-                        y: before.position.y,
-                        height: super::actor_height(ctx, before),
-                    });
-                }
-                match effect {
-                    Effect::Status(s) => {
-                        extra.duration_ticks = Some(applied.clamp(0, i64::from(u32::MAX)) as u32);
-                        extra.status = Some(s.id.clone());
-                        extra.until_death = s.lifetime == StatusLifetime::UntilDeath;
-                    }
-                    Effect::Contain(c) => {
-                        extra.duration_ticks = Some(applied.clamp(0, i64::from(u32::MAX)) as u32);
-                        extra.until_death =
-                            c.lifetime == canopy_content::abilities::ContainLifetime::UntilDeath;
-                    }
-                    Effect::Vision(v) => {
-                        extra.duration_ticks = Some(applied.max(0) as u32);
-                        extra.radius = Some(library::value(spell, rank, &v.radius) as f64);
-                    }
-                    _ => {}
-                }
-                let mark = match &moved {
-                    Some(m) => Mark::of(m),
-                    None => target.mark(),
-                };
-                super::emit(
+                announce(
                     ctx,
                     state,
-                    &operation_caster,
-                    &mark,
-                    run.cast,
-                    run.ability,
-                    event_kind(effect),
-                    extra,
-                    Some(audience),
+                    &run,
+                    &step,
+                    kind,
+                    &target,
+                    live.as_ref(),
+                    applied,
+                    audience,
                 );
             }
         }
     }
+}
+
+/// Which arm of a branch a recipient takes.
+#[allow(clippy::too_many_arguments)]
+fn decide(
+    ctx: &Ctx,
+    state: &State,
+    run: &Run,
+    b: &canopy_content::abilities::Branch,
+    caster: &Actor,
+    judging: &Actor,
+    live: Option<&Actor>,
+    results: &[(String, Record)],
+) -> bool {
+    let spell = ctx.ability(run.ability);
+    let side = actor::relation(&ctx.senses, caster, live.unwrap_or(caster));
+    let count = |n: &canopy_content::conditions::CountCondition| {
+        counted(ctx, state, spell, run.rank, judging, &run.aim, n)
+    };
+    let result =
+        |r: &canopy_content::conditions::ResultCondition| result_of(results, &r.id, r.stat);
+    let judge = actor::Judge {
+        rank: library::parameters(spell, run.rank),
+        count: Some(&count),
+        result: Some(&result),
+    };
+    match live {
+        Some(t) => actor::condition_with(&b.condition, side, judging, t, &judge),
+        None => actor::condition_with(&b.condition, side, judging, &actor::Nothing, &judge),
+    }
+}
+
+/// Schedules a revival at the recipient and shows its start.
+fn revive(
+    ctx: &mut Ctx,
+    state: &mut State,
+    run: &Run,
+    caster: &Actor,
+    step: &Step,
+    op: &canopy_content::abilities::Revive,
+    target: &Recipient,
+) {
+    let duration =
+        world_ops::schedule_revive(ctx, state, caster, run.ability, run.rank, run.cast, op);
+    if duration > 0 {
+        let extra = Extra {
+            duration_ticks: Some(duration),
+            ..Extra::default()
+        };
+        super::emit(
+            ctx,
+            state,
+            step.caster,
+            &target.mark(),
+            run.cast,
+            run.ability,
+            EventKind::RevivalStarted,
+            extra,
+            run.origin_viewers.clone(),
+        );
+    }
+}
+
+/// Summons the operation's groups at the recipient, each shown to whoever sees its point.
+#[allow(clippy::too_many_arguments)]
+fn summon(
+    ctx: &mut Ctx,
+    state: &mut State,
+    run: &Run,
+    caster: &Actor,
+    step: &Step,
+    op: &canopy_content::abilities::Summon,
+    target: &Recipient,
+    audience: &[Owner],
+) {
+    let spell = ctx.ability(run.ability);
+    let groups = summons::groups(
+        ctx,
+        state,
+        caster,
+        run.ability,
+        run.rank,
+        run.cast,
+        op,
+        target.position(),
+    );
+    for group in groups {
+        let grants = op.grants.clone().unwrap_or_default();
+        let duration = op
+            .duration_ticks
+            .as_ref()
+            .map(|d| library::value(spell, run.rank, d).max(0) as u32);
+        let audience: Vec<Owner> = audience
+            .iter()
+            .copied()
+            .filter(|&o| {
+                let live_caster = actor::get(&ctx.senses, state, caster.id);
+                super::visible_point(ctx, state, o, group.point, live_caster.as_ref())
+            })
+            .collect();
+        let mark = Mark {
+            id: if op.corpses.is_some() {
+                None
+            } else {
+                target.id()
+            },
+            position: group.point,
+            surface: None,
+            height: None,
+        };
+        let extra = Extra {
+            amount: Some(group.units.len() as i64),
+            spawned: group.units.clone(),
+            until_death: duration.is_none(),
+            duration_ticks: duration,
+            origin: run.visual_origin,
+            ..Extra::default()
+        };
+        super::emit(
+            ctx,
+            state,
+            step.caster,
+            &mark,
+            run.cast,
+            run.ability,
+            EventKind::Summoned,
+            extra,
+            Some(audience.clone()),
+        );
+        for unit in group.units {
+            grant(
+                ctx,
+                state,
+                caster,
+                unit,
+                run.cast,
+                run.ability,
+                run.rank,
+                &grants,
+                &audience,
+                run.visual_origin,
+            );
+        }
+    }
+}
+
+/// Raises the corpses the operation finds at the recipient, each shown to whoever sees it.
+#[allow(clippy::too_many_arguments)]
+fn resurrect(
+    ctx: &mut Ctx,
+    state: &mut State,
+    run: &Run,
+    caster: &Actor,
+    step: &Step,
+    op: &canopy_content::abilities::Resurrect,
+    target: &Recipient,
+    audience: &[Owner],
+) {
+    let spell = ctx.ability(run.ability);
+    let raised = super::corpses::resurrect(
+        ctx,
+        state,
+        caster,
+        run.ability,
+        run.rank,
+        run.cast,
+        op,
+        target.position(),
+    );
+    let duration = op
+        .duration_ticks
+        .as_ref()
+        .map(|d| library::value(spell, run.rank, d).max(0) as u32);
+    let grants = op.grants.clone().unwrap_or_default();
+    for unit in raised {
+        let Some(raised_actor) = actor::get(&ctx.senses, state, unit) else {
+            continue;
+        };
+        let live_caster = actor::get(&ctx.senses, state, caster.id);
+        let audience: Vec<Owner> = audience
+            .iter()
+            .copied()
+            .filter(|&o| {
+                super::visible_point(ctx, state, o, raised_actor.position, live_caster.as_ref())
+            })
+            .collect();
+        let extra = Extra {
+            amount: Some(1),
+            duration_ticks: duration,
+            origin: run.visual_origin,
+            ..Extra::default()
+        };
+        super::emit(
+            ctx,
+            state,
+            step.caster,
+            &Mark::of(&raised_actor),
+            run.cast,
+            run.ability,
+            EventKind::Resurrected,
+            extra,
+            Some(audience.clone()),
+        );
+        grant(
+            ctx,
+            state,
+            caster,
+            unit,
+            run.cast,
+            run.ability,
+            run.rank,
+            &grants,
+            &audience,
+            run.visual_origin,
+        );
+    }
+}
+
+/// Applies an operation's amount to one recipient; returns what it applied. Heals, damage,
+/// drains and mana carry the run's power (a chain's retention); the others take the
+/// amount as it is.
+fn apply_to(
+    ctx: &mut Ctx,
+    state: &mut State,
+    run: &Run,
+    caster: &Actor,
+    step: &Step,
+    target: &Recipient,
+    amount: i64,
+) -> i64 {
+    let effect = step.effect;
+    let target_id = target.id();
+    let n = (amount * i64::from(run.power) / 1000).max(0);
+    match effect {
+        Effect::Heal(_) => target_id.map_or(0, |t| status_ops::heal(ctx, state, t, n as u32)),
+        Effect::Damage(d) => target_id.map_or(0, |t| {
+            let kind = ctx.catalog().spells.damage_type(&d.damage_type);
+            i64::from(status_ops::spell_damage(
+                ctx,
+                state,
+                caster.id,
+                caster.owner,
+                t,
+                n as u32,
+                kind,
+            ))
+        }),
+        _ => {
+            // A swarm seeker carries a drain home instead of restoring its caster now.
+            let restore =
+                matches!(effect, Effect::Drain(d) if d.restore_caster) && run.carry.is_none();
+            status_ops::apply(
+                ctx,
+                state,
+                status_ops::Apply {
+                    source: caster.id,
+                    owner: caster.owner,
+                    source_camp: caster.camp.clone(),
+                    target,
+                    ability: run.ability,
+                    rank: run.rank,
+                    cast: run.cast,
+                    effect,
+                    amount: if matches!(effect, Effect::Drain(_) | Effect::Mana(_)) {
+                        n
+                    } else {
+                        amount
+                    },
+                    restore_caster: restore,
+                    aura: run.aura,
+                    aim: step.aim,
+                    origin: step.caster,
+                    creation_grant: run.creation_grant,
+                },
+            )
+        }
+    }
+}
+
+/// Shows one recipient's operation event.
+#[allow(clippy::too_many_arguments)]
+fn announce(
+    ctx: &mut Ctx,
+    state: &State,
+    run: &Run,
+    step: &Step,
+    kind: EventKind,
+    target: &Recipient,
+    live: Option<&Actor>,
+    applied: i64,
+    audience: Vec<Owner>,
+) {
+    let spell = ctx.ability(run.ability);
+    let moved = match step.effect {
+        Effect::Teleport(_) if applied != 0 => {
+            target.id().and_then(|t| actor::get(&ctx.senses, state, t))
+        }
+        _ => None,
+    };
+    let mut extra = Extra {
+        amount: Some(if matches!(step.effect, Effect::Contain(_)) {
+            1
+        } else {
+            applied
+        }),
+        origin: run.visual_origin,
+        centre: step.centre,
+        ..Extra::default()
+    };
+    if let (Some(_), Some(before)) = (&moved, live) {
+        extra.origin = Some(EventPoint {
+            x: before.position.x,
+            y: before.position.y,
+            height: super::actor_height(ctx, before),
+        });
+    }
+    match step.effect {
+        Effect::Status(s) => {
+            extra.duration_ticks = Some(applied.clamp(0, i64::from(u32::MAX)) as u32);
+            extra.status = Some(s.id.clone());
+            extra.until_death = s.lifetime == StatusLifetime::UntilDeath;
+        }
+        Effect::Contain(c) => {
+            extra.duration_ticks = Some(applied.clamp(0, i64::from(u32::MAX)) as u32);
+            extra.until_death =
+                c.lifetime == canopy_content::abilities::ContainLifetime::UntilDeath;
+        }
+        Effect::Vision(v) => {
+            extra.duration_ticks = Some(applied.max(0) as u32);
+            extra.radius = Some(library::value(spell, run.rank, &v.radius) as f64);
+        }
+        _ => {}
+    }
+    let mark = match &moved {
+        Some(m) => Mark::of(m),
+        None => target.mark(),
+    };
+    super::emit(
+        ctx,
+        state,
+        step.caster,
+        &mark,
+        run.cast,
+        run.ability,
+        kind,
+        extra,
+        Some(audience),
+    );
 }
 
 /// Who sees an operation's event (old audience of `hit`).

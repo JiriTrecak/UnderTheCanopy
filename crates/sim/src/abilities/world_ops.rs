@@ -584,7 +584,18 @@ pub fn apply(ctx: &mut Ctx, state: &mut State, a: &Apply) -> i64 {
             };
             pull(ctx, state, a, op, t)
         }
-        _ => 0,
+        // Not world operations (`status_ops::apply` routes).
+        Effect::Heal(_)
+        | Effect::Damage(_)
+        | Effect::Status(_)
+        | Effect::Dispel(_)
+        | Effect::Summon(_)
+        | Effect::Resurrect(_)
+        | Effect::Revive(_)
+        | Effect::Drain(_)
+        | Effect::Mana(_)
+        | Effect::RemoveStatus(_)
+        | Effect::Cooldown(_) => 0,
     }
 }
 
