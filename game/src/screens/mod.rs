@@ -250,13 +250,20 @@ impl Game {
         let catalog = keys::catalog();
         let play_options = play_options(&settings, &catalog);
         let now = Instant::now();
+        // One network thread for the update feed, downloads and the release gallery.
+        let http = crate::update::http::Http::new().map(Arc::new);
+        if let Err(error) = &http {
+            tracing::warn!(%error, "the updater's network thread did not start");
+        }
+        let releases = releases::Releases::new(&paths.data, http.clone().ok());
         let updater = Updater::new(Box::new(crate::update::remote::Remote::new(
             crate::update::history::installed(),
             paths.cache.join("updates"),
+            http,
         )));
         let mut game = Self {
             updater,
-            releases: releases::Releases::new(&paths.data),
+            releases,
             palette: Palette::load(&paths.data),
             saves: saves::Saves::new(&paths.user),
             replays: replays::Replays::new(&paths.replays),

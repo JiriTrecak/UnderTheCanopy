@@ -17,6 +17,7 @@
 //! manifest; any failure falls back to the full package.
 
 pub mod delta;
+pub mod gallery;
 pub mod history;
 pub mod http;
 pub mod install;
