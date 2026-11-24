@@ -59,6 +59,8 @@ impl Motion {
         }
     }
 
+    // The steering step's own inputs, each used on its own; a struct would only rename them.
+    #[allow(clippy::too_many_arguments)]
     fn steer_traced(
         &mut self,
         state: &mut State,
@@ -384,6 +386,8 @@ impl Motion {
     /// passed on the mover's preferred side: two units meeting head on prefer opposite
     /// sides and slip past. Idle allies are walked through (they get pushed) and nudge
     /// less.
+    // The steering step's own inputs, each used on its own; a struct would only rename them.
+    #[allow(clippy::too_many_arguments)]
     fn avoidance(
         &self,
         state: &State,
