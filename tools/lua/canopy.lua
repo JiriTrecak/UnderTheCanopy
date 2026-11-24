@@ -20,6 +20,8 @@
 
 ---@alias Enum.Kind "Unit"|"Building"|"Item"
 
+---@alias Enum.Order "Move"|"AttackMove"|"Hold"|"Patrol"|"Follow"|"Attack"|"Garrison"|"Gather"|"Construct"|"Cast"|"Pickup"|"Deliver"|"Courier"
+
 Enum = {
   Event = {
     MatchStart = "MatchStart", ---@type Enum.Event
@@ -84,6 +86,21 @@ Enum = {
     Building = "Building", ---@type Enum.Kind
     Item = "Item", ---@type Enum.Kind
   },
+  Order = {
+    Move = "Move", ---@type Enum.Order
+    AttackMove = "AttackMove", ---@type Enum.Order
+    Hold = "Hold", ---@type Enum.Order
+    Patrol = "Patrol", ---@type Enum.Order
+    Follow = "Follow", ---@type Enum.Order
+    Attack = "Attack", ---@type Enum.Order
+    Garrison = "Garrison", ---@type Enum.Order
+    Gather = "Gather", ---@type Enum.Order
+    Construct = "Construct", ---@type Enum.Order
+    Cast = "Cast", ---@type Enum.Order
+    Pickup = "Pickup", ---@type Enum.Order
+    Deliver = "Deliver", ---@type Enum.Order
+    Courier = "Courier", ---@type Enum.Order
+  },
 }
 
 --- Which living units and buildings a search finds; every field narrows it.
@@ -94,6 +111,7 @@ Enum = {
 ---@field near? {x: number, y: number, radius: number}
 ---@field heroes? boolean
 ---@field kinds? Enum.Kind[]
+---@field visibleTo? Player
 ---@field limit? integer
 
 --- A unit's own stat bonuses: regeneration a second, speeds and damagePercent in percent.
@@ -347,6 +365,11 @@ function Player.GetUnitCount(self, definition) end
 ---@return Unit[]
 function Player.FindUnits(self, filter) end
 
+--- The items waiting in the player's stash for its courier (D214), in order.
+---@param self Player
+---@return string[]
+function Player.GetStash(self) end
+
 --- The player knows a research as if finished: its stat bonuses and ranks apply to their units. Maps change stats this way.
 ---@param self Player
 ---@param research string
@@ -426,10 +449,15 @@ function Unit.Activate(self) end
 ---@param self Unit
 function Unit.Remove(self) end
 
---- Living units and buildings that match, in the order they came into the match, at most 100.
+--- Living units and buildings that match, in the order they came into the match, at most 1,000.
 ---@param filter? UnitFilter
 ---@return Unit[]
 function Unit.Find(filter) end
+
+--- Unit.GetInfo of every unit Unit.Find finds, in one call: a script that weighs many units reads them so.
+---@param filter? UnitFilter
+---@return table[]
+function Unit.FindInfo(filter) end
 
 --- The nearest living unit or building to a point that matches the filter (as Unit.Find); nil when none.
 ---@param x number
@@ -463,10 +491,26 @@ function Unit.IsBuilding(self) end
 ---@return boolean
 function Unit.IsItem(self) end
 
---- {name, definition, owner, health, maxHealth, mana, maxMana, level, hero, building, x, y, facing}; nil when gone.
+--- {unit, name, definition, owner, health, maxHealth, mana, maxMana, level, hero (an image of one is not), building, item, x, y, facing, armour, healthRegen, manaRegen (a second), radius (its body, cells), contained, speed? (cells a second), order? (Enum.Order), target? (the unit it fights or chases), range?, damage?, cooldown?, windup?, missileSpeed? (its weapon: reach between bodies, a blow before armour, seconds between blows and before one lands, cells a second; a tower's is its crew's)}; nil when gone.
 ---@param self Unit
 ---@return table
 function Unit.GetInfo(self) end
+
+--- Its current order: {kind: Enum.Order, target?: Unit, x?, y?, binding?}; nil when it has none.
+---@param self Unit
+---@return table?
+function Unit.GetOrder(self) end
+
+--- What killing it pays its killer at the match's reward rate: a list of {item, amount}, one for each currency.
+---@param self Unit
+---@return table
+function Unit.GetBounty(self) end
+
+--- What one of its blows deals the target, after the target's armour (a tower's, its crew's); nil outside a match.
+---@param self Unit
+---@param target Unit
+---@return integer
+function Unit.GetAttackDamage(self, target) end
 
 --- The name the script knows it by.
 ---@param self Unit
@@ -690,10 +734,66 @@ function Unit.IssueRoute(self, regions) end
 ---@param y? number
 function Unit.IssueCast(self, binding, target, y) end
 
---- Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready.
+--- Holds its ground: it fights only what comes within its reach.
+---@param self Unit
+function Unit.IssueHold(self) end
+
+--- Walks to an item on the ground and takes it.
+---@param self Unit
+---@param item Unit
+function Unit.IssuePickup(self, item) end
+
+--- Uses a carried item: its ability at a unit, a point (x, y) or itself when no target, or its plain use.
+---@param self Unit
+---@param item string
+---@param target? Unit|number
+---@param y? number
+function Unit.IssueUseItem(self, item, target, y) end
+
+--- Seconds until a carried item's use is ready again (0: ready).
+---@param self Unit
+---@param item string
+---@return number
+function Unit.GetItemCooldown(self, item) end
+
+--- A shop's listed wares, each {item, stock, price, parts}: the price a list of {item, amount}; to a buyer, what it pays for an item with a recipe bought whole and how many of its carried parts go in (D208).
+---@param self Unit
+---@param buyer? Unit
+---@return table[]
+function Unit.GetWares(self, buyer) end
+
+--- Buys a ware as the unit's owner would: the shop hands it to the owner's buyer in its reach, or a home shop puts it in the stash.
+---@param self Unit
+---@param shop Unit
+---@param item string
+function Unit.IssueBuy(self, shop, item) end
+
+--- Carries a carried item to the shop and sells it.
+---@param self Unit
+---@param item string
+---@param shop Unit
+function Unit.IssueSell(self, item, shop) end
+
+--- Its abilities in order, each {binding, ability, rank, cooldown, passive, unlock?, next?}: rank 0 is not learned, cooldown the seconds until ready, unlock the level its first rank needs and next the level its next rank needs (nil when it has no more).
 ---@param self Unit
 ---@return table[]
 function Unit.GetAbilities(self) end
+
+--- Ranks the hero may still learn.
+---@param self Unit
+---@return integer
+function Unit.GetSkillPoints(self) end
+
+--- Learns the next rank of an ability as its owner would: with a skill point, at the level it needs.
+---@param self Unit
+---@param binding string
+function Unit.IssueLearn(self, binding) end
+
+--- Casts it could make now: each learned ability and item use whose declared AI computers follow, {binding, ability, item?, unlock, cost, cooldown, ready, preference, intent?, raised, target?, x?, y?, score, heroScore}, at the aim that AI scores best among what its owner sees (heroWeight: what happens to heroes counts so many times; heroScore counts only that). Not ready (cooling down, unpaid) or worth nothing: score 0 and no aim; a raised toggle with no enemy near is worth lowering (score 1).
+---@param self Unit
+---@param options? {heroWeight?: number}
+---@return table[]
+function Unit.FindCasts(self, options) end
 
 --- The rank learned of the ability (0: not learned).
 ---@param self Unit
@@ -775,6 +875,11 @@ Item = {}
 ---@param y number
 ---@return Unit
 function Item.Create(definition, x, y) end
+
+--- What an item is: {kind (Equipment, Consumable), price? (a list of {item, amount}), tier?, damage?, armour?, maxHealth?, heal?, onPickup?, modifiers? (its stats by their authored names), active? {heal, mana, healMaxPermille, damage, radius, status, reduceCooldown}, abilities, parts? (its recipe), usedIn (recipes it is a part of)}.
+---@param item string
+---@return table
+function Item.GetInfo(item) end
 
 -- The map's regions (circles).
 ---@class Region

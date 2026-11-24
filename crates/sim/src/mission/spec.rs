@@ -18,7 +18,8 @@
 //! `A|B`. Text is at most 120 characters unless it says otherwise, a key 2,000.
 
 use super::api::{
-    Args, Reply, ai, campaign, game, gear, memory, places, players, present, scene, story, units,
+    Args, Reply, ai, campaign, casts, commands, game, gear, memory, places, players, present,
+    scene, story, units,
 };
 use std::{collections::BTreeMap, sync::LazyLock};
 
@@ -264,6 +265,14 @@ pub static FUNCTIONS: &[Function] = &[
         players::find_units,
     ),
     f(
+        "Player.GetStash",
+        R,
+        "player: Player",
+        "{id}",
+        "The items waiting in the player's stash for its courier (D214), in order.",
+        gear::player_get_stash,
+    ),
+    f(
         "Player.AddResearch",
         C,
         "player: Player, research: id",
@@ -374,8 +383,16 @@ pub static FUNCTIONS: &[Function] = &[
         R,
         "filter?: UnitFilter",
         "{Unit}",
-        "Living units and buildings that match, in the order they came into the match, at most 100.",
+        "Living units and buildings that match, in the order they came into the match, at most 1,000.",
         units::find,
+    ),
+    f(
+        "Unit.FindInfo",
+        R,
+        "filter?: UnitFilter",
+        "{table}",
+        "Unit.GetInfo of every unit Unit.Find finds, in one call: a script that weighs many units reads them so.",
+        units::find_info,
     ),
     f(
         "Unit.FindNearest",
@@ -430,8 +447,32 @@ pub static FUNCTIONS: &[Function] = &[
         R,
         "unit: Unit",
         "table",
-        "{name, definition, owner, health, maxHealth, mana, maxMana, level, hero, building, x, y, facing}; nil when gone.",
+        "{unit, name, definition, owner, health, maxHealth, mana, maxMana, level, hero (an image of one is not), building, item, x, y, facing, armour, healthRegen, manaRegen (a second), radius (its body, cells), contained, speed? (cells a second), order? (Enum.Order), target? (the unit it fights or chases), range?, damage?, cooldown?, windup?, missileSpeed? (its weapon: reach between bodies, a blow before armour, seconds between blows and before one lands, cells a second; a tower's is its crew's)}; nil when gone.",
         units::get_info,
+    ),
+    f(
+        "Unit.GetOrder",
+        R,
+        "unit: Unit",
+        "table?",
+        "Its current order: {kind: Enum.Order, target?: Unit, x?, y?, binding?}; nil when it has none.",
+        units::get_order,
+    ),
+    f(
+        "Unit.GetBounty",
+        R,
+        "unit: Unit",
+        "table",
+        "What killing it pays its killer at the match's reward rate: a list of {item, amount}, one for each currency.",
+        units::get_bounty,
+    ),
+    f(
+        "Unit.GetAttackDamage",
+        R,
+        "unit: Unit, target: Unit",
+        "integer",
+        "What one of its blows deals the target, after the target's armour (a tower's, its crew's); nil outside a match.",
+        units::get_attack_damage,
     ),
     f(
         "Unit.GetName",
@@ -754,12 +795,92 @@ pub static FUNCTIONS: &[Function] = &[
         gear::issue_cast,
     ),
     f(
+        "Unit.IssueHold",
+        C,
+        "unit: Unit",
+        "",
+        "Holds its ground: it fights only what comes within its reach.",
+        commands::issue_hold,
+    ),
+    f(
+        "Unit.IssuePickup",
+        C,
+        "unit: Unit, item: Unit",
+        "",
+        "Walks to an item on the ground and takes it.",
+        commands::issue_pickup,
+    ),
+    f(
+        "Unit.IssueUseItem",
+        C,
+        "unit: Unit, item: id, target?: Unit|cell, y?: cell",
+        "",
+        "Uses a carried item: its ability at a unit, a point (x, y) or itself when no target, or its plain use.",
+        commands::issue_use_item,
+    ),
+    f(
+        "Unit.GetItemCooldown",
+        R,
+        "unit: Unit, item: id",
+        "number",
+        "Seconds until a carried item's use is ready again (0: ready).",
+        gear::get_item_cooldown,
+    ),
+    f(
+        "Unit.GetWares",
+        R,
+        "unit: Unit, buyer?: Unit",
+        "{table}",
+        "A shop's listed wares, each {item, stock, price, parts}: the price a list of {item, amount}; to a buyer, what it pays for an item with a recipe bought whole and how many of its carried parts go in (D208).",
+        gear::get_wares,
+    ),
+    f(
+        "Unit.IssueBuy",
+        C,
+        "unit: Unit, shop: Unit, item: id",
+        "",
+        "Buys a ware as the unit's owner would: the shop hands it to the owner's buyer in its reach, or a home shop puts it in the stash.",
+        commands::issue_buy,
+    ),
+    f(
+        "Unit.IssueSell",
+        C,
+        "unit: Unit, item: id, shop: Unit",
+        "",
+        "Carries a carried item to the shop and sells it.",
+        commands::issue_sell,
+    ),
+    f(
         "Unit.GetAbilities",
         R,
         "unit: Unit",
         "{table}",
-        "Its abilities in order, each {binding, ability, rank, cooldown}: rank 0 is not learned, cooldown the seconds until ready.",
+        "Its abilities in order, each {binding, ability, rank, cooldown, passive, unlock?, next?}: rank 0 is not learned, cooldown the seconds until ready, unlock the level its first rank needs and next the level its next rank needs (nil when it has no more).",
         gear::get_abilities,
+    ),
+    f(
+        "Unit.GetSkillPoints",
+        R,
+        "unit: Unit",
+        "integer",
+        "Ranks the hero may still learn.",
+        gear::get_skill_points,
+    ),
+    f(
+        "Unit.IssueLearn",
+        C,
+        "unit: Unit, binding: string(64)",
+        "",
+        "Learns the next rank of an ability as its owner would: with a skill point, at the level it needs.",
+        commands::issue_learn,
+    ),
+    f(
+        "Unit.FindCasts",
+        R,
+        "unit: Unit, options?: {heroWeight?: number(0..10)}",
+        "{table}",
+        "Casts it could make now: each learned ability and item use whose declared AI computers follow, {binding, ability, item?, unlock, cost, cooldown, ready, preference, intent?, raised, target?, x?, y?, score, heroScore}, at the aim that AI scores best among what its owner sees (heroWeight: what happens to heroes counts so many times; heroScore counts only that). Not ready (cooling down, unpaid) or worth nothing: score 0 and no aim; a raised toggle with no enemy near is worth lowering (score 1).",
+        casts::find_casts,
     ),
     f(
         "Unit.GetAbilityRank",
@@ -865,6 +986,14 @@ pub static FUNCTIONS: &[Function] = &[
         "Unit",
         "An item lying on the ground.",
         units::item_create,
+    ),
+    f(
+        "Item.GetInfo",
+        R,
+        "item: id",
+        "table",
+        "What an item is: {kind (Equipment, Consumable), price? (a list of {item, amount}), tier?, damage?, armour?, maxHealth?, heal?, onPickup?, modifiers? (its stats by their authored names), active? {heal, mana, healMaxPermille, damage, radius, status, reduceCooldown}, abilities, parts? (its recipe), usedIn (recipes it is a part of)}.",
+        gear::item_get_info,
     ),
     // Region.
     f(
@@ -1501,7 +1630,7 @@ pub const TABLES: &[(&str, &str, &str)] = &[
     (
         "UnitFilter",
         "Which living units and buildings a search finds; every field narrows it.",
-        "owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {Enum.Kind}, limit?: integer(1..100)",
+        "owners?: {Player}, definitions?: {id}, region?: Region, near?: {x: number, y: number, radius: number(0..1e6)}, heroes?: boolean, kinds?: {Enum.Kind}, visibleTo?: Player, limit?: integer(1..1000)",
     ),
     (
         "Bonus",
@@ -1526,6 +1655,24 @@ pub const ENUMS: &[(&str, &[&str])] = &[
     ("Audience", &["All"]),
     ("Alliance", &["Ally", "Enemy", "Team", "Neutral"]),
     ("Kind", &["Unit", "Building", "Item"]),
+    (
+        "Order",
+        &[
+            "Move",
+            "AttackMove",
+            "Hold",
+            "Patrol",
+            "Follow",
+            "Attack",
+            "Garrison",
+            "Gather",
+            "Construct",
+            "Cast",
+            "Pickup",
+            "Deliver",
+            "Courier",
+        ],
+    ),
 ];
 
 /// An event scripts hear (`Enum.Event`), and the fields of its payload.

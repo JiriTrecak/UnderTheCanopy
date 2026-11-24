@@ -110,8 +110,7 @@ pub fn is_computer(api: &mut Api, a: &Args) -> Reply {
         return one(Scalar::Boolean(false));
     };
     one(Scalar::Boolean(
-        api.state.ai.iter().any(|m| m.player == p)
-            || api.state.campaign_ai.iter().any(|m| m.player == p),
+        api.script.computer(p) || api.state.campaign_ai.iter().any(|m| m.player == p),
     ))
 }
 

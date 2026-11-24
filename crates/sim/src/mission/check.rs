@@ -955,7 +955,10 @@ fn dry_run(content: &Arc<Content>, map: &UtcMap, name: &str, scene: &str) -> Vec
     // The cast: every scripted placement stands, as it would by the time any scene plays.
     let catalog = Catalog::new(content.clone());
     let script: Arc<Script> = world.mission().expect("a mission").script.clone();
-    let live = systems::Live { catalog: &catalog };
+    let live = systems::Live {
+        catalog: &catalog,
+        spells: None,
+    };
     let spawned = world
         .state()
         .mission

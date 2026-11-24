@@ -6,8 +6,9 @@ use super::{
     unit_handle,
 };
 use crate::{
+    action::CastTarget,
     catalog::Def,
-    entity::{Entity, Milli},
+    entity::{Entity, EntityId, Milli},
     mission::{
         CREATED,
         cinema::Animation,
@@ -16,6 +17,7 @@ use crate::{
         script_name,
         state::{Facing, Route, Waypoint},
     },
+    orders::{Handover, Order},
 };
 use canopy_content::{
     game::{Definition, Kind as DefKind},
@@ -217,36 +219,266 @@ pub fn get_info(api: &mut Api, a: &Args) -> Reply {
     let Some(e) = api.entity(name)?.filter(|e| alive(e)) else {
         return one(Scalar::Nil);
     };
-    let d = api.catalog.get(e.definition);
-    let stats = crate::stats::Stats::of(api.catalog, e, crate::stats::research(api.state, e.owner));
-    let (x, y) = cell(e);
-    let opt = |v: Option<u32>| v.map_or(Scalar::Nil, |v| Scalar::Integer(i64::from(v)));
-    let level = if e.progression.is_some() {
-        Scalar::Integer(i64::from(stats.level))
-    } else {
-        Scalar::Nil
+    let crew = crew_of(api, e);
+    one(api.info(name, e, crew))
+}
+
+/// Every match of a filter as `Unit.GetInfo` reads it, in one call.
+pub fn find_info(api: &mut Api, a: &Args) -> Reply {
+    let filter = api.filter(a.get(0), None, None)?;
+    // Each lookout's crew, found once: a tower fights with its crew's weapon.
+    let crews: std::collections::BTreeMap<EntityId, &Entity> = api
+        .state
+        .entities
+        .iter()
+        .filter(|e| alive(e))
+        .filter_map(|e| Some((e.unit.as_ref()?.garrison.as_ref()?.building, e)))
+        .collect();
+    let rows = api
+        .state
+        .entities
+        .iter()
+        .filter(|e| filter.matches(api, e))
+        .take(filter.limit)
+        .map(|e| api.info(&script_name(e), e, crews.get(&e.id).copied()))
+        .collect();
+    one(Scalar::List(rows))
+}
+
+/// The crew manning a building's lookout, whose weapon is the building's.
+fn crew_of<'a>(api: &Api<'a>, building: &Entity) -> Option<&'a Entity> {
+    if building.unit.is_some() {
+        return None;
+    }
+    api.state.entities.iter().find(|e| {
+        alive(e)
+            && e.unit
+                .as_ref()
+                .and_then(|u| u.garrison.as_ref())
+                .is_some_and(|g| g.building == building.id)
+    })
+}
+
+/// What a unit's current order is: its kind, and the unit or point it is about.
+pub fn get_order(api: &mut Api, a: &Args) -> Reply {
+    let e = api.living(a.get(0).unit()?)?;
+    let Some(order) = e.unit.as_ref().and_then(|u| u.order.as_ref()) else {
+        return one(Scalar::Nil);
     };
-    one(Scalar::table(vec![
-        ("name".into(), Scalar::String(name.to_string())),
-        ("definition".into(), Scalar::String(d.id.to_string())),
-        ("owner".into(), player_handle(e.owner)),
-        ("health".into(), opt(e.hp)),
-        ("maxHealth".into(), Scalar::Integer(i64::from(stats.max_hp))),
-        ("mana".into(), opt(e.caster.as_ref().map(|c| c.mana))),
-        ("maxMana".into(), Scalar::Integer(i64::from(stats.max_mana))),
-        ("level".into(), level),
-        ("hero".into(), Scalar::Boolean(d.is_hero())),
-        (
-            "building".into(),
-            Scalar::Boolean(d.kind == DefKind::Building),
-        ),
-        ("x".into(), Scalar::number(x)),
-        ("y".into(), Scalar::number(y)),
-        (
-            "facing".into(),
-            Scalar::number(f64::from(e.rotation) / 1000.0),
-        ),
-    ]))
+    let (target, place) = match order {
+        Order::Move { destination, .. } | Order::Patrol { destination, .. } => {
+            (None, Some((destination.x, destination.y)))
+        }
+        Order::Follow { target, .. }
+        | Order::Attack { target, .. }
+        | Order::Garrison { target }
+        | Order::Gather { target }
+        | Order::Construct { target }
+        | Order::Pickup { target } => (Some(*target), None),
+        Order::CastAbility { target, .. } => match target {
+            CastTarget::Unit { entity } => (Some(EntityId(*entity)), None),
+            CastTarget::Point { position } => (None, Some((position.x as i32, position.y as i32))),
+        },
+        Order::Deliver { to, .. } => match to {
+            Handover::Unit(id) => (Some(*id), None),
+            Handover::Ground(p) => (None, Some((p.x, p.y))),
+        },
+        Order::Hold | Order::Courier { .. } => (None, None),
+    };
+    let mut fields = vec![("kind".into(), Scalar::String(order_kind(order).into()))];
+    if let Order::CastAbility { binding, .. } = order {
+        fields.push(("binding".into(), Scalar::String(binding.clone())));
+    }
+    if let Some(t) = target.and_then(|t| api.state.entities.get(t)) {
+        fields.push(("target".into(), unit_handle(script_name(t))));
+    }
+    if let Some((x, y)) = place {
+        fields.push(("x".into(), Scalar::number(f64::from(x))));
+        fields.push(("y".into(), Scalar::number(f64::from(y))));
+    }
+    one(Scalar::table(fields))
+}
+
+/// An order's `Enum.Order` value.
+fn order_kind(order: &Order) -> &'static str {
+    match order {
+        Order::Move {
+            attack_move: true, ..
+        } => "AttackMove",
+        Order::Move { .. } => "Move",
+        Order::Hold => "Hold",
+        Order::Patrol { .. } => "Patrol",
+        Order::Follow { .. } => "Follow",
+        Order::Attack { .. } => "Attack",
+        Order::Garrison { .. } => "Garrison",
+        Order::Gather { .. } => "Gather",
+        Order::Construct { .. } => "Construct",
+        Order::CastAbility { .. } => "Cast",
+        Order::Pickup { .. } => "Pickup",
+        Order::Deliver { .. } => "Deliver",
+        Order::Courier { .. } => "Courier",
+    }
+}
+
+/// What killing the unit pays its killer, by currency, at the match's reward rate.
+pub fn get_bounty(api: &mut Api, a: &Args) -> Reply {
+    let (_, definition) = standing(api, a.get(0).unit()?)?;
+    let rate = u64::from(api.state.reward_rates.bounty_permille);
+    let paid: Vec<canopy_content::game::Cost> = definition
+        .and_then(|d| d.bounty.as_ref())
+        .into_iter()
+        .flatten()
+        .map(|c| canopy_content::game::Cost {
+            item: c.item.clone(),
+            amount: (u64::from(c.amount) * rate / 1000) as u32,
+        })
+        .filter(|c| c.amount > 0)
+        .collect();
+    one(super::gear::price_table(&paid))
+}
+
+/// One of the unit's blows on the target, after the target's armour.
+pub fn get_attack_damage(api: &mut Api, a: &Args) -> Reply {
+    let attacker = api.living(a.get(0).unit()?)?;
+    let target = api.living(a.get(1).unit()?)?;
+    let Some(senses) = api.systems.senses() else {
+        return one(Scalar::Nil);
+    };
+    let attacker = crew_of(api, attacker).unwrap_or(attacker);
+    let combat = senses.combat;
+    let weapon_def = crate::abilities::forms::weapon_def(api.catalog, attacker);
+    let (Some(weapon), Some(armor)) = (
+        combat.weapon(weapon_def),
+        combat.profile(target.definition).armor,
+    ) else {
+        return one(Scalar::Integer(0));
+    };
+    let raw = stats_of(api, attacker).damage_milli;
+    let value = stats_of(api, target).armor;
+    one(Scalar::Integer(i64::from(combat.mitigate(
+        raw,
+        weapon.damage_type,
+        armor,
+        value,
+    ))))
+}
+
+fn stats_of(api: &Api, e: &Entity) -> crate::stats::Stats {
+    crate::stats::Stats::of(api.catalog, e, crate::stats::research(api.state, e.owner))
+}
+
+impl Api<'_> {
+    /// `Unit.GetInfo`'s table of a living entity: who and what it is, its pools, where it
+    /// stands, what it engages and how it fights (a lookout's with its crew's weapon).
+    fn info(&self, name: &str, e: &Entity, crew: Option<&Entity>) -> Scalar {
+        let d = self.catalog.get(e.definition);
+        let stats = stats_of(self, e);
+        let (x, y) = cell(e);
+        let opt = |v: Option<u32>| v.map_or(Scalar::Nil, |v| Scalar::Integer(i64::from(v)));
+        let level = if e.progression.is_some() {
+            Scalar::Integer(i64::from(stats.level))
+        } else {
+            Scalar::Nil
+        };
+        let unit = e.unit.as_ref();
+        let fighter = crew.unwrap_or(e);
+        let mut fields = vec![
+            ("unit".into(), unit_handle(name)),
+            ("name".into(), Scalar::String(name.to_string())),
+            ("definition".into(), Scalar::String(d.id.to_string())),
+            ("owner".into(), player_handle(e.owner)),
+            ("health".into(), opt(e.hp)),
+            ("maxHealth".into(), Scalar::Integer(i64::from(stats.max_hp))),
+            ("mana".into(), opt(e.caster.as_ref().map(|c| c.mana))),
+            ("maxMana".into(), Scalar::Integer(i64::from(stats.max_mana))),
+            ("level".into(), level),
+            (
+                "hero".into(),
+                Scalar::Boolean(d.is_hero() && crate::abilities::actor::illusion(e).is_none()),
+            ),
+            (
+                "building".into(),
+                Scalar::Boolean(d.kind == DefKind::Building),
+            ),
+            ("item".into(), Scalar::Boolean(d.kind == DefKind::Item)),
+            ("x".into(), Scalar::number(x)),
+            ("y".into(), Scalar::number(y)),
+            (
+                "facing".into(),
+                Scalar::number(f64::from(e.rotation) / 1000.0),
+            ),
+            ("armour".into(), Scalar::Integer(i64::from(stats.armor))),
+            ("healthRegen".into(), Scalar::number(stats.health_regen)),
+            ("manaRegen".into(), Scalar::number(stats.mana_regen)),
+            ("radius".into(), Scalar::number(body_radius(d))),
+            (
+                "contained".into(),
+                Scalar::Boolean(self.systems.contained(e)),
+            ),
+        ];
+        if let Some(speed) = d.behaviors.movement.as_ref().map(|m| m.speed) {
+            let permille = f64::from(stats.move_speed_permille.max(1));
+            fields.push(("speed".into(), Scalar::number(speed * permille / 1000.0)));
+        }
+        if let Some(order) = unit.and_then(|u| u.order.as_ref()) {
+            fields.push(("order".into(), Scalar::String(order_kind(order).into())));
+        }
+        let engaged = fighter
+            .unit
+            .as_ref()
+            .and_then(|u| u.target)
+            .and_then(|t| self.state.entities.get(t));
+        if let Some(t) = engaged {
+            fields.push(("target".into(), unit_handle(script_name(t))));
+        }
+        fields.extend(self.weapon(fighter));
+        Scalar::table(fields)
+    }
+
+    /// How an entity fights: its weapon's reach between bodies, a blow's damage before
+    /// armour, seconds between blows and before one lands, and its missile's speed.
+    fn weapon(&self, e: &Entity) -> Vec<(String, Scalar)> {
+        let weapon_def = crate::abilities::forms::weapon_def(self.catalog, e);
+        let senses = self.systems.senses();
+        let weapon = senses.and_then(|s| s.combat.weapon(weapon_def).copied());
+        let Some(combat) = self.catalog.get(weapon_def).behaviors.combat.as_ref() else {
+            return Vec::new();
+        };
+        let stats = stats_of(self, e);
+        let tps = f64::from(crate::mission::TICKS_PER_SECOND);
+        let cycle = stats.cooldown_ticks.max(1);
+        let mut out = vec![
+            (
+                "range".into(),
+                Scalar::number(weapon.as_ref().map_or(combat.range, |w| w.range)),
+            ),
+            (
+                "damage".into(),
+                Scalar::number(stats.damage_milli as f64 / 1000.0),
+            ),
+            ("cooldown".into(), Scalar::number(f64::from(cycle) / tps)),
+        ];
+        if let Some(w) = weapon {
+            out.push((
+                "windup".into(),
+                Scalar::number(f64::from(w.timing(cycle).0) / tps),
+            ));
+            if let crate::combat::rules::Delivery::Missile { speed } = w.delivery {
+                out.push(("missileSpeed".into(), Scalar::number(f64::from(speed))));
+            }
+        }
+        out
+    }
+}
+
+/// A body's radius in cells: a unit's, or half a building's footprint across.
+fn body_radius(d: &Definition) -> f64 {
+    if let Some(r) = d.dimensions.as_ref().map(|x| x.radius).filter(|&r| r > 0.0) {
+        return r;
+    }
+    d.footprint
+        .as_ref()
+        .map_or(0.4, |fp| f64::from(fp.width.min(fp.depth)) / 2.0)
 }
 
 pub fn get_name(_: &mut Api, a: &Args) -> Reply {
@@ -754,6 +986,8 @@ pub(super) struct Filter {
     near: Option<(f64, f64, f64)>,
     heroes: Option<bool>,
     kinds: Vec<DefKind>,
+    /// Only what this player sees now.
+    seen_by: Option<Owner>,
     limit: usize,
 }
 
@@ -781,6 +1015,9 @@ impl Filter {
             })
             && within(self.region)
             && within(self.near)
+            && self
+                .seen_by
+                .is_none_or(|o| crate::mission::systems::sees(api.systems, api.state, o, e))
     }
 }
 
@@ -845,6 +1082,11 @@ impl Api<'_> {
                 })
                 .collect::<Result<_, String>>()?,
         };
+        let seen_by = filter
+            .field("visibleTo")
+            .opt()
+            .map(Arg::player)
+            .transpose()?;
         let limit = match filter.field("limit").opt() {
             None => MOST_FOUND,
             Some(limit) => limit.integer()? as usize,
@@ -856,6 +1098,7 @@ impl Api<'_> {
             near,
             heroes,
             kinds,
+            seen_by,
             limit,
         })
     }
@@ -878,7 +1121,7 @@ impl Api<'_> {
     /// An order ends the pose a scene held the unit in (`Unit.PlayAnimation`) and its
     /// sleep: it walks or fights from here. An animation started after the order in the
     /// same run stays.
-    fn release(&mut self, name: &str) {
+    pub(super) fn release(&mut self, name: &str) {
         self.draft.cinema.animations.retain(|x| x.placement != name);
         self.draft.asleep.retain(|x| x != name);
     }

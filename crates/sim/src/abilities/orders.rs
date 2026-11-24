@@ -108,6 +108,23 @@ pub fn apply(
     }
 }
 
+/// Skill points a caster has spent: its ranks beyond the ones it starts with.
+pub fn spent(bindings: &[super::library::BindingDecl], ranks: &[u8]) -> u32 {
+    bindings
+        .iter()
+        .enumerate()
+        .map(|(i, b)| {
+            u32::from(
+                ranks
+                    .get(i)
+                    .copied()
+                    .unwrap_or(0)
+                    .saturating_sub(b.initial_rank),
+            )
+        })
+        .sum()
+}
+
 /// Learns the next rank of a binding (old `learnAbility`).
 pub fn learn(
     ctx: &Ctx,
@@ -140,21 +157,7 @@ pub fn learn(
     if required > level {
         return Err("message.hero-level-is-too-low");
     }
-    let bindings = &policy.expect("policy").bindings;
-    let spent: u32 = bindings
-        .iter()
-        .enumerate()
-        .map(|(i, b)| {
-            u32::from(
-                c.ranks
-                    .get(i)
-                    .copied()
-                    .unwrap_or(0)
-                    .saturating_sub(b.initial_rank),
-            )
-        })
-        .sum();
-    if spent >= level {
+    if spent(&policy.expect("policy").bindings, &c.ranks) >= level {
         return Err("message.no-skill-points-available");
     }
     state

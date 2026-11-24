@@ -1,6 +1,9 @@
 //! `Region` (the map's circles), `Doodad` (its scenery objects, D204) and `Vision.Reveal`.
 
-use super::{Api, Arg, Args, MOST_FOUND, Reply, one, seconds_to_ticks};
+use super::{Api, Arg, Args, Reply, one, seconds_to_ticks};
+
+/// Scenery objects a search answers at most.
+const MOST_DOODADS: usize = 100;
 use crate::{
     entity::Milli,
     mission::{
@@ -90,7 +93,7 @@ pub fn doodad_find(api: &mut Api, a: &Args) -> Reply {
         Some(list) => list.items()?.map(Arg::text).collect::<Result<_, _>>()?,
     };
     let limit = match filter.field("limit").opt() {
-        None => MOST_FOUND,
+        None => MOST_DOODADS,
         Some(limit) => limit.integer()? as usize,
     };
     let mut found: Vec<(f64, &String)> = api

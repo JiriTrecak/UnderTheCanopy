@@ -22,8 +22,9 @@ pub struct Script {
     pub size: u32,
     /// The match's teams (`team`, `players`).
     pub teams: crate::teams::Teams,
-    /// The zero-based players people play.
+    /// The zero-based players people play, and those computers play.
     humans: Vec<u8>,
+    computers: Vec<u8>,
     /// Scenery objects scripts may hide (`Doodad`, D204) by id: asset and cell.
     pub doodads: std::collections::BTreeMap<String, Doodad>,
     /// The mission's regions by id: their index in its list.
@@ -73,6 +74,12 @@ impl Script {
                 .slots
                 .iter()
                 .filter(|s| s.kind == crate::setup::SlotKind::Human)
+                .map(|s| s.player)
+                .collect(),
+            computers: setup
+                .slots
+                .iter()
+                .filter(|s| s.kind == crate::setup::SlotKind::Ai)
                 .map(|s| s.player)
                 .collect(),
             doodads: Default::default(),
@@ -149,6 +156,12 @@ impl Script {
     /// The zero-based players people play.
     pub fn humans(&self) -> &[u8] {
         &self.humans
+    }
+
+    /// Whether a computer takes the zero-based player's lobby seat, whoever drives it (the
+    /// skirmish AI or the map's script).
+    pub fn computer(&self, player: u8) -> bool {
+        self.computers.contains(&player)
     }
 
     /// Nobody, or a player in the match (a start, a computer player of the mission or a

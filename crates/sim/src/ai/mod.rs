@@ -304,7 +304,8 @@ pub struct Brains {
 }
 
 impl Brains {
-    /// The AIs of the match's AI slots. `scales` gives placements' appearance scales.
+    /// The AIs of the match's AI slots, but for a map whose script plays its computer seats
+    /// (`mission.computers`). `scales` gives placements' appearance scales.
     pub fn new(
         catalog: &crate::catalog::Catalog,
         map: &canopy_content::map::UtcMap,
@@ -312,10 +313,15 @@ impl Brains {
         setup: &MatchSetup,
         scales: std::collections::BTreeMap<String, f64>,
     ) -> Self {
+        let scripted = map
+            .mission
+            .as_ref()
+            .and_then(|m| m.computers)
+            .is_some_and(|c| c == canopy_content::map::Computers::Script);
         let mut slots: Vec<&crate::setup::Slot> = setup
             .slots
             .iter()
-            .filter(|s| s.kind == crate::setup::SlotKind::Ai)
+            .filter(|s| s.kind == crate::setup::SlotKind::Ai && !scripted)
             .collect();
         slots.sort_by_key(|s| s.player);
         if slots.is_empty() {
