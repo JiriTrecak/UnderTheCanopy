@@ -435,14 +435,14 @@ fn control_groups_assign_recall_and_centre_on_a_double_press() {
         ctrl: true,
         ..Mods::default()
     });
-    h.key("1");
+    h.key("Digit1");
     h.mods(Mods::default());
     h.click(hero);
     assert_eq!(h.play.selection.ids(), [hero]);
-    h.key("1");
+    h.key("Digit1");
     assert_eq!(h.play.selection.ids(), [workers[0]]);
     h.play.take_events();
-    h.key("1");
+    h.key("Digit1");
     assert!(matches!(
         h.play.take_events().as_slice(),
         [Event::LookAt(_)]
@@ -537,7 +537,7 @@ fn placement_snaps_rotates_validates_and_builds() {
     assert!(h.take().is_empty());
     assert!(h.play.message().is_some());
     // Open ground to the west, turned a quarter.
-    h.key("R");
+    h.key("KeyR");
     let spot = h.pixel(x - 20.0, z - 2.0);
     h.input(Input::PointerMoved(spot));
     h.refresh();
@@ -967,7 +967,7 @@ fn alt_z_hides_the_interface_and_the_keys_keep_working() {
             alt: true,
             ..Mods::default()
         });
-        h.key("Z");
+        h.key("KeyZ");
         h.mods(Mods::default());
     };
     h.play.take_events();
@@ -1100,7 +1100,7 @@ fn rebound_command_keys_press_their_commands() {
         .find(|c| c.id == CommandId::verb("stop"))
         .unwrap();
     assert_eq!(stop.chord, Some(Chord::key(super::card::GRID[cell])));
-    h.key("Y");
+    h.key("KeyY");
     assert!(h.take().is_empty());
     let catalog = keys::full_catalog(Some(&h.content));
     // The content's commands join the engine's entries (old `shortcutCatalog`).
@@ -1130,8 +1130,43 @@ fn rebound_command_keys_press_their_commands() {
         .find(|c| c.id == CommandId::verb("stop"))
         .and_then(|c| c.chord.as_ref().map(Chord::label));
     assert_eq!(label.as_deref(), Some("Y"));
-    h.key("Y");
+    h.key("KeyY");
     assert!(matches!(h.take().as_slice(), [Action::Stop { .. }]));
+}
+
+#[test]
+fn every_bindable_key_reaches_the_match() {
+    use crate::settings::{Chord, keys};
+    let mut h = Harness::new(vec![]);
+    let worker = h.mine(fx::WORKER)[0];
+    h.click(worker);
+    let catalog = keys::full_catalog(Some(&h.content));
+    // Enter opens the chat and Escape always cancels, whatever the bindings; Alt alone
+    // binds only holds.
+    for &(code, winit) in keys::KEYS
+        .iter()
+        .filter(|(c, _)| !["Enter", "Escape", "Alt"].contains(c))
+    {
+        // The key the window reports is the key a binding names.
+        assert_eq!(keys::code_name(winit), Some(code));
+        let mut bindings = crate::settings::KeyBindings::default();
+        for e in catalog
+            .iter()
+            .filter(|e| e.default == Some(Chord::key(code)))
+        {
+            bindings.clear(&catalog, &e.id);
+        }
+        bindings
+            .bind(&catalog, "command.stop", Chord::key(code))
+            .unwrap_or_else(|e| panic!("{code}: {e:?}"));
+        h.play.keymap = super::keys::Keymap::new(&bindings, &catalog);
+        h.refresh();
+        h.key(code);
+        assert!(
+            matches!(h.take().as_slice(), [Action::Stop { .. }]),
+            "{code} presses Stop"
+        );
+    }
 }
 
 /// Trees: the economy fixture's felled trees on the first start, with a test-owned pick
@@ -1870,4 +1905,42 @@ fn an_item_carried_on_the_cursor_drops_on_the_ground_or_moves_to_another_slot() 
         "dropped on the ground: {sent:?}"
     );
     assert_eq!(h.play.mode, Mode::Idle);
+}
+
+#[test]
+fn the_observer_income_counts_every_tick_however_rarely_the_hud_draws() {
+    let mut h = Harness::new(vec![]);
+    let mut tally = crate::replay::tally::Tally::default();
+    // Workers gather for a while; the HUD draws only once at the end.
+    for _ in 0..1600 {
+        fx::run(&mut h.world, 1);
+        tally.observe(&h.world);
+    }
+    h.refresh_observer();
+    let colonies = crate::sim::colonies_with(&h.world, Some(&tally));
+    let row = colonies
+        .iter()
+        .position(|c| c.player == ME)
+        .expect("my row");
+    let good = colonies[row]
+        .colony
+        .goods
+        .iter()
+        .position(|g| g.item.as_str() == fx::AMBER)
+        .expect("amber");
+    let per_minute = tally.per_minute(ME, fx::AMBER);
+    assert!(per_minute > 0, "the workers delivered");
+    let mut ui = shipped_ui();
+    let mut hud = super::hud::Hud::new();
+    hud.colonies = Some(Arc::new(colonies));
+    hud.update(&mut ui, &h.play);
+    let rows = ui.find("hud/observer/rows").expect("the rows");
+    let label = ui
+        .child(rows, row)
+        .and_then(|r| ui.find_in(r, "goods"))
+        .and_then(|g| ui.child(g, good))
+        .and_then(|c| ui.find_in(c, "income"))
+        .and_then(|l| ui.text(l))
+        .expect("the income label");
+    assert_eq!(label, format!("+{per_minute}/min"));
 }

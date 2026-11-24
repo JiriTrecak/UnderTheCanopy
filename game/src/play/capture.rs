@@ -576,9 +576,9 @@ impl Rig {
                     }
                     key = rest;
                 }
-                let name = super::input::KEY_NAMES
-                    .iter()
-                    .find(|n| **n == key)
+                // Keys as the content writes them (`A`, `1`, `Esc`, `F2`).
+                let name = crate::settings::keys::authored(key)
+                    .and_then(|c| crate::settings::keys::bindable(&c.code))
                     .with_context(|| format!("unknown key {key}"))?;
                 let terrain = terrain();
                 self.play.input(&Input::Modifiers(m), terrain);

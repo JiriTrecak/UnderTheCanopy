@@ -156,8 +156,10 @@ impl<'de> Deserialize<'de> for Chord {
     }
 }
 
-/// Key codes a binding may use (old `allowedCodes`), with their winit codes.
-const KEYS: &[(&str, KeyCode)] = {
+/// Key codes a binding may use (old `allowedCodes`), with their winit codes: the one key
+/// table of the game, so every key a player can bind reaches the match. A code listed twice
+/// is one key on two keyboard positions (either Alt, either Enter).
+pub const KEYS: &[(&str, KeyCode)] = {
     use KeyCode::*;
     &[
         ("KeyA", KeyA),
@@ -230,6 +232,7 @@ const KEYS: &[(&str, KeyCode)] = {
         ("Tab", Tab),
         ("Escape", Escape),
         ("Enter", Enter),
+        ("Enter", NumpadEnter),
         ("Backspace", Backspace),
         ("Backquote", Backquote),
         ("BracketLeft", BracketLeft),
@@ -245,6 +248,11 @@ const KEYS: &[(&str, KeyCode)] = {
 /// The `KeyboardEvent.code` name of a winit key, if bindable.
 pub fn code_name(code: KeyCode) -> Option<&'static str> {
     KEYS.iter().find(|(_, c)| *c == code).map(|(name, _)| *name)
+}
+
+/// `code` as the table's own name, if a binding may use it.
+pub fn bindable(code: &str) -> Option<&'static str> {
+    KEYS.iter().find(|(n, _)| *n == code).map(|(n, _)| *n)
 }
 
 /// The winit key of a binding's code.

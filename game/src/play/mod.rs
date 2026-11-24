@@ -896,11 +896,7 @@ impl Play {
     }
 
     pub fn world_ui(&self) -> WorldUi {
-        let held = |shortcut| {
-            self.held
-                .iter()
-                .any(|k| self.keymap.holds(shortcut, &keys::code_of(k)))
-        };
+        let held = |shortcut| self.held.iter().any(|k| self.keymap.holds(shortcut, k));
         let health = if held(Shortcut::HealthAll) {
             HealthBars::All
         } else if held(Shortcut::HealthFriendly) {
@@ -1249,14 +1245,10 @@ impl Play {
                 if *pressed && self.cinematic().is_some() {
                     // Only the game menu opens during a cinematic (old `blockKey`);
                     // Escape still reaches it (D39).
-                    let chord = Chord {
-                        code: keys::code_of(key),
-                        ctrl: self.mods.ctrl,
-                        alt: self.mods.alt && *key != "Alt",
-                        shift: self.mods.shift,
-                        meta: self.mods.logo,
-                    };
-                    let menu = self.keymap.pressed(&chord).contains(&Shortcut::GameMenu);
+                    let menu = self
+                        .keymap
+                        .pressed(&self.chord(key))
+                        .contains(&Shortcut::GameMenu);
                     if !*repeat && *key == "Escape" && !menu && self.skippable() {
                         // Escape skips a scene, as in Warcraft III; the menu key still
                         // opens the menu.
@@ -1439,14 +1431,7 @@ impl Play {
         }
         // The engine's shortcuts from the player's bindings, then the content's command
         // hotkeys.
-        let chord = Chord {
-            code: keys::code_of(key),
-            ctrl: self.mods.ctrl,
-            alt: self.mods.alt && key != "Alt",
-            shift: self.mods.shift,
-            meta: self.mods.logo,
-        };
-        for shortcut in self.keymap.pressed(&chord) {
+        for shortcut in self.keymap.pressed(&self.chord(key)) {
             if self.shortcut(shortcut) {
                 return;
             }
@@ -1560,9 +1545,19 @@ impl Play {
         true
     }
 
+    /// The chord of `key` pressed with the modifiers held now (Alt alone is its own key).
+    fn chord(&self, key: &str) -> Chord {
+        Chord {
+            code: key.to_owned(),
+            ctrl: self.mods.ctrl,
+            alt: self.mods.alt && key != "Alt",
+            shift: self.mods.shift,
+            meta: self.mods.logo,
+        }
+    }
+
     /// A key no engine shortcut took: the command card's hotkeys.
     fn content_key(&mut self, key: &'static str) {
-        let shift = self.mods.shift;
         let visible: Vec<Command> = self
             .layout
             .slots
@@ -1572,14 +1567,7 @@ impl Play {
             .map(|&i| self.entries[i].clone())
             .collect();
         let all = self.commands.clone();
-        let pressed = Chord {
-            code: keys::code_of(key),
-            ctrl: self.mods.ctrl,
-            alt: self.mods.alt,
-            shift,
-            meta: self.mods.logo,
-        };
-        if let Some((c, queue)) = card::shortcut(&visible, &all, &pressed) {
+        if let Some((c, queue)) = card::shortcut(&visible, &all, &self.chord(key)) {
             let id = c.id.clone();
             self.activate_id(&id, queue);
         }
