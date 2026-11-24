@@ -1,5 +1,4 @@
 {
-  "base": "wood-grave",
   "name": "Enchanted Forest",
   "description": "Ancient forest of moss, roots and glowing plants.",
   "atmosphere": "atmosphere.enchanted-forest-night",
@@ -10,9 +9,9 @@
       "normal": "asset.terrain.ancient-grass-normal",
       "tiling": 4.1667,
       "blend": -1,
+      "tint": "#8c9a7c",
       "breakup": 0,
-      "edge": 0,
-      "tint": "#8c9a7c"
+      "edge": 0
     },
     "grass": {
       "albedo": "asset.terrain.ancient-ground",
@@ -55,8 +54,8 @@
       "normal": "asset.terrain.ancient-stone-normal",
       "tiling": 4.1667,
       "blend": -1,
-      "breakup": 0,
-      "edge": 0
+      "edge": 0,
+      "breakup": 0
     },
     "extra": [
       {
@@ -106,10 +105,6 @@
         "face": {
           "gain": 0.27,
           "saturation": 0.75
-        },
-        "top": {
-          "tint": "#3d4c46",
-          "strength": 1.0
         }
       }
     }
@@ -173,7 +168,16 @@
     }
   ],
   "details": [
-    "bases"
+    "bases",
+    "forest-floor"
   ],
-  "preview": "asset.biomes.enchanted-forest"
+  "preview": "asset.biomes.enchanted-forest",
+  "groundCover": {
+    "radius": 0,
+    "strength": 0
+  },
+  "ambience": {
+    "day": "sound.ambience.underleaf-day",
+    "night": "sound.ambience.underleaf-night"
+  }
 }

@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.reeds-tall",
+  "name": "Cattail reeds",
+  "category": "foliage",
+  "type": "ground",
+  "model": "asset.models.doodads.reeds-tall"
+}

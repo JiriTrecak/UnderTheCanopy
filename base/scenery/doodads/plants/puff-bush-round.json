@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.puff-bush-round",
+  "name": "Puff bush",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.puff-bush-round"
+}

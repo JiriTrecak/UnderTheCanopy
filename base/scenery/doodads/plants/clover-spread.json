@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.clover-spread",
+  "name": "Spreading clover",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.clover-spread"
+}

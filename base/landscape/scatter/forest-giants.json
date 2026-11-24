@@ -23,12 +23,12 @@
       "radius": 6
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-giant",
+      "scenery": "scenery.doodads.mushroom-giant",
       "weight": 3,
       "radius": 8
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-giant-twin",
+      "scenery": "scenery.doodads.mushroom-giant-twin",
       "weight": 3,
       "radius": 8.4
     },

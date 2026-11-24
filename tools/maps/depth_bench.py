@@ -1,5 +1,5 @@
 """Authors Depth Bench, the showcase of sixteen cliff levels and voids (D118, "Depth"),
-through the editor's MCP tools, in the wood-grave biome:
+through the editor's MCP tools, in the enchanted-forest biome:
 
 - **The Spire** (north-west): terraces stepping up from the plain (level 1) to level 15,
   45 m over it, each one level-five step a 15 m cliff, with a ramp up the first.
@@ -39,7 +39,7 @@ def circle(cx, cz, r, n=28, squash=1.0, wobble=0.0, seed=0):
 
 for attempt in range(60):  # a fresh server checks the package first
     try:
-        c.call('create_map', id=M, name='Depth Bench', size=SIZE, biome='wood-grave', folder='test')
+        c.call('create_map', id=M, name='Depth Bench', size=SIZE, biome='enchanted-forest', folder='test')
         break
     except RuntimeError as error:
         if 'check' not in str(error):

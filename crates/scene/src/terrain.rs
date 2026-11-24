@@ -9,7 +9,7 @@
 
 use canopy_content::{
     assets::landscape::{AssetKind, LandscapeAsset},
-    map::{MAP_HALO, UtcMap, paint::Paint},
+    map::{MAP_HALO, TerrainData, UtcMap, paint::Paint},
 };
 use canopy_render::{
     environment::{BiomeConfig, TREE_COVER_RADIUS},
@@ -164,8 +164,7 @@ const SOIL_FLOOR: f32 = 0.4;
 
 /// The weight per vertex (`side²`, 0–1) of the biome's grass soil (its `terrain.grass`
 /// layer) the map paints; none when it paints none.
-fn soil_weight(map: &UtcMap, side: usize) -> Option<Vec<f32>> {
-    let data = &map.authoring.terrain;
+fn soil_weight(data: &TerrainData, side: usize) -> Option<Vec<f32>> {
     let paint = Paint::decode(data.weights.as_ref()?, data.size).ok()?;
     let grass = paint.layers.get(GRASS - 1)?;
     let per = PAINT_PER_CELL as usize;
@@ -176,19 +175,17 @@ fn soil_weight(map: &UtcMap, side: usize) -> Option<Vec<f32>> {
     )
 }
 
-/// The grass `map` paints cell by cell (`terrain/grass-cover.grid`, D127) in its biome's
+/// The grass a map's terrain `data` paints cell by cell (`terrain/grass-cover.grid`, D127) in its biome's
 /// kinds, standing on `standing` (the ground before the walls sink behind them; the map's
 /// own heights when absent): flat at a cell's highest corner where its ground sank (a
 /// wall's top covers it), none where water stands (thinning to none at the waterline).
 /// None when nothing grows.
 pub fn grass(
-    map: &UtcMap,
+    data: &TerrainData,
     standing: Option<&[f32]>,
-    lips: &[crate::generate::Lip],
     biome: &BiomeConfig,
 ) -> Option<canopy_render::terrain::grass::GrassDesc> {
     use canopy_render::terrain::grass::{FLAT, KIND_MASK};
-    let data = &map.authoring.terrain;
     let cover = data.grass_cover.as_ref()?;
     let span = data.span() as usize;
     let side = span + 1;
@@ -267,12 +264,11 @@ pub fn grass(
     // Where the map paints the biome's grass soil, the blades follow its fading weight too
     // (thinning with the olive soil into the sand); off it they keep a sparse share, so
     // grass painted on bare ground still shows.
-    if let Some(soil) = soil_weight(map, side) {
+    if let Some(soil) = soil_weight(data, side) {
         for (w, s) in weight.iter_mut().zip(soil) {
             *w = (f32::from(*w) * (SOIL_FLOOR + (1.0 - SOIL_FLOOR) * s)).round() as u8;
         }
     }
-    clear_lips(&mut weight, lips, side);
     for (c, w) in weight.iter_mut().enumerate() {
         if drowned(c) {
             *w = 0;
@@ -296,37 +292,19 @@ pub fn grass(
     })
 }
 
-/// Grass painted behind an edge kit pieces stand on grows over their tops (they take the
-/// cells' paint too), thinning out towards the lip: none within half a metre of the edge,
-/// full a metre further in.
-fn clear_lips(weight: &mut [u8], lips: &[crate::generate::Lip], side: usize) {
-    let halo = MAP_HALO as f32;
-    for lip in lips {
-        for i in lip.vertices(lip.reach, side) {
-            let p = glam::Vec2::new((i % side) as f32 - halo, (i / side) as f32 - halo);
-            let back = (lip.a - p).dot(lip.down);
-            let keep = ((back - LIP_BARE) / 1.0).clamp(0.0, 1.0);
-            let keep = keep * keep * (3.0 - 2.0 * keep);
-            weight[i] = (f32::from(weight[i]) * keep).round() as u8;
-        }
-    }
-}
-
-/// How far behind a kit's edge no grass grows, metres.
-const LIP_BARE: f32 = 0.5;
-
-/// Builds the render terrain and its water (D182: Single Layer Water, the map's chosen
-/// profile or else its biome's). `standing`: the ground before the walls sank behind
+/// Builds the render terrain of `map` from its terrain as drawn, `data` (the generator's, or
+/// the map's own), and its water (D182: Single Layer Water, the map's chosen profile or else
+/// its biome's). `standing`: the ground before the walls sank behind
 /// their rock (the generator's, [`crate::generate::Generated::standing`]), which tells wet
 /// ground from dry; the map's own heights when absent.
 pub fn build(
     map: &UtcMap,
+    data: &TerrainData,
     landscape: &[LandscapeAsset],
     biome: &BiomeConfig,
     standing: Option<&[f32]>,
 ) -> Result<(TerrainDesc, WaterDesc), String> {
     let _span = tracing::info_span!("scene_terrain").entered();
-    let data = &map.authoring.terrain;
     let decoded = data.decode().map_err(|e| e.to_string())?;
     let span = decoded.span;
     let w = decoded.vertices as usize;
@@ -412,7 +390,7 @@ pub fn build(
         })
         .collect();
 
-    // The map's chosen water (D171), else its biome's.
+    // The map's chosen water, else its biome's.
     let chosen = map
         .landscape
         .as_ref()

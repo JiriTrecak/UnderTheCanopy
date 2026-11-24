@@ -13,12 +13,12 @@
       "radius": 2.8
     },
     {
-      "scenery": "scenery.wood-grave-sapling",
+      "scenery": "scenery.doodads.sapling",
       "weight": 4,
       "radius": 2.6
     },
     {
-      "scenery": "scenery.wood-grave-sapling-forked",
+      "scenery": "scenery.doodads.sapling-forked",
       "weight": 4,
       "radius": 2.4
     },
@@ -28,7 +28,7 @@
       "radius": 3
     },
     {
-      "scenery": "scenery.wood-grave-fern-crown",
+      "scenery": "scenery.doodads.fern-crown",
       "weight": 3,
       "radius": 3
     }

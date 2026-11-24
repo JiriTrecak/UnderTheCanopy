@@ -31,8 +31,8 @@ pub use terrain::{blocks, curves, outline, paint, ramp, shape, slope};
 
 pub use authoring::{
     AuthoredObject, DRY_WATER_HEIGHT, DecodedPaint, DecodedTerrain, Detail, GridError, HEIGHT_MAX,
-    HEIGHT_MIN, HeightMode, MAX_DETAILS, PaintLayer, SavedScene, TerrainData, WaterFlow,
-    decode_floats,
+    HEIGHT_MIN, HeightMode, MAX_DETAILS, PaintLayer, STILL_FLOW, SavedScene, TerrainData,
+    WaterFlow, decode_floats,
 };
 pub use camera::{
     CAMERA_DISTANCE, CAMERA_FOV, CAMERA_HEIGHT, CAMERA_PITCH, CAMERA_ROLL, MapCamera,

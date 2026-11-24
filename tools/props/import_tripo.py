@@ -69,6 +69,8 @@ Optional per item, applied in this order before sizing:
   (Blender's axes: z up, the front at -y), for a definition's `presentation.effects`;
 - "id": the asset's id when it is not `asset.models.environment.<name>` (a piece replacing a
   model that content already names);
+- "seed": the name its stone is seeded by when not its own (a piece renamed after it was made
+  keeps its look);
 - "materials": the material declaration of tools/assets/materials.py (D119), such as
   {"metal": "auto"} for a lantern of brass and steel: without it nothing is metal, roughness
   is matte and occlusion is baked.
@@ -369,7 +371,7 @@ def process(item):
 
     px = item.get('texture', 1024)
     detail = stone.bake_detail(obj, high, px, item['detail']) if high else None
-    seed = stone.name_seed(item['name'])
+    seed = stone.name_seed(item.get('seed', item['name']))
     if item.get('palette', {}).get('strata'):
         stone.strata_relief(obj, item['palette']['strata'], seed)
     for mat in obj.data.materials:

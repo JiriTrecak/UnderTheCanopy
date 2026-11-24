@@ -301,7 +301,7 @@
     "width": 576,
     "height": 536
   },
-  "biome": "wood-grave",
+  "biome": "enchanted-forest",
   "entities": [
     {
       "definition": "unit.ants.bombardier",

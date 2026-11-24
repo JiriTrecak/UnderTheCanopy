@@ -30,7 +30,7 @@ The wall itself stands straight down (a sheet), and its top is the ground as it 
 
 ## The reference: ZeroSpace's few rocks (Jiri, 2026-11-18)
 
-Edge kits follow ZeroSpace, not Wood Grave's heaped banks. ZeroSpace's Canyon builds every cliff from about four meshes (the local study in `target/zs-lab`, `zerospace-cliff-breakdown.png`; memory `zerospace-lab`): one face rock about 4 × 4 × 5 m (a solid block, a steep front of stacked vertical facets, light horizontal layering) copied about once a metre; one flat lip slab about 4 m across and 0.6 m thick laid along the top edge every 2 m; two rubble rocks at the foot. A kit is those rocks; nothing is assembled into wall pieces.
+Edge kits follow ZeroSpace, never heaped banks of fitted pieces (Wood Grave's, removed with the pieces kits). ZeroSpace's Canyon builds every cliff from about four meshes (the local study in `target/zs-lab`, `zerospace-cliff-breakdown.png`; memory `zerospace-lab`): one face rock about 4 × 4 × 5 m (a solid block, a steep front of stacked vertical facets, light horizontal layering) copied about once a metre; one flat lip slab about 4 m across and 0.6 m thick laid along the top edge every 2 m; two rubble rocks at the foot. A kit is those rocks; nothing is assembled into wall pieces.
 
 ## Steps
 
@@ -44,7 +44,7 @@ Edge kits follow ZeroSpace, not Wood Grave's heaped banks. ZeroSpace's Canyon bu
 ## Never
 
 - **Never assemble rocks into wall pieces for the fitter** (13 baked pieces where 4 rocks do), and **never heap loose round boulders into banks** (tried 2026-11-18 with a bought pack's boulders: the fitter's squash, flatten and end-matching crushed them into crumpled slabs, lumpy tops, and a seam line where the tops met the plateau). Loose boulders are scenery: place them along the rims with the Scatter brush.
-- **Never take Wood Grave's heaped-bank sheet as the kit reference.** ZeroSpace's face rock + lip slab is the reference.
+- **Never take a heaped-bank sheet as the kit reference.** ZeroSpace's face rock + lip slab is the reference.
 - **Never treat a ramp's side as a special case** (tried 2026-11-18: no slabs there, rocks shrunk or trimmed at its ends, each fix bred the next artifact). It is the same spline as a cliff, tilted; a wall's end runs out along its tail into the ground.
 - **Never fix what shows through the ground by moving rocks.** If something shows where the ground should be, the ground's top is missing there (a dent the sinking left): the tops are built from the grid (`ground_tops`) so that cannot happen; check the mesh view before touching the layout.
 - **Never ship lumpy tops.** The top must be flat and level (the lip slabs); the rock shading blends the plateau's ground onto flat, up-facing tops only.

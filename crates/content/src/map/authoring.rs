@@ -231,6 +231,10 @@ pub struct SavedScene {
     pub patches: Vec<super::patch::Patch>,
 }
 
+/// A cell's water flow bytes where the water stands still (no flow, no foam, the map's
+/// water): what a map without rivers holds everywhere.
+pub const STILL_FLOW: [u8; 4] = [128, 128, 0, 0];
+
 /// Water flow of one cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(C)]

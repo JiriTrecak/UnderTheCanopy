@@ -907,7 +907,7 @@ fn atmosphere_flows(ui: &mut Ui) {
         ui.editor
             .run_tool(
                 "read_document",
-                serde_json::json!({"document": "landscape/atmospheres/wood-grave.json"}),
+                serde_json::json!({"document": "landscape/atmospheres/enchanted-forest.json"}),
             )
             .ok()
             .map(|d| !d["value"]["bloom"].is_null())
@@ -3866,7 +3866,7 @@ fn ground_standin(scratch: &Path, user: &Path) -> Result<PathBuf> {
 fn ground_flows(ui: &mut Ui, scratch: &Path) {
     use egui::{Key, Modifiers, PointerButton, pos2};
     use serde_json::{Value, json};
-    const BIOME: &str = "landscape/biomes/wood-grave.json";
+    const BIOME: &str = "landscape/biomes/enchanted-forest.json";
     ui.flow("ground textures: open Mushroom Grove");
     ui.editor.select(canopy_editor::Kind::Maps);
     ui.settle();
@@ -4035,7 +4035,7 @@ fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.frames(20);
     let _ = ui.shoot("editor-ui-ground-replaced");
     undo_all(ui, 3);
-    let ok = soil(ui, "albedo") == json!("asset.terrain.forest-soil-31-reference-earth");
+    let ok = soil(ui, "albedo") == json!("asset.terrain.ancient-grass");
     ui.check(ok, "undo takes the replacement back");
     ui.click("Close");
     ui.frames(2);

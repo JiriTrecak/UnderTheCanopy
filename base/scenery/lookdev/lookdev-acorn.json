@@ -1,7 +1,0 @@
-{
-  "id": "scenery.lookdev-acorn",
-  "name": "Acorn",
-  "category": "foliage",
-  "type": "prop",
-  "model": "asset.models.environment.lookdev-acorn"
-}

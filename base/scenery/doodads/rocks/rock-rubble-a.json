@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-rubble-a",
+  "name": "Rubble heap",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-rubble-a",
+  "blockers": [
+    {
+      "width": 1.65,
+      "depth": 1.16,
+      "shape": "ellipse",
+      "x": 0.01,
+      "z": 0.03
+    }
+  ]
+}

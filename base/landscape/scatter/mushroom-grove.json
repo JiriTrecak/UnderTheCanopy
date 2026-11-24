@@ -3,32 +3,32 @@
   "name": "Mushroom grove",
   "pieces": [
     {
-      "scenery": "scenery.wood-grave-mushroom-large-dome",
+      "scenery": "scenery.doodads.mushroom-large-dome",
       "weight": 2,
       "radius": 4.5
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-large-flat",
+      "scenery": "scenery.doodads.mushroom-large-flat",
       "weight": 2,
       "radius": 5
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-round",
+      "scenery": "scenery.doodads.mushroom-round",
       "weight": 3,
       "radius": 1.8
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-cone",
+      "scenery": "scenery.doodads.mushroom-cone",
       "weight": 3,
       "radius": 1.2
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-cap",
+      "scenery": "scenery.doodads.mushroom-cap",
       "weight": 3,
       "radius": 2.2
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-cluster",
+      "scenery": "scenery.doodads.mushroom-cluster",
       "weight": 4,
       "radius": 1.15
     }

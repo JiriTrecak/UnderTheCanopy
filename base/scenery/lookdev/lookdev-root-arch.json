@@ -1,7 +1,0 @@
-{
-  "id": "scenery.lookdev-root-arch",
-  "name": "Root arch",
-  "category": "landmark",
-  "type": "prop",
-  "model": "asset.models.environment.lookdev-root-arch"
-}

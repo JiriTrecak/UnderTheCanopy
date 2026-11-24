@@ -3,27 +3,27 @@
   "name": "Bank",
   "pieces": [
     {
-      "scenery": "scenery.wood-grave-reeds-low",
+      "scenery": "scenery.doodads.reeds-low",
       "weight": 3,
       "radius": 1.3
     },
     {
-      "scenery": "scenery.wood-grave-reeds-tall",
+      "scenery": "scenery.doodads.reeds-tall",
       "weight": 2,
       "radius": 1.2
     },
     {
-      "scenery": "scenery.wood-grave-fern-upright",
+      "scenery": "scenery.doodads.fern-upright",
       "weight": 2,
       "radius": 1.2
     },
     {
-      "scenery": "scenery.wood-grave-flowers",
+      "scenery": "scenery.doodads.flowers",
       "weight": 1,
       "radius": 0.9
     },
     {
-      "scenery": "scenery.wood-grave-moss-tuft",
+      "scenery": "scenery.doodads.moss-tuft",
       "weight": 2,
       "radius": 0.9
     }
