@@ -2,8 +2,9 @@
 // own `birth` and `update` kernels). Particles live in a ring of `u.capacity` records of
 // `u.stride` vec4s from `u.base`: position and age, velocity and life, bookkeeping, then
 // the values the layer stored at birth. Each step `update` writes, per renderer, one part
-// record of four vec4s that the effects pass draws (world position and size, colour,
-// world axis and rotation, frame and visibility).
+// record of five vec4s that the effects pass draws (world position and size, colour,
+// world axis and rotation, frame and visibility, then the shading: additivity, erosion,
+// heat and the next flipbook frame).
 
 struct Layer {
     // Seconds since the effect started, at the end of this step.
@@ -49,6 +50,8 @@ struct Layer {
     // Where the emitter has travelled to in its own space: a missile's head as it flies
     // (Warcraft's local-to-world places points there; particles born there stay behind).
     carrier: vec4f,
+    // How fast the emitter travels, in its own space (w 0).
+    carrier_velocity: vec4f,
 }
 
 struct Particle {
@@ -123,15 +126,16 @@ fn has_parent() -> bool {
 }
 
 fn part_record(slot: u32, renderer: u32) -> u32 {
-    return u.render_base + (slot * u.renderers + renderer) * 4u;
+    return u.render_base + (slot * u.renderers + renderer) * 5u;
 }
 
-fn write_part(slot: u32, renderer: u32, position: vec3f, size: f32, colour: vec4f, axis: vec3f, rotation: f32, frame: f32, shown: bool) {
+fn write_part(slot: u32, renderer: u32, position: vec3f, size: f32, colour: vec4f, axis: vec3f, rotation: f32, frame: f32, shade: vec4f, shown: bool) {
     let r = part_record(slot, renderer);
-    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, size);
+    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, size * emitter_scale());
     parts[r + 1u] = colour;
     parts[r + 2u] = vec4f((u.emitter * vec4f(axis, 0.0)).xyz, rotation);
     parts[r + 3u] = vec4f(frame, select(0.0, 1.0, shown), 0.0, 0.0);
+    parts[r + 4u] = shade;
 }
 
 // The slot of the particle born after the one with spawn index `index` in `slot`'s chain
@@ -146,12 +150,18 @@ fn ribbon_next(slot: u32, index: u32) -> u32 {
 // A ribbon's point: its world position and width, colour, the next point's slot and the
 // texture coordinate along the ribbon, and its spawn index (the draw joins it to the next
 // point only when that is still the particle born after it).
-fn write_ribbon(slot: u32, renderer: u32, index: u32, position: vec3f, width: f32, colour: vec4f, along: f32, shown: bool) {
+fn write_ribbon(slot: u32, renderer: u32, index: u32, position: vec3f, width: f32, colour: vec4f, along: f32, shade: vec4f, shown: bool) {
     let r = part_record(slot, renderer);
-    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, width);
+    parts[r] = vec4f((u.emitter * vec4f(position, 1.0)).xyz, width * emitter_scale());
     parts[r + 1u] = colour;
     parts[r + 2u] = vec4f(bitcast<f32>(ribbon_next(slot, index)), 0.0, 0.0, along);
     parts[r + 3u] = vec4f(0.0, select(0.0, 1.0, shown), bitcast<f32>(index), 0.0);
+    parts[r + 4u] = shade;
+}
+
+// How much larger the emitter plays its effect than authored (its transform's scale).
+fn emitter_scale() -> f32 {
+    return length(u.emitter[0].xyz);
 }
 
 fn hide_parts(slot: u32) {
@@ -206,6 +216,19 @@ fn rand_direction(rng: ptr<function, u32>) -> vec3f {
     let a = rand_unit(rng) * TAU;
     let r = sqrt(max(1.0 - y * y, 0.0));
     return vec3f(r * cos(a), y, r * sin(a));
+}
+
+// A unit vector evenly over the sphere between the cones around `axis` whose half-angles
+// have cosines `inner` and `outer`.
+fn rand_cap(rng: ptr<function, u32>, axis: vec3f, inner: f32, outer: f32) -> vec3f {
+    let dir = normalize(axis);
+    let reference = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(dir.y) < 0.99);
+    let side = normalize(cross(dir, reference));
+    let up = normalize(cross(side, dir));
+    let a = rand_unit(rng) * TAU;
+    let c = mix(inner, outer, rand_unit(rng));
+    let s = sqrt(max(0.0, 1.0 - c * c));
+    return dir * c + (side * cos(a) + up * sin(a)) * s;
 }
 
 // An upright cylinder from the ground (y 0) to `height`; `inner` 0–1 hollows it.

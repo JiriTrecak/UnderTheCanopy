@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.moonleap.leap-launch.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.frost-impact"
+  ],
+  "volume": 0.3,
+  "pitch": 2.0,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

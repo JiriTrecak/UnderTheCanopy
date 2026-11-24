@@ -4,8 +4,7 @@
   "description": "A hot flare as the rage builds.",
   "durationTicks": 24,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "ring",
       "name": "Shock ring",

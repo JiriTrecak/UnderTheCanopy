@@ -7,44 +7,175 @@
   "layers": [
     {
       "id": "flames",
-      "enabled": true,
-      "shape": "particles",
-      "colour": "#ff8a2a",
-      "accent": "#ffd9a0",
-      "durationTicks": 16,
-      "count": 6,
-      "size": 0.04,
-      "height": 0.0,
-      "startTick": 0,
-      "blend": "additive",
-      "intensity": 5.0,
-      "core": 0.35,
-      "texture": {
-        "asset": "asset.effects.beetles.spark",
-        "role": "image",
-        "index": 1
-      },
-      "emitter": {
-        "mode": "burst",
-        "lifetimeTicks": 14,
-        "rate": 6,
-        "speed": 1.5,
-        "speedVariation": 0.5,
-        "direction": {
-          "x": 0,
-          "y": 1,
-          "z": 0
-        },
-        "coneDegrees": 25,
-        "gravity": -2,
-        "drag": 0.7,
-        "spawnRadius": 0.075,
-        "startSize": 0.04,
-        "endSize": 0.018,
-        "spin": 0,
-        "fadeIn": 0.0,
-        "fadeOut": 0.55,
-        "stretch": 0.08
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 6,
+              "life": [
+                0.35,
+                0.35
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 0.075,
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 50.0,
+              "speed": [
+                0.75,
+                2.25
+              ]
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                2.0,
+                0
+              ],
+              "drag": 0.7,
+              "dragGravity": "off"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.04
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.018
+                    ]
+                  }
+                ]
+              },
+              "stretch": 0.08
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      0.254152,
+                      0.0231534,
+                      5.0
+                    ]
+                  },
+                  {
+                    "t": 0.45,
+                    "v": [
+                      1.0,
+                      0.452026,
+                      0.170924,
+                      5.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      0.693872,
+                      0.351533,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.beetles.spark",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.35
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
       }
     }
   ]

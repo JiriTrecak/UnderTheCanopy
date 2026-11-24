@@ -4,8 +4,7 @@
   "description": "Swift streaks trail her blade.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "streaks",
       "name": "Speed streaks",

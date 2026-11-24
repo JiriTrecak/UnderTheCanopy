@@ -1,8 +1,7 @@
 //! The game's audio: one value the main thread owns and drives once per frame.
 
 use crate::{
-    Category, EffectSounds, SoundId, SoundLibrary,
-    effects::TICK_SECONDS,
+    Category, SoundId, SoundLibrary,
     events::{EventId, SoundBank},
     limits::{Limits, Request, Selector},
     music::{Music, Playlist},
@@ -13,8 +12,10 @@ use crate::{
 };
 use canopy_assets::Pack;
 use canopy_content::{Content, sounds::Sounds};
-use canopy_sim::{abilities::AbilityEvent, view::View};
 use std::collections::BTreeMap;
+
+/// Seconds of a simulation tick (the authored tick: 25 ms).
+const TICK_SECONDS: f64 = canopy_content::game::AUTHORED_TICK_MS as f64 / 1000.0;
 
 /// What the frame looks like to the ears.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,7 +39,6 @@ pub struct Stats {
     /// Voices kira is playing.
     pub playing: u16,
     pub sources: u16,
-    pub effect_cues: u16,
 }
 
 /// Every sound of the game.
@@ -48,8 +48,9 @@ pub struct Stats {
 /// let mut audio = Audio::new(settings.audio);
 /// audio.load(&pack)?;
 /// audio.bind(&content);
-/// // Each new simulation view (once per tick):
-/// audio.observe(&view);
+/// // What the scene asks to be heard (once per tick):
+/// audio.play_event(event, at);
+/// audio.hold(group, wanted);
 /// // Each rendered frame:
 /// audio.update(&Frame { real_dt, render_tick, speed, listener });
 /// ```
@@ -61,7 +62,6 @@ pub struct Audio {
     background: bool,
     clocks: Clocks,
     sources: Sources,
-    effects: EffectSounds,
     music: Music,
     keys: u64,
     requests: Vec<Request>,
@@ -141,7 +141,6 @@ impl Audio {
                 speed: 1.0,
             },
             sources: Sources::default(),
-            effects: EffectSounds::new(),
             music: Music::default(),
             keys: 0,
             requests: Vec::new(),
@@ -188,11 +187,9 @@ impl Audio {
         self.library.find(name)
     }
 
-    /// Binds the effect sound layers of `content` to ability events and its sound events
-    /// to the library's clips (over those bound before: a match's content layers the
-    /// game's). Call after [`Audio::load`]; ends any effect cues.
+    /// Binds the sound events of `content` to the library's clips (over those bound
+    /// before: a match's content layers the game's). Call after [`Audio::load`].
     pub fn bind(&mut self, content: &Content) {
-        self.effects.bind(content, &self.library);
         self.bank.bind(&content.sounds, &self.library);
     }
 
@@ -257,9 +254,10 @@ impl Audio {
         }
     }
 
-    /// Holds the loops of `group`: each `(key, event, at)` plays (started the first time
-    /// its key is seen, moved after that), and every loop of the group not named any more
-    /// fades out. Call once per tick or frame with the whole group.
+    /// Holds the sounds of `group`: each `(key, event, at)` plays (started the first time
+    /// its key is seen, moved after that; a one-shot that has ended is not started again),
+    /// and every sound of the group not named any more fades out. Call once per tick or
+    /// frame with the whole group.
     pub fn hold(&mut self, group: LoopGroup, wanted: impl IntoIterator<Item = (u64, EventId, At)>) {
         let mut seen = std::collections::BTreeSet::new();
         for (key, event, at) in wanted {
@@ -268,6 +266,7 @@ impl Audio {
                 Some(&(playing, handle)) if playing == event && self.sources.is_live(handle) => {
                     self.sources.set_at(handle, at);
                 }
+                Some(&(playing, _)) if playing == event && !self.bank.looping(event) => {}
                 held => {
                     if let Some(&(_, handle)) = held {
                         self.stop(handle, None);
@@ -310,29 +309,9 @@ impl Audio {
         })
     }
 
-    pub fn effects(&self) -> &EffectSounds {
-        &self.effects
-    }
-
-    /// The effect sounds, for feeding triggers directly.
-    pub fn effects_mut(&mut self) -> &mut EffectSounds {
-        &mut self.effects
-    }
-
-    /// Follows a new view of the simulation (see [`EffectSounds::observe`]).
-    pub fn observe(&mut self, view: &View) {
-        self.effects.observe(view);
-    }
-
-    /// Plays the effects bound to one ability event.
-    pub fn ability_event(&mut self, event: &AbilityEvent) {
-        self.effects.ability_event(event);
-    }
-
-    /// Ends every game sound: effect cues and world sounds (a new match, a loaded game).
-    /// Interface sounds and music go on.
+    /// Ends every game sound (a new match, a loaded game). Interface sounds and music go
+    /// on.
     pub fn clear_game(&mut self) {
-        self.effects.clear();
         self.sources.clear_game();
         self.loops.clear();
     }
@@ -433,13 +412,6 @@ impl Audio {
         self.clocks.game = frame.render_tick * TICK_SECONDS;
         self.clocks.speed = f64::from(frame.speed.max(0.0));
         self.requests.clear();
-        self.effects.requests(
-            frame.render_tick,
-            self.clocks.speed,
-            &frame.listener,
-            &self.library,
-            &mut self.requests,
-        );
         self.sources.requests(
             &self.clocks,
             &frame.listener,
@@ -514,7 +486,6 @@ impl Audio {
             virtual_voices: audible_requests.saturating_sub(self.granted.len()) as u16,
             playing: self.output.as_ref().map_or(0, |o| o.playing() as u16),
             sources: self.sources.len() as u16,
-            effect_cues: self.effects.cue_count() as u16,
         };
     }
 }

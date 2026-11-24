@@ -1370,7 +1370,7 @@ def import_effect(path, name, sequences=None):
         'durationTicks': max(8, int(math.ceil((longest or 1.0) * 40))),
         'loop': any(b is not None and b[0] == 'start' and b[1] is not None and b[2] == 0.0
                     for b in births.values()),
-        'graphs': graphs,
+        'layers': graphs,
     }
     # Warcraft plays an effect through its model: it emits during the model's Birth and
     # Stand sequences and stops at Death, so those are its length (a looping Stand loops).
@@ -1409,7 +1409,7 @@ def main(argv):
             reports[name] = [{'layer': '*', 'status': 'skipped', 'why': 'unreadable: %s' % e}]
             continue
         reports[name] = report
-        if effect['graphs']:
+        if effect['layers']:
             with open(os.path.join(out_dir, name + '.json'), 'w') as f:
                 json.dump(effect, f, indent=1)
     if report_path:

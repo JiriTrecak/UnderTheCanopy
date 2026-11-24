@@ -457,15 +457,35 @@ pub fn data_folder(name: &str, customise: impl FnOnce(&mut Value)) -> PathBuf {
         .unwrap(),
     );
     write("assets/maps/previews/index.json", b"{}");
-    let layer = |id: &str, shape: &str| {
-        json!({"id": id, "shape": shape, "colour": "#ffffff", "accent": "#000000",
-               "durationTicks": 40, "count": 1, "size": 1.0, "height": 0.0})
+    // A sprite with the fixture's texture and a model turned a quarter round.
+    let layer = |id: &str, nodes: serde_json::Value| {
+        let chain: Vec<String> = nodes
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n["id"].as_str().unwrap().to_string())
+            .collect();
+        let wires: Vec<_> = chain
+            .windows(2)
+            .map(|w| json!({"from": format!("{}.out", w[0]), "to": format!("{}.in", w[1])}))
+            .collect();
+        json!({"id": id, "graph": {"nodes": nodes, "wires": wires}})
     };
-    let mut sigil = layer("sigil", "billboard");
-    sigil["texture"] = json!({"asset": "asset.fixture.spark", "role": "image", "index": 1});
-    let mut hut = layer("hut", "mesh");
-    hut["model"] = json!({"asset": "asset.fixture.building", "role": "geometry", "index": 1,
-                          "rotation": {"x": 0.0, "y": 90.0, "z": 0.0}});
+    let sigil = layer(
+        "sigil",
+        json!([
+            {"id": "spawn", "kind": "spawner", "inputs": {"count": 1}},
+            {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.fixture.spark"}}
+        ]),
+    );
+    let hut = layer(
+        "hut",
+        json!([
+            {"id": "spawn", "kind": "spawner", "inputs": {"count": 1}},
+            {"id": "model", "kind": "mesh",
+             "inputs": {"model": "asset.fixture.building", "rotation": [0, 90, 0]}}
+        ]),
+    );
     let sigil = json!({"id": "effect.fixture.sigil", "name": "Sigil", "durationTicks": 40,
          "layers": [sigil, hut]});
     write(

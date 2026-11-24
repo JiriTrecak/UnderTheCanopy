@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.dunelord.venom-burst.pop",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.acid-1"
+  ],
+  "volume": 0.6,
+  "pitch": 0.9,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.2
+}

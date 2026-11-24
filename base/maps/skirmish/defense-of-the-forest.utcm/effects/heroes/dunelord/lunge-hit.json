@@ -4,8 +4,7 @@
   "description": "A victim tossed up in a spray of sand.",
   "durationTicks": 30,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "sand",
       "name": "Dust",

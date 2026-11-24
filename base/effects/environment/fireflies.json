@@ -4,7 +4,7 @@
   "description": "Cold fireflies drifting low over the flowers.",
   "durationTicks": 300,
   "loop": true,
-  "graphs": [
+  "layers": [
     {
       "id": "flies",
       "name": "Fireflies",

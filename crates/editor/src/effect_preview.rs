@@ -2,11 +2,11 @@
 //! the ability stage ([`crate::encounter`]) with the game's renderer, on its ground and
 //! units, as it is being edited. A test ability that plays the effect on its target (or
 //! its caster) is added to the content the stage casts from, and the stage's effects are
-//! the pack's with this effect compiled afresh from the document (its graph layers
-//! through `canopy_cook::graphs`, as the cooker does), so every edit shows at once.
+//! the pack's with this effect compiled afresh from the document (its layers through
+//! `canopy_cook::graphs`, as the cooker does), so every edit shows at once.
 
 use canopy_assets::{CookedEffect, EffectTable, Pack};
-use canopy_content::{Content, abilities::Ability, effects::VisualEffect};
+use canopy_content::{Content, abilities::Ability, effects::Effect};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -87,7 +87,7 @@ impl Preview {
                 .as_ref()
                 .map(|(_, t)| t.clone())
                 .unwrap_or_default();
-            match serde_json::from_value::<VisualEffect>(document.clone()) {
+            match serde_json::from_value::<Effect>(document.clone()) {
                 Ok(effect) => {
                     let table = self.table_with(&base, content, &effect);
                     let content = with_test_ability(content, effect.id.as_str(), anchor);
@@ -105,34 +105,26 @@ impl Preview {
         Some((self.content.clone()?, self.table.clone()?))
     }
 
-    /// `base` with `effect`'s graph layers compiled from the document (its other layers
-    /// as the pack has them).
+    /// `base` with `effect` compiled from the document.
     fn table_with(
         &mut self,
         base: &EffectTable,
         content: &Content,
-        effect: &VisualEffect,
+        effect: &Effect,
     ) -> EffectTable {
         let duration = canopy_cook::effects::seconds(effect.duration_ticks.max(1));
-        let mut cooked = base
-            .find(effect.id.as_str())
-            .map(|i| base.effects[i].clone())
-            .unwrap_or_else(|| CookedEffect {
-                id: effect.id.to_string(),
-                duration,
-                looping: effect.looping,
-                layers: Vec::new(),
-                graphs: Vec::new(),
-            });
-        cooked.duration = duration;
-        cooked.looping = effect.looping;
-        cooked.layers.retain(|l| l.graph.is_none());
-        let graphs = canopy_cook::graphs::cook_effect_graphs(effect, |asset| {
-            content.image_path(asset).map(str::to_string)
-        });
-        self.problems.extend(graphs.problems);
-        cooked.layers.extend(graphs.layers);
-        cooked.graphs = graphs.graphs;
+        let cooked = canopy_cook::graphs::cook_effect_layers(
+            effect,
+            |asset| content.image_path(asset).map(str::to_string),
+            |asset, _| content.asset(asset).and_then(|a| a.file.clone()),
+        );
+        self.problems.extend(cooked.problems);
+        let cooked = CookedEffect {
+            id: effect.id.to_string(),
+            duration,
+            looping: effect.looping,
+            layers: cooked.layers,
+        };
         let mut table = base.clone();
         match table.find(effect.id.as_str()) {
             Some(i) => table.effects[i] = cooked,
@@ -150,7 +142,7 @@ impl Preview {
 /// Whether any of the effect's graph layers reads its ends (a beam or a link).
 fn reads_ends(document: &Value) -> bool {
     document
-        .get("graphs")
+        .get("layers")
         .and_then(Value::as_array)
         .is_some_and(|layers| {
             layers.iter().any(|l| {
@@ -169,7 +161,7 @@ fn reads_ends(document: &Value) -> bool {
 /// backdrops), so moving a node does not rebuild the preview.
 fn without_layout(document: &Value) -> Value {
     let mut document = document.clone();
-    if let Some(Value::Array(graphs)) = document.get_mut("graphs") {
+    if let Some(Value::Array(graphs)) = document.get_mut("layers") {
         for layer in graphs {
             let Some(graph) = layer.get_mut("graph").and_then(Value::as_object_mut) else {
                 continue;

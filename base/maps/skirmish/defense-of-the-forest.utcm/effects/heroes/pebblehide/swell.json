@@ -7,28 +7,53 @@
   "layers": [
     {
       "id": "grind",
-      "shape": "sound",
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 40,
-      "count": 1,
-      "size": 0.5,
-      "height": 0,
-      "sound": {
-        "asset": "asset.audio.combat.building-collapse-1",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.5,
-        "pitch": 0.8,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 8,
-        "referenceDistance": 8,
-        "maxDistance": 60
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.8,
+                0.8
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.pebblehide.swell.grind"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
       }
-    }
-  ],
-  "graphs": [
+    },
     {
       "id": "shock",
       "name": "Shock ring",

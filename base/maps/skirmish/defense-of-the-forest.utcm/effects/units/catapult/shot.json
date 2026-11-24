@@ -7,26 +7,110 @@
   "layers": [
     {
       "id": "nut",
-      "enabled": true,
-      "shape": "missile",
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 36,
-      "count": 1,
-      "size": 1.15,
-      "height": 0,
-      "arcHeight": 3.2,
-      "model": {
-        "asset": "asset.models.units.lanes-catapult",
-        "role": "geometry",
-        "index": 2,
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
+      "follow": false,
+      "travel": {
+        "durationTicks": 36,
+        "arcHeight": 3.2
+      },
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                0.9,
+                0.9
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ],
+              "follow": "emitter"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                1.15,
+                1.15
+              ]
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "model",
+            "kind": "mesh",
+            "inputs": {
+              "model": "asset.models.units.lanes-catapult",
+              "index": 2,
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "facing": "travel"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "model.in"
+          }
+        ]
       }
     }
-  ],
-  "graphs": []
+  ]
 }

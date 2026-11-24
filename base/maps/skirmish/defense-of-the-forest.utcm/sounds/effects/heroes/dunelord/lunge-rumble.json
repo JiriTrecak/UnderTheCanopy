@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.dunelord.lunge.rumble",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.building-collapse-1"
+  ],
+  "volume": 0.55,
+  "pitch": 1.4,
+  "distance": {
+    "reference": 8.0,
+    "max": 60.0
+  },
+  "fade": 0.2
+}

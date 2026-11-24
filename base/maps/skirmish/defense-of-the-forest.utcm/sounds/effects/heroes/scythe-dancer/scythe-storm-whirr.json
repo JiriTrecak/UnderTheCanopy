@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.scythe-dancer.scythe-storm.whirr",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.blade-4"
+  ],
+  "volume": 0.35,
+  "pitch": 1.3,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.1
+}

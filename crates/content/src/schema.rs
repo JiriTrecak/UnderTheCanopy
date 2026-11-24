@@ -7,7 +7,7 @@
 use crate::{
     abilities::Ability,
     assets::package::{AssetDefinition, SceneryDefinition, WaterFile},
-    effects::VisualEffect,
+    effects::Effect,
     game::{ActionOverride, Actions, Definition, Experience, LootPool, Race, Research, Rules},
     id::Id,
 };
@@ -141,7 +141,7 @@ pub(crate) fn ability(_: &str) -> Option<Value> {
     Some(root::<Ability>())
 }
 pub(crate) fn effect(_: &str) -> Option<Value> {
-    Some(root::<VisualEffect>())
+    Some(root::<Effect>())
 }
 pub(crate) fn sound(_: &str) -> Option<Value> {
     Some(root::<crate::sounds::SoundEvent>())

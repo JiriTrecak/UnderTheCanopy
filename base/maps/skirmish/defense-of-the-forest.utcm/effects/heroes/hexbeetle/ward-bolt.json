@@ -4,8 +4,7 @@
   "description": "A violet bone dart and its spark trail.",
   "durationTicks": 40,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "head",
       "name": "Head",

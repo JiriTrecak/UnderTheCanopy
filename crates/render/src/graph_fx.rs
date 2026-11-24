@@ -16,8 +16,14 @@ use std::sync::{Arc, Mutex, mpsc};
 
 /// Vec4s of the game's particle pool (16 MiB).
 pub const POOL_VEC4S: u32 = 1 << 20;
-/// Part records (four vec4s each) of the game's part buffer (4 MiB).
+/// Part records of the game's part buffer (5 MiB).
 pub const PART_RECORDS: u32 = 1 << 16;
+/// Vec4s of one part record. Mirrors `PART_VEC4S` in shaders/lib/parts.wgsl and
+/// `canopy_fx::compile::PART_VEC4S`.
+pub const PART_VEC4S: u32 = 5;
+const PART_BYTES: u64 = PART_VEC4S as u64 * 16;
+/// Keys of a renderer's ramp.
+pub const RAMP_KEYS: usize = 8;
 /// Steps simulated per frame (each a birth and an update dispatch).
 pub const MAX_STEPS: usize = 2048;
 /// Renderer draws per frame.
@@ -64,9 +70,11 @@ pub struct GraphLayerUniform {
     pub team: [f32; 4],
     /// Where the emitter has travelled to in its own space (a missile's head; w 0).
     pub carrier: [f32; 4],
+    /// How fast the emitter travels, in its own space (w 0).
+    pub carrier_velocity: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<GraphLayerUniform>() == 240);
+const _: () = assert!(std::mem::size_of::<GraphLayerUniform>() == 256);
 
 /// A step to simulate: `program` (an index into [`GraphCompute::set_programs`]'s list) with
 /// its uniform; births run first when `spawn_count` is above 0.
@@ -100,7 +108,19 @@ pub struct GraphDraw {
     pub distort: bool,
     pub soft: f32,
     pub flipbook: [u32; 2],
-    /// The instance's first part record in vec4s (four per record), this renderer's
+    /// Flipbook frames cross-fade into the next.
+    pub crossfade: bool,
+    /// How much the densest part of each sprite burns white (0–1).
+    pub core: f32,
+    /// The ramp colouring the texture's brightness: keys of position and linear rgb, the
+    /// first `ramp_keys` used (0: no ramp).
+    pub ramp: [[f32; 4]; RAMP_KEYS],
+    pub ramp_keys: u32,
+    /// Width of the eroding edge.
+    pub softness: f32,
+    /// The sprite's height as a share of its width.
+    pub aspect: f32,
+    /// The instance's first part record in vec4s ([`PART_VEC4S`] per record), this renderer's
     /// index among its renderers, renderers per particle, and particles (the instance's
     /// capacity).
     pub render_base: u32,
@@ -128,14 +148,18 @@ impl GraphFrame {
     }
 }
 
-/// A draw's uniform. Mirrors `GraphDraw` in graph_parts.wgsl and graph_thumbs.wgsl.
+/// A draw's uniform. Mirrors `GraphDraw` in shaders/lib/parts.wgsl.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, Pod, Zeroable)]
 pub(crate) struct DrawUniform {
     ints: [u32; 4],
     flip: [u32; 4],
     look: [f32; 4],
+    shade: [f32; 4],
+    ramp: [[f32; 4]; RAMP_KEYS],
 }
+
+const _: () = assert!(std::mem::size_of::<DrawUniform>() <= UNIFORM_STRIDE as usize);
 
 impl DrawUniform {
     /// Overrides the mode (the thumbnails' ground disc).
@@ -150,14 +174,21 @@ impl DrawUniform {
                 d.flipbook[0],
                 d.flipbook[1],
                 u32::from(d.texture.is_some()),
-                0,
+                u32::from(d.crossfade),
             ],
             look: [
                 if d.additive { 1.0 } else { 0.0 },
                 d.soft,
                 if d.distort { 1.0 } else { 0.0 },
+                d.core,
+            ],
+            shade: [
+                d.softness,
+                d.ramp_keys.min(RAMP_KEYS as u32) as f32,
+                d.aspect,
                 0.0,
             ],
+            ramp: d.ramp,
         }
     }
 }
@@ -395,7 +426,7 @@ impl GraphCompute {
         let parts = buffer(
             device,
             "graph fx parts",
-            u64::from(part_records) * 64,
+            u64::from(part_records) * PART_BYTES,
             wgpu::BufferUsages::STORAGE,
         );
         let layers = buffer(
@@ -631,8 +662,8 @@ impl GraphCompute {
             if first < end {
                 encoder.clear_buffer(
                     &self.parts,
-                    u64::from(first) * 64,
-                    Some(u64::from(end - first) * 64),
+                    u64::from(first) * PART_BYTES,
+                    Some(u64::from(end - first) * PART_BYTES),
                 );
             }
         }
@@ -734,7 +765,7 @@ impl GraphFx {
         let module = crate::shader::module(
             device,
             "graph_parts",
-            &[crate::shader::Module::Frame],
+            &[crate::shader::Module::Frame, crate::shader::Module::Parts],
             include_str!("../shaders/graph_parts.wgsl"),
         );
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

@@ -52,28 +52,85 @@ Its effects are separate files, `effects/example/sap-blessing-gather.json` and s
 ```json effect
 {"id": "effect.example.sap-blessing.gather", "name": "Sap Blessing gather", "description": "Amber glow and rising motes at the caster during preparation.",
  "durationTicks": 20, "loop": false, "layers": [
-  {"id": "glow", "shape": "glow", "colour": "#f0a530", "accent": "#ffe2a0", "durationTicks": 20, "count": 1, "size": 1.4, "height": 0.1, "follow": true},
-  {"id": "motes", "shape": "particles", "colour": "#ffc04a", "accent": "#fff1c8", "durationTicks": 20, "count": 16, "size": 0.12, "height": 0.6, "blend": "additive", "follow": true,
-   "emitter": {"mode": "continuous", "lifetimeTicks": 16, "rate": 30, "speed": 1.5, "speedVariation": 0.3, "direction": {"x": 0, "y": 1, "z": 0}, "coneDegrees": 25, "gravity": -1, "drag": 0.5, "spawnRadius": 0.6, "startSize": 0.14, "endSize": 0.02, "spin": 0, "fadeIn": 0.1, "fadeOut": 0.6}}
+  {"id": "glow", "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.5, 0.5]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 0.1, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [2.8, 2.8]}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.87, 0.38, 0.03, 0]}, {"t": 0.3, "v": [0.87, 0.38, 0.03, 0.6]}, {"t": 1, "v": [0.87, 0.38, 0.03, 0]}]}}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.mask-glow", "facing": "ground"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}},
+  {"id": "motes", "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"mode": "stream", "rate": 30, "life": [0.3, 0.5]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "disc", "radius": 0.6, "offset": [0, 0.6, 0]}},
+    {"id": "up", "kind": "launch", "inputs": {"direction": "cone", "angle": 50, "speed": [1, 2]}},
+    {"id": "lift", "kind": "physics", "inputs": {"gravity": [0, 1, 0], "drag": 0.5}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [0.1, 0.16], "curve": {"keys": [{"t": 0, "v": [1]}, {"t": 1, "v": [0.2]}]}}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 0.53, 0.07, 0]}, {"t": 0.1, "v": [1, 0.56, 0.12, 1]}, {"t": 1, "v": [1, 0.88, 0.58, 0]}]}, "brightness": [1, 3]}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.pin-dot"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "up.in"}, {"from": "up.out", "to": "lift.in"},
+    {"from": "lift.out", "to": "size.in"}, {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}}
  ]}
 ```
 
 ```json effect
 {"id": "effect.example.sap-blessing.mend", "name": "Sap Blessing mend", "description": "Warm burst and ground ring on the healed unit.",
  "durationTicks": 28, "loop": false, "layers": [
-  {"id": "burst", "shape": "burst", "colour": "#ffd36b", "accent": "#fff6d8", "durationTicks": 20, "count": 10, "size": 1.2, "height": 1, "blend": "additive"},
-  {"id": "ring", "shape": "ring", "colour": "#e8a33a", "accent": "#ffe6a8", "durationTicks": 28, "count": 1, "size": 1.6, "height": 0.05}
+  {"id": "burst", "follow": false, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 10, "life": [0.35, 0.5]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "sphere", "radius": 0.3, "fill": "surface", "offset": [0, 1, 0]}},
+    {"id": "out", "kind": "launch", "inputs": {"direction": "outward", "speed": [2, 4]}},
+    {"id": "drag", "kind": "physics", "inputs": {"drag": 2}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [0.6, 1.2], "curve": {"keys": [{"t": 0, "v": [1]}, {"t": 1, "v": [0.3]}]}}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 0.65, 0.15, 1]}, {"t": 1, "v": [1, 0.5, 0.05, 0]}]}, "shift": [0, 0.2, 1.5]}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.soft-dot-wide"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "out.in"}, {"from": "out.out", "to": "drag.in"},
+    {"from": "drag.out", "to": "size.in"}, {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}},
+  {"id": "ring", "follow": false, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.7, 0.7]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 0.05, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [1.6, 1.6], "curve": {"keys": [{"t": 0, "v": [1]}, {"t": 1, "v": [2.2]}]}}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.8, 0.37, 0.04, 1]}, {"t": 1, "v": [0.8, 0.37, 0.04, 0]}]}}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.mask-ring", "facing": "ground"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}}
  ]}
 ```
 
-A textured layer names an image of an asset folder, `{asset, role: "image", index}` (index 1 is `image.png`):
+A Billboard's `texture` is an asset id; it draws that folder's `image.png`:
 
 ```json effect
 {"id": "effect.example.sap-blessing.scorch", "name": "Sap Blessing scorch", "description": "Sap splash and a short flash on the damaged enemy.",
  "durationTicks": 24, "loop": false, "layers": [
-  {"id": "splash", "shape": "billboard", "colour": "#ffffff", "accent": "#ffb347", "durationTicks": 24, "count": 1, "size": 1.8, "height": 0.08,
-   "orientation": "ground", "texture": {"asset": "asset.effects.example.sap-splash", "role": "image", "index": 1}},
-  {"id": "flash", "shape": "light", "colour": "#ff9a2e", "accent": "#ffd9a0", "durationTicks": 10, "count": 1, "size": 4, "height": 1, "intensity": 1.5}
+  {"id": "splash", "follow": false, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.6, 0.6]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 0.08, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [1.8, 1.8]}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 1, 1, 1]}, {"t": 1, "v": [1, 1, 1, 0]}]}}},
+    {"id": "turn", "kind": "spin", "inputs": {"angle": [0, 360]}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.example.sap-splash", "blend": "alpha", "facing": "ground"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"}, {"from": "size.out", "to": "colour.in"},
+    {"from": "colour.out", "to": "turn.in"}, {"from": "turn.out", "to": "draw.in"}
+  ]}},
+  {"id": "flash", "follow": false, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.25, 0.25]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 1, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [4, 4]}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 0.32, 0.03, 1]}, {"t": 1, "v": [1, 0.32, 0.03, 0]}]}}},
+    {"id": "light", "kind": "light", "inputs": {"strength": 1.5}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "light.in"}
+  ]}}
  ]}
 ```
 
@@ -111,7 +168,7 @@ Primary hit, splash to others, slow on everyone in the area (negative ranked mod
 
 ## 3. Ground-targeted instant area
 
-Point aims require `targeting.radius`; `target: "target"` operations hit the default area (id order, `maxTargets`). Bind `released` with `sizeFrom: "radius"` for the area marker and `damaged`/`statusApplied` per victim.
+Point aims require `targeting.radius`; `target: "target"` operations hit the default area (id order, `maxTargets`). Bind `released` for the area marker (an effect made at the area's size) and `damaged`/`statusApplied` per victim.
 
 ```json ability
 {
@@ -124,7 +181,7 @@ Point aims require `targeting.radius`; `target: "target"` operations hit the def
     {"op": "status", "target": "target", "filter": {"heroes": false}, "id": "dazed", "amount": 60, "polarity": "negative", "dispel": false, "stun": true}
   ],
   "presentation": {"animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle"}, "effects": [
-    {"id": "blast", "effect": "effect.example.seed-blast", "event": "released", "anchor": "target", "sizeFrom": "radius"},
+    {"id": "blast", "effect": "effect.example.seed-blast", "event": "released", "anchor": "target"},
     {"id": "hit", "effect": "effect.example.seed-hit", "event": "damaged", "anchor": "target"}
   ]}
 }
@@ -152,7 +209,7 @@ Point aims require `targeting.radius`; `target: "target"` operations hit the def
 
 ## 5. Channelled ground area
 
-`onRelease` runs once per wave at the fixed point; victims are reselected each wave. Bind `waveStarted` (`durationFrom: "delivery"`, `spreadFrom: "radius"`) for falling visuals and `wave` for impact sound.
+`onRelease` runs once per wave at the fixed point; victims are reselected each wave. Bind `waveStarted` (`durationFrom: "delivery"`) for falling visuals and `wave` for impact sound.
 
 ```json ability
 {
@@ -164,7 +221,7 @@ Point aims require `targeting.radius`; `target: "target"` operations hit the def
     "cost": {"resource": "mana", "amount": {"rankParameter": "mana"}, "commit": "release"}, "cooldown": {"ticks": 480, "start": "release", "scope": "ability"}, "cancelBeforeRelease": "refund", "revalidateAtRelease": ["caster", "target", "range", "visibility", "relationship"]},
   "onRelease": [{"op": "damage", "target": "target", "amount": {"rankParameter": "damage"}, "damageType": "spell"}],
   "presentation": {"animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle", "channel": "attack"}, "effects": [
-    {"id": "hail", "effect": "effect.example.hail-rain", "event": "waveStarted", "anchor": "target", "durationFrom": "delivery", "spreadFrom": "radius"},
+    {"id": "hail", "effect": "effect.example.hail-rain", "event": "waveStarted", "anchor": "target", "durationFrom": "delivery"},
     {"id": "clatter", "effect": "effect.example.hail-sound", "event": "wave", "anchor": "target"}
   ]}
 }
@@ -190,7 +247,7 @@ Ends if the target dies, hides, becomes ineligible or leaves `tetherRange`. Bind
 
 ## 7. Homing projectile
 
-`onRelease` runs on impact. Bind `projectile` (missile layer, `durationFrom: "delivery"`) and `impact`.
+`onRelease` runs on impact. Bind `projectile` (a `travel` layer, `durationFrom: "delivery"`) and `impact`.
 
 ```json ability
 {
@@ -210,19 +267,36 @@ Ends if the target dies, hides, becomes ineligible or leaves `tetherRange`. Bind
 }
 ```
 
-A missile effect for it, carrying a model and a trail:
+A flight effect for it: a model and a trail that fly with the delivery (`travel`); `space: "world"` leaves the trail behind:
 
 ```json effect
 {"id": "effect.example.pebble-flight", "name": "Pebble flight", "durationTicks": 40, "loop": false, "layers": [
-  {"id": "pebble", "shape": "missile", "colour": "#ffffff", "accent": "#ffffff", "durationTicks": 40, "count": 1, "size": 1.2, "height": 1, "arcHeight": 0.8,
-   "model": {"asset": "asset.models.example.pebble", "role": "geometry", "index": 1, "rotation": {"x": 0, "y": 0, "z": 0}},
-   "trail": {"durationTicks": 14, "maxPoints": 20, "width": 0.18, "colour": "#c9b08a", "opacity": 0.6, "breakDistance": 8}}
+  {"id": "pebble", "follow": false, "travel": {"durationTicks": 40, "arcHeight": 0.8}, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [1, 1]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 1, 0], "follow": "emitter"}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [1.2, 1.2]}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 1, 1, 1]}, {"t": 1, "v": [1, 1, 1, 1]}]}}},
+    {"id": "model", "kind": "mesh", "inputs": {"model": "asset.models.example.pebble", "facing": "travel"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "model.in"}
+  ]}},
+  {"id": "trail", "follow": false, "space": "world", "travel": {"durationTicks": 40, "arcHeight": 0.8}, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"mode": "stream", "rate": 60, "life": [0.35, 0.35]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 1, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [0.18, 0.18], "curve": {"keys": [{"t": 0, "v": [1]}, {"t": 1, "v": [0]}]}}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.58, 0.43, 0.25, 0.6]}, {"t": 1, "v": [0.58, 0.43, 0.25, 0]}]}}},
+    {"id": "draw", "kind": "ribbon", "inputs": {"texture": "asset.effects.fx.mask-line", "blend": "alpha"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}}
 ]}
 ```
 
 ## 8. Chain (healing that skips healthy allies, plus a ward)
 
-Retention scales heal/damage/drain/mana per hop, not status durations. Bind `impact` with a fixed (non-following) beam: each hop's origin is the previous recipient.
+Retention scales heal/damage/drain/mana per hop, not status durations. Bind `impact` with a fixed (`follow: false`) Beam layer: each hop's origin is the previous recipient.
 
 ```json ability
 {
@@ -243,18 +317,37 @@ Retention scales heal/damage/drain/mana per hop, not status durations. Bind `imp
 }
 ```
 
-A fixed hop flash (a beam without `follow`):
+A hop flash: a Beam node lays the strip from the previous recipient to this one, and `follow: false` leaves it where it struck:
 
 ```json effect
 {"id": "effect.example.dew-hop", "name": "Dew hop", "durationTicks": 12, "layers": [
-  {"id": "arc", "shape": "beam", "colour": "#7fd6ff", "accent": "#e8f8ff", "durationTicks": 12, "count": 1, "size": 0.25, "height": 1, "blend": "additive"},
-  {"id": "splash", "shape": "burst", "colour": "#9fe3ff", "accent": "#ffffff", "durationTicks": 10, "count": 8, "size": 0.8, "height": 1}
+  {"id": "arc", "follow": false, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 16, "life": [0.3, 0.3]}},
+    {"id": "line", "kind": "beam", "inputs": {"fromOffset": [0, 1, 0], "toOffset": [0, 1, 0], "jitter": 0.15}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [0.25, 0.25]}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.21, 0.67, 1, 1]}, {"t": 1, "v": [0.21, 0.67, 1, 0]}]}, "shift": [0, 0.2, 2]}},
+    {"id": "draw", "kind": "ribbon", "inputs": {"texture": "asset.effects.fx.mask-line"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "line.in"}, {"from": "line.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}},
+  {"id": "splash", "follow": false, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 8, "life": [0.2, 0.3]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 1, 0]}},
+    {"id": "out", "kind": "launch", "inputs": {"direction": "random", "speed": [2, 4.5]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [0.4, 0.8], "curve": {"keys": [{"t": 0, "v": [1]}, {"t": 1, "v": [0.3]}]}}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.35, 0.77, 1, 1]}, {"t": 1, "v": [0.35, 0.77, 1, 0]}]}}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.soft-dot-tight"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "out.in"}, {"from": "out.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}}
 ]}
 ```
 
 ## 9. Line wave
 
-Point aim (no `targeting.radius` needed: the line uses `width`). Each crossed unit is hit once; there is no `impact` event, so bind `projectile` (wavefront, `durationFrom: "delivery"`) and per-victim `damaged`.
+Point aim (no `targeting.radius` needed: the line uses `width`). Each crossed unit is hit once; there is no `impact` event, so bind `projectile` (a `travel` layer, `durationFrom: "delivery"`) and per-victim `damaged`.
 
 ```json ability
 {
@@ -268,7 +361,7 @@ Point aim (no `targeting.radius` needed: the line uses `width`). Each crossed un
     {"op": "status", "target": "target", "id": "churned", "amount": 80, "polarity": "negative", "dispel": true, "rankedModifiers": {"moveSpeedPermille": {"rankParameter": "slow"}}}
   ],
   "presentation": {"animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle"}, "effects": [
-    {"id": "front", "effect": "effect.example.burrow-front", "event": "projectile", "anchor": "caster", "durationFrom": "delivery", "spreadFrom": "radius"},
+    {"id": "front", "effect": "effect.example.burrow-front", "event": "projectile", "anchor": "caster", "durationFrom": "delivery"},
     {"id": "hit", "effect": "effect.example.burrow-hit", "event": "damaged", "anchor": "target"}
   ]}
 }
@@ -296,14 +389,32 @@ Recipient statuses use amount 1 (rebuilt every tick). The caster-targeted marker
 }
 ```
 
-A looping ground glyph for the source (sustained layers, rotation and a pulse):
+A looping ground glyph for the source (sustained layers, a turning glyph whose opacity a Curve over time pulses):
 
 ```json effect
 {"id": "effect.example.thornward-glyph", "name": "Thornward glyph", "durationTicks": 320, "loop": true, "layers": [
-  {"id": "pool", "shape": "glow", "sustain": true, "colour": "#6fa64a", "accent": "#d6f0a8", "durationTicks": 320, "count": 1, "size": 2.6, "height": 0.08, "follow": true, "intensity": 0.25},
-  {"id": "glyph", "shape": "billboard", "sustain": true, "colour": "#ffffff", "accent": "#d6f0a8", "durationTicks": 320, "count": 1, "size": 6, "height": 0.12,
-   "orientation": "ground", "follow": true, "texture": {"asset": "asset.effects.example.thorn-glyph", "role": "image", "index": 1},
-   "motion": {"rotation": {"periodTicks": 320, "direction": "clockwise"}, "opacity": {"periodTicks": 80, "min": 0.6, "max": 1, "easing": "sine"}}}
+  {"id": "pool", "sustain": true, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [1000, 1000], "ends": "effect", "fade": 0.5}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 0.08, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [5.2, 5.2]}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.16, 0.38, 0.07, 0.25]}, {"t": 1, "v": [0.16, 0.38, 0.07, 0.25]}]}}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.mask-glow", "facing": "ground"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}},
+  {"id": "glyph", "sustain": true, "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [1000, 1000], "ends": "effect", "fade": 0.5}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 0.12, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [6, 6]}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [1, 1, 1, 1]}, {"t": 1, "v": [1, 1, 1, 1]}]}}},
+    {"id": "pulse", "kind": "curveOverTime", "inputs": {"period": 2, "curve": {"keys": [{"t": 0, "v": [0.6]}, {"t": 0.5, "v": [1]}, {"t": 1, "v": [0.6]}]}}},
+    {"id": "turn", "kind": "spin", "inputs": {"angle": [0, 0], "speed": [-45, -45]}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.example.thorn-glyph", "facing": "ground"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"}, {"from": "size.out", "to": "colour.in"},
+    {"from": "colour.out", "to": "turn.in"}, {"from": "turn.out", "to": "draw.in"}, {"from": "pulse.value", "to": "colour.opacity"}
+  ]}}
 ]}
 ```
 
@@ -323,8 +434,8 @@ Pulses at release and every interval at the fixed point; the caster is free mean
     {"op": "status", "target": "target", "id": "sporeChoke", "amount": 50, "polarity": "negative", "dispel": true, "modifiers": {"moveSpeedPermille": -350}}
   ],
   "presentation": {"animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle"}, "effects": [
-    {"id": "zone", "effect": "effect.example.spore-zone", "event": "released", "anchor": "target", "sizeFrom": "radius"},
-    {"id": "puff", "effect": "effect.example.spore-puff", "event": "wave", "anchor": "target", "spreadFrom": "radius"}
+    {"id": "zone", "effect": "effect.example.spore-zone", "event": "released", "anchor": "target"},
+    {"id": "puff", "effect": "effect.example.spore-puff", "event": "wave", "anchor": "target"}
   ]}
 }
 ```
@@ -430,7 +541,7 @@ Timed group that replaces the previous group (`summoned` event per group):
   "cast": {"prepareTicks": 12, "recoverTicks": 8, "cost": {"resource": "mana", "amount": 75, "commit": "release"}, "cooldown": {"ticks": 1200, "start": "release", "scope": "ability"}, "cancelBeforeRelease": "refund", "revalidateAtRelease": ["caster", "target", "range", "visibility", "relationship"]},
   "onRelease": [{"op": "summon", "target": "caster", "amount": {"rankParameter": "count"}, "definition": "unit.example.dew-sprite", "durationTicks": 2400, "replace": true, "radius": 3}],
   "presentation": {"animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle"}, "effects": [
-    {"id": "arrive", "effect": "effect.example.spirit-arrival", "event": "summoned", "anchor": "target", "spreadFrom": "radius"}
+    {"id": "arrive", "effect": "effect.example.spirit-arrival", "event": "summoned", "anchor": "target"}
   ]}
 }
 ```

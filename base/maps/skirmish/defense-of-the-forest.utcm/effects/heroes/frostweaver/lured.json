@@ -4,8 +4,7 @@
   "description": "A violet spiral over the lured head.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "eye",
       "name": "Swirl",

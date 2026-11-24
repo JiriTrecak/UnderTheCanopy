@@ -5,7 +5,6 @@ use crate::{
     limits::{Limits, Request},
     spatial::{At, Distances, Listener, hear},
 };
-use canopy_content::effects::LayerSound;
 
 /// A sound started with [`crate::Audio::play`]: stop or move it with this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -54,22 +53,6 @@ impl PlayOptions {
         Self {
             category,
             ..Self::default()
-        }
-    }
-
-    /// An effect sound layer's settings (volume, pitch, loop, fades, distances), for
-    /// playing a layer outside an ability event, such as an effect preview.
-    pub fn from_layer(layer: &LayerSound) -> Self {
-        Self {
-            category: Category::Effect,
-            volume: layer.volume as f32,
-            pitch: layer.pitch as f32,
-            looping: layer.looping,
-            distances: Distances::new(layer.reference_distance as f32, layer.max_distance as f32),
-            fade_in: crate::effects::authored_seconds(layer.fade_in_ticks) as f32,
-            fade_out: crate::effects::authored_seconds(layer.fade_out_ticks) as f32,
-            priority: 1.0,
-            group: None,
         }
     }
 }

@@ -155,7 +155,7 @@ Heal the caster for 10 per enemy actually damaged by an earlier `"record": "stru
 
 ## Returning swarm
 
-Self-cast seekers bite visible enemies, carry drained health home and restore the caster on return. Bind `projectile` (seeker flight, missile with trail), `impact` (bite), `returned`.
+Self-cast seekers bite visible enemies, carry drained health home and restore the caster on return. Bind `projectile` (seeker flight: a `travel` layer with a trail), `impact` (bite), `returned`.
 
 ```json ability
 {
@@ -205,7 +205,7 @@ Unseen point targeting needs `visible: false`. Pair with `"ai": {"intent": "scou
   "cast": {"prepareTicks": 8, "recoverTicks": 8, "cost": {"resource": "mana", "amount": 25, "commit": "release"}, "cooldown": {"ticks": 200, "start": "release", "scope": "ability"}, "cancelBeforeRelease": "refund", "revalidateAtRelease": ["caster", "target", "range", "visibility", "relationship"]},
   "onRelease": [{"op": "vision", "id": "scouting", "target": "point", "amount": 480, "radius": 8, "ignoreTerrain": true, "detectInvisible": false, "endsWithCaster": false}],
   "presentation": {"animations": {"prepare": "attack", "release": "attack", "recover": "idle", "fallback": "idle"}, "effects": [
-    {"id": "eye", "effect": "effect.example.far-eye", "event": "visionCreated", "anchor": "target", "durationFrom": "delivery", "sizeFrom": "radius"}
+    {"id": "eye", "effect": "effect.example.far-eye", "event": "visionCreated", "anchor": "target", "durationFrom": "delivery"}
   ]}
 }
 ```
@@ -345,13 +345,29 @@ Auras cannot run periodic damage; a passive interval trigger with a query can.
 }
 ```
 
-A sound layer for the pulse (`{asset, role: "audio", index}`; index 1 is `audio.wav`):
+An effect for the pulse with a sound: a Sound node plays a sound event, its own file under `sounds/` with `category: "effect"` (skill **canopy-sounds**), where its particle is born:
+
+```json sound
+{"id": "sound.example.spore-hiss", "category": "effect", "clips": ["asset.audio.example.spore-hiss"], "volume": 0.4, "pitch": [0.95, 1.05]}
+```
 
 ```json effect
 {"id": "effect.example.spore-pulse", "name": "Spore pulse", "durationTicks": 30, "layers": [
-  {"id": "puff", "shape": "ring", "colour": "#8fae5a", "accent": "#e2f0b8", "durationTicks": 30, "count": 1, "size": 4, "height": 0.05},
-  {"id": "hiss", "shape": "sound", "colour": "#ffffff", "accent": "#ffffff", "durationTicks": 30, "count": 1, "size": 1, "height": 0,
-   "sound": {"asset": "asset.audio.example.spore-hiss", "role": "audio", "index": 1, "volume": 0.4, "pitch": 1, "loop": false, "fadeInTicks": 0, "fadeOutTicks": 8, "referenceDistance": 6, "maxDistance": 40}}
+  {"id": "puff", "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.75, 0.75]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point", "offset": [0, 0.05, 0]}},
+    {"id": "size", "kind": "sizeOverLife", "inputs": {"size": [4, 4], "curve": {"keys": [{"t": 0, "v": [0.5]}, {"t": 1, "v": [1.1]}]}}},
+    {"id": "colour", "kind": "colourOverLife", "inputs": {"gradient": {"keys": [{"t": 0, "v": [0.27, 0.42, 0.1, 0.8]}, {"t": 1, "v": [0.27, 0.42, 0.1, 0]}]}}},
+    {"id": "draw", "kind": "billboard", "inputs": {"texture": "asset.effects.fx.mask-ring", "facing": "ground"}}
+  ], "wires": [
+    {"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "size.in"},
+    {"from": "size.out", "to": "colour.in"}, {"from": "colour.out", "to": "draw.in"}
+  ]}},
+  {"id": "hiss", "graph": {"nodes": [
+    {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.75, 0.75]}},
+    {"id": "at", "kind": "shape", "inputs": {"shape": "point"}},
+    {"id": "play", "kind": "sound", "inputs": {"sound": "sound.example.spore-hiss"}}
+  ], "wires": [{"from": "spawn.out", "to": "at.in"}, {"from": "at.out", "to": "play.in"}]}}
 ]}
 ```
 

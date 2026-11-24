@@ -4,7 +4,7 @@
   "description": "A big comic puff of yellow pollen bursting out and settling.",
   "durationTicks": 72,
   "loop": false,
-  "graphs": [
+  "layers": [
     {
       "id": "dust",
       "name": "Dust ring",

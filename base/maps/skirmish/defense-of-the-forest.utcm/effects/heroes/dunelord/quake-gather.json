@@ -7,28 +7,53 @@
   "layers": [
     {
       "id": "rumble",
-      "shape": "sound",
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 80,
-      "count": 1,
-      "size": 0.5,
-      "height": 0,
-      "sound": {
-        "asset": "asset.audio.combat.building-collapse-2",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.5,
-        "pitch": 0.6,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 8,
-        "referenceDistance": 8,
-        "maxDistance": 60
+      "follow": false,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1.8,
+                1.8
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.dunelord.quake-gather.rumble"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
       }
-    }
-  ],
-  "graphs": [
+    },
     {
       "id": "pit",
       "name": "Ground mark",

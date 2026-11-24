@@ -128,7 +128,7 @@ pub struct Inputs {
     pub assets: AssetIndex,
     /// Pack entries of the map packages' preview images.
     pub previews: Vec<String>,
-    pub effects: Vec<canopy_content::effects::VisualEffect>,
+    pub effects: Vec<canopy_content::effects::Effect>,
 }
 
 impl Inputs {
@@ -406,7 +406,8 @@ fn scenery(index: &AssetIndex) -> SceneryTable {
             model: geometry(s.model.as_str()),
             light: s.light.as_ref().map(|l| PointLight {
                 position: [l.x as f32, l.y as f32, l.z as f32],
-                color: crate::effects::linear(&l.color),
+                // The content check refuses malformed colours.
+                color: canopy_colour::hex_to_linear(&l.color).unwrap_or([1.0; 3]),
                 intensity: l.intensity as f32,
                 range: l.range as f32,
             }),

@@ -1018,8 +1018,8 @@ impl InMatch {
         }
     }
 
-    /// Takes the newest snapshots and interpolates the scene to the render clock; effect
-    /// sounds hear every new tick once, in order. The newest snapshot.
+    /// Takes the newest snapshots and interpolates the scene to the render clock; the
+    /// bodies' sounds play every new tick once, in order. The newest snapshot.
     fn poll_snapshots(&mut self, host: &mut Host<'_>, now: Instant) -> Option<Arc<sim::Snapshot>> {
         self.live.poll(self.sim.mailbox());
         self.live
@@ -1030,9 +1030,9 @@ impl InMatch {
             self.generation = newest.generation;
             self.last_tick = None;
         }
+        // One-shots of every tick, once, in order.
         for snap in self.live.snapshots() {
             if self.last_tick.is_none_or(|t| snap.tick() > t) {
-                host.audio.observe(&snap.view);
                 super::sounds::bodies(host.audio, &snap.presentation.sounds, false);
             }
         }

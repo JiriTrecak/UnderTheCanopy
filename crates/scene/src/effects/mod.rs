@@ -1,24 +1,24 @@
-//! Spell and combat effects in the live scene (old `EffectPlayer`, `AbilityEffects`,
-//! `ShellEffects`, `ImpactEffects`, `MeleeTrails` and the construction dust), and the
-//! new damage effects (D46): dust on melee hits and fires on damaged buildings.
+//! Effects in the live scene: the one director that times every effect cue (D113),
+//! whatever plays it — ability events, weapons and shells, buildings' and units' states,
+//! scripts, and the fight's own moments (hits, dust, blades, burning buildings, D46),
+//! with their sounds.
 //!
-//! The cooked effect table (`@effects`, converted from the authored effects by the
-//! cooker) is bound to ability presentations as recipes: one per enabled layer of every
-//! effect a presentation binds to an event. [`EffectDirector::update`] runs once per
-//! simulation tick on the simulation thread, as part of the presenter: it plays the
-//! view's new ability events, follows statuses, deliveries in flight and returning heroes,
-//! lands shells, and keeps every live *cue* (one layer playing for one event) with where
-//! it stands at that tick. The [`EffectSnapshot`] goes to the render thread inside the
-//! presentation, where [`frame`] evaluates every cue at the exact render time — the old
-//! player's per-shape formulas are functions of the time since the cue started, so
-//! playback is the same at any frame rate and identical for the same tick.
+//! The cooked effect table (`@effects`) is bound to ability presentations as recipes: one
+//! per cued layer of every effect a presentation binds to an event.
+//! [`EffectDirector::update`] runs once per simulation tick on the simulation thread, as
+//! part of the presenter: it plays the view's new ability events, follows statuses,
+//! deliveries in flight and returning heroes, lands shells, and keeps every live *cue*
+//! (one layer playing for one event) with where it stands at that tick; it also asks for
+//! the cues' sounds ([`EffectDirector::take_sounds`]). The [`EffectSnapshot`] goes to
+//! the render thread inside the presentation, where [`frame`] plays every cue at the
+//! exact render time as effect graph instances ([`graphs`]).
 //!
-//! Timing follows the old player exactly: a cue starts `start` after its event; finite
-//! bindings of sustained or looping layers end after one period (or the delivery's
-//! duration); status bindings last while the status does, and finite layers bound to an
-//! aura's status pulse every 200 ticks; `revivalStarted` cues last while the return is
-//! pending; a `cancelled` event ends its cast's cues; non-persistent layers end after
-//! their duration plus their particles' lifetime. Budgets: [`MAX_CUES`] live cues,
+//! Timing: a cue starts `start` after its event; finite bindings of sustained or looping
+//! layers end after one period (or the delivery's duration); status bindings last while
+//! the status does, and finite layers bound to an aura's status pulse every 200 ticks;
+//! `revivalStarted` cues last while the return is pending; a `cancelled` event ends its
+//! cast's cues; other layers end after their effect plus their particles' lives; a
+//! travelling layer flies with its delivery. Budgets: [`MAX_CUES`] live cues,
 //! [`MAX_LIGHTS`] effect lights, [`MAX_MODELS`] effect models with
 //! [`MAX_MODEL_TRIANGLES`] triangles (old `EFFECT_MODEL_LIMITS`).
 
@@ -28,7 +28,48 @@ pub mod graphs;
 #[cfg(test)]
 mod tests;
 
-use canopy_assets::{EffectLayer, EffectTable, Motion, Pack, Primitive};
+/// Test-owned layers.
+#[cfg(test)]
+pub(crate) mod testing {
+    use canopy_assets::EffectLayer;
+
+    /// A layer with no particles of its own: one that lights while it lives when `light`,
+    /// held as long as its cue when `sustain`.
+    pub fn layer(id: &str, light: bool, sustain: bool) -> EffectLayer {
+        let graph: canopy_fx::Graph = serde_json::from_value(serde_json::json!({
+            "nodes": [
+                {"id": "spawn", "kind": "spawner", "inputs": {"count": 1, "life": [0.5, 0.5]}},
+                {"id": "out", "kind": if light { "light" } else { "sound" },
+                 "inputs": if light { serde_json::json!({}) } else { serde_json::json!({"sound": "sound.test.hum"}) }}
+            ],
+            "wires": [{"from": "spawn.out", "to": "out.in"}]
+        }))
+        .expect("a test graph");
+        EffectLayer {
+            id: id.into(),
+            start: 0.0,
+            at_source: false,
+            follow: false,
+            offset: [0.0; 3],
+            sustain,
+            world: false,
+            travel: None,
+            track: canopy_fx::track::track(&graph).expect("a test track"),
+            wgsl: String::new(),
+            stride: 3,
+            capacity: 1,
+            spawners: Vec::new(),
+            renderers: Vec::new(),
+            parameters: Vec::new(),
+            max_life: 0.5,
+            channels: Vec::new(),
+            listens: None,
+            parent: None,
+        }
+    }
+}
+
+use canopy_assets::{EffectTable, Pack};
 use canopy_content::{
     Content,
     abilities::Presentation,
@@ -42,7 +83,7 @@ use canopy_sim::{
 };
 use glam::{Quat, Vec3};
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
 
@@ -67,21 +108,10 @@ pub const MAX_MODEL_TRIANGLES: u32 = 80_000;
 pub const MAX_TRIANGLES_PER_MODEL: u32 = 10_000;
 /// Finite layers bound to an aura's status repeat this often (old: 200 ticks).
 pub const AURA_PULSE_TICKS: u32 = 200;
-/// Hit sparks at once (old `ImpactEffects`: 64), each lasting 12 ticks.
-pub const MAX_SPARKS: usize = 64;
-pub const SPARK_TICKS: f64 = 12.0;
-/// Blade ribbons at once (old `MeleeTrails`), points each, ticks a point lasts.
-pub const MAX_BLADES: usize = 64;
-pub const BLADE_POINTS: usize = 8;
-pub const BLADE_TICKS: f64 = 3.0;
-/// Hit dust bursts kept at once (the render thread draws the nearest), each lasting
-/// [`HIT_DUST_TICKS`].
-pub const MAX_HIT_DUST: usize = 256;
-pub const HIT_DUST_TICKS: f64 = 22.0;
-/// Fire points of damaged buildings kept at once (the render thread draws the nearest).
-pub const MAX_FIRES: usize = 512;
-/// Ticks of delivery positions kept for trails.
-const TRAIL_HISTORY: usize = 64;
+/// A blade's trail stops this many ticks after its last sample (its streak lives on).
+pub const BLADE_TICKS: u32 = 3;
+/// Fire points of damaged buildings burning at once.
+pub const MAX_FIRES: usize = 128;
 /// Ticks a delivery's projectile event is remembered after it was last seen.
 const PROJECTILE_MEMORY_TICKS: u32 = 400;
 /// Roots stand this far above their point (old `+ .035`).
@@ -159,8 +189,6 @@ struct Recipe {
     caster: bool,
     status_lifetime: bool,
     duration_from: bool,
-    size_from: bool,
-    spread_from: bool,
 }
 
 /// What the scene tells effects about the world at a tick.
@@ -177,13 +205,6 @@ pub trait EffectScene {
     fn team(&self, _entity: u32) -> Option<[f32; 3]> {
         None
     }
-}
-
-/// A sample of a travelling layer's path.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TrailPoint {
-    pub tick: f64,
-    pub position: Vec3,
 }
 
 /// A delivery's flight as last seen.
@@ -208,51 +229,30 @@ pub struct CueView {
     pub finite_end: Option<f64>,
     /// Lasts as long as a status.
     pub status_lifetime: bool,
-    /// Ticks of the layer's life (the delivery's duration for `durationFrom`).
+    /// Ticks a travelling layer flies (the delivery's for `durationFrom`), else the
+    /// effect's.
     pub duration: f64,
-    pub size: f32,
-    pub spread: Option<f32>,
-    pub duration_from: bool,
-    /// The layer's root and its rotation (sockets).
+    /// The layer's root and its rotation.
     pub root: Vec3,
     pub rotation: Quat,
-    /// A missing socket hides it.
+    /// How large it plays (a blow's power, a fire's size; 1 as authored).
+    pub scale: f32,
+    /// Not shown (its socket is missing).
     pub hidden: bool,
-    /// Travelling layers: from and to (at the layer's height).
+    /// Where it runs from and to: the caster's and the target's place.
     pub origin: Vec3,
     pub destination: Vec3,
-    /// Travelling layers riding a delivery or a weapon missile.
+    /// Travelling layers riding a delivery or a weapon missile (or carried along by what
+    /// plays them: a blade's tip).
     pub flight: Option<Flight>,
-    /// The owner's team colour (graph layers' Team colour).
+    /// The owner's team colour (Colour over life's `team`).
     pub team: Option<[f32; 3]>,
-    /// The flight so far, at the layer's height.
-    pub trail: Option<Arc<[TrailPoint]>>,
     /// Mesh layers: the model's index in the live model catalog, and its clip with the
     /// clip's length.
     pub model: Option<(u32, Option<(u16, f32)>)>,
-    /// Layers riding another layer's path (`EffectLayer::rides`): that layer and its
-    /// timing.
-    pub ride: Option<Ride>,
-    /// When the delivery or missile a riding layer rode ended (it stops emitting; its
-    /// particles live out their lives).
-    pub ride_end: Option<f64>,
-    /// World-space emitters following a unit: where they stood each tick, newest last.
-    pub history: Option<Arc<[TrailPoint]>>,
 }
 
-/// The layer a riding layer follows, as it was started for the same event.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Ride {
-    pub layer: u16,
-    /// Tick the ridden layer starts on and ticks it lasts (a rain layer: its fall).
-    pub start: f64,
-    pub duration: f64,
-    /// The ridden layer's offset from the anchor and its spread.
-    pub offset: Vec3,
-    pub spread: f32,
-}
-
-/// A hit spark burst (old `ImpactEffects`).
+/// A blow landing on a unit or building (old `ImpactEffects`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spark {
     pub entity: u32,
@@ -262,7 +262,7 @@ pub struct Spark {
     pub power: f32,
 }
 
-/// A puff of dust where a melee swing landed, blown along the swing (new, D46).
+/// Where a melee swing landed, blown along the swing (D46).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HitDust {
     /// Where the blow landed.
@@ -277,7 +277,7 @@ pub struct HitDust {
     pub seed: u32,
 }
 
-/// One fire point on a damaged building (new, D46): flames and smoke rising from it.
+/// One fire point on a damaged building (D46): flames and smoke rising from it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fire {
     pub entity: u32,
@@ -292,7 +292,7 @@ pub struct Fire {
     pub rank: u8,
 }
 
-/// One sample of a blade ribbon.
+/// One sample of a swung blade: where its base and tip are.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BladeSample {
     pub tick: f64,
@@ -306,12 +306,6 @@ pub struct EffectSnapshot {
     pub tick: u32,
     /// Sorted by id.
     pub cues: Vec<CueView>,
-    pub sparks: Vec<Spark>,
-    /// Blade ribbons by entity.
-    pub blades: Vec<(u32, Arc<[BladeSample]>)>,
-    pub hit_dust: Vec<HitDust>,
-    /// Fire points of damaged buildings in sight.
-    pub fires: Vec<Fire>,
     /// Lights a mission holds at points (`mission.light_at`).
     pub lights: Vec<ScriptedLight>,
     /// The scenery's looping effects (D118), the same every tick: the render thread plays
@@ -377,16 +371,9 @@ struct Cue {
     offset: Vec3,
     follow: bool,
     travels: bool,
-    /// Rides another layer's path (which `travels` when that layer does).
-    riding: bool,
-    /// The layer whose path decides where the cue is (itself, or the layer it rides).
-    path_layer: u16,
-    /// World-space emitter following a unit: its recent positions.
-    history: Option<VecDeque<TrailPoint>>,
     light: bool,
-    /// Effect model triangles and instances it draws.
+    /// Effect model triangles it draws.
     triangles: u32,
-    instances: u32,
 }
 
 /// A play outside ability events (shell impacts, construction dust, tools).
@@ -400,9 +387,6 @@ pub struct Play {
     pub at: Vec3,
     /// Where travelling layers start (`at` when `None`).
     pub from: Option<Vec3>,
-    /// The radius of the play (shells pass theirs); like the old player's, standalone
-    /// plays bind no `sizeFrom`, so it does not size them.
-    pub radius: Option<f32>,
 }
 
 /// A status a unit has, as the viewer sees it.
@@ -488,18 +472,30 @@ pub struct EffectDirector {
     landed: BTreeMap<u32, u32>,
     /// Casts whose projectile event played, with the tick last seen.
     projectiles: BTreeMap<u32, u32>,
-    /// Delivery positions by cast, newest last.
-    trails: BTreeMap<u32, VecDeque<TrailPoint>>,
-    sparks: VecDeque<Spark>,
-    blades: BTreeMap<u32, (u32, Vec<BladeSample>)>,
-    hit_dust: VecDeque<HitDust>,
-    fires: Vec<Fire>,
+    /// The fight's own effects, by table index (`rules.fightEffects`).
+    fight: FightEffects,
+    /// Blades leaving a trail, by entity: their strike, cues and the tick of their last
+    /// sample.
+    blades: BTreeMap<u32, (u32, Vec<u32>, u32)>,
+    /// Fire points burning, by entity and rank: their cues.
+    fires: BTreeMap<(u32, u8), Vec<u32>>,
+    /// What the effects' Sound nodes ask to be heard this tick ([`Self::take_sounds`]).
+    sounds: Vec<crate::sounds::SoundCue>,
     /// Effect models by entry name, resolved when the director is made.
     models: BTreeMap<String, ModelRef>,
     /// Light cues of looping state effects ([`EffectDirector::play_ambient`]).
     ambient: BTreeSet<u32>,
     /// The scenery's looping effects (D118), handed on in every snapshot.
     scenery: Option<Arc<[SceneryEffect]>>,
+}
+
+/// The effects of a fight's own moments (`rules.fightEffects`), by table index.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct FightEffects {
+    hit_spark: Option<usize>,
+    hit_dust: Option<usize>,
+    blade_trail: Option<usize>,
+    burning: Option<usize>,
 }
 
 /// FNV-1a: status names as keys without keeping strings.
@@ -536,8 +532,47 @@ struct Trigger {
     origin: Vec3,
     point: Vec3,
     duration: Option<f64>,
-    radius: Option<f32>,
     status: Option<String>,
+    /// How it is turned and how large it plays (the fight's own effects).
+    rotation: Quat,
+    scale: f32,
+}
+
+impl Trigger {
+    /// A play outside ability events: from `play.from` (or where it lands) to `play.at`.
+    fn of_play(
+        play: &Play,
+        event: EffectEvent,
+        duration: Option<f64>,
+        target: Option<u32>,
+    ) -> Self {
+        Self {
+            ability: None,
+            event,
+            cast: None,
+            seed: play.seed,
+            tick: play.tick,
+            caster: None,
+            source: None,
+            target,
+            origin: play.from.unwrap_or(play.at),
+            point: play.at,
+            duration,
+            status: None,
+            rotation: Quat::IDENTITY,
+            scale: 1.0,
+        }
+    }
+}
+
+/// The layers of effect `effect` that cues play: those not born of another layer's events.
+fn cued(table: &EffectTable, effect: usize) -> impl Iterator<Item = usize> + '_ {
+    table.effects[effect]
+        .layers
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.parent.is_none())
+        .map(|(i, _)| i)
 }
 
 impl EffectDirector {
@@ -564,7 +599,18 @@ impl EffectDirector {
                 impacts.insert(d.id.to_string(), effect);
             }
         }
-        Self::bind(table, &presentations, impacts, resolve)
+        let fight = &content.rules.fight_effects;
+        let find =
+            |id: &Option<canopy_content::Id>| id.as_ref().and_then(|id| table.find(id.as_str()));
+        let fight = FightEffects {
+            hit_spark: find(&fight.hit_spark),
+            hit_dust: find(&fight.hit_dust),
+            blade_trail: find(&fight.blade_trail),
+            burning: find(&fight.burning),
+        };
+        let mut director = Self::bind(table, &presentations, impacts, resolve);
+        director.fight = fight;
+        director
     }
 
     /// Binds `table` to the presentations of abilities by index; `impacts` are the shell
@@ -577,11 +623,11 @@ impl EffectDirector {
     ) -> Self {
         let mut models = BTreeMap::new();
         for layer in table.effects.iter().flat_map(|e| &e.layers) {
-            if let Some(m) = &layer.model
-                && !models.contains_key(&m.model)
-                && let Some(found) = resolve(&m.model)
+            if let Some((model, _)) = layer.model()
+                && !models.contains_key(model)
+                && let Some(found) = resolve(model)
             {
-                models.insert(m.model.clone(), found);
+                models.insert(model.to_string(), found);
             }
         }
         let mut recipes = Vec::new();
@@ -594,10 +640,8 @@ impl EffectDirector {
                         tracing::warn!(effect = %binding.effect.as_str(), "effect not cooked");
                         continue;
                     };
-                    for (layer, l) in table.effects[effect].layers.iter().enumerate() {
-                        if l.primitive == Primitive::Sound {
-                            continue;
-                        }
+                    for layer in cued(&table, effect) {
+                        let l = &table.effects[effect].layers[layer];
                         recipes.push(Recipe {
                             effect: effect as u16,
                             layer: layer as u16,
@@ -606,8 +650,6 @@ impl EffectDirector {
                             caster: l.at_source || binding.anchor == BindingAnchor::Caster,
                             status_lifetime: binding.lifetime == BindingLifetime::Status,
                             duration_from: binding.duration_from.is_some(),
-                            size_from: binding.size_from.is_some(),
-                            spread_from: binding.spread_from.is_some(),
                         });
                     }
                 }
@@ -625,11 +667,10 @@ impl EffectDirector {
             last_tick: 0,
             landed: BTreeMap::new(),
             projectiles: BTreeMap::new(),
-            trails: BTreeMap::new(),
-            sparks: VecDeque::new(),
+            fight: FightEffects::default(),
             blades: BTreeMap::new(),
-            hit_dust: VecDeque::new(),
-            fires: Vec::new(),
+            fires: BTreeMap::new(),
+            sounds: Vec::new(),
             models,
             ambient: BTreeSet::new(),
             scenery: None,
@@ -659,16 +700,7 @@ impl EffectDirector {
     /// Forgets every effect in play (the world jumped to another moment: a replay seek);
     /// the next tick starts afresh.
     pub fn reset(&mut self) {
-        self.cues.clear();
-        self.last_event = 0;
-        self.last_tick = 0;
-        self.landed.clear();
-        self.projectiles.clear();
-        self.trails.clear();
-        self.sparks.clear();
-        self.blades.clear();
-        self.hit_dust.clear();
-        self.fires.clear();
+        self.clear();
     }
 
     /// The cooked effect table from `pack`, or an empty one (warned) when the pack has none.
@@ -701,11 +733,9 @@ impl EffectDirector {
         self.cues.clear();
         self.landed.clear();
         self.projectiles.clear();
-        self.trails.clear();
-        self.sparks.clear();
         self.blades.clear();
-        self.hit_dust.clear();
         self.fires.clear();
+        self.sounds.clear();
         self.last_event = 0;
         self.last_tick = 0;
     }
@@ -742,36 +772,25 @@ impl EffectDirector {
         recipe: Option<usize>,
         layer: Option<(usize, usize)>,
     ) -> Option<u32> {
-        let (effect, layer_index, caster, status_lifetime, duration_from, size_from, spread_from) =
-            match (recipe, layer) {
-                (Some(i), _) => {
-                    let r = &self.recipes[i];
-                    (
-                        usize::from(r.effect),
-                        usize::from(r.layer),
-                        r.caster,
-                        r.status_lifetime,
-                        r.duration_from,
-                        r.size_from,
-                        r.spread_from,
-                    )
-                }
-                // Standalone plays bind no `sizeFrom`/`spreadFrom` (old `EffectPlayer.play`
-                // ignored its radius, shell impacts included).
-                (None, Some((e, l))) => {
-                    let effect = &self.table.effects[e];
-                    let layer = &effect.layers[l];
-                    let path = layer
-                        .rides
-                        .and_then(|r| effect.layers.get(usize::from(r)))
-                        .unwrap_or(layer);
-                    // Weapon flights pass their duration to travelling layers (and the
-                    // layers riding them) only.
-                    let flight = trigger.duration.is_some() && path.motion.travels();
-                    (e, l, layer.at_source, false, flight, false, false)
-                }
-                (None, None) => return None,
-            };
+        let (effect, layer_index, caster, status_lifetime, duration_from) = match (recipe, layer) {
+            (Some(i), _) => {
+                let r = &self.recipes[i];
+                (
+                    usize::from(r.effect),
+                    usize::from(r.layer),
+                    r.caster,
+                    r.status_lifetime,
+                    r.duration_from,
+                )
+            }
+            (None, Some((e, l))) => {
+                let layer = &self.table.effects[e].layers[l];
+                // Weapon flights pass their duration to travelling layers.
+                let flight = trigger.duration.is_some() && layer.travel.is_some();
+                (e, l, layer.at_source, false, flight)
+            }
+            (None, None) => return None,
+        };
         let table = self.table.clone();
         let effect_def = &table.effects[effect];
         let l = &effect_def.layers[layer_index];
@@ -813,81 +832,42 @@ impl EffectDirector {
             tracing::debug!("effect cue budget reached");
             return None;
         }
-        let light = l.primitive == Primitive::Light;
+        let light = l.lights();
         if light && self.cues.iter().filter(|c| c.light).count() >= MAX_LIGHTS {
             return None;
         }
         let mut model = None;
         let mut triangles = 0;
-        let mut model_instances = 0;
-        if let Some(m) = &l.model {
-            let found = self.models.get(&m.model)?;
+        if let Some((name, clip)) = l.model() {
+            let found = self.models.get(name)?;
             if found.triangles > MAX_TRIANGLES_PER_MODEL {
-                tracing::warn!(model = %m.model, "effect model exceeds 10,000 triangles");
+                tracing::warn!(model = %name, "effect model exceeds 10,000 triangles");
                 return None;
             }
-            // Model rain draws the model once per drop.
-            let instances = if l.motion == Motion::Rain {
-                l.count.max(1)
-            } else {
-                1
-            };
             let (count, used) = self
                 .cues
                 .iter()
                 .filter(|c| c.triangles > 0)
-                .fold((0, 0), |(n, t), c| (n + c.instances, t + c.triangles));
-            if count + instances > MAX_MODELS as u32
-                || used + found.triangles * instances > MAX_MODEL_TRIANGLES
-            {
+                .fold((0, 0), |(n, t), c| (n + 1, t + c.triangles));
+            if count + 1 > MAX_MODELS || used + found.triangles > MAX_MODEL_TRIANGLES {
                 return None;
             }
-            triangles = found.triangles.max(1) * instances;
-            model_instances = instances;
-            let clip = m.animation.as_ref().and_then(|(name, _, _)| {
-                found
-                    .clips
-                    .iter()
-                    .find(|c| &c.0 == name)
-                    .map(|c| (c.1, c.2))
-            });
+            triangles = found.triangles.max(1);
+            let clip =
+                clip.and_then(|name| found.clips.iter().find(|c| c.0 == name).map(|c| (c.1, c.2)));
             model = Some((found.index, clip));
         }
-        // A layer's start and length: rain falls its duration over its fall speed; a
-        // delivery's rain starts late so its drops land as the delivery ends (old player).
-        let timing = |l: &EffectLayer| {
-            let mut duration = seconds_ticks(l.duration);
-            if duration_from && let Some(d) = trigger.duration {
-                duration = d;
-            }
-            let mut start = trigger.tick + seconds_ticks(l.start);
-            if let Some(rain) = &l.rain {
-                let fall = duration / f64::from(rain.speed.max(0.05));
-                if duration_from {
-                    start += duration - fall;
-                }
-                duration = fall;
-            }
-            (start, duration)
-        };
-        let (start, duration) = timing(l);
+        // A travelling layer flies its own time, or the delivery's; any other layer plays
+        // its effect's.
         let period = seconds_ticks(effect_def.duration);
-        let ridden = l
-            .rides
-            .and_then(|r| effect_def.layers.get(usize::from(r)).map(|rl| (r, rl)));
-        let ride = ridden.map(|(r, rl)| {
-            let (start, duration) = timing(rl);
-            Ride {
-                layer: r,
-                start,
-                duration,
-                offset: Vec3::from_array(rl.offset),
-                spread: rl.spread.unwrap_or(1.0),
-            }
-        });
-        // A graph riding a delivery's flight plays until the delivery lands (the flight's
+        let mut duration = l.travel.map_or(period, |t| seconds_ticks(t.duration));
+        if duration_from && let Some(d) = trigger.duration {
+            duration = d;
+        }
+        let start = trigger.tick + seconds_ticks(l.start);
+        // A layer riding a delivery's flight plays until the delivery lands (the flight's
         // estimate can run short, and its end is when the missile's impact layers fire).
-        let rides_flight = l.motion == Motion::Graph && trigger.event == EffectEvent::Projectile;
+        let rides_flight = trigger.event == EffectEvent::Projectile;
         let finite_end = (recipe.is_some()
             && !status_lifetime
             && !rides_flight
@@ -900,17 +880,8 @@ impl EffectDirector {
         };
         let offset = Vec3::from_array(l.offset);
         let base = point + offset + Vec3::Y * ROOT_LIFT;
-        let size = match (size_from, trigger.radius) {
-            (true, Some(r)) => r,
-            _ => l.size,
-        };
-        let spread = match (spread_from, trigger.radius) {
-            (true, Some(r)) => Some(r),
-            _ => l.spread,
-        };
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1).max(1);
-        let lift = Vec3::Y * l.height;
         self.cues.push(Cue {
             view: CueView {
                 id,
@@ -921,21 +892,15 @@ impl EffectDirector {
                 finite_end,
                 status_lifetime,
                 duration,
-                size,
-                spread,
-                duration_from,
                 root: base,
-                rotation: Quat::IDENTITY,
+                rotation: trigger.rotation,
+                scale: trigger.scale,
                 hidden: false,
-                origin: trigger.origin + lift,
-                destination: trigger.point + lift,
+                origin: trigger.origin,
+                destination: trigger.point,
                 flight: None,
                 team: None,
-                trail: None,
                 model,
-                ride,
-                ride_end: None,
-                history: None,
             },
             recipe: recipe.map(|r| r as u32),
             ability: trigger.ability,
@@ -950,104 +915,67 @@ impl EffectDirector {
             base,
             offset,
             follow: l.follow,
-            // A graph bound to a delivery's launch rides its flight (its emitter is carried).
-            travels: {
-                let motion = ridden.map_or(l.motion, |(_, rl)| rl.motion);
-                motion.travels()
-                    || (motion == Motion::Graph && trigger.event == EffectEvent::Projectile)
-            },
-            riding: ridden.is_some(),
-            path_layer: ridden.map_or(layer_index as u16, |(r, _)| r),
-            history: (l.follow && ridden.is_none() && l.emitter.as_ref().is_some_and(|e| e.world)
-                || l.follow && l.motion == Motion::Ribbon)
-                .then(VecDeque::new),
+            // A layer bound to a delivery's launch rides its flight (its emitter is carried).
+            travels: l.travel.is_some() || rides_flight,
             light,
             triangles,
-            instances: model_instances,
         });
         Some(id)
+    }
+
+    /// Starts every cued layer of `effect` for `trigger`; returns the cues started.
+    fn emit_all(&mut self, trigger: &Trigger, effect: usize, ambient: bool) -> Vec<u32> {
+        let mut started = Vec::new();
+        let live: BTreeSet<u32> = self.cues.iter().map(|c| c.view.id).collect();
+        self.ambient.retain(|id| live.contains(id));
+        let table = self.table.clone();
+        for layer in cued(&table, effect) {
+            let light = table.effects[effect].layers[layer].lights();
+            if ambient && light && self.ambient.len() >= AMBIENT_LIGHTS {
+                continue;
+            }
+            if let Some(id) = self.emit(trigger, None, Some((effect, layer))) {
+                if ambient && light {
+                    self.ambient.insert(id);
+                }
+                started.push(id);
+            }
+        }
+        started
     }
 
     /// Plays `play.effect` outside ability events; every enabled layer starts. Returns
     /// the cues started (for [`EffectDirector::stop`]).
     pub fn play(&mut self, play: Play) -> Vec<u32> {
-        let mut started = Vec::new();
-        let Some(effect) = self.table.effects.get(play.effect) else {
-            return started;
-        };
-        let layers = effect.layers.len();
-        let trigger = Trigger {
-            ability: None,
-            event: EffectEvent::Released,
-            cast: None,
-            seed: play.seed,
-            tick: play.tick,
-            caster: None,
-            source: None,
-            target: None,
-            origin: play.from.unwrap_or(play.at),
-            point: play.at,
-            duration: None,
-            radius: play.radius,
-            status: None,
-        };
-        for layer in 0..layers {
-            let l = &self.table.effects[play.effect].layers[layer];
-            if l.primitive == Primitive::Sound {
-                continue;
-            }
-            started.extend(self.emit(&trigger, None, Some((play.effect, layer))));
+        self.play_turned(play, Quat::IDENTITY, 1.0)
+    }
+
+    /// [`Self::play`], turned by `rotation` and `scale` times as large.
+    fn play_turned(&mut self, play: Play, rotation: Quat, scale: f32) -> Vec<u32> {
+        if play.effect >= self.table.effects.len() {
+            return Vec::new();
         }
-        started
+        let trigger = Trigger {
+            rotation,
+            scale,
+            ..Trigger::of_play(&play, EffectEvent::Released, None, None)
+        };
+        self.emit_all(&trigger, play.effect, false)
     }
 
     /// Plays a weapon effect for a missile or shell in flight: travelling layers run from
     /// `play.from` to `play.at` over `duration` ticks and home on `target`.
     pub fn play_flight(&mut self, play: Play, duration: f64, target: Option<u32>) -> Vec<u32> {
-        let mut started = Vec::new();
-        let Some(effect) = self.table.effects.get(play.effect) else {
-            return started;
-        };
-        let layers = effect.layers.len();
-        let trigger = Trigger {
-            ability: None,
-            event: EffectEvent::Projectile,
-            cast: None,
-            seed: play.seed,
-            tick: play.tick,
-            caster: None,
-            source: None,
-            target,
-            origin: play.from.unwrap_or(play.at),
-            point: play.at,
-            duration: Some(duration),
-            radius: play.radius,
-            status: None,
-        };
-        for layer in 0..layers {
-            let l = &self.table.effects[play.effect].layers[layer];
-            if l.primitive == Primitive::Sound {
-                continue;
-            }
-            started.extend(self.emit(&trigger, None, Some((play.effect, layer))));
+        if play.effect >= self.table.effects.len() {
+            return Vec::new();
         }
-        started
+        let trigger = Trigger::of_play(&play, EffectEvent::Projectile, Some(duration), target);
+        self.emit_all(&trigger, play.effect, false)
     }
 
-    /// Ends the given cues.
+    /// Ends the given cues (what they left lives out its life).
     pub fn stop(&mut self, cues: &[u32]) {
-        let now = f64::from(self.last_tick);
-        self.cues.retain_mut(|c| {
-            if !cues.contains(&c.view.id) {
-                return true;
-            }
-            // Riding layers stop emitting; what they left behind lives on.
-            if c.riding {
-                c.view.ride_end.get_or_insert(now);
-                return true;
-            }
-            false
-        });
+        self.cues.retain(|c| !cues.contains(&c.view.id));
     }
 
     /// The table index of an effect id.
@@ -1059,44 +987,11 @@ impl EffectDirector {
     /// its light layers take only the [`AMBIENT_LIGHTS`] share of the effect lights, so
     /// working machines never starve spell flashes and impacts of theirs.
     pub fn play_ambient(&mut self, play: Play) -> Vec<u32> {
-        let mut started = Vec::new();
-        let table = self.table.clone();
-        let Some(effect) = table.effects.get(play.effect) else {
-            return started;
-        };
-        let live: BTreeSet<u32> = self.cues.iter().map(|c| c.view.id).collect();
-        self.ambient.retain(|id| live.contains(id));
-        let trigger = Trigger {
-            ability: None,
-            event: EffectEvent::Released,
-            cast: None,
-            seed: play.seed,
-            tick: play.tick,
-            caster: None,
-            source: None,
-            target: None,
-            origin: play.from.unwrap_or(play.at),
-            point: play.at,
-            duration: None,
-            radius: play.radius,
-            status: None,
-        };
-        for (layer, l) in effect.layers.iter().enumerate() {
-            if l.primitive == Primitive::Sound {
-                continue;
-            }
-            let light = l.primitive == Primitive::Light;
-            if light && self.ambient.len() >= AMBIENT_LIGHTS {
-                continue;
-            }
-            if let Some(id) = self.emit(&trigger, None, Some((play.effect, layer))) {
-                if light {
-                    self.ambient.insert(id);
-                }
-                started.push(id);
-            }
+        if play.effect >= self.table.effects.len() {
+            return Vec::new();
         }
-        started
+        let trigger = Trigger::of_play(&play, EffectEvent::Released, None, None);
+        self.emit_all(&trigger, play.effect, true)
     }
 
     /// Moves cues to new roots (looping state effects following a socket of a moving
@@ -1113,55 +1008,99 @@ impl EffectDirector {
         }
     }
 
-    /// A hit on `entity` at `position` (old `ImpactEffects.hit`).
+    /// A blow landing on a unit or building: the fight's hit sparks, turned away from the
+    /// striker and as large as the blow.
     pub fn spark(&mut self, spark: Spark) {
-        if self.sparks.len() == MAX_SPARKS {
-            self.sparks.pop_front();
-        }
-        self.sparks.push_back(Spark {
-            power: spark.power.clamp(0.5, 2.0),
-            ..spark
-        });
+        let Some(effect) = self.fight.hit_spark else {
+            return;
+        };
+        let play = Play {
+            effect,
+            tick: spark.tick,
+            seed: spark.entity ^ (spark.tick as u32).wrapping_mul(0x9e37_79b9),
+            at: spark.position,
+            from: None,
+        };
+        let power = spark.power.clamp(0.5, 2.0);
+        self.play_turned(play, Quat::from_rotation_y(spark.angle), power / 0.5);
     }
 
-    /// Dust where a melee blow landed. The oldest burst gives way when the budget is full.
+    /// Where a melee blow landed: the fight's hit dust, blown along the swing.
     pub fn hit_dust(&mut self, dust: HitDust) {
-        if self.hit_dust.len() == MAX_HIT_DUST {
-            self.hit_dust.pop_front();
-        }
-        self.hit_dust.push_back(HitDust {
-            power: dust.power.clamp(0.6, 2.5),
-            ..dust
-        });
+        let Some(effect) = self.fight.hit_dust else {
+            return;
+        };
+        let play = Play {
+            effect,
+            tick: dust.tick,
+            seed: dust.seed,
+            at: dust.position,
+            from: None,
+        };
+        let along = Quat::from_rotation_y(dust.direction.x.atan2(dust.direction.z));
+        self.play_turned(play, along, dust.power.clamp(0.6, 2.5));
     }
 
-    /// The fire points burning this tick (replacing the previous tick's), at most
-    /// [`MAX_FIRES`].
+    /// The fire points burning this tick: each keeps a burning effect as large as its
+    /// flames for as long as it burns, at most [`MAX_FIRES`].
     pub fn burn(&mut self, fires: impl IntoIterator<Item = Fire>) {
-        self.fires.clear();
-        self.fires
-            .extend(fires.into_iter().filter(|f| f.size > 0.0).take(MAX_FIRES));
+        let Some(effect) = self.fight.burning else {
+            return;
+        };
+        let mut now = BTreeMap::new();
+        for f in fires.into_iter().filter(|f| f.size > 0.0).take(MAX_FIRES) {
+            let key = (f.entity, f.rank);
+            let cues = match self.fires.remove(&key) {
+                Some(cues) => cues,
+                None => {
+                    let play = Play {
+                        effect,
+                        tick: f64::from(self.last_tick),
+                        seed: f.seed,
+                        at: f.position,
+                        from: None,
+                    };
+                    self.play_turned(play, Quat::IDENTITY, f.size)
+                }
+            };
+            now.insert(key, cues);
+        }
+        let out: Vec<u32> = self.fires.values().flatten().copied().collect();
+        self.stop(&out);
+        self.fires = now;
     }
 
-    /// A blade sample of `entity` swinging strike `strike` (old `MeleeTrails.sample`).
+    /// A blade sample of `entity` swinging strike `strike`: the fight's blade trail rides
+    /// the outer two-thirds of the blade (the wrist stays clear) until the swing ends.
     pub fn blade(&mut self, entity: u32, strike: u32, sample: BladeSample) {
-        if !self.blades.contains_key(&entity) && self.blades.len() >= MAX_BLADES {
+        let Some(effect) = self.fight.blade_trail else {
             return;
+        };
+        let at = sample.base.lerp(sample.tip, 0.35).lerp(sample.tip, 0.5);
+        let tick = sample.tick as u32;
+        let fresh = self.blades.get(&entity).is_none_or(|b| b.0 != strike);
+        if fresh {
+            if let Some((_, cues, _)) = self.blades.remove(&entity) {
+                self.stop(&cues);
+            }
+            let play = Play {
+                effect,
+                tick: sample.tick,
+                seed: entity ^ strike.wrapping_mul(0x85eb_ca6b),
+                at,
+                from: None,
+            };
+            let length = sample.base.distance(sample.tip) * 0.65;
+            let cues = self.play_turned(play, Quat::IDENTITY, length.max(0.1));
+            self.blades.insert(entity, (strike, cues, tick));
         }
-        let trail = self.blades.entry(entity).or_insert((strike, Vec::new()));
-        if trail.0 != strike {
-            *trail = (strike, Vec::new());
-        }
-        if trail.1.last().is_some_and(|p| sample.tick <= p.tick) {
-            return;
-        }
-        // Keep the wrist clear: only the outer two-thirds of the blade leaves a ribbon.
-        trail.1.push(BladeSample {
-            base: sample.base.lerp(sample.tip, 0.35),
-            ..sample
-        });
-        if trail.1.len() > BLADE_POINTS {
-            trail.1.remove(0);
+        let (_, cues, last) = self.blades.get_mut(&entity).expect("inserted");
+        *last = tick;
+        for c in self.cues.iter_mut().filter(|c| cues.contains(&c.view.id)) {
+            c.view.flight = Some(Flight {
+                position: at,
+                direction: (sample.tip - sample.base).normalize_or(Vec3::Y),
+            });
         }
     }
 
@@ -1291,31 +1230,78 @@ impl EffectDirector {
         self.returns(tick, &seen.returns);
         self.shells(tick, &seen.shells);
         self.expire(f64::from(tick));
-        self.place(tick, scene);
+        self.place(scene);
         self.cues.sort_by_key(|c| c.view.id);
-        let now = f64::from(tick);
-        self.sparks
-            .retain(|s| now >= s.tick && now - s.tick < SPARK_TICKS);
-        self.blades.retain(|_, (_, points)| {
-            points.retain(|p| now - p.tick < BLADE_TICKS);
-            !points.is_empty()
-        });
-        self.hit_dust
-            .retain(|d| now >= d.tick && now - d.tick < HIT_DUST_TICKS);
+        self.hear(tick);
+        // A blade no longer swung stops leaving its trail.
+        let ended: Vec<u32> = self
+            .blades
+            .values()
+            .filter(|(_, _, last)| tick.saturating_sub(*last) > BLADE_TICKS)
+            .flat_map(|(_, cues, _)| cues.iter().copied())
+            .collect();
+        if !ended.is_empty() {
+            self.stop(&ended);
+            self.blades
+                .retain(|_, (_, _, last)| tick.saturating_sub(*last) <= BLADE_TICKS);
+        }
         EffectSnapshot {
             tick,
             cues: self.cues.iter().map(|c| c.view.clone()).collect(),
-            sparks: self.sparks.iter().copied().collect(),
-            blades: self
-                .blades
-                .iter()
-                .map(|(&id, (_, points))| (id, Arc::from(points.as_slice())))
-                .collect(),
-            hit_dust: self.hit_dust.iter().copied().collect(),
-            fires: self.fires.clone(),
             lights: Vec::new(),
             scenery: self.scenery.clone(),
         }
+    }
+
+    /// What the cues' Sound nodes ask to be heard at `tick`: the sound of every particle
+    /// alive now, held by its cue and particle (started as it is born, fading when it
+    /// dies).
+    fn hear(&mut self, tick: u32) {
+        use canopy_fx::track::Output;
+        let table = &self.table;
+        for c in &self.cues {
+            let v = &c.view;
+            let effect = &table.effects[usize::from(v.effect)];
+            let Some(track) = effect.layers[usize::from(v.layer)].track.as_ref() else {
+                continue;
+            };
+            let sounds = track.outputs.iter().filter_map(|o| match o {
+                Output::Sound { sound } => Some(sound),
+                _ => None,
+            });
+            let now = tick_seconds(f64::from(tick) - v.start);
+            if now < 0.0 || v.hidden {
+                continue;
+            }
+            let end = if effect.looping || v.status_lifetime || track.ends_with_effect {
+                f64::INFINITY
+            } else {
+                f64::from(effect.duration)
+            };
+            let life = if track.ends_with_effect {
+                now + 1.0
+            } else {
+                f64::from(track.life)
+            };
+            let at = [v.root.x, v.root.z];
+            for sound in sounds {
+                for (index, _) in graphs::track_births(&track.spawners, now, life, end) {
+                    self.sounds.push(crate::sounds::SoundCue {
+                        sound: sound.clone(),
+                        at,
+                        // Effect loops apart from bodies' (their keys are below 2⁶³).
+                        hold: Some(
+                            (1 << 63) | (u64::from(v.id) << 24) | u64::from(index & 0xff_ffff),
+                        ),
+                    });
+                }
+            }
+        }
+    }
+
+    /// The sounds the effects asked for since the last call ([`crate::sounds::SoundCue`]).
+    pub fn take_sounds(&mut self) -> Vec<crate::sounds::SoundCue> {
+        std::mem::take(&mut self.sounds)
     }
 
     fn events(&mut self, events: &[AbilityEvent]) {
@@ -1350,8 +1336,9 @@ impl EffectDirector {
                 origin: event_point(event.origin.x, event.origin.y, event.origin.height),
                 point: event_point(event.point.x, event.point.y, event.point.height),
                 duration: event.duration_ticks.map(f64::from),
-                radius: event.radius.map(|r| r as f32),
                 status: event.status.clone(),
+                rotation: Quat::IDENTITY,
+                scale: 1.0,
             };
             self.trigger(&trigger);
         }
@@ -1403,8 +1390,9 @@ impl EffectDirector {
                     } else {
                         s.expires.saturating_sub(s.started)
                     })),
-                    radius: None,
                     status: Some(s.status.clone()),
+                    rotation: Quat::IDENTITY,
+                    scale: 1.0,
                 };
                 if self.emit(&trigger, Some(i), None).is_some() {
                     existing.insert((s.entity, status, i as u32));
@@ -1423,29 +1411,14 @@ impl EffectDirector {
         let live: BTreeSet<u32> = deliveries.iter().map(|d| d.cast).collect();
         // Travelling layers of ability effects show only while their delivery (or the
         // weapon missile carrying their cast) flies.
-        let now = f64::from(tick);
-        self.cues.retain_mut(|c| {
+        self.cues.retain(|c| {
             let flying = c
                 .cast
                 .is_some_and(|cast| live.contains(&cast) || scene.missile_pose(cast).is_some());
-            if c.riding && c.travels && !flying && c.view.flight.is_some() {
-                // The delivery it rode ended: it stops emitting.
-                c.view.ride_end.get_or_insert(now);
-            }
-            !c.travels || c.recipe.is_none() || c.riding || flying
+            // What they left behind lives out its life.
+            !c.travels || c.recipe.is_none() || flying
         });
-        self.trails.retain(|cast, _| live.contains(cast));
         for d in deliveries {
-            let trail = self.trails.entry(d.cast).or_default();
-            if trail.back().is_none_or(|p| p.tick < f64::from(tick)) {
-                trail.push_back(TrailPoint {
-                    tick: f64::from(tick),
-                    position: d.position,
-                });
-                if trail.len() > TRAIL_HISTORY {
-                    trail.pop_front();
-                }
-            }
             let has_travel = self
                 .cues
                 .iter()
@@ -1464,35 +1437,23 @@ impl EffectDirector {
                     origin: d.position,
                     point: d.position,
                     duration: None,
-                    radius: None,
                     status: None,
+                    rotation: Quat::IDENTITY,
+                    scale: 1.0,
                 };
                 self.trigger(&trigger);
             }
             if let Some(seen) = self.projectiles.get_mut(&d.cast) {
                 *seen = tick;
             }
-            let points = self.trails.get(&d.cast).cloned();
-            let table = self.table.clone();
             for c in self
                 .cues
                 .iter_mut()
-                .filter(|c| c.cast == Some(d.cast) && c.travels && c.view.ride_end.is_none())
+                .filter(|c| c.cast == Some(d.cast) && c.travels)
             {
-                let height = table.effects[usize::from(c.view.effect)].layers
-                    [usize::from(c.path_layer)]
-                .height;
                 c.view.flight = Some(Flight {
-                    position: d.position + Vec3::Y * height,
+                    position: d.position,
                     direction: d.direction,
-                });
-                c.view.trail = points.as_ref().map(|p| {
-                    p.iter()
-                        .map(|t| TrailPoint {
-                            tick: t.tick,
-                            position: t.position + Vec3::Y * height,
-                        })
-                        .collect()
                 });
             }
         }
@@ -1529,8 +1490,9 @@ impl EffectDirector {
                     origin: at,
                     point: at,
                     duration: Some(f64::from(r.due.saturating_sub(r.started))),
-                    radius: None,
                     status: None,
+                    rotation: Quat::IDENTITY,
+                    scale: 1.0,
                 };
                 self.emit(&trigger, Some(i), None);
             }
@@ -1558,7 +1520,6 @@ impl EffectDirector {
                 seed: shell.id,
                 at: shell.at,
                 from: None,
-                radius: Some(shell.radius),
             });
         }
     }
@@ -1573,98 +1534,40 @@ impl EffectDirector {
             }
             let effect = &table.effects[usize::from(v.effect)];
             let l = &effect.layers[usize::from(v.layer)];
-            let persistent = l.sustain || v.status_lifetime;
-            if let Some(end) = v.ride_end {
-                return tick - end < frame::tail_ticks(l);
-            }
-            if persistent || effect.looping || v.flight.is_some() {
+            if l.sustain || v.status_lifetime || effect.looping || v.flight.is_some() {
                 return true;
             }
-            tick - v.start < v.duration + frame::tail_ticks(l)
+            let length = v.duration.max(seconds_ticks(effect.duration));
+            tick - v.start < length + frame::tail_ticks(l)
         });
     }
 
-    /// Moves following cues onto their anchors, sockets and missiles; world-space
-    /// emitters following a unit remember where it went.
-    fn place(&mut self, tick: u32, scene: &dyn EffectScene) {
-        let table = self.table.clone();
+    /// Moves following cues onto their anchors, the ends of every cue onto its caster
+    /// and target, and travelling cues onto the missiles carrying them.
+    fn place(&mut self, scene: &dyn EffectScene) {
         for c in &mut self.cues {
-            let own = &table.effects[usize::from(c.view.effect)].layers[usize::from(c.view.layer)];
-            let l = &table.effects[usize::from(c.view.effect)].layers[usize::from(c.path_layer)];
             if c.follow
                 && let Some(anchor) = c.entity.and_then(|e| scene.anchor(e))
             {
                 c.view.root = anchor + c.offset + Vec3::Y * ROOT_LIFT;
             }
-            if let Some(a) = &own.attachment {
-                match c.entity.and_then(|e| scene.socket(e, &a.socket)) {
-                    Some((position, rotation)) => {
-                        let rotation = if a.inherit_rotation {
-                            rotation
-                        } else {
-                            Quat::IDENTITY
-                        };
-                        c.view.rotation = rotation;
-                        c.view.root = position + rotation * c.offset;
-                        c.view.hidden = false;
-                    }
-                    None => {
-                        c.view.rotation = Quat::IDENTITY;
-                        if !c.follow {
-                            c.view.root = c.base;
-                        }
-                        c.view.hidden = a.hide;
-                    }
-                }
+            // A layer's ends stay on its caster and target as they move.
+            if let Some(a) = c.ends.0.and_then(|e| scene.anchor(e)) {
+                c.view.origin = a;
             }
-            if own.graph.is_some() {
-                // A graph layer's ends stay on its caster and target as they move.
-                let lift = Vec3::Y * own.height;
-                if let Some(a) = c.ends.0.and_then(|e| scene.anchor(e)) {
-                    c.view.origin = a + lift;
-                }
-                if let Some(a) = c.ends.1.and_then(|e| scene.anchor(e)) {
-                    c.view.destination = a + lift;
-                }
-                c.view.team = c.caster.or(c.entity).and_then(|e| scene.team(e));
+            if let Some(a) = c.ends.1.and_then(|e| scene.anchor(e)) {
+                c.view.destination = a;
             }
-            if c.travels {
-                // Missiles home on their anchored unit (at the cue's own height: a riding
-                // layer adds the ridden layer's lift itself).
-                if l.motion == Motion::Missile
-                    && let Some(anchor) = c.entity.and_then(|e| scene.anchor(e))
-                {
-                    c.view.destination = anchor + Vec3::Y * own.height;
-                }
-                // A weapon missile carrying the cast leads (old `deliveryPose`).
-                if let Some(cast) = c.cast
-                    && c.view.ride_end.is_none()
-                    && let Some((position, direction)) = scene.missile_pose(cast)
-                {
-                    c.view.flight = Some(Flight {
-                        position: position + Vec3::Y * l.height,
-                        direction,
-                    });
-                }
-            }
-            if let Some(history) = &mut c.history {
-                let now = f64::from(tick);
-                let keep = frame::tail_ticks(own)
-                    + own
-                        .ribbon
-                        .as_ref()
-                        .map_or(0.0, |r| seconds_ticks(r.duration))
-                    + 2.0;
-                if history.back().is_none_or(|p| p.tick < now) {
-                    history.push_back(TrailPoint {
-                        tick: now,
-                        position: c.view.root,
-                    });
-                }
-                while history.front().is_some_and(|p| now - p.tick > keep) {
-                    history.pop_front();
-                }
-                c.view.history = Some(history.iter().copied().collect());
+            c.view.team = c.caster.or(c.entity).and_then(|e| scene.team(e));
+            // A weapon missile carrying the cast leads (old `deliveryPose`).
+            if c.travels
+                && let Some(cast) = c.cast
+                && let Some((position, direction)) = scene.missile_pose(cast)
+            {
+                c.view.flight = Some(Flight {
+                    position,
+                    direction,
+                });
             }
         }
     }

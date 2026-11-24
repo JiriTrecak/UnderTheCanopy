@@ -5,7 +5,7 @@
 use canopy_content::{
     abilities::Ability,
     assets::package::{AssetDefinition, SceneryDefinition, WaterFile},
-    effects::VisualEffect,
+    effects::Effect,
     game::{ActionOverride, Definition, LootPool, Race, Research},
     package::Manifest,
 };
@@ -133,9 +133,7 @@ fn check(kind: &str, value: Value) -> Result<(), String> {
         "ability" => serde_json::from_value::<Ability>(value)
             .map(drop)
             .map_err(e),
-        "effect" => serde_json::from_value::<VisualEffect>(value)
-            .map(drop)
-            .map_err(e),
+        "effect" => serde_json::from_value::<Effect>(value).map(drop).map_err(e),
         "sound" => serde_json::from_value::<canopy_content::sounds::SoundEvent>(value)
             .map(drop)
             .map_err(e),

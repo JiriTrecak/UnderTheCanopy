@@ -4,8 +4,7 @@
   "description": "Gold and violet motes lifting off a mended ally.",
   "durationTicks": 40,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "glow",
       "name": "Orb glow",

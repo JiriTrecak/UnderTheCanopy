@@ -41,7 +41,34 @@ pub(super) fn colour_over_life(out: &mut Out, node: &Node, look: &mut Look) {
     } else if shift.iter().any(|&x| x != 0.0) {
         c = out.out(id, "hsvShift", &[("colour", c), ("shift", Val::Lit(shift))]);
     }
+    let opacity = out.range(node, "opacity");
+    if opacity != Val::Lit(vec![1.0]) {
+        let one = || Val::Lit(vec![1.0]);
+        let alpha = out.out(
+            id,
+            "compose",
+            &[("x", one()), ("y", one()), ("z", one()), ("w", opacity)],
+        );
+        c = out.mul(id, c, alpha);
+    }
     look.colour = Some(c);
+}
+
+/// Shading: the texture's ramp, heat, erosion and additivity over life.
+pub(super) fn shading(out: &mut Out, node: &Node, look: &mut Look) {
+    if out.is_set(node, "ramp") {
+        look.ramp = Some(out.keys(node, "ramp"));
+    }
+    if out.is_set(node, "heat") {
+        look.heat = Some(out.over_life(node, "heat"));
+    }
+    if out.is_set(node, "erosion") {
+        look.erosion = Some(out.over_life(node, "erosion"));
+        look.softness = Some(out.number(node, "softness"));
+    }
+    if out.is_set(node, "additive") {
+        look.additive = Some(out.over_life(node, "additive"));
+    }
 }
 
 /// Spin: the particles' rotation.
@@ -77,7 +104,8 @@ pub(super) fn flipbook(out: &mut Out, node: &Node, look: &mut Look) {
     } else {
         Val::Lit(vec![0.0])
     };
-    let frame = match out.choice(node, "play").as_str() {
+    let repeat = out.choice(node, "repeat");
+    let (frame, next) = match out.choice(node, "play").as_str() {
         "random" => {
             let r = out.out(
                 id,
@@ -87,7 +115,9 @@ pub(super) fn flipbook(out: &mut Out, node: &Node, look: &mut Look) {
                     ("max", Val::Lit(vec![count - 0.001])),
                 ],
             );
-            out.add(id, r, Val::Lit(vec![first]))
+            let r = out.out(id, "floor", &[("x", r)]);
+            let at = out.add(id, r.clone(), Val::Lit(vec![first]));
+            (at.clone(), at)
         }
         play => {
             let (clock, per) = if play == "rate" {
@@ -95,13 +125,61 @@ pub(super) fn flipbook(out: &mut Out, node: &Node, look: &mut Look) {
             } else {
                 (out.out(id, "lifeRatio", &[]), out.number(node, "loops"))
             };
+            // Frames played so far (unwrapped), then wrapped as `repeat` says.
             let t = out.mul(id, clock, Val::Lit(vec![per]));
             let t = out.add(id, t, start);
-            let t = out.out(id, "fract", &[("x", t)]);
-            let t = out.mul(id, t, Val::Lit(vec![count]));
-            out.add(id, t, Val::Lit(vec![first]))
+            let played = out.mul(id, t, Val::Lit(vec![count]));
+            let at = wrap(out, id, &repeat, played.clone(), count);
+            let step = out.out(id, "floor", &[("x", played)]);
+            let step = out.add(id, step, Val::Lit(vec![1.0]));
+            let next = wrap(out, id, &repeat, step, count);
+            let next = out.out(id, "floor", &[("x", next)]);
+            (
+                out.add(id, at, Val::Lit(vec![first])),
+                out.add(id, next, Val::Lit(vec![first])),
+            )
         }
     };
     look.frame = Some(frame);
     look.flipbook = Some([columns, rows]);
+    look.next_frame = (out.choice(node, "blend") == "on").then_some(next);
+}
+
+/// Frames played (unwrapped) as a frame of `count`: looping, holding the last, or back
+/// and forth.
+fn wrap(out: &mut Out, id: &str, repeat: &str, played: Val, count: f64) -> Val {
+    match repeat {
+        "once" => out.out(
+            id,
+            "clamp",
+            &[
+                ("x", played),
+                ("min", Val::Lit(vec![0.0])),
+                ("max", Val::Lit(vec![count - 0.001])),
+            ],
+        ),
+        "pingpong" if count > 1.0 => {
+            // A triangle wave over 2·(count − 1) frames.
+            let span = 2.0 * (count - 1.0);
+            let y = out.mul(id, played, Val::Lit(vec![1.0 / span]));
+            let y = out.out(id, "fract", &[("x", y)]);
+            let y = out.mul(id, y, Val::Lit(vec![span]));
+            let d = out.out(
+                id,
+                "subtract",
+                &[("a", y), ("b", Val::Lit(vec![count - 1.0]))],
+            );
+            let d = out.out(id, "abs", &[("x", d)]);
+            out.out(
+                id,
+                "subtract",
+                &[("a", Val::Lit(vec![count - 1.0])), ("b", d)],
+            )
+        }
+        _ => {
+            let y = out.mul(id, played, Val::Lit(vec![1.0 / count]));
+            let y = out.out(id, "fract", &[("x", y)]);
+            out.mul(id, y, Val::Lit(vec![count]))
+        }
+    }
 }

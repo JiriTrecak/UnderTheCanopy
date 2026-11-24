@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.moonleap.moonfall-cast.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.spells.radiant-chime"
+  ],
+  "volume": 0.5,
+  "pitch": 1.2,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

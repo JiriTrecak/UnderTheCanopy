@@ -7,29 +7,56 @@
   "layers": [
     {
       "id": "pop",
-      "shape": "sound",
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 20,
-      "count": 1,
-      "size": 0.5,
-      "height": 0,
-      "sound": {
-        "asset": "asset.audio.combat.magic-3",
-        "role": "audio",
-        "index": 1,
-        "volume": 0.6,
-        "pitch": 0.8,
-        "loop": false,
-        "fadeInTicks": 0,
-        "fadeOutTicks": 8,
-        "referenceDistance": 8,
-        "maxDistance": 60
-      },
-      "startTick": 158
-    }
-  ],
-  "graphs": [
+      "startTick": 158,
+      "follow": false,
+      "sustain": true,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "play",
+            "kind": "sound",
+            "inputs": {
+              "sound": "sound.lanes.hexbeetle.cursed.pop"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "play.in"
+          }
+        ]
+      }
+    },
     {
       "id": "brand",
       "name": "Halo",

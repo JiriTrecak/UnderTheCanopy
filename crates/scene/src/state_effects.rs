@@ -116,7 +116,6 @@ impl StateCues {
                 seed,
                 at,
                 from: None,
-                radius: None,
             };
             let socket = effect.socket.as_deref();
             if let Some(wanted) = &effect.state {
@@ -152,73 +151,19 @@ mod tests {
         effects::{AMBIENT_LIGHTS, EffectScene, EffectSnapshot, Sightings},
         models::ClipInfo,
     };
-    use canopy_assets::{
-        CookedEffect, EffectBlend, EffectLayer, EffectTable, Matrix3x4, Motion, Primitive,
-    };
+    use canopy_assets::{CookedEffect, EffectTable, Matrix3x4};
     use canopy_sim::entity::Milli;
     use std::sync::Arc;
 
-    fn layer(motion: Motion, primitive: Primitive) -> EffectLayer {
-        EffectLayer {
-            graph: None,
-            id: "layer".into(),
-            primitive,
-            motion,
-            start: 0.0,
-            duration: 0.5,
-            sustain: true,
-            at_source: false,
-            follow: false,
-            offset: [0.0; 3],
-            color: [1.0, 0.5, 0.0],
-            accent: [1.0; 3],
-            count: 1,
-            size: 1.0,
-            height: 0.0,
-            intensity: None,
-            core: 0.0,
-            lit: false,
-            subsurface: 0.0,
-            spread: None,
-            length: None,
-            arc_height: 0.0,
-            blend: EffectBlend::Additive,
-            ground: false,
-            disc: false,
-            texture: None,
-            flipbook: None,
-            model: None,
-            attachment: None,
-            emitter: None,
-            cue_motion: None,
-            trail: None,
-            rain: None,
-            rides: None,
-            ribbon: None,
-            ramp: None,
-            opacity_curve: None,
-            scale_curve: None,
-            soft: None,
-            forks: 0,
-        }
-    }
-
-    fn director(effects: Vec<(&str, bool, Primitive)>) -> EffectDirector {
+    /// A director over test effects: id, looping, lighting.
+    fn director(effects: Vec<(&str, bool, bool)>) -> EffectDirector {
         let mut effects: Vec<CookedEffect> = effects
             .into_iter()
-            .map(|(id, looping, primitive)| CookedEffect {
+            .map(|(id, looping, light)| CookedEffect {
                 id: id.into(),
                 duration: 1.0,
                 looping,
-                layers: vec![layer(
-                    if primitive == Primitive::Light {
-                        Motion::Light
-                    } else {
-                        Motion::Billboard
-                    },
-                    primitive,
-                )],
-                graphs: Vec::new(),
+                layers: vec![crate::effects::testing::layer("layer", light, true)],
             })
             .collect();
         effects.sort_by(|a, b| a.id.cmp(&b.id));
@@ -297,8 +242,8 @@ mod tests {
     #[test]
     fn effects_loop_in_their_state_follow_their_socket_and_fire_on_events() {
         let mut d = director(vec![
-            ("effect.test.exhaust", true, Primitive::Particle),
-            ("effect.test.blast", false, Primitive::Particle),
+            ("effect.test.exhaust", true, false),
+            ("effect.test.blast", false, false),
         ]);
         let info = walker();
         let sockets: Vec<Socket> = serde_json::from_value(serde_json::json!([
@@ -367,7 +312,7 @@ mod tests {
 
     #[test]
     fn working_machines_leave_effect_lights_for_spells() {
-        let mut d = director(vec![("effect.test.glow", true, Primitive::Light)]);
+        let mut d = director(vec![("effect.test.glow", true, true)]);
         let info = walker();
         let effects: Vec<StateEffect> = serde_json::from_value(serde_json::json!([
             {"effect": "effect.test.glow", "state": "always"}
@@ -398,7 +343,6 @@ mod tests {
             seed: 1,
             at: Vec3::ZERO,
             from: None,
-            radius: None,
         });
         assert_eq!(flash.len(), 1);
     }

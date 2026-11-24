@@ -12,6 +12,10 @@ Rewrites base/effects/environment/{glass-hum,arc-crackle,substance-mist,river-mi
 condenser-glow}.json and base/effects/scenes/glass-road/*.json. No new textures."""
 import json
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import convert_layers  # noqa: E402  (beside this script; -I leaves it off the path)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FX = 'asset.effects.fx.'
@@ -148,7 +152,8 @@ CHUNKS = ('flipbook', {'columns': 2, 'rows': 2, 'last': 3, 'play': 'random'})
 
 
 def light(id, colour, reach, height, intensity, period=0, low=1.0, start=0, ticks=40, sustain=True, over=None):
-    """A point light (a legacy layer: the graphs have no light node)."""
+    """A point light, as the old light layer said it (`convert_layers.converted` makes it a
+    graph with a Light node)."""
     out = {'id': id, 'shape': 'light', 'colour': colour, 'accent': colour, 'durationTicks': ticks, 'count': 1,
            'size': reach, 'height': height, 'intensity': intensity}
     if sustain:
@@ -178,7 +183,7 @@ def effect(id, name, description, ticks, graphs, lights=(), looping=True):
     if lights:
         e['layers'] = list(lights)
     e['graphs'] = graphs
-    return e
+    return convert_layers.converted(e)
 
 
 # Ground decals float this high (m) over the origin: grass hides anything lower.

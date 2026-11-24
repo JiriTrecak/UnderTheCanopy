@@ -4,8 +4,7 @@
   "description": "A spout of water bursts under a foe and tosses it.",
   "durationTicks": 60,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "spout",
       "name": "Spout",

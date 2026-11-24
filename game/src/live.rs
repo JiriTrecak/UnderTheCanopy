@@ -265,7 +265,7 @@ impl LiveScene {
     }
 
     /// Shows the presenter's effects, every one of them loaded: the textures their draws
-    /// refer to and their curves (shots and captures).
+    /// refer to (shots and captures).
     #[cfg(feature = "dev-tools")]
     pub fn attach_effects(
         &mut self,
@@ -276,14 +276,13 @@ impl LiveScene {
     ) {
         let evaluator = EffectEvaluator::new(table);
         renderer.load_effect_textures(gpu, pack, evaluator.textures());
-        renderer.load_effect_curves(gpu, evaluator.curves());
         renderer.load_effect_programs(&evaluator.graph_programs());
         self.effects = Some(evaluator);
     }
 
     /// Shows a match's effects through `evaluator`, which loaded the effects the match
     /// can reach ([`EffectEvaluator::reaching`]): their textures (taking those the loader
-    /// uploaded), curves and graph programs, compiled now unless the loader compiled
+    /// uploaded) and graph programs, compiled now unless the loader compiled
     /// them. An effect outside the reach loads when it first shows.
     pub fn attach_reached_effects(
         &mut self,
@@ -293,7 +292,6 @@ impl LiveScene {
         evaluator: EffectEvaluator,
     ) {
         renderer.load_effect_textures_of(pack, evaluator.textures(), evaluator.wanted_textures());
-        renderer.load_effect_curves(gpu, evaluator.curves());
         renderer.load_effect_programs(&evaluator.graph_programs());
         renderer.prewarm_effect_programs(gpu, &evaluator.graph_programs_of(&evaluator.loaded()));
         tracing::info!(
@@ -435,7 +433,7 @@ impl LiveScene {
                 &mut self.effect_frame,
                 &mut self.instances,
             );
-            // An effect outside what was loaded showed: its textures and curves now.
+            // An effect outside what was loaded showed: its textures now.
             if evaluator.take_grown() {
                 let _span = tracing::info_span!("effect_late_load").entered();
                 renderer.load_effect_textures_of(
@@ -443,7 +441,6 @@ impl LiveScene {
                     evaluator.textures(),
                     evaluator.wanted_textures(),
                 );
-                renderer.load_effect_curves(gpu, evaluator.curves());
             }
             renderer.set_effects(&mut self.effect_frame);
         }

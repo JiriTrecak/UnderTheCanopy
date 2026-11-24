@@ -4,8 +4,7 @@
   "description": "A cold violet gaze binds the victim; motes stream from it into the caster.",
   "durationTicks": 10,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "beam",
       "name": "Gaze",

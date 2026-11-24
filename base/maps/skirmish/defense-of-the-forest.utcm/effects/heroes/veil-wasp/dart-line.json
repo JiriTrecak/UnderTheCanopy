@@ -4,8 +4,7 @@
   "description": "A violet streak where she darted.",
   "durationTicks": 20,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "dart",
       "name": "Dart",

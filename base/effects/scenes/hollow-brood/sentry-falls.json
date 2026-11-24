@@ -4,7 +4,7 @@
   "description": "A puff of pale spores and a violet flicker.",
   "durationTicks": 60,
   "loop": false,
-  "graphs": [
+  "layers": [
     {
       "id": "ring",
       "name": "Ring",

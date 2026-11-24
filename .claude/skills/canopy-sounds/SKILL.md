@@ -25,7 +25,7 @@ Content never names a clip; it names a **sound event**, one file `sounds/<free f
 }
 ```
 
-- `category`: `world` (placed: blows, steps, buildings, deaths), `voice` (a unit answering its player), `interface` (clicks, spoken alerts), `ambience` (placed loops of a place), `music` (playlist tracks, streamed), `dialogue` (a line's or a page's voice, streamed).
+- `category`: `world` (placed: blows, steps, buildings, deaths), `effect` (placed: what an effect's Sound node plays; spells, impacts, auras), `voice` (a unit answering its player), `interface` (clicks, spoken alerts), `ambience` (placed loops of a place), `music` (playlist tracks, streamed), `dialogue` (a line's or a page's voice, streamed).
 - `clips`: audio assets; each start picks one, never the previous one again when there are several. Variations are what keeps a hundred strikes from sounding like a machine gun: give blows and steps three or more.
 - `volume` and `pitch`: a number or a `[min, max]` range picked per start. `loop`, `fade` (seconds a loop fades), `distance` (world and ambience only; the category's default otherwise), `cooldown` (seconds between starts anywhere), `limit` (copies at once).
 
@@ -33,6 +33,7 @@ Content never names a clip; it names a **sound event**, one file `sounds/<free f
 
 | Where | Field | Plays |
 |---|---|---|
+| An effect (a layer ending in a **Sound** node, skill canopy-effect-design) | `sound` on the node | as each particle of the layer is born, where it is, held while it lives: a one-shot plays out unless the particle dies first (then it fades by the event's `fade`), a loop holds |
 | A unit or building (`presentation.sounds`) | `[{sound, state \| event \| on}]` | a loop while in a D65 state (`work`, `move`, …), once on a clip event (`hit`, `step`, `strike`), or once `on` a moment: `spawn`, `complete`, `death`, `impact` (its blow or missile lands, heard at the target) |
 | A unit (`presentation.voice`) | `{select, order, attack, annoyed, ready}` | voice events, to its commanding player only, one at a time |
 | A race (`sounds`) | `{alerts: {<text key>: sound}, music: [sounds]}` | a spoken alert when a message with that key reaches its player (`message.research-completed`, `alert.under-attack`); skirmish music |

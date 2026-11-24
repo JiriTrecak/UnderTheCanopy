@@ -4,8 +4,7 @@
   "description": "A slowed unit trailing cold motes.",
   "durationTicks": 80,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "motes",
       "name": "Motes",

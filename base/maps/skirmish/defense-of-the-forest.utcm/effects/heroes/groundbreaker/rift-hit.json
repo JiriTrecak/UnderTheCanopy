@@ -4,8 +4,7 @@
   "description": "Rock slams into a foe.",
   "durationTicks": 24,
   "loop": false,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "flash",
       "name": "Flash",

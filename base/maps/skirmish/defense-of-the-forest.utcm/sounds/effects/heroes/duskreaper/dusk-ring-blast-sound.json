@@ -1,0 +1,14 @@
+{
+  "id": "sound.lanes.duskreaper.dusk-ring-blast.sound",
+  "category": "effect",
+  "clips": [
+    "asset.audio.combat.shell-2"
+  ],
+  "volume": 0.6,
+  "pitch": 0.7,
+  "distance": {
+    "reference": 8.0,
+    "max": 50.0
+  },
+  "fade": 0.15
+}

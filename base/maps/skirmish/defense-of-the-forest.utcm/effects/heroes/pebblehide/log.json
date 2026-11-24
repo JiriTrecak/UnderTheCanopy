@@ -7,34 +7,107 @@
   "layers": [
     {
       "id": "log",
-      "shape": "mesh",
-      "colour": "#ffffff",
-      "accent": "#ffffff",
-      "durationTicks": 80,
-      "count": 1,
-      "size": 0.6,
-      "height": 0,
-      "blend": "normal",
-      "sustain": true,
       "follow": true,
-      "model": {
-        "asset": "asset.models.environment.woodland-drift-log",
-        "role": "geometry",
-        "index": 1,
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        }
-      },
-      "attachment": {
-        "socket": "socket_hand_r",
-        "fallback": "origin",
-        "inheritRotation": true
+      "sustain": true,
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "burst",
+              "count": 1,
+              "life": [
+                1000000.0,
+                1000000.0
+              ],
+              "ends": "effect"
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "point",
+              "offset": [
+                0,
+                0.0,
+                0
+              ],
+              "follow": "emitter"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "size": [
+                0.6,
+                0.6
+              ]
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "model",
+            "kind": "mesh",
+            "inputs": {
+              "model": "asset.models.environment.woodland-drift-log",
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "model.in"
+          }
+        ]
       }
-    }
-  ],
-  "graphs": [
+    },
     {
       "id": "crumbs",
       "name": "Bark crumbs",

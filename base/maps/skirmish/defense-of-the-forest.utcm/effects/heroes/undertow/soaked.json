@@ -4,8 +4,7 @@
   "description": "Water drips from a soaked, slowed foe.",
   "durationTicks": 40,
   "loop": true,
-  "layers": [],
-  "graphs": [
+  "layers": [
     {
       "id": "drips",
       "name": "Drips",
