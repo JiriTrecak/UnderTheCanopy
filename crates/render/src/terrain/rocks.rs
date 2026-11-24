@@ -393,7 +393,7 @@ struct ModelVertex {
     position: [f32; 3],
     normal: [f32; 3],
     /// The piece's own albedo × baked occlusion (linear; a textured piece's base colour
-    /// factor; white where a kit's pieces carry none).
+    /// factor; white where a kit's rocks carry none).
     tint: [f32; 3],
     uv: [f32; 2],
 }

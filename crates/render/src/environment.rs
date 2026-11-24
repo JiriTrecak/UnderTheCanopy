@@ -140,10 +140,10 @@ pub struct Ambience {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BlockLook {
     /// The walls' texture: every wall's, but where a map paints one of `walls`. Where the
-    /// wall has a kit, only drops no piece fits (ramp sides, odd drops) keep the texture.
+    /// wall has a kit, it is the sheet straight down behind the kit's rocks.
     pub cliff: Option<CliffLook>,
-    /// The biome's own cliff kit: modelled rock pieces standing along every wall the map
-    /// leaves to the biome (`terrain/walls.grid` 0), `cliff` where nothing fits.
+    /// The biome's own cliff kit: modelled rocks laid along every wall the map leaves to the
+    /// biome (`terrain/walls.grid` 0).
     #[serde(default)]
     pub kit: Option<KitLook>,
     /// The other walls a map can paint cell by cell (`terrain/walls.grid`: n is `walls[n - 1]`),
@@ -194,8 +194,8 @@ pub struct CliffLook {
     /// Metres one texture tile covers.
     pub tile: f32,
     pub roughness: f32,
-    /// A cliff kit standing along these walls where its pieces fit (for `blocks.walls`
-    /// entries; the biome's own wall takes `blocks.kit`).
+    /// A cliff kit laid along these walls (for `blocks.walls` entries; the biome's own
+    /// wall takes `blocks.kit`).
     #[serde(default)]
     pub kit: Option<KitLook>,
 }
