@@ -127,8 +127,8 @@ impl Stats {
             max_mana += m.max_mana;
             damage += m.damage;
             armor += m.armor;
-            health_regen += m.health_regen;
-            mana_regen += m.mana_regen;
+            health_regen += m.health_regen_per_second;
+            mana_regen += m.mana_regen_per_second;
             move_speed += if immune_move {
                 m.move_speed_permille.max(0)
             } else {
@@ -197,8 +197,8 @@ impl Stats {
         each_modifier(catalog, e, 0, &mut |m| {
             max_hp += m.max_hp;
             max_mana += m.max_mana;
-            health_regen += m.health_regen;
-            mana_regen += m.mana_regen;
+            health_regen += m.health_regen_per_second;
+            mana_regen += m.mana_regen_per_second;
         });
         let pools = Pools {
             max_hp: max_hp.clamp(0, i64::from(u32::MAX)) as u32,
