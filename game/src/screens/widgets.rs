@@ -342,15 +342,5 @@ pub fn asset_image(data: &GameData, asset: &str) -> Option<String> {
 
 /// [`asset_image`] from the content alone (without the campaigns' own images).
 pub fn content_image(content: &canopy_content::Content, asset: &str) -> Option<String> {
-    content
-        .asset(asset)
-        .and_then(|a| a.image.clone())
-        .or_else(|| {
-            let record = content.manifest.records.iter().find(|r| r.id == *asset)?;
-            record
-                .outputs
-                .iter()
-                .find(|o| o.role == canopy_content::assets::OutputRole::Image)
-                .map(|o| o.path.clone())
-        })
+    content.image_path(asset).map(str::to_owned)
 }

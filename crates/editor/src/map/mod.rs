@@ -134,15 +134,12 @@ impl WorldKey {
         self.view == view
             && self.outside == outside
             && self.biome == world_biome(biome)
-            && a.v == b.v
             && a.size == b.size
             && a.biome == b.biome
             && a.sandbox == b.sandbox
             && a.initial_exploration == b.initial_exploration
-            && a.stamps == b.stamps
             && a.landscape == b.landscape
             && a.playable == b.playable
-            && a.authoring.version == b.authoring.version
             && a.authoring.objects == b.authoring.objects
             && a.authoring.terrain == b.authoring.terrain
             && (view != crate::world::View::Pathing
@@ -301,10 +298,8 @@ pub fn build_world(
     };
     // The scenery's lights light the generated world as in the game (D118).
     let mut point_lights = Vec::new();
-    let entries: BTreeMap<&str, &canopy_content::assets::SceneryEntry> =
-        canopy_content::assets::scenery(&content.manifest)
-            .map(|e| (e.id.as_str(), e))
-            .collect();
+    let entries: BTreeMap<&str, &canopy_content::assets::package::SceneryDefinition> =
+        content.scenery.iter().map(|e| (e.id.as_str(), e)).collect();
     let mut sockets = canopy_scene::socket_finder(pack);
     let lookup = crate::world::lights::Lookup::new(content);
     let light_sockets = crate::world::lights::sockets(

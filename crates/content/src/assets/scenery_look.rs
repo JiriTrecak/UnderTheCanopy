@@ -126,26 +126,12 @@ impl SceneryEffect {
 
 /// `#rrggbb` as sRGB bytes.
 pub fn parse_hex_color(text: &str) -> Option<[u8; 3]> {
-    let hex = text.strip_prefix('#')?;
-    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let byte = |i: usize| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok();
-    Some([byte(0)?, byte(1)?, byte(2)?])
+    canopy_colour::parse_hex(text)
 }
 
 /// `#rrggbb` as linear RGB.
 pub fn linear_color(text: &str) -> Option<[f32; 3]> {
-    parse_hex_color(text).map(|c| {
-        c.map(|v| {
-            let s = f32::from(v) / 255.0;
-            if s <= 0.04045 {
-                s / 12.92
-            } else {
-                ((s + 0.055) / 1.055).powf(2.4)
-            }
-        })
-    })
+    canopy_colour::hex_to_linear(text)
 }
 
 /// What is wrong with a scenery light's values; `at` names it.

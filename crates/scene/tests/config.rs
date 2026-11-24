@@ -1,7 +1,6 @@
-//! The repository's `config/` loads and validates, every biome the editor offers has a
-//! configuration, and every atmosphere makes a valid look with every biome.
+//! The repository's `config/` loads and validates, the default biome has a look, and
+//! every atmosphere makes a valid look with every biome (D118).
 
-use canopy_render::environment::{BIOMES_FOLDER, BiomeConfig};
 use std::path::Path;
 
 fn data() -> &'static Path {
@@ -10,29 +9,14 @@ fn data() -> &'static Path {
 
 #[test]
 fn every_config_file_validates() {
-    let folder = data().join(BIOMES_FOLDER);
-    let mut biomes = 0;
-    for entry in std::fs::read_dir(&folder).unwrap() {
-        let path = entry.unwrap().path();
-        let id = path.file_stem().unwrap().to_str().unwrap().to_owned();
-        BiomeConfig::load(data(), &id).unwrap();
-        biomes += 1;
-    }
-    assert!(biomes > 0);
     canopy_scene::Players::load(data()).unwrap();
     canopy_scene::Glows::load(data()).unwrap();
-    for biome in canopy_content::map::BIOMES {
-        assert!(
-            folder.join(format!("{biome}.json")).is_file(),
-            "the editor offers biome {biome}, which has no configuration"
-        );
-    }
-    // Every atmosphere makes a valid look with every biome (D118).
-    let sources = canopy_render::look::Sources::base(data());
-    assert!(!sources.atmospheres.is_empty());
-    for biome in sources.biomes.keys() {
-        for atmosphere in sources.atmospheres.keys() {
-            canopy_render::look::load(&sources, biome, Some(atmosphere), None)
+    canopy_scene::Look::load(data(), None).unwrap();
+    let looks = canopy_content::biome::Looks::base(data()).unwrap_or_else(|e| panic!("{e}"));
+    assert!(!looks.biomes.is_empty() && !looks.atmospheres.is_empty());
+    for (biome, document) in &looks.biomes {
+        for (atmosphere, light) in &looks.atmospheres {
+            canopy_render::look::load(biome, document.clone(), atmosphere, light.clone())
                 .unwrap_or_else(|e| panic!("{biome} under {atmosphere}: {e}"));
         }
     }

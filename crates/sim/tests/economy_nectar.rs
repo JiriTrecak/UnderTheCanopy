@@ -81,11 +81,11 @@ fn map(worker: &str, fruit: &str, extra: usize) -> UtcMap {
         })
         .collect();
     let document = json!({
-        "v": 3, "size": economy_fixture::SIZE, "name": "Nectar", "stamps": [],
+        "size": economy_fixture::SIZE, "name": "Nectar",
         "initialExploration": "explored",
         "bases": bases,
         "entities": entities, "camps": [],
-        "authoring": {"version": 1, "terrain": flat(), "objects": []},
+        "authoring": {"terrain": flat(), "objects": []},
     });
     UtcMap::from_value(document, "nectar.utcmap").unwrap_or_else(|errors| panic!("{errors}"))
 }

@@ -460,11 +460,63 @@ fn loot(check: &mut Checker) {
 }
 
 fn definition_rules(check: &mut Checker, d: &Definition) {
-    let content = check.content;
-    let at = d.id.as_str();
-    let rules = &content.rules;
-    let b = &d.behaviors;
+    kind_rules(check, d);
+    garrison_rules(check, d);
+    tech_rules(check, d);
+    item_rules(check, d);
+    look_rules(check, d);
+    body_rules(check, d);
+    combat_rules(check, d);
+    hero_rules(check, d);
+    resource_rules(check, d);
+    worker_rules(check, d);
+    placement_rules(check, d);
+    economy_rules(check, d);
+    neutral_rules(check, d);
+    if let Some(creation) = &d.creation {
+        creation_rules(check, d, creation);
+    }
+    if let Some(production) = &d.behaviors.production {
+        production_rules(check, d, production);
+    }
+}
 
+/// What each kind of definition may carry.
+fn kind_rules(check: &mut Checker, d: &Definition) {
+    let at = d.id.as_str();
+    if d.max_owned.is_some_and(|m| m == 0 || d.kind != Kind::Unit) {
+        check.fail(at, "maxOwned needs a unit and at least 1");
+    }
+    if d.unit_nature.is_some() && d.kind != Kind::Unit {
+        check.fail(at, "unit nature requires a unit");
+    }
+    if d.id.prefix() != d.kind.name() {
+        check.fail(at, "ID prefix must match kind");
+    }
+    // A unit may hold the room for heroes too: a map's selector that hires one (D198).
+    if d.hero_capacity.is_some_and(|c| c != 0) && !matches!(d.kind, Kind::Building | Kind::Unit) {
+        check.fail(at, "hero capacity requires a building or a unit");
+    }
+    if d.kind != Kind::Unit && d.is_hero() {
+        check.fail(at, "hero flag requires a unit");
+    }
+    if d.underground.is_some() && d.kind != Kind::Unit {
+        check.fail(at, "only units travel underground");
+    }
+    if (d.kind == Kind::Unit) != d.supply_cost.is_some() {
+        check.fail(
+            at,
+            "every unit must declare supplyCost; other kinds cannot consume supply",
+        );
+    }
+    if d.supply_provided.is_some() && d.kind != Kind::Building {
+        check.fail(at, "only buildings provide supply");
+    }
+}
+
+/// A garrison: its building, crew and passengers.
+fn garrison_rules(check: &mut Checker, d: &Definition) {
+    let at = d.id.as_str();
     if let Some(garrison) = &d.garrison {
         if d.kind != Kind::Building || d.footprint.is_none() || d.entrance.is_none() {
             check.fail(at, "garrison requires a building footprint and entrance");
@@ -500,9 +552,14 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             }
         }
     }
-    if d.max_owned.is_some_and(|m| m == 0 || d.kind != Kind::Unit) {
-        check.fail(at, "maxOwned needs a unit and at least 1");
-    }
+}
+
+/// Prerequisites, research and upgrades.
+fn tech_rules(check: &mut Checker, d: &Definition) {
+    let content = check.content;
+    let at = d.id.as_str();
+    let rules = &content.rules;
+    let b = &d.behaviors;
     if let Some(requires) = &d.requires {
         check.unique(at, requires.iter().map(|r| r.as_str()), "prerequisite");
         for id in requires {
@@ -558,6 +615,12 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             check.definition(at, cost.item.as_str(), Kind::Item);
         }
     }
+}
+
+/// Items: tiers, hero item effects, stacks, currencies, colour.
+fn item_rules(check: &mut Checker, d: &Definition) {
+    let at = d.id.as_str();
+    let rules = &check.content.rules;
     if d.item_tier.is_some_and(|t| t != 0) && (d.item_effect.is_none() || d.kind != Kind::Item) {
         check.fail(at, "item tier requires a hero item");
     }
@@ -594,12 +657,27 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             check.fail(at, "pickup consumables require permanent bonuses");
         }
     }
-    if d.unit_nature.is_some() && d.kind != Kind::Unit {
-        check.fail(at, "unit nature requires a unit");
+    if d.item_effect.is_some() && (d.kind != Kind::Item || d.stack_limit != Some(1)) {
+        check.fail(at, "hero items require item kind and stackLimit 1");
     }
-    if d.id.prefix() != d.kind.name() {
-        check.fail(at, "ID prefix must match kind");
+    if d.kind == Kind::Item && d.stack_limit.is_none_or(|s| s == 0) {
+        check.fail(at, "stackLimit required");
     }
+    if d.currency == Some(true) && (d.kind != Kind::Item || d.item_effect.is_some()) {
+        check.fail(at, "currency must be a non-equipment item");
+    }
+    if let Some(color) = d.presentation.as_ref().and_then(|p| p.color.as_deref()) {
+        let hex = color.strip_prefix('#').unwrap_or("");
+        if d.kind != Kind::Item || hex.len() != 6 || u32::from_str_radix(hex, 16).is_err() {
+            check.fail(at, "presentation color is an item's #rrggbb");
+        }
+    }
+}
+
+/// How it is drawn: its model, resource stages, icon, scenery batching, effects.
+fn look_rules(check: &mut Checker, d: &Definition) {
+    let content = check.content;
+    let at = d.id.as_str();
     let model = check.model(at, d.model.as_str(), "model");
     if let Some(visuals) = &d.resource_visuals {
         if d.resource_yield.is_none_or(|y| y == 0) {
@@ -632,10 +710,18 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
     if model && d.kind != Kind::Resource && scenery {
         check.fail(at, "batched scenery models require a resource definition");
     }
-    // Springs and shops may go without a body: nothing can attack them.
-    let invulnerable = d.restoration.is_some() || d.shop.is_some();
-    if matches!(d.kind, Kind::Unit | Kind::Building) && d.body.is_none() && !invulnerable {
-        check.fail(at, "body required");
+    if model && d.kind == Kind::Resource && !scenery {
+        check.fail(at, "resource model needs sceneryAsset");
+    }
+    if d.felling.is_some()
+        && (d.kind != Kind::Resource
+            || d.resource_yield.is_none_or(|y| y == 0)
+            || asset.is_none_or(|a| a.harvest_animation.is_none()))
+    {
+        check.fail(
+            at,
+            "felling requires a resource yield and animated scenery asset",
+        );
     }
     if let Some(p) = &d.presentation {
         for (what, effect) in [
@@ -657,6 +743,17 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
     {
         state_effect(check, d, e);
     }
+}
+
+/// Its body, footprint and entrance.
+fn body_rules(check: &mut Checker, d: &Definition) {
+    let at = d.id.as_str();
+    let rules = &check.content.rules;
+    // Springs and shops may go without a body: nothing can attack them.
+    let invulnerable = d.restoration.is_some() || d.shop.is_some();
+    if matches!(d.kind, Kind::Unit | Kind::Building) && d.body.is_none() && !invulnerable {
+        check.fail(at, "body required");
+    }
     if let Some(body) = &d.body {
         if rules
             .damage_multipliers
@@ -677,6 +774,30 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
                 "building footprint dimensions must be whole building cells (multiples of 2 navigation cells)",
             );
     }
+    if d.kind == Kind::Building && (d.footprint.is_none() || d.entrance.is_none()) {
+        check.fail(at, "footprint/entrance required");
+    }
+    if let (Some(footprint), Some(entrance)) = (&d.footprint, &d.entrance) {
+        let on_cell =
+            |size: u32, offset: f64| (f64::from(size) / 2.0 - 0.5 + offset).fract() == 0.0;
+        if d.kind == Kind::Building
+            && (!on_cell(footprint.width, entrance.x) || !on_cell(footprint.depth, entrance.y))
+        {
+            check.fail(at, "entrance must land on a navigation cell center");
+        }
+        if entrance.x.abs() <= f64::from(footprint.width) / 2.0
+            && entrance.y.abs() <= f64::from(footprint.depth) / 2.0
+        {
+            check.fail(at, "entrance must be outside footprint");
+        }
+    }
+}
+
+/// Its weapon.
+fn combat_rules(check: &mut Checker, d: &Definition) {
+    let rules = &check.content.rules;
+    let at = d.id.as_str();
+    let b = &d.behaviors;
     if let Some(combat) = &b.combat {
         if combat.projectile.is_some() && combat.shell.is_some() {
             check.fail(at, "weapon cannot launch both a missile and an area shell");
@@ -708,26 +829,15 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             check.fail(at, "unknown damage type");
         }
     }
-    if model && d.kind == Kind::Resource && !scenery {
-        check.fail(at, "resource model needs sceneryAsset");
+    if b.camp_defense.is_some() && (b.movement.is_none() || b.combat.is_none()) {
+        check.fail(at, "camp defense requires movement and combat");
     }
-    if d.felling.is_some()
-        && (d.kind != Kind::Resource
-            || d.resource_yield.is_none_or(|y| y == 0)
-            || asset.is_none_or(|a| a.harvest_animation.is_none()))
-    {
-        check.fail(
-            at,
-            "felling requires a resource yield and animated scenery asset",
-        );
-    }
-    // A unit may hold the room for heroes too: a map's selector that hires one (D198).
-    if d.hero_capacity.is_some_and(|c| c != 0) && !matches!(d.kind, Kind::Building | Kind::Unit) {
-        check.fail(at, "hero capacity requires a building or a unit");
-    }
-    if d.kind != Kind::Unit && d.is_hero() {
-        check.fail(at, "hero flag requires a unit");
-    }
+}
+
+/// Heroes: revival, inventories, progression.
+fn hero_rules(check: &mut Checker, d: &Definition) {
+    let at = d.id.as_str();
+    let b = &d.behaviors;
     if let Some(revival) = &b.revival {
         if d.kind != Kind::Building {
             check.fail(at, "revival requires a building");
@@ -750,9 +860,6 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
     // Heroes carry items, and so may couriers (D214): any unit that moves.
     if b.inventory.is_some() && (d.kind != Kind::Unit || b.movement.is_none()) {
         check.fail(at, "inventory requires a mobile unit");
-    }
-    if d.item_effect.is_some() && (d.kind != Kind::Item || d.stack_limit != Some(1)) {
-        check.fail(at, "hero items require item kind and stackLimit 1");
     }
     if let Some(progression) = &b.progression {
         let levels = &progression.levels;
@@ -795,26 +902,12 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             check.fail(at, "progression starts at level 1");
         }
     }
-    if d.kind == Kind::Building && (d.footprint.is_none() || d.entrance.is_none()) {
-        check.fail(at, "footprint/entrance required");
-    }
-    if let (Some(footprint), Some(entrance)) = (&d.footprint, &d.entrance) {
-        let on_cell =
-            |size: u32, offset: f64| (f64::from(size) / 2.0 - 0.5 + offset).fract() == 0.0;
-        if d.kind == Kind::Building
-            && (!on_cell(footprint.width, entrance.x) || !on_cell(footprint.depth, entrance.y))
-        {
-            check.fail(at, "entrance must land on a navigation cell center");
-        }
-        if entrance.x.abs() <= f64::from(footprint.width) / 2.0
-            && entrance.y.abs() <= f64::from(footprint.depth) / 2.0
-        {
-            check.fail(at, "entrance must be outside footprint");
-        }
-    }
-    if d.kind == Kind::Item && d.stack_limit.is_none_or(|s| s == 0) {
-        check.fail(at, "stackLimit required");
-    }
+}
+
+/// Resource reserves and their harvesting.
+fn resource_rules(check: &mut Checker, d: &Definition) {
+    let content = check.content;
+    let at = d.id.as_str();
     if d.kind == Kind::Resource && d.resource_yield.is_none_or(|y| y == 0) {
         check.fail(at, "yield required");
     }
@@ -845,14 +938,29 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             check.fail(at, "gnaw spots need a footprint");
         }
     }
-    if d.currency == Some(true) && (d.kind != Kind::Item || d.item_effect.is_some()) {
-        check.fail(at, "currency must be a non-equipment item");
+    if d.construction_clearance.is_some() && d.resource_yield.is_none_or(|y| y == 0) {
+        check.fail(at, "construction clearance requires resource yield");
     }
+    if d.harvesting.as_ref().is_some_and(|h| h.needs_building())
+        && !content
+            .definitions
+            .iter()
+            .any(|b| b.placement_on.as_ref().is_some_and(|on| on.source == d.id))
+    {
+        check.fail(
+            at,
+            "harvesting that needs a building requires a building placed on it (placementOn)",
+        );
+    }
+}
+
+/// Workers and the storage they bring harvests to.
+fn worker_rules(check: &mut Checker, d: &Definition) {
+    let content = check.content;
+    let at = d.id.as_str();
+    let b = &d.behaviors;
     if b.work.is_some() && (b.movement.is_none() || d.kind != Kind::Unit) {
         check.fail(at, "work requires mobile unit");
-    }
-    if b.camp_defense.is_some() && (b.movement.is_none() || b.combat.is_none()) {
-        check.fail(at, "camp defense requires movement and combat");
     }
     for id in b.work.iter().flat_map(|w| &w.builds) {
         if let Some(building) = check.definition(at, id.as_str(), Kind::Building)
@@ -902,9 +1010,12 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             _ => check.fail(at, format!("worker harvest {id} requires a harvest recipe")),
         }
     }
-    if d.construction_clearance.is_some() && d.resource_yield.is_none_or(|y| y == 0) {
-        check.fail(at, "construction clearance requires resource yield");
-    }
+}
+
+/// Where it may be built and the networks it joins.
+fn placement_rules(check: &mut Checker, d: &Definition) {
+    let content = check.content;
+    let at = d.id.as_str();
     if let Some(near) = &d.placement_near {
         let finite_source = content
             .definition(near.source.as_str())
@@ -945,6 +1056,19 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
             );
         }
     }
+    if let Some(tunnel) = &d.tunnel
+        && (d.kind != Kind::Building || tunnel.interval_ticks == 0 || tunnel.speed == 0)
+    {
+        check.fail(
+            at,
+            "a tunnel mound must be a building with a positive interval and speed",
+        );
+    }
+}
+
+/// What it earns its owner and its killer.
+fn economy_rules(check: &mut Checker, d: &Definition) {
+    let at = d.id.as_str();
     if let Some(income) = &d.income {
         let currency = check
             .definition(at, income.item.as_str(), Kind::Item)
@@ -967,50 +1091,6 @@ fn definition_rules(check: &mut Checker, d: &Definition) {
                 "a bounty requires a unit or building, a currency item and a positive amount",
             );
         }
-    }
-    if let Some(tunnel) = &d.tunnel
-        && (d.kind != Kind::Building || tunnel.interval_ticks == 0 || tunnel.speed == 0)
-    {
-        check.fail(
-            at,
-            "a tunnel mound must be a building with a positive interval and speed",
-        );
-    }
-    neutral_rules(check, d);
-    if d.underground.is_some() && d.kind != Kind::Unit {
-        check.fail(at, "only units travel underground");
-    }
-    if let Some(color) = d.presentation.as_ref().and_then(|p| p.color.as_deref()) {
-        let hex = color.strip_prefix('#').unwrap_or("");
-        if d.kind != Kind::Item || hex.len() != 6 || u32::from_str_radix(hex, 16).is_err() {
-            check.fail(at, "presentation color is an item's #rrggbb");
-        }
-    }
-    if d.harvesting.as_ref().is_some_and(|h| h.needs_building())
-        && !content
-            .definitions
-            .iter()
-            .any(|b| b.placement_on.as_ref().is_some_and(|on| on.source == d.id))
-    {
-        check.fail(
-            at,
-            "harvesting that needs a building requires a building placed on it (placementOn)",
-        );
-    }
-    if (d.kind == Kind::Unit) != d.supply_cost.is_some() {
-        check.fail(
-            at,
-            "every unit must declare supplyCost; other kinds cannot consume supply",
-        );
-    }
-    if d.supply_provided.is_some() && d.kind != Kind::Building {
-        check.fail(at, "only buildings provide supply");
-    }
-    if let Some(creation) = &d.creation {
-        creation_rules(check, d, creation);
-    }
-    if let Some(production) = &b.production {
-        production_rules(check, d, production);
     }
 }
 
@@ -1342,6 +1422,9 @@ fn races(check: &mut Checker) {
     let rules = &content.rules;
     if !rules.races.is_empty() && !rules.races.contains_key(&rules.default_race) {
         check.fail("rules.defaultRace", "unknown default race");
+    }
+    if !content.biomes.is_empty() && !content.biomes.contains_key(&rules.default_biome) {
+        check.fail("rules.defaultBiome", "unknown default biome");
     }
     let profiles: Vec<_> = rules.races.keys().filter_map(|id| rules.race(id)).collect();
     let foreign = |race: &str, id: &str| {

@@ -75,7 +75,9 @@ impl Lookup {
                 .iter()
                 .filter_map(|a| Some((a.id.to_string(), a.scenery.as_ref()?.to_string())))
                 .collect(),
-            lights: canopy_content::assets::scenery(&content.manifest)
+            lights: content
+                .scenery
+                .iter()
                 .filter_map(|e| Some((e.id.to_string(), e.light.clone()?)))
                 .collect(),
         }

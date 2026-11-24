@@ -196,12 +196,10 @@ impl Session {
         }
     }
 
-    /// The biome whose look the ground is built from (the zinc stage borrows the first
-    /// biome's rock).
-    pub fn look_biome(&self) -> &str {
-        self.biome
-            .as_deref()
-            .unwrap_or(canopy_content::map::BIOMES[0])
+    /// The biome whose look the ground is built from (the zinc stage borrows the default
+    /// biome's rock), `None` for the default biome.
+    pub fn look_biome(&self) -> Option<&str> {
+        self.biome.as_deref()
     }
 
     pub fn queue(&mut self, command: Command) {
@@ -910,7 +908,7 @@ fn settings_panel(ui: &mut Ui, session: &mut Session, content: Option<&Content>)
         *settings = s;
     }
     ui.add_space(6.0);
-    ground_picker(ui, session);
+    ground_picker(ui, session, content);
     if let Some(fixture) = &session.fixture {
         ui.add_space(6.0);
         ui.label(
@@ -928,8 +926,8 @@ fn settings_panel(ui: &mut Ui, session: &mut Session, content: Option<&Content>)
     }
 }
 
-/// The ground's picker.
-fn ground_picker(ui: &mut Ui, session: &mut Session) {
+/// The ground's picker: the zinc stage or the default biome.
+fn ground_picker(ui: &mut Ui, session: &mut Session, content: &Content) {
     ui.label(eyebrow("Ground"));
     let mut biome = session.biome.clone();
     egui::ComboBox::from_id_salt(("encounter-ground", &session.ability))
@@ -937,9 +935,8 @@ fn ground_picker(ui: &mut Ui, session: &mut Session) {
         .width(196.0)
         .show_ui(ui, |ui| {
             ui.selectable_value(&mut biome, None, "Zinc stage");
-            for b in canopy_content::map::BIOMES {
-                ui.selectable_value(&mut biome, Some(b.to_string()), b);
-            }
+            let default = &content.rules.default_biome;
+            ui.selectable_value(&mut biome, Some(default.clone()), default);
         });
     session.biome = biome;
 }
@@ -1030,7 +1027,7 @@ fn showcase_panel(ui: &mut Ui, session: &mut Session, content: &Content) {
         session.represent();
     }
     ui.add_space(6.0);
-    ground_picker(ui, session);
+    ground_picker(ui, session, content);
     ui.add_space(6.0);
     ui.label(
         RichText::new("Plays by itself, again after it ends; an edit starts it over.")

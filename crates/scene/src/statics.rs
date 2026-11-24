@@ -22,7 +22,7 @@
 
 use canopy_content::{
     Content,
-    assets::{self, Deck, LightChange, SceneryEntry, scenery_look},
+    assets::{self, Deck, LightChange, package::SceneryDefinition, scenery_look},
     game::Kind,
     map::{AuthoredObject, Stamp, UtcMap},
     placement::Placement,
@@ -139,7 +139,7 @@ pub fn seed_of(id: &str, part: u32) -> u32 {
 /// of a map with it too.
 pub fn scenery_light(
     prototype: Option<&canopy_assets::PointLight>,
-    entry: Option<&SceneryEntry>,
+    entry: Option<&SceneryDefinition>,
     object: Option<&AuthoredObject>,
     model: &str,
     transform: &Mat4,
@@ -259,10 +259,9 @@ pub fn build(
     let terrain = world.terrain();
     let field: &HeightField = terrain.field();
     let ground = |x: f64, z: f64| field.sample(x, z) + surface.lift(x, z);
-    let entries: BTreeMap<&str, &SceneryEntry> = assets::scenery(&content.manifest)
-        .map(|e| (e.id.as_str(), e))
-        .collect();
-    // Stamps after the map's own are its scenery objects, by id.
+    let entries: BTreeMap<&str, &SceneryDefinition> =
+        content.scenery.iter().map(|e| (e.id.as_str(), e)).collect();
+    // Every stamp is one of the map's scenery objects, by id.
     let objects: BTreeMap<&str, &AuthoredObject> = map
         .authoring
         .objects
@@ -270,9 +269,7 @@ pub fn build(
         .map(|o| (o.id.as_str(), o))
         .collect();
     for (i, stamp) in terrain.scene().stamps.iter().enumerate() {
-        let object = (i >= map.stamps.len())
-            .then(|| objects.get(stamp.id.as_str()).copied())
-            .flatten();
+        let object = objects.get(stamp.id.as_str()).copied();
         let entry = entries.get(stamp.asset.as_str()).copied();
         match scenery.get(&stamp.asset) {
             Some(prototype) => {
@@ -436,9 +433,9 @@ mod tests {
     /// placement; a placement's change recomputes it, and `intensity: 0` puts it out.
     #[test]
     fn scenery_lights_follow_their_definition_socket_and_placement() {
-        let entry: SceneryEntry = serde_json::from_value(serde_json::json!({
+        let entry: SceneryDefinition = serde_json::from_value(serde_json::json!({
             "id": "scenery.torch", "name": "Torch", "category": "landmark", "type": "prop",
-            "file": "library/torch.glb",
+            "model": "asset.torch",
             "light": {"x": 0, "y": 1, "z": 0, "color": "#ffffff", "intensity": 2, "range": 5,
                       "socket": "socket_flame", "flicker": {"amount": 0.5, "rate": 4}},
         }))

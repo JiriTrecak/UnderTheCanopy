@@ -361,7 +361,7 @@ impl Session {
         }
         if self.palette.is_none() {
             self.palette = Some(crate::world::palette::Palette::new(
-                canopy_content::map::BIOMES[0],
+                &content.rules.default_biome,
                 pack,
                 look,
             ));

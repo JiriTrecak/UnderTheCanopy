@@ -6,8 +6,8 @@ use crate::error::{Error, Errors};
 use crate::package::{MAP_EXTENSION, Package};
 use std::path::{Path, PathBuf};
 
-/// Folder holding the maps, relative to the data folder.
-pub const MAPS_FOLDER: &str = "base/maps";
+/// Folder holding the maps in the base package.
+const MAPS_DIR: &str = "maps";
 /// Subfolders searched (recursively) for map packages.
 pub const MAP_GROUPS: [&str; 3] = ["campaign", "skirmish", "test"];
 
@@ -66,7 +66,7 @@ pub fn library(data: &Path) -> Result<Vec<MapFile>, Errors> {
     let mut maps = Vec::new();
     let mut errors = Vec::new();
     for group in MAP_GROUPS {
-        let relative = format!("{MAPS_FOLDER}/{group}");
+        let relative = format!("{}/{MAPS_DIR}/{group}", crate::BASE_DIR);
         let folder = data.join(&relative);
         if folder.is_dir() {
             collect(&folder, &relative, group, &mut maps, &mut errors);

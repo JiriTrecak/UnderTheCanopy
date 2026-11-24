@@ -135,13 +135,7 @@ impl Shell {
         let biomes: Vec<&String> = content
             .biomes
             .iter()
-            .filter(|(_, path)| {
-                std::fs::read(path)
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                    .and_then(|v| v.get("atmosphere").and_then(Value::as_str).map(|a| a == id))
-                    .unwrap_or(false)
-            })
+            .filter(|(_, biome)| biome.get("atmosphere").and_then(Value::as_str) == Some(id))
             .map(|(b, _)| b)
             .collect();
         Ok(json!({
@@ -170,7 +164,10 @@ impl Shell {
         let map = self.loaded_map(root)?.clone();
         // The ground its biome generates from the blocks, as the game shows it.
         let map = data
-            .and_then(|data| canopy_scene::Look::load(&data, map.biome()).ok())
+            .zip(self.checked_content())
+            .and_then(|(data, content)| {
+                canopy_scene::Look::of_biome(&data, &content, map.biome.as_deref()).ok()
+            })
             .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
             .map_or(map, |generated| generated.map);
         let is_tree = |asset: &str| {
@@ -294,7 +291,7 @@ impl Shell {
         let name = args.name.unwrap_or_else(|| args.id.clone());
         let biome = args
             .biome
-            .unwrap_or_else(|| canopy_content::map::BIOMES[0].into());
+            .unwrap_or_else(|| content.rules.default_biome.clone());
         let commands = crate::map::new_map(
             &content,
             &version,
@@ -1672,7 +1669,7 @@ impl Shell {
             "map": root,
             "name": map.name,
             "size": map.size,
-            "biome": map.biome(),
+            "biome": map.biome,
             "bases": map.bases.iter().map(|b| {
                 let (fx, fz) = b.fruit_at();
                 json!({"id": b.id, "kind": b.kind, "player": b.player, "x": b.x, "z": b.z, "turn": b.turn, "fruit": b.fruit.as_str(), "fruitAt": [fx, fz], "nectar": b.nectar, "decal": b.decal})

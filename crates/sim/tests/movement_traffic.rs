@@ -79,7 +79,7 @@ fn opposing_formations_pass_through_each_other() {
             40 + i / 4,
         ));
     }
-    let map = map(units, flat(), vec![]);
+    let map = map(units, flat());
     let mut world = world(&map);
     let west: Vec<u32> = (0..8).map(|i| id(&world, &format!("w{i}"))).collect();
     let east: Vec<u32> = (0..8).map(|i| id(&world, &format!("e{i}"))).collect();
@@ -125,7 +125,7 @@ fn a_crowd_squeezes_through_a_gap() {
             48 + (i / 3) * 2,
         ));
     }
-    let map = map(units, walls(wall), vec![]);
+    let map = map(units, walls(wall));
     let mut world = world(&map);
     let west: Vec<u32> = (0..24).map(|i| id(&world, &format!("w{i}"))).collect();
     let east: Vec<u32> = (0..6).map(|i| id(&world, &format!("e{i}"))).collect();
@@ -159,7 +159,7 @@ fn a_head_on_meeting_in_a_doorway_resolves() {
         unit("c", "unit.walker", 101, 100),
         unit("b", "unit.walker", 102, 100),
     ];
-    let map = map(units, walls(wall), vec![]);
+    let map = map(units, walls(wall));
     let mut world = world(&map);
     let (a, b, c) = (id(&world, "a"), id(&world, "b"), id(&world, "c"));
     command(
@@ -191,7 +191,7 @@ fn an_idle_ally_in_the_way_steps_aside() {
         unit("mover", "unit.trooper", 84, 100),
         unit("idler", "unit.trooper", 100, 100),
     ];
-    let map = map(units, walls(wall), vec![]);
+    let map = map(units, walls(wall));
     let mut world = world(&map);
     let (mover, idler) = (id(&world, "mover"), id(&world, "idler"));
     command(

@@ -61,24 +61,20 @@ fn drop_properties(schema: &mut Value, names: &[&str]) {
 
 /// A definition file: the folder gives the kind, and `command` carries the definition's
 /// command card overrides.
-fn definition() -> Value {
+pub(crate) fn definition(_: &str) -> Option<Value> {
     let mut schema = root::<Definition>();
     drop_properties(&mut schema, &["kind"]);
-    let command = root::<ActionOverride>();
+    let mut command = root::<ActionOverride>();
+    let target = schema
+        .as_object_mut()
+        .expect("an object schema")
+        .entry("$defs")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .expect("an object");
     if let Some(defs) = command.get("$defs").and_then(Value::as_object) {
-        let target = schema
-            .as_object_mut()
-            .expect("an object schema")
-            .entry("$defs")
-            .or_insert_with(|| json!({}));
-        for (name, def) in defs {
-            target
-                .as_object_mut()
-                .expect("an object")
-                .insert(name.clone(), def.clone());
-        }
+        target.extend(defs.iter().map(|(name, def)| (name.clone(), def.clone())));
     }
-    let mut command = command;
     if let Some(object) = command.as_object_mut() {
         object.remove("$defs");
         object.remove("$schema");
@@ -86,7 +82,7 @@ fn definition() -> Value {
     if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
         properties.insert("command".into(), command);
     }
-    schema
+    Some(schema)
 }
 
 /// The rule keys assembled from other files, absent from `rules/game.json` and
@@ -100,14 +96,80 @@ const ASSEMBLED_RULES: [&str; 6] = [
     "sounds",
 ];
 
+/// A rules file: each holds part of [`Rules`] or one of its neighbours.
+pub(crate) fn rules(name: &str) -> Option<Value> {
+    Some(match name {
+        "experience.json" => root::<Experience>(),
+        "sounds.json" => root::<crate::sounds::SoundRules>(),
+        "commands.json" => {
+            let mut schema = root::<Actions>();
+            drop_properties(&mut schema, &["overrides"]);
+            schema
+        }
+        "game.json" | "combat.json" => {
+            // Each file holds part of the rules: every field is optional here.
+            let mut schema = root::<Rules>();
+            drop_properties(&mut schema, &ASSEMBLED_RULES);
+            if let Some(object) = schema.as_object_mut() {
+                object.remove("required");
+            }
+            schema
+        }
+        _ => return None,
+    })
+}
+
+/// An asset folder's `asset.json`; its other files have no schema.
+pub(crate) fn asset(path: &str) -> Option<Value> {
+    path.ends_with(&format!("/{}", crate::assets::package::ASSET_FILE))
+        .then(root::<AssetDefinition>)
+}
+
+pub(crate) fn none(_: &str) -> Option<Value> {
+    None
+}
+pub(crate) fn race(_: &str) -> Option<Value> {
+    Some(with_id::<Race>())
+}
+pub(crate) fn research(_: &str) -> Option<Value> {
+    Some(with_id::<Research>())
+}
+pub(crate) fn loot_pool(_: &str) -> Option<Value> {
+    Some(with_id::<LootPool>())
+}
+pub(crate) fn ability(_: &str) -> Option<Value> {
+    Some(root::<Ability>())
+}
+pub(crate) fn effect(_: &str) -> Option<Value> {
+    Some(root::<VisualEffect>())
+}
+pub(crate) fn sound(_: &str) -> Option<Value> {
+    Some(root::<crate::sounds::SoundEvent>())
+}
+pub(crate) fn scenery(_: &str) -> Option<Value> {
+    Some(root::<SceneryDefinition>())
+}
+pub(crate) fn water(_: &str) -> Option<Value> {
+    Some(root::<WaterFile>())
+}
+pub(crate) fn scatter(_: &str) -> Option<Value> {
+    Some(root::<crate::scatter::ScatterSet>())
+}
+pub(crate) fn patch(_: &str) -> Option<Value> {
+    Some(root::<crate::patch::PatchRecipe>())
+}
+pub(crate) fn atmosphere(_: &str) -> Option<Value> {
+    Some(root::<crate::atmosphere::AtmosphereFile>())
+}
+
 /// A map package's `map.json`: the map without what the loader fills in from elsewhere
-/// (the version, the manifest's name and description, scenery and terrain as authoring
-/// data, a mission's Lua scripts).
+/// (the manifest's name and description, scenery and terrain as authoring data, a
+/// mission's Lua scripts).
 fn map_file() -> Value {
     let mut schema = root::<crate::map::UtcMap>();
     drop_properties(
         &mut schema,
-        &["v", "name", "description", "authoring", "terrain"],
+        &["name", "description", "authoring", "terrain"],
     );
     if let Some(mission) = schema.pointer_mut("/$defs/Mission") {
         drop_properties(mission, &["script", "autoplay"]);
@@ -116,8 +178,9 @@ fn map_file() -> Value {
 }
 
 /// The schema of the document at `path` (`/`-separated from its package's root), when the
-/// format has one. A nested package's documents (a campaign's `campaign.json`, a map's
-/// `map.json`, a campaign's mission maps) are found by their path within it.
+/// format has one ([`crate::kinds::KINDS`]). A nested package's documents (a campaign's
+/// `campaign.json`, a map's `map.json`, a campaign's mission maps) are found by their path
+/// within it.
 pub fn of_document(path: &str) -> Option<Value> {
     let inner = [".utcm/", ".utcc/"]
         .iter()
@@ -137,44 +200,8 @@ pub fn of_document(path: &str) -> Option<Value> {
     if path == crate::campaign::CAMPAIGN_FILE {
         return Some(root::<crate::campaign::Campaign>());
     }
-    let (folder, rest) = path.split_once('/')?;
-    Some(match folder {
-        "abilities" => root::<Ability>(),
-        "effects" => root::<VisualEffect>(),
-        "sounds" => root::<crate::sounds::SoundEvent>(),
-        "units" | "buildings" | "items" | "resources" => definition(),
-        "races" => with_id::<Race>(),
-        "research" => with_id::<Research>(),
-        "loot-pools" => with_id::<LootPool>(),
-        "scenery" => root::<SceneryDefinition>(),
-        "assets" if rest.ends_with("/asset.json") => root::<AssetDefinition>(),
-        "landscape" if rest.starts_with("water/") => root::<WaterFile>(),
-        "landscape" if rest.starts_with("scatter/") => root::<crate::scatter::ScatterSet>(),
-        "landscape" if rest.starts_with("patches/") => root::<crate::patch::PatchRecipe>(),
-        "landscape" if rest.starts_with("atmospheres/") => {
-            root::<crate::atmosphere::AtmosphereFile>()
-        }
-        "rules" => match rest {
-            "experience.json" => root::<Experience>(),
-            "sounds.json" => root::<crate::sounds::SoundRules>(),
-            "commands.json" => {
-                let mut schema = root::<Actions>();
-                drop_properties(&mut schema, &["overrides"]);
-                schema
-            }
-            "game.json" | "combat.json" => {
-                // Each file holds part of the rules: every field is optional here.
-                let mut schema = root::<Rules>();
-                drop_properties(&mut schema, &ASSEMBLED_RULES);
-                if let Some(object) = schema.as_object_mut() {
-                    object.remove("required");
-                }
-                schema
-            }
-            _ => return None,
-        },
-        _ => return None,
-    })
+    let (kind, rest) = crate::kinds::of_path(path)?;
+    (kind.schema)(rest)
 }
 
 #[cfg(test)]
@@ -186,7 +213,7 @@ mod tests {
         let map = of_document("maps/test/test-match.utcm/map.json").expect("map.json");
         let properties = map["properties"].as_object().expect("properties");
         assert!(properties.contains_key("size") && properties.contains_key("playerStarts"));
-        for filled in ["v", "name", "authoring"] {
+        for filled in ["name", "authoring"] {
             assert!(
                 !properties.contains_key(filled),
                 "{filled} is filled in by the loader"

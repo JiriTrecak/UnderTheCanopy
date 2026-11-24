@@ -55,10 +55,3 @@ pub fn parse<T: DeserializeOwned>(
         Error::new(file, location, error.into_inner().to_string())
     })
 }
-
-/// Reads and parses a JSON file below `root`.
-pub fn read_json(root: &std::path::Path, file: &str) -> Result<serde_json::Value, Error> {
-    let text = std::fs::read_to_string(root.join(file))
-        .map_err(|error| Error::new(file, "", error.to_string()))?;
-    serde_json::from_str(&text).map_err(|error| Error::new(file, "", error.to_string()))
-}

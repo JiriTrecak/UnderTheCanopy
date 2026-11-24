@@ -61,7 +61,8 @@ pub struct Session {
     pub stats: Option<Stats>,
     /// The look of each document shown, by what decides it.
     lights: Vec<(u64, Arc<SceneLight>)>,
-    sources: Option<(usize, canopy_render::look::Sources)>,
+    /// The check's content the lights were made from.
+    content: Option<usize>,
     /// What was last read back, so the scopes follow changes.
     read_key: Option<u64>,
     read_at: Option<Instant>,
@@ -83,7 +84,7 @@ impl Session {
             picking: None,
             stats: None,
             lights: Vec::new(),
-            sources: None,
+            content: None,
             read_key: None,
             read_at: None,
             error: None,
@@ -190,29 +191,24 @@ fn scene_light(
         return Ok(light.clone());
     }
     let content = view.content.ok_or("waiting for the check")?;
-    let data = view
-        .root
-        .and_then(Path::parent)
-        .ok_or("no data folder")?
-        .to_path_buf();
+    // The lights were made from one check's content; a new check makes them again.
     let source = content as *const _ as usize;
-    if session.sources.as_ref().is_none_or(|(s, _)| *s != source) {
-        let mut sources = canopy_render::look::Sources::base(&data);
-        sources.biomes.extend(content.biomes.clone());
-        for (id, doc) in &content.atmospheres {
-            let file = content.files.get(id).cloned().unwrap_or_else(|| id.clone());
-            sources.atmospheres.insert(id.clone(), (file, doc.clone()));
-        }
-        session.sources = Some((source, sources));
+    if session.content != Some(source) {
+        session.content = Some(source);
         session.lights.clear();
     }
-    let (_, sources) = session.sources.as_mut().expect("just set");
-    const SHOWN: &str = "atmosphere.@workbench";
-    sources
-        .atmospheres
-        .insert(SHOWN.into(), ("the workbench".into(), document.clone()));
-    let biome =
-        canopy_render::look::load(sources, biome, Some(SHOWN), None).map_err(|e| e.message)?;
+    let biome_document = content
+        .biomes
+        .get(biome)
+        .ok_or_else(|| format!("no biome {biome:?} in the packages"))?;
+    let file = canopy_content::biome::biome_key(biome);
+    let biome = canopy_render::look::load(
+        content.files.get(&file).unwrap_or(&file),
+        biome_document.clone(),
+        "the workbench",
+        document.clone(),
+    )
+    .map_err(|e| e.to_string())?;
     let light = Arc::new(SceneLight { biome });
     session.lights.push((key, light.clone()));
     if session.lights.len() > 8 {
@@ -441,7 +437,10 @@ fn unique_id(content: Option<&canopy_content::Content>, wanted: &str) -> String 
 
 fn create(id: &str, value: Value, label: &str) -> Edit {
     let name = id.trim_start_matches("atmosphere.");
-    let document = format!("landscape/atmospheres/{name}.json");
+    let document = format!(
+        "{}/{name}.json",
+        canopy_content::collections::ATMOSPHERES.dir
+    );
     Edit {
         label: label.into(),
         context: Context {
@@ -613,7 +612,8 @@ fn stage(
         .maps
         .get(&stage)
         .and_then(|m| m.map.as_ref())
-        .map(|m| m.biome().to_string());
+        .zip(view.content)
+        .map(|(m, content)| content.biome_of(m).to_string());
     let mut pane_list = Vec::new();
     let mut read_key_value = 0u64;
     if let Some(biome) = &biome {

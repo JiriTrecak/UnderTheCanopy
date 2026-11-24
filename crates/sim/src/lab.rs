@@ -13,7 +13,7 @@ use crate::{
 use canopy_content::{
     Content,
     lab::{Lab, OrderKind},
-    map::{DRY_WATER_HEIGHT, MAP_HALO, SavedScene, TerrainData, UtcMap, Version, grid::Grid},
+    map::{DRY_WATER_HEIGHT, MAP_HALO, SavedScene, TerrainData, UtcMap, grid::Grid},
     placement::{Camp, Owner, Placement, Point},
 };
 use serde::Serialize;
@@ -50,7 +50,6 @@ pub fn flat_map(
     let span = (size + 2 * MAP_HALO) as usize;
     let vertices = (span + 1) * (span + 1);
     UtcMap {
-        v: Version,
         size,
         name: name.to_string(),
         biome: None,
@@ -59,7 +58,6 @@ pub fn flat_map(
         mission: None,
         sandbox: true,
         initial_exploration: None,
-        stamps: Vec::new(),
         bases: Vec::new(),
         player_starts: Vec::new(),
         entities,
@@ -68,9 +66,7 @@ pub fn flat_map(
         playable: None,
         authoring: SavedScene {
             terrain: TerrainData {
-                version: Version,
                 size,
-                texture_grid: None,
                 heights: floats(2.0, vertices),
                 water_heights: floats(DRY_WATER_HEIGHT as f32, vertices),
                 water_flow: Grid(
@@ -78,13 +74,8 @@ pub fn flat_map(
                         .flatten()
                         .collect(),
                 ),
-                water_profiles: Vec::new(),
-                grass: floats(1.0, vertices),
-                rock: floats(0.0, vertices),
                 paint: Vec::new(),
-                shade: None,
                 blocked,
-                overlay: None,
                 blocks: None,
                 weights: None,
                 walls: None,
@@ -95,7 +86,6 @@ pub fn flat_map(
                 curves: Default::default(),
                 blocks_base: None,
             },
-            version: Version,
             objects: Vec::new(),
             details: Vec::new(),
             patches: Vec::new(),

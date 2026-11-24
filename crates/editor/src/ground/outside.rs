@@ -4,7 +4,6 @@
 //! roughness in alpha, a normal with height in alpha) and encoded as the pack stores them.
 //! Nothing is written anywhere unless the user keeps it ([`write_asset`]).
 
-use canopy_assets::TextureFormat;
 use canopy_render::terrain::{TileImage, TilePair};
 use std::path::{Path, PathBuf};
 
@@ -207,21 +206,17 @@ pub fn find(paths: &[PathBuf]) -> Result<Found, String> {
     Ok(found)
 }
 
-/// The formats, size and mip count the terrain's tiles have.
+/// The size and mip count the terrain's tiles have (their formats are the cooker's).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Target {
-    pub albedo: TextureFormat,
-    pub normal: TextureFormat,
     pub size: u32,
     pub mips: usize,
 }
 
 impl Default for Target {
-    /// The cooker's ground tiles: 1024², BC7, mips down to one texel.
+    /// The cooker's ground tiles: 1024², mips down to one texel.
     fn default() -> Self {
         Self {
-            albedo: TextureFormat::Bc7RgbaUnormSrgb,
-            normal: TextureFormat::Bc7RgbaUnorm,
             size: 1024,
             mips: 11,
         }
@@ -247,21 +242,8 @@ const ROUGHNESS: f32 = 0.92;
 /// (`pack_ground.py`'s `--normal`).
 const NORMAL_STRENGTH: f32 = 2.5;
 
-fn srgb_to_linear(c: f32) -> f32 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 fn linear_to_srgb(c: f32) -> f32 {
-    let c = c.clamp(0.0, 1.0);
-    if c <= 0.003_130_8 {
-        c * 12.92
-    } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
-    }
+    canopy_colour::linear_to_srgb(f64::from(c.clamp(0.0, 1.0))) as f32
 }
 
 fn unorm(v: f32) -> u8 {
@@ -330,8 +312,8 @@ pub fn make(found: Found, target: Target, flip: bool) -> Result<Made, String> {
     let size = target.size;
     let (albedo, normal) = pack(&found, size, flip)?;
     let tiles = TilePair {
-        albedo: tile(&albedo, size, target.albedo, target.mips, Kind::Color),
-        normal: tile(&normal, size, target.normal, target.mips, Kind::Normal),
+        albedo: tile(&albedo, size, target.mips, Kind::Color),
+        normal: tile(&normal, size, target.mips, Kind::Normal),
     };
     Ok(Made {
         found,
@@ -352,7 +334,7 @@ pub fn pack(found: &Found, size: u32, flip: bool) -> Result<(Vec<u8>, Vec<u8>), 
     let color = read(&albedo_path, size)?.to_rgb8();
     let mut linear: Vec<[f32; 3]> = color
         .pixels()
-        .map(|p| p.0.map(|c| srgb_to_linear(f32::from(c) / 255.0)))
+        .map(|p| p.0.map(canopy_colour::srgb8_to_linear))
         .collect();
     // No occlusion is drawn on the ground's tiled layers: a set's AO darkens its colour.
     if let Some(path) = &found.occlusion {
@@ -435,102 +417,32 @@ enum Kind {
     Normal,
 }
 
-/// The next level down of an RGBA8 level `size`²: colour averaged in linear light, a
-/// normal averaged and made unit again, alpha averaged.
-fn halve(level: &[u8], size: u32, kind: Kind) -> Vec<u8> {
-    let (s, h) = (size as usize, (size / 2).max(1) as usize);
-    let mut out = Vec::with_capacity(h * h * 4);
-    for y in 0..h {
-        for x in 0..h {
-            let mut sum = [0.0f32; 4];
-            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                let i = ((2 * y + dy).min(s - 1) * s + (2 * x + dx).min(s - 1)) * 4;
-                for c in 0..4 {
-                    let v = f32::from(level[i + c]) / 255.0;
-                    sum[c] += match (kind, c) {
-                        (Kind::Color, 0..=2) => srgb_to_linear(v),
-                        (Kind::Normal, 0..=2) => v * 2.0 - 1.0,
-                        _ => v,
-                    } / 4.0;
-                }
-            }
-            match kind {
-                Kind::Color => {
-                    for c in &mut sum[..3] {
-                        *c = linear_to_srgb(*c);
-                    }
-                }
-                Kind::Normal => {
-                    let l = (sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2])
-                        .sqrt()
-                        .max(1e-6);
-                    for c in &mut sum[..3] {
-                        *c = *c / l * 0.5 + 0.5;
-                    }
-                }
-            }
-            out.extend(sum.map(unorm));
-        }
-    }
-    out
-}
-
-/// An RGBA8 picture `size`² as a tile of `format` with `mips` levels.
-fn tile(top: &[u8], size: u32, format: TextureFormat, mips: usize, kind: Kind) -> TileImage {
-    let mut levels = Vec::with_capacity(mips);
-    let mut level = top.to_vec();
-    let mut side = size;
-    for i in 0..mips {
-        if i > 0 {
-            level = halve(&level, side, kind);
-            side = (side / 2).max(1);
-        }
-        levels.push(if format.is_compressed() {
-            bc7(&level, side)
-        } else {
-            level.clone()
-        });
-    }
-    TileImage {
-        format,
+/// An RGBA8 picture `size`² as the cooker cooks a ground tile of this kind (data in
+/// alpha), its top `mips` levels: the editor shows what the pack will hold.
+fn tile(top: &[u8], size: u32, mips: usize, kind: Kind) -> TileImage {
+    use canopy_cook::texture::{AlphaPolicy, ColorSpace, Encoding, Image, TextureParams};
+    let params = TextureParams {
+        color: match kind {
+            Kind::Color => ColorSpace::Srgb,
+            Kind::Normal => ColorSpace::Linear,
+        },
+        alpha: AlphaPolicy::Data,
+        normal_map: kind == Kind::Normal,
+        encoding: Encoding::Bc7,
+    };
+    let image = Image {
         width: size,
         height: size,
-        levels,
+        pixels: top.to_vec(),
+    };
+    let mut encoded = canopy_cook::texture::encode(&image, params);
+    encoded.levels.truncate(mips);
+    TileImage {
+        format: encoded.format,
+        width: encoded.width,
+        height: encoded.height,
+        levels: encoded.levels,
     }
-}
-
-/// BC7 blocks of an RGBA8 level `side`² (padded to whole blocks by repeating its edge),
-/// encoded in strips on the machine's cores.
-fn bc7(level: &[u8], side: u32) -> Vec<u8> {
-    use block_compression::{BC7Settings, CompressionVariant, encode::compress_rgba8};
-    let padded = side.div_ceil(4) * 4;
-    let mut texels = Vec::with_capacity((padded * padded * 4) as usize);
-    for y in 0..padded {
-        let row = y.min(side - 1) as usize * side as usize * 4;
-        for x in 0..padded {
-            let i = row + x.min(side - 1) as usize * 4;
-            texels.extend_from_slice(&level[i..i + 4]);
-        }
-    }
-    let variant = CompressionVariant::BC7(BC7Settings::alpha_very_fast());
-    let row_bytes = padded as usize * 4;
-    let block_row = variant.blocks_byte_size(padded, 4);
-    let mut out = vec![0u8; variant.blocks_byte_size(padded, padded)];
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let rows = (padded / 4) as usize;
-    let per = rows.div_ceil(threads).max(1);
-    std::thread::scope(|scope| {
-        for (blocks, pixels) in out
-            .chunks_mut(block_row * per)
-            .zip(texels.chunks(row_bytes * 4 * per))
-        {
-            scope.spawn(move || {
-                let height = (pixels.len() / row_bytes) as u32;
-                compress_rgba8(variant, pixels, blocks, padded, height, padded * 4);
-            });
-        }
-    });
-    out
 }
 
 /// A name fit for an asset folder: lower case words joined by `-`.
@@ -718,13 +630,13 @@ mod tests {
     fn a_tile_has_every_level_in_blocks() {
         let size = 16;
         let top: Vec<u8> = (0..size * size * 4).map(|i| (i * 7 % 251) as u8).collect();
-        let t = tile(&top, size, TextureFormat::Bc7RgbaUnorm, 5, Kind::Normal);
+        let t = tile(&top, size, 5, Kind::Normal);
         assert_eq!(t.levels.len(), 5);
         for (i, level) in t.levels.iter().enumerate() {
             let side = (size >> i).max(1);
             assert_eq!(
                 level.len(),
-                TextureFormat::Bc7RgbaUnorm.level_size(side, side, 1)
+                canopy_assets::TextureFormat::Bc7RgbaUnorm.level_size(side, side, 1)
             );
         }
     }

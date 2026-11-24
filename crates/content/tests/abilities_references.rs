@@ -9,38 +9,19 @@ struct World {
     game: Value,
     abilities: Value,
     effects: Value,
-    manifest: Value,
-}
-
-fn record(id: &str, role: &str, file: &str, render: Value) -> Value {
-    json!({"id": id, "name": id, "kind": "model", "tags": [], "revision": 1, "profile": "test",
-        "outputs": [{"role": role, "path": format!("assets/library/{id}/{file}"), "sha256": "0".repeat(64), "bytes": 1}],
-        "render": render, "scenery": []})
-}
-
-fn statue() -> Value {
-    let id = "asset.test.statue";
-    let mut statue = record(
-        id,
-        "image",
-        "image.png",
-        json!([{"id": id, "file": format!("assets/library/{id}/geometry.glb")}]),
-    );
-    statue["outputs"].as_array_mut().unwrap().push(
-        json!({"role": "model", "path": format!("assets/library/{id}/geometry.glb"), "sha256": "0".repeat(64), "bytes": 1}),
-    );
-    statue
+    assets: Vec<Value>,
 }
 
 fn world() -> World {
+    use canopy_content::testing::{asset, image, model};
     let icon = "asset.test.icon";
-    let manifest = json!({"version": 1, "records": [
-        record(icon, "image", "image.png", json!([{"id": icon, "image": "assets/library/asset.test.icon/image.png"}])),
-        record("asset.test.model", "model", "geometry.glb", json!([{"id": "asset.test.model", "file": "assets/library/asset.test.model/geometry.glb"}])),
-        record("asset.test.spark", "image", "image.png", json!([])),
-        // Publishes an image file but renders as a model, so it is no icon.
-        statue(),
-    ]});
+    let assets = vec![
+        image(icon),
+        model("asset.test.model"),
+        image("asset.test.spark"),
+        // Has an image file but renders as a model, so it is no icon.
+        asset("asset.test.statue", "prop", &["image.png", "geometry.glb"]),
+    ];
     let meta = json!({"name": "Do", "description": "", "icon": icon, "priority": 0});
     let actions: serde_json::Map<String, Value> = [
         "move",
@@ -119,18 +100,13 @@ fn world() -> World {
         game,
         abilities,
         effects,
-        manifest,
+        assets,
     }
 }
 
 fn load(world: &World, name: &str) -> Result<Content, Errors> {
-    let mut folder = canopy_content::testing::DataFolder::new(
-        world.game.clone(),
-        world.manifest["records"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default(),
-    );
+    let mut folder =
+        canopy_content::testing::DataFolder::new(world.game.clone(), world.assets.clone());
     folder.abilities = world.abilities["library"].clone();
     folder.effects = world.effects["effects"].clone();
     folder.load(&format!("abilities-{name}"))

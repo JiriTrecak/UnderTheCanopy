@@ -1062,13 +1062,7 @@ impl Game {
             .menu_track(data)
             .and_then(|i| data.content.sounds.get(menu[i].as_str()))
             .and_then(|event| event.clips.first())
-            .and_then(|clip| {
-                data.content
-                    .manifest
-                    .records
-                    .iter()
-                    .find(|r| r.id == *clip.as_str())
-            })
+            .and_then(|clip| data.content.asset_definition(clip.as_str()))
             .map_or_else(String::new, |r| r.name.replace('[', "[["));
         widgets::text(&mut self.host.ui, "main-menu/music/name", &name);
     }

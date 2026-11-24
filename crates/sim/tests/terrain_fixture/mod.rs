@@ -108,25 +108,13 @@ fn scenery_with(id: &str, extra: Value) -> Value {
     record
 }
 
-fn landscape() -> Value {
-    let asset = |id: &str, kind: &str, harvesting: Option<Value>| {
-        let mut asset = json!({"id": id, "name": id, "kind": kind, "scenery": format!("{id}-prop"),
-            "scale": 1, "clearance": 0});
-        if let Some(harvesting) = harvesting {
-            asset["harvesting"] = harvesting;
-        }
-        asset
-    };
-    json!([
-        asset(
-            "asset.tree",
-            "tree",
-            Some(json!({"definition": "resource.tree", "asset": "asset.tree"}))
-        ),
-        asset("asset.rock", "prop", None),
-        asset("asset.bridge", "bridge", None),
-        asset("asset.wall", "prop", None),
-    ])
+/// A model of `kind` (`tree`, `bridge`) whose scenery is harvested as `harvesting`.
+fn of_kind(mut record: Value, kind: &str, harvesting: Option<&str>) -> Value {
+    record["asset"]["kind"] = json!(kind);
+    if let Some(definition) = harvesting {
+        record["scenery"][0]["harvesting"] = json!({ "definition": definition });
+    }
+    record
 }
 
 pub fn content() -> Arc<Content> {
@@ -136,21 +124,24 @@ pub fn content() -> Arc<Content> {
             let records = vec![
                 image("asset.icon"),
                 model("asset.model"),
-                scenery_model("asset.tree"),
+                of_kind(scenery_model("asset.tree"), "tree", Some("resource.tree")),
                 scenery_model("asset.rock"),
-                scenery_with(
-                    "asset.bridge",
-                    json!({"type": "span", "deck": {"width": 4, "depth": 12, "height": 0.4,
-                        "arch": 0, "thickness": 0.4, "level": 1,
-                        "connections": {"start": 0, "end": 0}}}),
+                of_kind(
+                    scenery_with(
+                        "asset.bridge",
+                        json!({"type": "span", "deck": {"width": 4, "depth": 12, "height": 0.4,
+                            "arch": 0, "thickness": 0.4, "level": 1,
+                            "connections": {"start": 0, "end": 0}}}),
+                    ),
+                    "bridge",
+                    None,
                 ),
                 scenery_with(
                     "asset.wall",
                     json!({"blockers": [{"width": 6, "depth": 1}]}),
                 ),
             ];
-            let mut folder = DataFolder::new(game(), records);
-            folder.landscape = landscape();
+            let folder = DataFolder::new(game(), records);
             Arc::new(
                 folder
                     .load("sim-terrain")
@@ -193,29 +184,26 @@ fn grid(f: impl Fn(i32, i32) -> f32) -> String {
 pub fn terrain(ground: impl Fn(i32, i32) -> f32, water: impl Fn(i32, i32) -> f32) -> Value {
     let span = (SIZE + 2 * HALO as u32) as usize;
     let flow: Vec<u8> = (0..span * span).flat_map(|_| [128, 128, 0, 0]).collect();
-    let zero = grid(|_, _| 0.0);
     json!({
-        "version": 1, "size": SIZE,
+        "size": SIZE,
         "heights": grid(ground), "waterHeights": grid(water),
-        "waterFlow": base64(&flow), "waterProfiles": [],
-        "grass": zero, "rock": zero, "paint": [],
+        "waterFlow": base64(&flow),
+        "paint": [],
     })
 }
 
 /// A flat, dry skirmish map with two starts on the building lattice.
 pub fn map() -> Value {
     json!({
-        "v": 3,
         "size": SIZE,
         "name": "Terrain fixture",
-        "stamps": [],
         "playerStarts": [
             {"player": 1, "x": 41.5, "z": 41.5, "setup": "setup.test", "mainFort": "start.player.1/main-fort"},
             {"player": 2, "x": 201.5, "z": 201.5, "setup": "setup.test", "mainFort": "start.player.2/main-fort"},
         ],
         "entities": [],
         "camps": [],
-        "authoring": {"version": 1, "terrain": terrain(|_, _| 0.0, |_, _| -1.0), "objects": []},
+        "authoring": {"terrain": terrain(|_, _| 0.0, |_, _| -1.0), "objects": []},
     })
 }
 

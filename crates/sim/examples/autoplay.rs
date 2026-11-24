@@ -142,21 +142,12 @@ fn find(campaigns: &[CampaignPackage], name: &str) -> Result<Mission, String> {
 
 /// The content the mission plays on: the base's, or with its campaign and map layered.
 fn content(data: &Path, base: &Arc<Content>, mission: &Mission) -> Result<Arc<Content>, String> {
-    let Some((campaign, _)) = &mission.campaign else {
-        return Ok(base.clone());
-    };
-    let map = canopy_content::package::Package::open(&mission.path).map_err(|e| e.to_string())?;
-    if !campaign.has_content() && !canopy_content::campaign::has_content(&map) {
-        return Ok(base.clone());
+    let packages =
+        canopy_content::kinds::match_packages(data, &mission.path).map_err(|e| e.to_string())?;
+    match Content::layered(&packages, canopy_content::assets::Files::Check) {
+        Some(loaded) => loaded.map(Arc::new).map_err(|e| e.to_string()),
+        None => Ok(base.clone()),
     }
-    let root = canopy_content::package::Package::open(&data.join(canopy_content::BASE_DIR))
-        .map_err(|e| e.to_string())?;
-    Content::from_packages(
-        &[root, campaign.package.clone(), map],
-        canopy_content::assets::Files::Check,
-    )
-    .map(Arc::new)
-    .map_err(|e| e.to_string())
 }
 
 struct Played {
