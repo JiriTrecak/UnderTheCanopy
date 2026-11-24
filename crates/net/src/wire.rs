@@ -26,6 +26,7 @@ use canopy_sim::{Action, Slot};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 /// The protocol this client speaks (D107, D204: custom maps online); the server refuses
 /// rooms to older games.
@@ -36,6 +37,10 @@ pub const SPECTATOR_PLACES: u32 = 4;
 pub const OBSERVER_DELAYS: [u32; 4] = [0, 60, 120, 180];
 /// Pauses each player has in a match.
 pub const PAUSES: u32 = 3;
+/// How long the beats wait for a seat before the others may drop it (`DROP_AFTER_MS`).
+pub const DROP_AFTER: Duration = Duration::from_secs(30);
+/// How long after a pause anyone but the pauser may resume (`RESUME_BY_OTHERS_AFTER_MS`).
+pub const RESUME_BY_OTHERS_AFTER: Duration = Duration::from_secs(30);
 
 /// Milliseconds per lockstep beat (`TICK_MS`); the simulation's 40 Hz tick (D3).
 pub const TICK_MS: u32 = 25;
@@ -439,7 +444,7 @@ pub enum ClientMsg {
     Pause {},
     /// Resumes a paused match.
     Resume {},
-    /// Drops a seat the match has waited 30 s for.
+    /// Drops a seat the match has waited [`DROP_AFTER`] for.
     DropPlayer {
         player: u8,
     },

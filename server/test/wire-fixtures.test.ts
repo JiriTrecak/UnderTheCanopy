@@ -1,14 +1,17 @@
 // The protocol's fixture corpus (crates/net/tests/wire), which the game client's tests read
 // too (crates/net/tests/wire_fixtures.rs): every message and action in it type-checks against
 // protocol.ts and the corpus holds every one; each action case gets the same verdict here as
-// in the client; and every action a client may send is relayed unchanged.
+// in the client; every action a client may send is relayed unchanged; and the protocol's
+// numbers are the server's.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import * as host from "../src/host";
 import { MatchHost } from "../src/host";
+import * as protocol from "../src/protocol";
 import { validAction, validClientAction, type Action, type ServerMsg } from "../src/protocol";
 
 const server = join(import.meta.dirname, "..");
@@ -83,9 +86,9 @@ test("each action case gets the client's verdict", () => {
 });
 
 test("every action a client may send is relayed unchanged in a commit", () => {
-  const host = new MatchHost(() => 0, { log: () => {} });
-  const created = host.create({ name: "room", mapId: "map", mapRevision: "1", slotCount: 2, guestName: "Ann", playerId: "Ann1" });
-  const match = host.get(created.room.id)!;
+  const rooms = new MatchHost(() => 0, { log: () => {} });
+  const created = rooms.create({ name: "room", mapId: "map", mapRevision: "1", slotCount: 2, guestName: "Ann", playerId: "Ann1" });
+  const match = rooms.get(created.room.id)!;
   const commits: Extract<ServerMsg, { type: "commit" }>[] = [];
   match.bind(created.token, () => {});
   const bob = match.join("Bob", "player", "Bob1");
@@ -104,4 +107,10 @@ test("every action a client may send is relayed unchanged in a commit", () => {
   const relayed = commits.flatMap((c) => c.slots.find((s) => s.player === 0)!.actions);
   // `noop` is never committed.
   assert.deepEqual(relayed, actions.client.filter((a) => a.type !== "noop"));
+});
+
+test("the protocol's numbers in the corpus are the server's", () => {
+  const exported: Record<string, unknown> = { ...protocol, ...host };
+  for (const [name, value] of Object.entries(JSON.parse(read("constants.json"))))
+    assert.deepEqual(exported[name], value, name);
 });

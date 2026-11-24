@@ -557,12 +557,14 @@ impl Session {
         self.message(ClientMsg::Pause {});
     }
 
-    /// `resume`: resumes a paused match (the one who paused at once, others after 30 s).
+    /// `resume`: resumes a paused match (the one who paused at once, others after
+    /// [`RESUME_BY_OTHERS_AFTER`](crate::wire::RESUME_BY_OTHERS_AFTER)).
     pub fn resume(&self) {
         self.message(ClientMsg::Resume {});
     }
 
-    /// `dropPlayer`: drops a seat the match has waited 30 s for.
+    /// `dropPlayer`: drops a seat the match has waited
+    /// [`DROP_AFTER`](crate::wire::DROP_AFTER) for.
     pub fn drop_player(&self, player: u8) {
         self.message(ClientMsg::DropPlayer { player });
     }

@@ -5,14 +5,15 @@
 //! - `client.jsonl`: every client message, exactly as this client writes it;
 //! - `server.jsonl`: every server message, as the server writes it;
 //! - `actions.json`: the action cases both sides must judge alike: what a client may send,
-//!   what only the server writes, and what both refuse (every schema limit, at its edge).
+//!   what only the server writes, and what both refuse (every schema limit, at its edge);
+//! - `constants.json`: the protocol's numbers, under the server's names.
 //!
 //! A message or limit added on one side only fails one of the two suites.
 
-use canopy_net::wire::{ClientMsg, ServerMsg};
+use canopy_net::wire::{self, ClientMsg, ServerMsg};
 use canopy_sim::Action;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 fn corpus(file: &str) -> String {
@@ -95,4 +96,21 @@ fn action_cases_get_the_server_schemas_verdict() {
             "{case} is refused by the server"
         );
     }
+}
+
+#[test]
+fn the_protocols_numbers_are_the_servers() {
+    let written: Value = serde_json::from_str(&corpus("constants.json")).unwrap();
+    let ours = json!({
+        "PROTOCOL": wire::PROTOCOL,
+        "TICK_MS": wire::TICK_MS,
+        "COMMAND_DELAY": wire::COMMAND_DELAY,
+        "CHECKSUM_EVERY": wire::CHECKSUM_EVERY,
+        "MAX_SPECTATOR_PLACES": wire::SPECTATOR_PLACES,
+        "OBSERVER_DELAYS": wire::OBSERVER_DELAYS,
+        "PAUSES_PER_MATCH": wire::PAUSES,
+        "DROP_AFTER_MS": wire::DROP_AFTER.as_millis() as u64,
+        "RESUME_BY_OTHERS_AFTER_MS": wire::RESUME_BY_OTHERS_AFTER.as_millis() as u64,
+    });
+    assert_eq!(ours, written);
 }
