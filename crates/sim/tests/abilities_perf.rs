@@ -4,65 +4,20 @@
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
 mod abilities_fixture;
+mod span_timer;
 
 use abilities_fixture::*;
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 use serde_json::{Value, json};
+use span_timer::SpanTimer;
 use std::{
     collections::BTreeMap,
-    sync::{
-        Mutex,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::{Duration, Instant},
+    sync::{Arc, Mutex},
+    time::Instant,
 };
-use tracing::{
-    Event, Metadata, Subscriber,
-    span::{Attributes, Id, Record},
-};
-
-/// Sums the time spent in each named span.
-#[derive(Default)]
-struct Spans {
-    next: AtomicU64,
-    names: Mutex<BTreeMap<u64, &'static str>>,
-    open: Mutex<BTreeMap<u64, Instant>>,
-    totals: Mutex<BTreeMap<&'static str, Duration>>,
-}
-
-impl Subscriber for &'static Spans {
-    fn enabled(&self, _: &Metadata<'_>) -> bool {
-        true
-    }
-    fn new_span(&self, span: &Attributes<'_>) -> Id {
-        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
-        self.names
-            .lock()
-            .unwrap()
-            .insert(id, span.metadata().name());
-        Id::from_u64(id)
-    }
-    fn record(&self, _: &Id, _: &Record<'_>) {}
-    fn record_follows_from(&self, _: &Id, _: &Id) {}
-    fn event(&self, _: &Event<'_>) {}
-    fn enter(&self, span: &Id) {
-        self.open
-            .lock()
-            .unwrap()
-            .insert(span.into_u64(), Instant::now());
-    }
-    fn exit(&self, span: &Id) {
-        let id = span.into_u64();
-        let Some(start) = self.open.lock().unwrap().remove(&id) else {
-            return;
-        };
-        let name = self.names.lock().unwrap().remove(&id).unwrap_or("?");
-        *self.totals.lock().unwrap().entry(name).or_default() += start.elapsed();
-    }
-}
 
 /// Span totals over a whole run.
-static ALL: Mutex<BTreeMap<&'static str, Duration>> = Mutex::new(BTreeMap::new());
+static ALL: Mutex<BTreeMap<&'static str, f64>> = Mutex::new(BTreeMap::new());
 
 /// Ability spans nested in the ones above, reported separately.
 const PARTS: [&str; 2] = ["autocast", "auras"];
@@ -215,28 +170,22 @@ fn measure(label: &str, spec: &Spec) {
             json!({"type": "move", "actors": actors, "destination": {"x": 128, "y": 128}, "attackMove": true}),
         );
     }
-    let spans: &'static Spans = Box::leak(Box::default());
+    let spans = Arc::new(SpanTimer::default());
     let mut samples = Vec::new();
     let mut ability = Vec::new();
     let mut casts = 0;
-    tracing::subscriber::with_default(spans, || {
+    tracing::subscriber::with_default(spans.clone(), || {
         for _ in 0..1200 {
-            spans.totals.lock().unwrap().clear();
+            spans.clear();
             let start = Instant::now();
             world.step();
             samples.push(start.elapsed().as_secs_f64() * 1000.0);
-            let totals = spans.totals.lock().unwrap();
+            let totals = spans.totals();
             let mut all = ALL.lock().unwrap();
             for (k, v) in totals.iter() {
                 *all.entry(k).or_default() += *v;
             }
-            ability.push(
-                ABILITIES
-                    .iter()
-                    .filter_map(|n| totals.get(n))
-                    .map(|d| d.as_secs_f64() * 1000.0)
-                    .sum::<f64>(),
-            );
+            ability.push(ABILITIES.iter().filter_map(|n| totals.get(n)).sum::<f64>());
             casts += world
                 .drain_events()
                 .iter()
@@ -249,13 +198,7 @@ fn measure(label: &str, spec: &Spec) {
         let parts = ABILITIES
             .iter()
             .chain(&PARTS)
-            .map(|n| {
-                format!(
-                    "{n} {:.3}",
-                    all.get(n)
-                        .map_or(0.0, |d| d.as_secs_f64() * 1000.0 / 1200.0)
-                )
-            })
+            .map(|n| format!("{n} {:.3}", all.get(n).map_or(0.0, |ms| ms / 1200.0)))
             .collect();
         all.clear();
         parts
