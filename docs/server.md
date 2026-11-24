@@ -21,9 +21,33 @@ It is the old game's TypeScript server moved here in the smallest form (D48): it
 just server          # installs node_modules and serves 127.0.0.1:8787 (PORT, BIND override)
 ```
 
-`CANOPY_MATCH_SERVER=http://127.0.0.1:8787 just play` points the game at it. `npm run check` in `server/` type-checks it and `npm test` runs its tests; `just check` does both once `node_modules` exists. The network tests (`crates/net/tests/match_server.rs`, the game's `screens/net_tests.rs`) start this server and play matches against it. `old_lockstep.rs` checks the lockstep messages byte for byte against the old game's TypeScript code when the old repository is checked out beside this one.
+`CANOPY_MATCH_SERVER=http://127.0.0.1:8787 just play` points the game at it. `npm run check` in `server/` type-checks it and `npm test` runs its tests; `just check` does both once `node_modules` exists. The network tests (`crates/net/tests/match_server.rs`, the game's `screens/net_tests.rs`) start this server and play matches against it. `crates/net/tests/lockstep_traces.rs` checks single-player's mailbox byte for byte against `src/room.ts` (and the outbox against the old game's client when the old repository is checked out beside this one). Both test suites read one fixture corpus, `crates/net/tests/wire/` (see [Changing the protocol](#changing-the-protocol)).
 
 The server knows no content (D53): it passes each seat's race and hero on as chosen, checking only that they look like ids, and a seat without a choice plays the content's default race and its default hero. Clients list races and heroes from their own content and agree on content before a match starts. New action types need `protocol.ts` changed, and changing the protocol needs Jiri's agreement (it stays frozen between passes, D10).
+
+## Changing the protocol
+
+A new message, field or action is a protocol change and needs Jiri's agreement first (D10). Both sides read the fixture corpus in `crates/net/tests/wire/`: `cargo test -p canopy-net` (`wire_fixtures.rs`) checks the Rust side, and `npm test` (`test/wire-fixtures.test.ts`) type-checks every fixture against `protocol.ts` and checks that every message and action type has one. Neither passes until both sides agree.
+
+**An action** (an order in the lockstep)
+1. `crates/sim/src/action.rs`: the variant and its limits in `Action::problem` (every limit the schema has; text lengths count characters, as zod does), and the world applies it.
+2. `src/protocol.ts`: the same shape and limits in `actionSchema`.
+3. `crates/net/tests/wire/actions.json`: `client` cases at each limit's edge, `invalid` cases just past it.
+4. The game issues it (`game/src/play`), and this page names it under its protocol pass.
+
+**A client message**
+1. `crates/net/src/wire.rs`: the `ClientMsg` variant (field order is the JSON key order) and a `Session` method.
+2. `src/protocol.ts`: the `ClientMsg` member; `src/host.ts`: its `ingest` branch, `LOBBY_MESSAGES` if it is lobby-only, and a refusal code. Room view and config fields go in both `wire.rs` and `protocol.ts`, and in `HostedMatch.view()`.
+3. `crates/net/tests/wire/client.jsonl`: the exact text the game writes, one line per shape.
+4. A server test of what it does (`test/`); in the game, the screen's method, its action and the layout.
+
+**A server message**
+1. `src/protocol.ts`: the `ServerMsg` member and its sender in `src/host.ts`.
+2. `crates/net/src/wire.rs`: the `ServerMsg` variant, a `Session::receive` branch and an `Event`; `link.rs` `observe` if it changes confirming.
+3. `crates/net/tests/wire/server.jsonl`: the message as the server writes it.
+4. The game handles the event: `screens/multiplayer.rs` in the lobby, `screens/in_match.rs` in a match.
+
+**Every pass:** `PROTOCOL` in `wire.rs` and `protocol.ts` agree and `PROTOCOLS` lists the ones admitted. A field an older server refuses (`ping`'s `position`, `dropItem`'s destinations) means deploying the server before the game.
 
 ## Lobby seats
 

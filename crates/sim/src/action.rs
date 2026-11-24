@@ -1,7 +1,9 @@
-//! Player commands: the frozen multiplayer protocol's `Action`.
+//! Player commands: the multiplayer protocol's `Action`.
 //!
-//! The JSON shape matches the old game's `actionSchema` exactly; the match server validates
-//! it, so it must never change (docs/decisions.md D10).
+//! The JSON shape and [`Action::problem`]'s limits match the match server's `actionSchema`
+//! (`server/src/protocol.ts`), which validates every command; changing either is a
+//! protocol change (docs/decisions.md D10). `crates/net/tests/wire/actions.json` holds the
+//! cases both sides must agree on.
 
 use canopy_content::Id;
 use serde::{Deserialize, Serialize};
@@ -418,7 +420,8 @@ impl Action {
     }
 
     /// The structural rules of the protocol beyond field types: what the match server and
-    /// every peer reject. Returns the first violation.
+    /// every peer reject. Returns the first violation. Text lengths count characters
+    /// (Unicode scalar values), as the server's schema does.
     pub fn problem(&self) -> Option<&'static str> {
         if let Some(actors) = self.actor_list() {
             if actors.is_empty() || actors.len() > MAX_ACTORS {
@@ -477,7 +480,30 @@ impl Action {
             Self::Rally {
                 destination: Some(destination),
                 ..
+            }
+            | Self::Ping {
+                position: Some(destination),
             } if !cell(destination) => Some("point outside the map range"),
+            Self::Interface {
+                node,
+                action,
+                index,
+            } => {
+                if !(1..=MAX_INTERFACE_NODE).contains(&node.chars().count()) {
+                    Some("interface node paths are 1 to 160 long")
+                } else if !(1..=MAX_INTERFACE_ACTION).contains(&action.chars().count()) {
+                    Some("interface action names are 1 to 64 long")
+                } else if index.is_some_and(|i| i > MAX_INTERFACE_INDEX) {
+                    Some("interface index out of range")
+                } else {
+                    None
+                }
+            }
+            Self::Say { text }
+                if !(1..=crate::mission::MAX_SAID).contains(&text.chars().count()) =>
+            {
+                Some("chat lines are 1 to 200 long")
+            }
             Self::Build {
                 position, rotation, ..
             } => {
@@ -536,6 +562,11 @@ impl Action {
         ids
     }
 }
+
+/// Longest interface node path and action name, and the highest index, a press carries.
+const MAX_INTERFACE_NODE: usize = 160;
+const MAX_INTERFACE_ACTION: usize = 64;
+const MAX_INTERFACE_INDEX: u32 = 1000;
 
 fn on_map(x: u32, y: u32) -> bool {
     x <= 2047 && y <= 2047
