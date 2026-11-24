@@ -754,3 +754,30 @@ fn shot_presets_refuse_what_they_cannot_frame() {
         assert!(error.contains(refusal), "{body}: {error}");
     }
 }
+
+/// A unit the engine made has no placement and goes by `#<id>` in the script; its pose
+/// reaches the view like a placed unit's.
+#[test]
+fn a_unit_without_a_placement_shows_its_animation() {
+    let mut world = Mission::new(
+        r#"
+        Event.On(Enum.Event.MatchStart, function() Timer.After(0.1, "pose") end)
+        Event.On(Enum.Event.Timer, function()
+          for _, unit in ipairs(Unit.Find({near = {x = 63, y = 60, radius = 1}})) do
+            unit:Animate("attack")
+          end
+        end, {name = "pose"})
+    "#,
+    )
+    .world();
+    let guard = entity(&world, "guard").unwrap().id;
+    world.state_mut().entities.get_mut(guard).unwrap().placement = None;
+    steps(&mut world, 20);
+    assert_eq!(error(&world), None);
+    let animation = &mission(&world).cinema.animations[0];
+    assert_eq!(animation.placement, format!("#{}", guard.0));
+    let view = world.observer_view();
+    let shown = &view.mission.as_ref().unwrap().animations;
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].0, guard);
+}
