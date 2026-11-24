@@ -1,0 +1,35 @@
+{
+  "id": "scatter.mega-bank",
+  "name": "Megapieces: banks",
+  "pieces": [
+    {
+      "scenery": "scenery.mega.dew-drop",
+      "weight": 3,
+      "radius": 1.6
+    },
+    {
+      "scenery": "scenery.mega.dew-bead",
+      "weight": 4,
+      "radius": 1.0
+    },
+    {
+      "scenery": "scenery.mega.water-drop",
+      "weight": 1,
+      "radius": 4.5
+    },
+    {
+      "scenery": "scenery.mega.oak-leaf",
+      "weight": 1,
+      "radius": 11
+    },
+    {
+      "scenery": "scenery.mega.glow-mushroom-bent",
+      "weight": 1,
+      "radius": 5
+    }
+  ],
+  "scale": [
+    0.8,
+    1.2
+  ]
+}

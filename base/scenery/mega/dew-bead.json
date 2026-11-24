@@ -1,0 +1,7 @@
+{
+  "id": "scenery.mega.dew-bead",
+  "name": "Dew bead",
+  "category": "water",
+  "type": "ground",
+  "model": "asset.models.mega.dew-bead"
+}
