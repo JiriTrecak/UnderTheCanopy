@@ -125,8 +125,6 @@ pub(super) struct Prim {
     pub(super) uvs: Vec<[f64; 2]>,
     pub(super) colors: Option<Vec<[f32; 4]>>,
     pub(super) leaves: Option<Vec<[f32; 4]>>,
-    /// `TEXCOORD_1`: the lightmap's coordinates.
-    pub(super) lightmap_uvs: Option<Vec<[f32; 2]>>,
     /// `TANGENT`: xyz and the bitangent's sign.
     pub(super) tangents: Option<Vec<[f32; 4]>>,
     pub(super) skin: Option<PrimSkin>,
@@ -187,14 +185,10 @@ fn read_primitive(
         .get(&gltf::Semantic::Extras("LEAF".into()))
         .and_then(|accessor| gltf::accessor::Iter::<[f32; 4]>::new(accessor, |_| Some(blob)))
         .map(|it| it.collect::<Vec<_>>());
-    let lightmap_uvs = reader
-        .read_tex_coords(1)
-        .map(|uv| uv.into_f32().collect::<Vec<_>>());
     let tangents = reader.read_tangents().map(|t| t.collect::<Vec<_>>());
     if [
         colors.as_ref().map(Vec::len),
         leaves.as_ref().map(Vec::len),
-        lightmap_uvs.as_ref().map(Vec::len),
         tangents.as_ref().map(Vec::len),
     ]
     .into_iter()
@@ -260,7 +254,6 @@ fn read_primitive(
         uvs,
         colors,
         leaves,
-        lightmap_uvs,
         tangents,
         skin,
         indices,

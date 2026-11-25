@@ -145,7 +145,6 @@ fn cube_blob() -> Vec<u8> {
         vertices: vertex_span,
         colors: None,
         leaves: None,
-        lightmap_uvs: None,
         tangents: None,
         skin: None,
         index_format: IndexFormat::U16,
