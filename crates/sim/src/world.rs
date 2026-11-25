@@ -504,6 +504,15 @@ impl World {
         self.mission.as_ref()
     }
 
+    /// What the map's script logged and was warned about since the last take (never part
+    /// of the match).
+    pub fn take_script_log(&mut self) -> Vec<mission::log::Line> {
+        self.mission
+            .as_mut()
+            .map(mission::Runtime::take_log)
+            .unwrap_or_default()
+    }
+
     /// Applies mission effects outside a script run (tools staging a scene's cast:
     /// spawns, placements, turns), then syncs the spatial model as a run would.
     pub fn apply_mission_effects(&mut self, effects: &[mission::MissionEffect]) {

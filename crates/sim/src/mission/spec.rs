@@ -18,8 +18,8 @@
 //! `A|B`. Text is at most 120 characters unless it says otherwise, a key 2,000.
 
 use super::api::{
-    Args, Reply, ai, campaign, casts, commands, game, gear, memory, places, players, present,
-    scene, story, units,
+    Args, Reply, ai, campaign, casts, commands, debug, game, gear, memory, places, players,
+    present, scene, story, units,
 };
 use std::{collections::BTreeMap, sync::LazyLock};
 
@@ -1623,6 +1623,15 @@ pub static FUNCTIONS: &[Function] = &[
         "Locks tech for the rest of the mission.",
         campaign::forbid,
     ),
+    // Debug.
+    f(
+        "Debug.Log",
+        R,
+        "value: any",
+        "",
+        "Writes a value to the script's log (map-watch, autoplay and the game's log print it): text as it is, anything else as a literal. Players never see it, and it changes nothing: it costs none of the run's calls, and a run that fails keeps its lines.",
+        debug::log,
+    ),
 ];
 
 /// The named tables signatures refer to: each its name, what it is and its fields.
@@ -1899,6 +1908,10 @@ pub const NAMESPACES: &[(&str, &str)] = &[
     (
         "Campaign",
         "Campaign variables and the campaign player's tech.",
+    ),
+    (
+        "Debug",
+        "The script's log, for the map's maker; players never see it.",
     ),
 ];
 

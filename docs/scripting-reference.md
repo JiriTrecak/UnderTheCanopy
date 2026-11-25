@@ -370,6 +370,14 @@ Campaign variables and the campaign player's tech.
 | `Campaign.Allow(id: id)` | — | Unlocks tech for the rest of the mission. |
 | `Campaign.Forbid(id: id)` | — | Locks tech for the rest of the mission. |
 
+## Debug
+
+The script's log, for the map's maker; players never see it.
+
+| Function | Returns | |
+|---|---|---|
+| `Debug.Log(value: any)` | — | Writes a value to the script's log (map-watch, autoplay and the game's log print it): text as it is, anything else as a literal. Players never see it, and it changes nothing: it costs none of the run's calls, and a run that fails keeps its lines. *(reads)* |
+
 ## Tables
 
 Named tables the signatures take.

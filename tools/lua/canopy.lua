@@ -1349,6 +1349,13 @@ function Campaign.Allow(id) end
 ---@param id string
 function Campaign.Forbid(id) end
 
+-- The script's log, for the map's maker; players never see it.
+Debug = {}
+
+--- Writes a value to the script's log (map-watch, autoplay and the game's log print it): text as it is, anything else as a literal. Players never see it, and it changes nothing: it costs none of the run's calls, and a run that fails keeps its lines.
+---@param value any
+function Debug.Log(value) end
+
 --- Calls `handler` with the event's payload each time it happens; `filter` narrows it.
 ---@overload fun(event: "MatchStart", handler: fun(e: MatchStartEvent), filter?: table)
 ---@overload fun(event: "Tick", handler: fun(e: TickEvent), filter?: table)

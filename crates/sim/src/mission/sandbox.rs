@@ -2,10 +2,12 @@
 //! a fresh state per run.
 //!
 //! Scripts reach the core language, `ipairs`, `select`, `type`, `tostring`, `tonumber`,
-//! `error`, `assert`, `rawequal`, `string`, `table` and `math` without its random numbers,
-//! the API's namespaces (`Unit`, `Player`, `Timer`, …, from [`super::spec`]), `Enum` and
-//! the `Scenes` table they fill: no filesystem, clock, randomness, metatables, coroutines,
-//! `pcall` or `pairs`/`next`. Tables crossing to the API arrive with their named entries
+//! `error`, `assert`, `pcall`, `rawequal`, `string`, `table` and `math` without its random
+//! numbers, the API's namespaces (`Unit`, `Player`, `Timer`, …, from [`super::spec`]),
+//! `Enum` and the `Scenes` table they fill: no filesystem, clock, randomness, metatables,
+//! coroutines or `pairs`/`next`. `pcall` catches the script's own errors only: what stops
+//! a run (an API refusal, the instruction and memory limits, a scene's wait) passes
+//! through it ([`install_pcall`]). Tables crossing to the API arrive with their named entries
 //! sorted, so the order they were built in never shows; Lua's string-hash seed only
 //! affects iteration order, which is therefore unobservable. `math`'s transcendental
 //! functions are the simulation's own (`libm`, D4), and no memory address shows through
@@ -303,13 +305,26 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
     let lua = state().map_err(|e| message(&e))?;
     let instructions = count_instructions(&lua).map_err(|e| message(&e))?;
     let active = Cell::new(false);
-    let suspended = Cell::new(false);
-    let failure = RefCell::new(None::<String>);
+    let suspended = Rc::new(Cell::new(false));
+    let failure = Rc::new(RefCell::new(None::<String>));
     let host = RefCell::new(host);
     let handlers = RefCell::new(Vec::<Handler>::new());
     let mut scene = None;
     let result = lua.scope(|scope| {
         let globals = environment(&lua)?;
+        {
+            let (instructions, suspended, failure) =
+                (instructions.clone(), suspended.clone(), failure.clone());
+            install_pcall(&lua, &globals, move || {
+                if let Some(reason) = failure.borrow().clone() {
+                    Some(mlua::Error::runtime(reason))
+                } else if suspended.get() {
+                    Some(mlua::Error::runtime("scene waits"))
+                } else {
+                    over_limit(&instructions)
+                }
+            })?;
+        }
         lua.set_named_registry_value("handles", lua.create_table()?)?;
         // Namespaces, and each handle kind's methods (its namespace's functions).
         let mut namespaces: BTreeMap<&str, Table> = BTreeMap::new();
@@ -333,8 +348,8 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
                         .into_iter()
                         .map(|v| value(lua, v))
                         .collect::<mlua::Result<MultiValue>>(),
-                    // Nothing in the sandbox can catch an error, so this one unwinds the
-                    // scene's function straight back to the host.
+                    // `pcall` lets this one through, so it unwinds the scene's function
+                    // straight back to the host.
                     Err(reason) if reason == SUSPEND => {
                         suspended.set(true);
                         Err(mlua::Error::runtime("scene waits"))
@@ -492,7 +507,7 @@ pub fn run(program: &Program, shape: &Shape, host: &mut dyn Host) -> Result<Ran,
             scene,
         }),
         // An API refusal is reported as the API phrased it, not as mlua wrapped it.
-        Err(error) => Err(failure.into_inner().unwrap_or_else(|| message(&error))),
+        Err(error) => Err(failure.take().unwrap_or_else(|| message(&error))),
     }
 }
 
@@ -584,9 +599,10 @@ pub fn scene_names(
 ) -> Result<Vec<String>, String> {
     let program = Program::compile(source, libraries)?;
     let lua = state().map_err(|e| message(&e))?;
-    count_instructions(&lua).map_err(|e| message(&e))?;
+    let instructions = count_instructions(&lua).map_err(|e| message(&e))?;
     let mut names = (|| -> mlua::Result<Vec<String>> {
         let globals = environment(&lua)?;
+        install_pcall(&lua, &globals, move || over_limit(&instructions))?;
         // Every function answers a stand-in whose methods answer it again, so a top level
         // that keeps handles (`local Q = Unit.Get("queen")`, `R:GetCenter()`) loads.
         let stand_in = lua.create_table()?;
@@ -661,15 +677,72 @@ fn count_instructions(lua: &Lua) -> mlua::Result<Rc<Cell<u32>>> {
         HookTriggers::new().every_nth_instruction(INSTRUCTION_BATCH),
         move |_, _| {
             counter.set(counter.get() + INSTRUCTION_BATCH);
-            if counter.get() > INSTRUCTION_LIMIT {
-                return Err(mlua::Error::runtime(format!(
-                    "The script ran more than {INSTRUCTION_LIMIT} instructions"
-                )));
+            match over_limit(&counter) {
+                Some(error) => Err(error),
+                None => Ok(VmState::Continue),
             }
-            Ok(VmState::Continue)
         },
     )?;
     Ok(counted)
+}
+
+/// The instruction limit's error, once `counted` has passed it.
+fn over_limit(counted: &Cell<u32>) -> Option<mlua::Error> {
+    (counted.get() > INSTRUCTION_LIMIT).then(|| {
+        mlua::Error::runtime(format!(
+            "The script ran more than {INSTRUCTION_LIMIT} instructions"
+        ))
+    })
+}
+
+/// Lua's message for an allocation the memory limit refused.
+const OUT_OF_MEMORY: &[u8] = b"not enough memory";
+
+/// `pcall(f, ...)` in `env`: Lua's own, answering `true, ...` or `false, error`, except
+/// that it never catches what stops the run. `fatal` names that (an API refusal, the
+/// instruction limit, a scene's wait); running out of memory is told by Lua's own message.
+/// An error the API raised arrives as its text, as the script would read it uncaught.
+/// Deterministic as the rest: what is caught depends only on the script and the match.
+fn install_pcall(
+    lua: &Lua,
+    env: &Table,
+    fatal: impl Fn() -> Option<mlua::Error> + 'static,
+) -> mlua::Result<()> {
+    let raw: mlua::Function = lua.globals().raw_get("pcall")?;
+    let pcall = lua.create_function(move |lua, args: MultiValue| {
+        let mut results = raw.call::<MultiValue>(args)?.into_vec();
+        if !matches!(results.first(), Some(Value::Boolean(false))) {
+            return Ok(MultiValue::from_vec(results));
+        }
+        if let Some(error) = fatal() {
+            return Err(error);
+        }
+        match results.get(1) {
+            Some(Value::String(text)) if text.as_bytes()[..] == *OUT_OF_MEMORY => {
+                return Err(mlua::Error::MemoryError(String::new()));
+            }
+            Some(Value::Error(error)) => {
+                if matches!(root_cause(error), mlua::Error::MemoryError(_)) {
+                    return Err(mlua::Error::MemoryError(String::new()));
+                }
+                let text = lua.create_string(message(error))?;
+                results[1] = Value::String(text);
+            }
+            _ => {}
+        }
+        Ok(MultiValue::from_vec(results))
+    })?;
+    env.raw_set("pcall", pcall)
+}
+
+/// The error under mlua's wrappers.
+fn root_cause(error: &mlua::Error) -> &mlua::Error {
+    match error {
+        mlua::Error::CallbackError { cause, .. } | mlua::Error::WithContext { cause, .. } => {
+            root_cause(cause)
+        }
+        other => other,
+    }
 }
 
 /// The functions of the base library a script may call, all deterministic.
@@ -1185,6 +1258,7 @@ mod tests {
     struct Echo {
         calls: Vec<(String, Vec<Scalar>)>,
         events: Vec<(String, Scalar)>,
+        scene: Option<String>,
     }
 
     impl Host for Echo {
@@ -1192,6 +1266,8 @@ mod tests {
             self.calls.push((name.to_string(), args.clone()));
             match name {
                 "Unit.Get" => Ok(vec![Scalar::Handle(Handle::new(Kind::Unit, "hero"))]),
+                "Test.Refuse" => Err("Test.Refuse: refused".into()),
+                "Test.Wait" => Err(SUSPEND.into()),
                 _ => Ok(args),
             }
         }
@@ -1201,10 +1277,19 @@ mod tests {
         fn events(&mut self) -> Vec<(String, Scalar)> {
             std::mem::take(&mut self.events)
         }
+        fn scene(&mut self) -> Option<String> {
+            self.scene.take()
+        }
     }
 
     const SHAPE: Shape = Shape {
-        functions: &["Test.Echo", "Unit.Get", "Unit.GetHealth"],
+        functions: &[
+            "Test.Echo",
+            "Test.Refuse",
+            "Test.Wait",
+            "Unit.Get",
+            "Unit.GetHealth",
+        ],
         enums: &[("Event", &["MatchStart", "UnitDied"])],
         events: &[
             ("MatchStart", ""),
@@ -1226,6 +1311,7 @@ mod tests {
         let mut host = Echo {
             calls: Vec::new(),
             events,
+            scene: None,
         };
         let result = execute(source, libraries, &SHAPE, &mut host);
         (result, host.calls)
@@ -1278,7 +1364,7 @@ mod tests {
             "print",
             "pairs",
             "next",
-            "pcall",
+            "xpcall",
             "load",
             "setmetatable",
             "getmetatable",
@@ -1360,6 +1446,79 @@ mod tests {
             error.ends_with(":2: x ^ y differs between machines: write math.pow(x, y)"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn pcall_catches_the_scripts_own_errors() {
+        let (result, calls) = run(
+            "Event.On(Enum.Event.MatchStart, function() \
+             local ok, e = pcall(error, 'boom', 0) Test.Echo(ok, e) \
+             ok, e = pcall(error, {code = 3}) Test.Echo(ok, e.code) \
+             ok, e = pcall(function() local x = nil return x.y end) Test.Echo(ok, e) \
+             ok, e = pcall(require, 'nope') Test.Echo(ok, e) \
+             Test.Echo(pcall(function(a) return a + 1, 'b' end, 2)) end)",
+            start(),
+        );
+        result.unwrap();
+        let echoed: Vec<Vec<Scalar>> = calls.into_iter().map(|(_, args)| args).collect();
+        let s = |t: &str| Scalar::String(t.into());
+        assert_eq!(
+            echoed,
+            [
+                vec![Scalar::Boolean(false), s("boom")],
+                vec![Scalar::Boolean(false), Scalar::Integer(3)],
+                vec![
+                    Scalar::Boolean(false),
+                    s("[string \"mission.lua\"]:1: attempt to index a nil value (local 'x')")
+                ],
+                vec![
+                    Scalar::Boolean(false),
+                    s("require: no library nope (scripts/nope.lua in a package)")
+                ],
+                vec![Scalar::Boolean(true), Scalar::Integer(3), s("b")],
+            ]
+        );
+    }
+
+    #[test]
+    fn pcall_never_catches_what_stops_a_run() {
+        let refused = run(
+            "Event.On(Enum.Event.MatchStart, function() pcall(Test.Refuse) Test.Echo('on') end)",
+            start(),
+        );
+        assert!(refused.0.unwrap_err().ends_with("Test.Refuse: refused"));
+        assert!(!refused.1.iter().any(|(name, _)| name == "Test.Echo"));
+        let looping = run(
+            "Event.On(Enum.Event.MatchStart, function() \
+             while true do pcall(function() while true do end end) end end)",
+            start(),
+        );
+        assert_eq!(
+            looping.0.unwrap_err(),
+            format!("The script ran more than {INSTRUCTION_LIMIT} instructions")
+        );
+        let hungry = run(
+            "Event.On(Enum.Event.MatchStart, function() local t = {} \
+             pcall(function() for i = 1, 4000 do t[i] = string.rep('x', 60000) .. i end end) \
+             Test.Echo('on') end)",
+            start(),
+        );
+        assert_eq!(hungry.0.unwrap_err(), "The script used more than 64 MiB");
+        // A scene's wait inside a pcall still ends the run there.
+        let mut host = Echo {
+            calls: Vec::new(),
+            events: Vec::new(),
+            scene: Some("opening".into()),
+        };
+        let ran = execute(
+            "function Scenes.opening() pcall(Test.Wait) Test.Echo('after') end",
+            &Libraries::new(),
+            &SHAPE,
+            &mut host,
+        )
+        .unwrap();
+        assert_eq!(ran.scene, Some(false));
+        assert!(!host.calls.iter().any(|(name, _)| name == "Test.Echo"));
     }
 
     #[test]

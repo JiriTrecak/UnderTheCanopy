@@ -354,6 +354,39 @@ fn cues_reach_only_their_audience() {
 }
 
 #[test]
+fn the_log_changes_nothing_and_outlives_a_failed_run() {
+    let body = |log: &str| {
+        format!(
+            r#"
+        Event.On(Enum.Event.MatchStart, function()
+          {log}
+          Store.Set("n", Rng.Integer(1, 100))
+          Unit.Get("guard"):Kill()
+        end)
+        Event.On(Enum.Event.UnitDied, function(e)
+          {log}
+          error("stop")
+        end)
+    "#
+        )
+    };
+    let mut quiet = world(&body(""));
+    let mut logged = world(&body(r#"Debug.Log({wave = 2, who = Unit.Get("hero")})"#));
+    steps(&mut quiet, 12);
+    steps(&mut logged, 12);
+    assert_eq!(quiet.state(), logged.state(), "logging changes nothing");
+    let lines: Vec<String> = logged
+        .take_script_log()
+        .into_iter()
+        .map(|l| l.text)
+        .collect();
+    // The failed run's line is kept: it explains the failure.
+    assert_eq!(lines, ["{wave = 2, who = Unit(hero)}"; 2]);
+    assert!(logged.take_script_log().is_empty());
+    assert!(error(&logged).unwrap().ends_with("stop"));
+}
+
+#[test]
 fn the_generated_reference_is_current() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (file, wanted) in [
@@ -1592,7 +1625,13 @@ impl Systems for Equipped {
 
 fn run(world: &World, state: &mut State, systems: &dyn Systems) -> Option<Vec<MissionEffect>> {
     let script = world.mission().unwrap().script.clone();
-    mission::tick(state, world.catalog(), &script, systems)
+    mission::tick(
+        state,
+        world.catalog(),
+        &script,
+        systems,
+        &mut Default::default(),
+    )
 }
 
 fn store(state: &State) -> &BTreeMap<String, Scalar> {
@@ -1710,7 +1749,13 @@ fn every_function_of_the_spec_answers_through_the_api() {
             .expect("the script compiles")
             .expect("a mission");
         let mut state = world.state().clone();
-        mission::tick(&mut state, world.catalog(), &script, &Current);
+        mission::tick(
+            &mut state,
+            world.catalog(),
+            &script,
+            &Current,
+            &mut Default::default(),
+        );
         state.mission.and_then(|m| m.error).unwrap_or_default()
     };
     for function in spec::FUNCTIONS {

@@ -16,6 +16,7 @@ pub mod audience;
 pub mod check;
 pub mod cinema;
 mod effect;
+pub mod log;
 pub mod sandbox;
 mod script;
 pub mod spec;
@@ -58,12 +59,13 @@ pub const TICKS_PER_SECOND: u32 = 40;
 /// The script runs on game ticks divisible by this.
 pub const RUN_EVERY: u32 = 4;
 
-/// A match's mission: the compiled script and the effects of its latest run (for tests and
-/// debugging; not saved).
+/// A match's mission: the compiled script, the effects of its latest run (for tests and
+/// debugging) and its log ([`log`]); none of it saved.
 #[derive(Debug)]
 pub struct Runtime {
     pub script: Arc<Script>,
     effects: Vec<MissionEffect>,
+    log: log::Log,
 }
 
 impl Runtime {
@@ -71,12 +73,18 @@ impl Runtime {
         Self {
             script,
             effects: Vec::new(),
+            log: log::Log::default(),
         }
     }
 
     /// Effects applied by the most recent successful run.
     pub fn effects(&self) -> &[MissionEffect] {
         &self.effects
+    }
+
+    /// What the script logged and was warned about since the last take.
+    pub fn take_log(&mut self) -> Vec<log::Line> {
+        self.log.take()
     }
 
     /// Turns scripted units, then runs the script when due. True when the run put a unit
@@ -115,6 +123,7 @@ impl Runtime {
             catalog,
             &self.script,
             &systems::Live { catalog, spells },
+            &mut self.log,
         ) {
             Some(effects) => {
                 self.effects = effects;
@@ -272,13 +281,14 @@ pub fn clicked(state: &mut State, owner: canopy_content::placement::Owner, actor
     }
 }
 
-/// Advances the mission by one game tick. Returns the applied effects when the script ran
-/// successfully.
+/// Advances the mission by one game tick, writing what the run logged to `log`. Returns
+/// the applied effects when the script ran successfully.
 pub fn tick(
     state: &mut State,
     catalog: &Catalog,
     script: &Script,
     systems: &dyn Systems,
+    log: &mut log::Log,
 ) -> Option<Vec<MissionEffect>> {
     let mission = state.mission.as_ref()?;
     // A decided match runs the script once more, when it listens for `MatchEnded`.
@@ -309,16 +319,17 @@ pub fn tick(
     }
     // A skip between runs plays the scene alone: the events wait for the next run.
     let mut api = api::Api::new(state, catalog, script, systems, mission.clone(), due);
-    let result = script
+    let ran = script
         .program(&catalog.content.scripts)
-        .and_then(|program| sandbox::run(program, &shape(), &mut api))
-        .and_then(|ran| {
-            if ran.scene == Some(true) {
-                api.scene_ended();
-            }
-            api.tidy_cinema();
-            api.finish()
-        });
+        .and_then(|program| sandbox::run(program, &shape(), &mut api));
+    log.write(state.tick, api.take_notes());
+    let result = ran.and_then(|ran| {
+        if ran.scene == Some(true) {
+            api.scene_ended();
+        }
+        api.tidy_cinema();
+        api.finish()
+    });
     match result {
         Ok((mut draft, effects)) => {
             draft.cinema.cast(&effects);
