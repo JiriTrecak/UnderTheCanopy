@@ -1,42 +1,6 @@
-//! Command-line options. `capture-screens`, `previews`, `shot` and `bench-render` are
-//! developer tools, in builds with the `dev-tools` feature only (the `just` recipes).
-//!
-//! ```text
-//! canopy [--data <folder>] [--no-vsync] [--map <id> [--autoplay] | --spectate <id>] [--players <n>] [--races <race,…>]
-//!        [--tick <n>] [--camera <x,z,zoom[,yaw]>] [--hour <h>] [graphics]
-//! canopy edit [--data <folder>]  (opens the editor; docs/editor.md)
-//! canopy mcp [--data <folder>]   (the editor's MCP server without a window)
-//! canopy replay <file.utcr> [--verify] [--data <folder>]  (watch a replay; --verify plays it headless and checks it)
-//! canopy replay <out.utcr> --record <map> [--ticks <n>]  (records a stand-in match: a computer player's commands sent as a human's)
-//! canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only <group>] (the groups: `screens::capture`)
-//!                         [--data <folder>]
-//! canopy previews [scenery|patch|scatter|soil|grass|wall|kind|water|base]… [--missing]
-//!                 (the map panel's pictures, rendered into base/previews; D176)
-//! canopy shot --map <id> --camera <x,z,zoom[,yaw] | battle[,zoom]> --out <png>
-//!             [--tick <n>] [--players <n>] [--races <race,…>] [--crowd <n> | --gallery [--only <text>]] [--colors <i,j,…>] [--size <w>x<h>]
-//!             [--hour <h>] [--time <s>] [--frames <n>] [--no-shadows] [--pitch <deg>]
-//!             [--sequence <frames>,<step>] [--effect <id>[,<age>[,<radius>]]]…
-//!             [--flight <id>,<age>,<metres>,<ticks>]…
-//!             [--kill <text>[,<ticks>]] [--viewer <slot>]
-//!             [--select all|player:<slot>|<id,…>] [--health damaged|always|selected]
-//!             [--damage <percent>[,<percent>…]] [--data <folder>] [graphics]
-//!             [--play | --observe] [--input <script>] (the HUD; see `tools::rig`)
-//! canopy shot --play --map <mission> --scene <name> --out <folder> [--sheet] [--compare <rev>]
-//!             [--set <variable>=<value>]…  (a mission scene's frames; see `tools::scene_preview`)
-//! canopy shot --map <mission> --scene list  (the mission's scenes)
-//! graphics: [--preset low|medium|high|ultra] (first; later options adjust it)
-//!           [--render-scale <0.5–1>] [--no-bloom]
-//!           [--lod-pixels <px>] (live models' level-of-detail deviation; 0: full detail)
-//!           [--biome <id>] (preview the map in another biome's look)
-//!           [--atmosphere <id>] (preview the map in another atmosphere, D118)
-//!           [--water <id>] (the map's water as another water profile, D171)
-//!           [--without <term,…>] (shot: lighting and post terms switched off, to measure
-//!           what each adds; `canopy_render::audit::TERMS`, D121)
-//!           [--fov <degrees>] (the camera's vertical field of view at 16:9, framed like
-//!           the game's: the eye nearer for a wider lens; the game's is 34.3)
-//!           [--target-height <m>] (shot: the height the camera looks at, in place of the
-//!           ground's under its focus: the same camera over two maps of one place)
-//! ```
+//! Command-line options: [`USAGE`] lists them (`canopy --help`). `capture-screens`,
+//! `previews`, `shot` and `bench-render` are developer tools, in builds with the `dev-tools`
+//! feature only (the `just` recipes).
 //!
 //! `--map` plays a skirmish (you on the first start, computer players on the others, or
 //! on the first `--players` starts); with `--autoplay` the map's autoplay plan plays you
@@ -49,6 +13,58 @@
 
 use anyhow::{Context, Result, bail};
 use std::path::PathBuf;
+
+/// What `canopy --help` prints: every command, its options and an example each.
+pub const USAGE: &str = "\
+canopy [--data <folder>] [--no-vsync] [--map <id> [--autoplay] | --spectate <id>] [--players <n>] [--races <race,…>]
+       [--tick <n>] [--camera <x,z,zoom[,yaw]>] [--hour <h>] [graphics]
+canopy edit [--data <folder>]  (opens the editor; docs/editor.md)
+canopy mcp [--data <folder>]   (the editor's MCP server without a window)
+canopy check <package> [--routes] [--data <folder>]  (checks a campaign or map package; `canopy check --help`)
+canopy replay <file.utcr> [--verify] [--data <folder>]  (watch a replay; --verify plays it headless and checks it)
+canopy replay <out.utcr> --record <map> [--ticks <n>]  (records a stand-in match: a computer player's commands sent as a human's)
+canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only <group>] (the groups: `screens::capture`)
+                        [--data <folder>]
+canopy previews [scenery|patch|scatter|soil|grass|wall|kind|water|base]… [--missing]
+                (the map panel's pictures, rendered into base/previews; D176)
+canopy shot --map <id> --camera <x,z,zoom[,yaw] | battle[,zoom]> --out <png>
+            [--tick <n>] [--players <n>] [--races <race,…>] [--crowd <n> | --gallery [--only <text>]] [--colors <i,j,…>] [--size <w>x<h>]
+            [--hour <h>] [--time <s>] [--frames <n>] [--no-shadows] [--pitch <deg>]
+            [--sequence <frames>,<step>] [--effect <id>[,<age>[,<radius>]]]…
+            [--flight <id>,<age>,<metres>,<ticks>]…
+            [--kill <text>[,<ticks>]] [--viewer <slot>]
+            [--select all|player:<slot>|<id,…>] [--health damaged|always|selected]
+            [--damage <percent>[,<percent>…]] [--data <folder>] [graphics]
+            [--play | --observe] [--input <script>] (the HUD; see `tools::rig`)
+canopy shot --play --map <mission> --scene <name> --out <folder> [--sheet] [--compare <rev>]
+            [--set <variable>=<value>]…  (a mission scene's frames; see `tools::scene_preview`)
+canopy shot --map <mission> --scene list  (the mission's scenes)
+graphics: [--preset low|medium|high|ultra] (first; later options adjust it)
+          [--render-scale <0.5–1>] [--no-bloom]
+          [--lod-pixels <px>] (live models' level-of-detail deviation; 0: full detail)
+          [--biome <id>] (preview the map in another biome's look)
+          [--atmosphere <id>] (preview the map in another atmosphere, D118)
+          [--water <id>] (the map's water as another water profile, D171)
+          [--without <term,…>] (shot: lighting and post terms switched off, to measure
+          what each adds; `canopy_render::audit::TERMS`, D121)
+          [--fov <degrees>] (the camera's vertical field of view at 16:9, framed like
+          the game's: the eye nearer for a wider lens; the game's is 34.3)
+          [--target-height <m>] (shot: the height the camera looks at, in place of the
+          ground's under its focus: the same camera over two maps of one place)
+
+Examples:
+  canopy --map my-map --players 2                   a skirmish against a computer player
+  canopy edit                                       the editor (a repository checkout)
+  canopy mcp                                        the editor's tools for an agent
+  canopy check my-map.utcm                          check a map package
+  canopy replay last.utcr --verify                  play a replay headless and check it
+  canopy capture-screens --out shots --only editor  the editor's screens as pictures
+  canopy previews scenery --missing                 the map panel's missing pictures
+  canopy shot --map my-map --camera 128,128,1 --out my-map.png
+  canopy bench-render --scenes crowd                the GPU benchmark
+`capture-screens`, `previews`, `shot` and `bench-render` need a build with the `dev-tools`
+feature (the `just` recipes).
+";
 
 /// A camera pose: focus `x`, `z` (cells), zoom (1 = the game's default distance) and yaw
 /// in degrees (0 looks north, as in the game).

@@ -5,6 +5,7 @@
 mod text;
 mod app;
 mod campaign;
+mod check;
 mod clipboard;
 mod data;
 mod feedback;
@@ -44,7 +45,15 @@ fn main() -> Result<()> {
     {
         tracing::debug!(%error, "worker threads left at their priority");
     }
-    if std::env::args().nth(1).as_deref() == Some("bench-render") {
+    let command = std::env::args().nth(1);
+    if command.as_deref() == Some("check") {
+        return check::run(std::env::args().skip(2));
+    }
+    if std::env::args().skip(1).any(|a| a == "--help" || a == "-h") {
+        print!("{}", options::USAGE);
+        return Ok(());
+    }
+    if command.as_deref() == Some("bench-render") {
         #[cfg(feature = "dev-tools")]
         let result = tools::bench::run(std::env::args().skip(2));
         #[cfg(not(feature = "dev-tools"))]

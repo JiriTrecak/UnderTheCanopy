@@ -398,6 +398,9 @@ pub fn content_digest(paths: &Paths) -> Result<String> {
 /// out with a warning.
 pub fn map_files(paths: &Paths) -> Result<Vec<MapFile>> {
     let mut files = map::library(&paths.data).map_err(|e| anyhow!("maps: {e}"))?;
+    for folder in canopy_content::sources::unread_groups(&paths.data) {
+        tracing::warn!(%folder, "not a map group: its maps are not read");
+    }
     for (folder, group) in [
         (paths.user_maps(), "custom"),
         (paths.downloaded_maps(), "downloaded"),
