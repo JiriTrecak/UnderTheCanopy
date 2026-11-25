@@ -12,6 +12,7 @@ mod feedback;
 mod files;
 mod format;
 mod gpu;
+mod headless;
 mod light_bake;
 mod live;
 mod options;
@@ -32,9 +33,10 @@ mod world;
 
 use anyhow::Result;
 use options::Command;
+use std::process::ExitCode;
 use winit::event_loop::EventLoop;
 
-fn main() -> Result<()> {
+fn main() -> Result<ExitCode> {
     telemetry::init();
     // The simulation's worker threads (`canopy_sim::parallel`) work inside ticks.
     if let Err(error) = rayon::ThreadPoolBuilder::new()
@@ -47,11 +49,17 @@ fn main() -> Result<()> {
     }
     let command = std::env::args().nth(1);
     if command.as_deref() == Some("check") {
-        return check::run(std::env::args().skip(2));
+        return check::run(std::env::args().skip(2)).map(|()| ExitCode::SUCCESS);
+    }
+    if let Some((_, tool)) = headless::TOOLS
+        .iter()
+        .find(|(name, _)| command.as_deref() == Some(name))
+    {
+        return headless::run(*tool, std::env::args().skip(2).collect());
     }
     if std::env::args().skip(1).any(|a| a == "--help" || a == "-h") {
         print!("{}", options::USAGE);
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     if command.as_deref() == Some("bench-render") {
         #[cfg(feature = "dev-tools")]
@@ -59,7 +67,7 @@ fn main() -> Result<()> {
         #[cfg(not(feature = "dev-tools"))]
         let result = no_dev_tools();
         telemetry::print_span_times();
-        return result;
+        return result.map(|()| ExitCode::SUCCESS);
     }
     let options = options::Options::parse(std::env::args().skip(1))?;
     let paths = paths::Paths::resolve(options.data.clone())?;
@@ -107,7 +115,7 @@ fn main() -> Result<()> {
         }
     };
     telemetry::print_span_times();
-    result
+    result.map(|()| ExitCode::SUCCESS)
 }
 
 /// What the shipped game answers a developer tool's command.
