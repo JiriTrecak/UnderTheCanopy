@@ -1,38 +1,20 @@
-//! Whatever maps the repository ships must start a match and pass the editor's playability
-//! checks: room and flat dry ground for every start, and lanes wide enough for armies to
-//! every start, camp and amber site. No test here names a shipped map.
+//! Whatever maps the repository ships pass the package check of `canopy check`: they follow
+//! the content's rules, start a match, give every start room and flat dry ground, leave
+//! lanes wide enough for armies to every start, camp and amber site, name only known text,
+//! and pass the mission check when they have a script. No test here names a shipped map.
 
 use crate::shipped;
-use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 
 #[test]
-fn shipped_maps_are_playable_and_armies_reach_everything() {
+fn shipped_maps_pass_the_package_check() {
     shipped::each(|shipped| {
-        let (file, map, content) = (&shipped.file, &shipped.map, &shipped.content);
-        // Human seats: the computer players' navigation (built per player on load) is not
-        // what this checks, and on large forest maps it is most of the time.
-        let setup = MatchSetup {
-            seed: 1,
-            slots: map
-                .player_starts
-                .iter()
-                .map(|s| Slot {
-                    difficulty: Default::default(),
-                    player: s.player - 1,
-                    kind: SlotKind::Human,
-                    name: None,
-                    team: None,
-                    hero: None,
-                    race: None,
-                })
-                .collect(),
-            ..Default::default()
-        };
-        let world = World::new(content.clone(), map, setup)
-            .unwrap_or_else(|error| panic!("{}: {}", file.file, error.0));
-        canopy_sim::mapcheck::playable(map, world.catalog(), world.terrain())
-            .unwrap_or_else(|error| panic!("{}: {error}", file.file));
-        canopy_sim::mapcheck::connected(map, world.terrain())
-            .unwrap_or_else(|error| panic!("{}: {error}", file.file));
+        let checked =
+            canopy_sim::package_check::map(&shipped.content, &shipped.map, &shipped.file.file);
+        assert!(
+            checked.problems.is_empty(),
+            "{}:\n{}",
+            shipped.file.file,
+            checked.problems.join("\n")
+        );
     });
 }

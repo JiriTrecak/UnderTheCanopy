@@ -113,6 +113,41 @@ pub struct Report {
     pub scenes: Vec<String>,
 }
 
+impl Report {
+    /// The routes walked with their narrowest width, the scripted spawns' corridors and
+    /// what is flagged: one line each (`canopy check --routes`).
+    pub fn describe(&self) -> String {
+        use std::fmt::Write;
+        let mut out = String::new();
+        for route in &self.routes {
+            let width = route
+                .width
+                .map_or("no ground".into(), |(w, (x, y))| format!("{w} at {x},{y}"));
+            let state = match (route.reached, route.large, route.walled) {
+                (false, _, _) => "NO WAY",
+                (true, false, _) => "narrow",
+                (true, true, true) => "walled",
+                (true, true, false) => "open",
+            };
+            let _ = writeln!(
+                out,
+                "  {:<52} -> {:<22} r {:<4} {state:<7} narrowest {width}",
+                route.from, route.to, route.radius
+            );
+        }
+        for (id, width) in &self.spawns {
+            let _ = writeln!(
+                out,
+                "  scripted `{id}` spawns in a corridor {width} cells wide"
+            );
+        }
+        for warning in &self.warnings {
+            let _ = writeln!(out, "  flagged: {warning}");
+        }
+        out
+    }
+}
+
 /// Checks the mission of `map` (named `name` in findings) against `content`.
 pub fn check(content: &Arc<Content>, map: &UtcMap, name: &str) -> Report {
     let _span = tracing::info_span!("mission check").entered();

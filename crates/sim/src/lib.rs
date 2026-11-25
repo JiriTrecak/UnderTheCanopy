@@ -44,6 +44,8 @@ pub mod movement;
 pub mod navigation;
 pub mod neutrals;
 pub mod orders;
+#[cfg(feature = "check")]
+pub mod package_check;
 pub mod parallel;
 pub mod pools;
 pub mod setup;

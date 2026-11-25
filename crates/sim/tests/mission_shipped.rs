@@ -1,80 +1,45 @@
-//! Every shipped campaign mission passes the mission check (docs/campaign.md "Checking a
-//! mission"): no stranded unit, no wave region in a building or on closed ground, every
-//! region and wave target open to the real pathfinder, no scripted crate walling a
-//! corridor, and every scene playing skipped without a script error and ending with
-//! cinematic mode off. No test here names a shipped map.
+//! Every shipped campaign passes the package check of `canopy check` (docs/campaign.md
+//! "Checking a mission"): the campaign's own rules, and each mission's map rules, text keys
+//! and mission check (no stranded unit, no wave region in a building or on closed ground,
+//! every region and wave target open to the real pathfinder, no scripted crate walling a
+//! corridor, every scene playing skipped without a script error and ending with cinematic
+//! mode off). No test here names a shipped map.
 //!
 //! `cargo test -p canopy-sim --test sim mission_shipped:: -- --nocapture` prints each mission's
 //! routes with their narrowest width, and what is flagged.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the check, printed only
 
 use crate::shipped::{self, data};
-use canopy_content::{Content, assets::Files, campaign, map};
-use canopy_sim::mission::check::{self, Report};
-use std::{fmt::Write, sync::Arc, time::Instant};
-
-/// What a mission's check prints.
-fn summary(name: &str, report: &Report, seconds: f64) -> String {
-    let mut out = format!(
-        "{name}: {} scenes, {} routes, {} findings ({seconds:.1} s)\n",
-        report.scenes.len(),
-        report.routes.len(),
-        report.findings.len(),
-    );
-    for route in &report.routes {
-        let width = route
-            .width
-            .map_or("no ground".into(), |(w, (x, y))| format!("{w} at {x},{y}"));
-        let state = match (route.reached, route.large, route.walled) {
-            (false, _, _) => "NO WAY",
-            (true, false, _) => "narrow",
-            (true, true, true) => "walled",
-            (true, true, false) => "open",
-        };
-        let _ = writeln!(
-            out,
-            "  {:<52} -> {:<22} r {:<4} {state:<7} narrowest {width}",
-            route.from, route.to, route.radius
-        );
-    }
-    for (id, width) in &report.spawns {
-        let _ = writeln!(
-            out,
-            "  scripted `{id}` spawns in a corridor {width} cells wide"
-        );
-    }
-    for warning in &report.warnings {
-        let _ = writeln!(out, "  flagged: {warning}");
-    }
-    out
-}
+use canopy_content::{assets::Files, campaign, sources::Sources};
+use canopy_sim::package_check;
+use std::time::Instant;
 
 #[test]
-fn shipped_missions_pass_the_mission_check() {
-    let base = shipped::base();
+fn shipped_campaigns_pass_the_package_check() {
+    let sources = Sources::new(data());
+    let mut problems = Vec::new();
     let mut missions = Vec::new();
     for package in campaign::library(data()).unwrap_or_else(|errors| panic!("{errors}")) {
-        for file in &package.missions {
-            let map = map::package::load(&file.path).unwrap_or_else(|errors| panic!("{errors}"));
-            let packages = canopy_content::kinds::match_packages(data(), &file.path)
-                .unwrap_or_else(|e| panic!("{e}"));
-            let content = match Content::layered(&packages, Files::Skip) {
-                Some(loaded) => Arc::new(loaded.unwrap_or_else(|errors| panic!("{errors}"))),
-                None => base.clone(),
-            };
-            missions.push((format!("{}/{}", package.id(), file.id), map, content));
+        let target = sources.target(&package.package.root, shipped::base(), Files::Skip);
+        problems.extend(target.problems);
+        for (file, loaded) in target.maps {
+            match loaded {
+                Ok((map, content)) => {
+                    missions.push((format!("{}/{}", package.id(), file.id), map, content))
+                }
+                Err(error) => problems.push(format!("{}: {error}", file.file)),
+            }
         }
     }
     // One mission a thread: each check is independent.
-    let reports: Vec<(String, Report)> = std::thread::scope(|scope| {
+    let checked: Vec<(String, package_check::Checked, f64)> = std::thread::scope(|scope| {
         let runs: Vec<_> = missions
             .iter()
             .map(|(name, map, content)| {
                 scope.spawn(move || {
                     let started = Instant::now();
-                    let report = check::check(content, map, name);
-                    let text = summary(name, &report, started.elapsed().as_secs_f64());
-                    (text, report)
+                    let checked = package_check::map(content, map, name);
+                    (name.clone(), checked, started.elapsed().as_secs_f64())
                 })
             })
             .collect();
@@ -82,14 +47,20 @@ fn shipped_missions_pass_the_mission_check() {
             .map(|run| run.join().expect("the check runs"))
             .collect()
     });
-    let mut findings = Vec::new();
-    for (text, report) in reports {
-        print!("{text}");
-        findings.extend(report.findings);
+    for (name, checked, seconds) in checked {
+        let report = checked.mission.unwrap_or_default();
+        print!(
+            "{name}: {} scenes, {} routes, {} problems ({seconds:.1} s)\n{}",
+            report.scenes.len(),
+            report.routes.len(),
+            checked.problems.len(),
+            report.describe()
+        );
+        problems.extend(checked.problems.into_iter().map(|p| format!("{name}: {p}")));
     }
     assert!(
-        findings.is_empty(),
-        "The mission check found:\n{}",
-        findings.join("\n")
+        problems.is_empty(),
+        "The package check found:\n{}",
+        problems.join("\n")
     );
 }

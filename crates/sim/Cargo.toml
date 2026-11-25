@@ -11,7 +11,8 @@ publish.workspace = true
 autotests = false
 
 [features]
-# The mission check (`mission::check`): a tool of tests and tools, not of the game.
+# The package and mission checks (`package_check`, `mission::check`): `canopy check`, the
+# tests and the headless tools; the libraries that only play matches leave them out.
 check = []
 
 [dependencies]
