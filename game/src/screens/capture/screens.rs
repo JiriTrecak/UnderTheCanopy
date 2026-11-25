@@ -2,6 +2,7 @@
 //! feedback, a match with its overlays, and replays.
 
 use super::*;
+use crate::campaign::Stored as _;
 
 pub(super) fn sample_mission(portrait: canopy_content::Id) -> canopy_sim::view::MissionView {
     use canopy_sim::mission::state::{Dialogue, ObjectiveState};

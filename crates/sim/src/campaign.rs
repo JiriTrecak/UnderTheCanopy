@@ -10,6 +10,10 @@
 //! Tech limits are per owner ([`lock`], [`refused`]): the campaign sets player 1's, and a
 //! computer player's behaviour can limit its own the same way.
 
+mod progress;
+
+pub use progress::Progress;
+
 use crate::{
     catalog::Catalog,
     entity::Entity,

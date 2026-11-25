@@ -19,7 +19,7 @@ use super::{
     ui_host::UiHost,
     widgets,
 };
-use crate::campaign::Progress;
+use crate::campaign::{Progress, Stored as _};
 use crate::data::GameData;
 use crate::saves::SaveBody;
 use canopy_content::campaign::{CampaignPackage, Step, paragraphs};
