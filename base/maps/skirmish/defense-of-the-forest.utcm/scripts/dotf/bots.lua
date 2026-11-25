@@ -19,6 +19,14 @@
 -- discounted without a ready teleport, a retreat fading over seconds instead of flipping,
 -- no enemy net worth (the late game itself stands in for a lead), fights taken only when
 -- the side kills clearly faster than it dies, no dive under an untanked tower.
+--
+-- What a map may change before it calls Bots.Play (its own mission.lua, or a copy of this
+-- map): Bots.Modes, the modes in tie order, each {name, module} whose module answers
+-- desire(B, P, M) (a want, Hero.want(name, desire), or nil) and think(B, P, M, want); drop
+-- one, replace one or add one ("laning" is the fallback and stays). The "shop" mode's
+-- module also buys where a hero stands (buy_here): without it the heroes never shop.
+-- Bots.Weights scales a mode's desire by name, in percent (none by default):
+-- Bots.Weights.farm = 150 farms more, Bots.Weights.ward = 0 never wards.
 local Core = require("dotf.bots.core")
 local Picture = require("dotf.bots.picture")
 local Hero = require("dotf.bots.hero")
@@ -39,14 +47,16 @@ local dist = Core.dist
 
 local Bots = {}
 
--- Every mode, in the order a tie between two goes to the earlier.
-local MODES = {
+-- Every mode, in the order a tie between two goes to the earlier (see the top for what a
+-- map may change).
+Bots.Modes = {
   {"laning", Laning}, {"retreat", Retreat}, {"attack", Attack}, {"team_roam", TeamRoam},
   {"roam", Roam}, {"farm", Farm}, {"push", Push}, {"defend", Defend}, {"rune", Rune},
   {"ward", Ward}, {"shop", Items},
 }
+Bots.Weights = {}
+-- Each mode's module by name, from Bots.Modes as Bots.Play finds it.
 local THINK = {}
-for _, m in ipairs(MODES) do THINK[m[1]] = m[2] end
 
 -- A hero seen this recently is still the watch's: its health lost since counts as damage.
 local GAP = 0.75
@@ -200,12 +210,14 @@ local function decide(B, P, M, acted)
   -- OpenHyperAI smooths the attack desire every frame (70% of the last, 30% of the new); at
   -- five decisions a second that is about 40% and 60%.
   local smoothed
-  for _, m in ipairs(MODES) do
+  for _, m in ipairs(Bots.Modes) do
     local w = m[2].desire(B, P, M)
     if m[1] == "attack" then
       smoothed = (plan.attack * 4 + (w and w.desire or 0) * 6) // 10
       if w then w.desire = smoothed end
     end
+    local weight = Bots.Weights[m[1]]
+    if w and weight then w.desire = w.desire * weight // 100 end
     consider(w)
   end
   local choice = best or Hero.want("laning", 0)
@@ -215,9 +227,10 @@ local function decide(B, P, M, acted)
     plan.gank_lane, plan.gank_after = nil, t + 180
   end
   plan.mode, plan.desire, plan.target = choice.mode, choice.desire, choice.target
-  plan.attack = math.max(smoothed, 0)
+  plan.attack = math.max(smoothed or 0, 0)
   -- Buying where it stands costs no step; selling at a shop takes this one.
-  acted = Items.buy_here(B, P) or acted
+  local shop = THINK.shop
+  acted = shop and shop.buy_here and shop.buy_here(B, P) or acted
   if acted then return end
   -- A far goal: teleport toward it when a teleport is ready.
   if Teleport.carries(B, P.config) and Teleport.consider(B, P, choice) then return end
@@ -342,6 +355,7 @@ end
 -- - `courier` {definition, binding};
 -- - `respawn(level)`: seconds a hero of that level stays down; `nobody`, `size`.
 function Bots.Play(config)
+  for _, m in ipairs(Bots.Modes) do THINK[m[1]] = m[2] end
   for _, S in ipairs(config.sides) do
     S.lane_order = {S.mid, S.safe, S.off}
   end
