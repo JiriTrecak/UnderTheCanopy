@@ -167,7 +167,7 @@ fn a_campaign_reads_its_steps_and_maps() {
         json!({"race": "red", "card": "asset.icon", "background": "asset.icon", "steps": steps()}),
         &["first-map", "second-map"],
     );
-    let found = campaign::open(&root).unwrap_or_else(|e| panic!("{e}"));
+    let found = campaign::open(&root, campaign::Origin::Shipped).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(messages(&found), Vec::<String>::new());
     assert_eq!(found.missions.len(), 2);
     assert_eq!(found.campaign.steps.len(), 5);
@@ -178,11 +178,14 @@ fn a_campaign_reads_its_steps_and_maps() {
 
 #[test]
 fn tech_adds_up_down_the_steps() {
-    let found = campaign::open(&package(
-        "tech",
-        json!({"race": "red", "steps": steps()}),
-        &["first-map", "second-map"],
-    ))
+    let found = campaign::open(
+        &package(
+            "tech",
+            json!({"race": "red", "steps": steps()}),
+            &["first-map", "second-map"],
+        ),
+        campaign::Origin::Shipped,
+    )
     .unwrap();
     let c = &found.campaign;
     let ids = |set: std::collections::BTreeSet<canopy_content::Id>| {
@@ -205,8 +208,11 @@ fn broken_campaigns_say_what_is_wrong() {
     let broken = |name: &str, change: &dyn Fn(&mut Value), expected: &str| {
         let mut document = json!({"race": "red", "steps": steps()});
         change(&mut document);
-        let found = campaign::open(&package(name, document, &["first-map", "second-map"]))
-            .unwrap_or_else(|e| panic!("{e}"));
+        let found = campaign::open(
+            &package(name, document, &["first-map", "second-map"]),
+            campaign::Origin::Shipped,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
         let found = messages(&found);
         assert!(
             found.iter().any(|m| m.contains(expected)),
@@ -273,7 +279,13 @@ fn broken_campaigns_say_what_is_wrong() {
     // Unknown fields are refused when the package opens.
     let mut extra = json!({"race": "red", "steps": steps()});
     extra["steps"][2]["nextMission"] = json!("second");
-    assert!(campaign::open(&package("extra", extra, &["first-map"])).is_err());
+    assert!(
+        campaign::open(
+            &package("extra", extra, &["first-map"]),
+            campaign::Origin::Shipped
+        )
+        .is_err()
+    );
 }
 
 /// D110: drafts check loosely and never ship; one early access line in all the campaigns,
@@ -309,7 +321,7 @@ fn drafts_and_the_early_access_line_shape_a_release() {
         held.join("outlines/later.json"),
         json!({"pitch": "Hold the yard.", "kinds": ["defend"]}),
     );
-    let found = campaign::open(&held).unwrap();
+    let found = campaign::open(&held, campaign::Origin::Shipped).unwrap();
     assert_eq!(
         messages(&found),
         Vec::<String>::new(),
@@ -318,7 +330,7 @@ fn drafts_and_the_early_access_line_shape_a_release() {
     assert_eq!(found.campaign.early_access(), Some(5));
     assert_eq!(found.campaign.playable().steps.len(), 6);
     write(held.join("outlines/nowhere.json"), json!({"tension": 7}));
-    let found = messages(&campaign::open(&held).unwrap());
+    let found = messages(&campaign::open(&held, campaign::Origin::Shipped).unwrap());
     assert!(
         found.iter().any(|m| m.contains("no step nowhere")),
         "{found:?}"
@@ -387,4 +399,102 @@ fn drafts_and_the_early_access_line_shape_a_release() {
     std::fs::rename(&other, shelf.join("other.utcc")).unwrap();
     let refused = campaign::folder(&shelf).unwrap_err().to_string();
     assert!(refused.contains("the game has one"), "{refused}");
+}
+
+/// The game offers the shipped campaigns, then the player's installed ones, each by
+/// `order`, then id. The early access line is the shipped campaigns' alone: a player's
+/// campaign plays in full. A player's campaign that takes an id already listed, or does not
+/// open, is left out with a note.
+#[test]
+fn player_campaigns_list_after_the_shipped_and_play_in_full() {
+    let one_chapter = |order: Option<u32>, line: bool| {
+        let mut steps = vec![json!({"kind": "chapter", "id": "c", "title": "C"})];
+        if line {
+            steps.push(json!({"kind": "earlyAccess", "id": "line"}));
+        }
+        let mut campaign = json!({"race": "red", "steps": steps});
+        if let Some(order) = order {
+            campaign["order"] = json!(order);
+        }
+        campaign
+    };
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("campaign-format/installed");
+    let _ = std::fs::remove_dir_all(&root);
+    let (data, user) = (root.join("data"), root.join("user"));
+    let shelve = |package: PathBuf, folder: &Path, name: &str| {
+        std::fs::create_dir_all(folder).unwrap();
+        std::fs::rename(package, folder.join(format!("{name}.utcc"))).unwrap();
+    };
+    let shipped = data.join("base/campaigns");
+    shelve(
+        package("early", one_chapter(Some(2), true), &[]),
+        &shipped,
+        "early",
+    );
+    shelve(
+        package("late", one_chapter(Some(1), false), &[]),
+        &shipped,
+        "late",
+    );
+    shelve(
+        package("fan", one_chapter(Some(0), false), &[]),
+        &user,
+        "fan",
+    );
+    shelve(
+        package("lined", one_chapter(None, true), &[]),
+        &user,
+        "lined",
+    );
+    let broken = package("broken", json!({"race": "red"}), &[]);
+    shelve(broken, &user, "broken");
+    // Two that take ids already listed: a shipped campaign's, and another player's.
+    for (folder, id) in [("imposter", "early"), ("twin", "fan")] {
+        let copy = package(folder, one_chapter(None, false), &[]);
+        std::fs::write(
+            copy.join("package.json"),
+            json!({"format": 1, "id": id, "kind": "campaign", "name": "Copy", "version": "1.0.0"})
+                .to_string(),
+        )
+        .unwrap();
+        shelve(copy, &user, folder);
+    }
+
+    let player = campaign::package_folders(&user).unwrap();
+    let installed = campaign::installed(&data, &player).unwrap_or_else(|e| panic!("{e}"));
+    let listed: Vec<(&str, campaign::Origin)> = installed
+        .campaigns
+        .iter()
+        .map(|c| (c.id(), c.origin))
+        .collect();
+    use campaign::Origin::{Player, Shipped};
+    assert_eq!(
+        listed,
+        [
+            ("late", Shipped),
+            ("early", Shipped),
+            ("fan", Player),
+            ("lined", Player)
+        ]
+    );
+    let early = &installed.campaigns[1].campaign;
+    assert_eq!(early.early_access(), Some(1), "the shipped line stays");
+    let lined = &installed.campaigns[3].campaign;
+    assert_eq!(
+        lined.early_access(),
+        None,
+        "a player's campaign plays in full"
+    );
+    assert_eq!(lined.steps.len(), 1);
+    let notes: Vec<String> = installed.notes.iter().map(|n| n.to_string()).collect();
+    let noted = |what: &str| notes.iter().filter(|n| n.contains(what)).count();
+    assert_eq!(notes.len(), 4, "{notes:#?}");
+    assert_eq!(
+        noted("campaign early is already installed"),
+        1,
+        "{notes:#?}"
+    );
+    assert_eq!(noted("campaign fan is already installed"), 1, "{notes:#?}");
+    assert_eq!(noted("plays without it"), 1, "{notes:#?}");
+    assert_eq!(noted("broken"), 1, "{notes:#?}");
 }

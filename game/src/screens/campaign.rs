@@ -1180,6 +1180,7 @@ mod tests {
             }))
             .unwrap(),
             missions: Vec::new(),
+            origin: canopy_content::campaign::Origin::Shipped,
         }
     }
 

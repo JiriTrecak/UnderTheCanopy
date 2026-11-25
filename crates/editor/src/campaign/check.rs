@@ -56,6 +56,7 @@ pub fn problems(package: &Package, content: Option<&Content>) -> Vec<Problem> {
                 package: nested,
                 campaign: typed,
                 missions,
+                origin: canopy_content::campaign::Origin::Shipped,
             };
             for e in canopy_content::campaign::validate(&checked, c) {
                 say(e.location, e.message, false);

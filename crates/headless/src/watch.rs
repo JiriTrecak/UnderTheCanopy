@@ -23,7 +23,7 @@ use crate::support::{self, clock, player};
 use canopy_content::{Content, assets::Files, placement::Owner, sources::Sources};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::PathBuf, process::ExitCode};
+use std::{collections::BTreeMap, process::ExitCode};
 
 const USAGE: &str = "\
 canopy watch --map <id|path> [options]   watch a map play itself headless, a computer in every seat
@@ -60,13 +60,13 @@ struct Args {
 }
 
 /// The arguments; `None` when they ask for help.
-fn args(arguments: Vec<String>, data: PathBuf, files: Files) -> Result<Option<Args>, String> {
+fn args(arguments: Vec<String>, sources: Sources, files: Files) -> Result<Option<Args>, String> {
     if support::asks_help(&arguments) {
         print!("{USAGE}{}{EXAMPLE}", support::PACKAGE_OPTIONS);
         return Ok(None);
     }
     let mut a = Args {
-        sources: Sources::new(data),
+        sources,
         files,
         map: String::new(),
         json: false,
@@ -104,10 +104,10 @@ fn args(arguments: Vec<String>, data: PathBuf, files: Files) -> Result<Option<Ar
     Ok(Some(a))
 }
 
-/// Runs the watch with `arguments` (after the command's name), `--data` defaulting to
-/// `data`: 1 when it cannot watch or the script stops with an error.
-pub fn run(arguments: Vec<String>, data: PathBuf, files: Files) -> ExitCode {
-    match args(arguments, data, files).and_then(|args| args.map_or(Ok(()), |a| watch(&a))) {
+/// Runs the watch with `arguments` (after the command's name) on `sources` (`--data` and
+/// `--package` add to them): 1 when it cannot watch or the script stops with an error.
+pub fn run(arguments: Vec<String>, sources: Sources, files: Files) -> ExitCode {
+    match args(arguments, sources, files).and_then(|args| args.map_or(Ok(()), |a| watch(&a))) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("watch: {e}");

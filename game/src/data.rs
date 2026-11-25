@@ -105,7 +105,8 @@ pub struct GameData {
     sounds: std::sync::Mutex<Option<canopy_audio::SoundLibrary>>,
     /// Sorted by name; campaign missions included.
     pub maps: Vec<MapEntry>,
-    /// The campaigns (`.utcc` packages), sorted by id.
+    /// The campaigns (`.utcc` packages), in play order: the shipped ones, then the
+    /// player's.
     pub campaigns: Vec<Arc<CampaignPackage>>,
     /// Image pack entries of the campaigns' own art, by asset id.
     pub campaign_images: std::collections::BTreeMap<String, String>,
@@ -264,7 +265,9 @@ impl GameData {
     /// Puts the campaign package at `path` in place of its campaign, with its mission
     /// maps and art (the editor's copy with its unsaved edits). Returns its id.
     pub fn add_test_campaign(&mut self, path: &Path) -> Result<String> {
-        let campaign = canopy_content::campaign::open(path).map_err(|e| anyhow!("{e}"))?;
+        let campaign =
+            canopy_content::campaign::open(path, canopy_content::campaign::Origin::Shipped)
+                .map_err(|e| anyhow!("{e}"))?;
         let id = campaign.id().to_string();
         self.maps
             .retain(|m| m.campaign.as_deref() != Some(id.as_str()));
@@ -426,17 +429,23 @@ pub fn map_files(paths: &Paths) -> Result<Vec<MapFile>> {
     Ok(files)
 }
 
-/// The shipped campaigns that pass every rule; a broken one is left out with a warning.
+/// The campaigns the game offers (the shipped ones, then the player's installed ones,
+/// `canopy_content::campaign::installed`) that pass every rule; a broken one is left out
+/// with a warning.
 fn load_campaigns(paths: &Paths, content: &Content) -> Vec<Arc<CampaignPackage>> {
     let _span = tracing::info_span!("boot_campaigns").entered();
-    let found = match canopy_content::campaign::library(&paths.data) {
-        Ok(found) => found,
+    let installed = match paths.sources().campaigns() {
+        Ok(installed) => installed,
         Err(error) => {
             tracing::warn!(%error, "campaigns");
             return Vec::new();
         }
     };
-    let mut found: Vec<Arc<CampaignPackage>> = found
+    for note in &installed.notes {
+        tracing::warn!(%note, "player campaign");
+    }
+    installed
+        .campaigns
         .into_iter()
         .filter(|c| {
             let errors = canopy_content::campaign::validate(c, content);
@@ -447,9 +456,7 @@ fn load_campaigns(paths: &Paths, content: &Content) -> Vec<Arc<CampaignPackage>>
         })
         .filter_map(playable)
         .map(Arc::new)
-        .collect();
-    canopy_content::campaign::in_play_order(&mut found);
-    found
+        .collect()
 }
 
 /// A campaign as it plays (D110): drafts are never played, so a draft campaign is left out
