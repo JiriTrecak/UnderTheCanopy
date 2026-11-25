@@ -261,7 +261,7 @@ impl Shell {
             .cloned()
             .ok_or("no such step")?;
         let content = self
-            .testable()
+            .testable(None)
             .ok_or("Fix the problems first: the game loads only a package that passes the check")?;
         let id = campaign::id_of(&root).to_string();
         let target = self.overlaid_copy(&root)?;

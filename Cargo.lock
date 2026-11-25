@@ -439,6 +439,7 @@ dependencies = [
  "canopy-colour",
  "canopy-content",
  "canopy-editor",
+ "canopy-headless",
  "canopy-net",
  "canopy-release",
  "canopy-render",
@@ -608,6 +609,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "canopy-headless"
+version = "0.5.2"
+dependencies = [
+ "canopy-content",
+ "canopy-sim",
+ "serde_json",
+]
+
+[[package]]
 name = "canopy-net"
 version = "0.5.2"
 dependencies = [
@@ -710,6 +720,7 @@ name = "canopy-sim"
 version = "0.5.2"
 dependencies = [
  "canopy-content",
+ "canopy-headless",
  "canopy-sim",
  "libm",
  "mlua",

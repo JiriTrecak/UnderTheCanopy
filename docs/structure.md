@@ -15,6 +15,7 @@ UnderTheCanopy/
 │  ├─ ui/              HUD toolkit: taffy layout, cosmic-text (M4)
 │  ├─ audio/           playback, voice limiting, music (M4)
 │  ├─ editor/          the editor the game opens as a mode: egui shell, zinc theme (docs/editor.md)
+│  ├─ headless/        the headless tools makers run: autoplay and watch (`canopy autoplay`, `canopy watch`)
 │  ├─ net/             client for the existing match server protocol (M5)
 │  ├─ release/         release log, update feed, package signatures (D43)
 │  ├─ release-tool/    `just release-*`: notes, prepare, build, publish (docs/releases.md)
