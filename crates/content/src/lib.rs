@@ -25,6 +25,7 @@ pub mod reach;
 pub mod scatter;
 pub mod schema;
 pub mod sounds;
+pub mod sources;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod text;

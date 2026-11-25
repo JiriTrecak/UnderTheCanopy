@@ -48,7 +48,7 @@ pub use players::{
     WaveLine, WaveSource, WaveTarget, WaveUnit,
 };
 pub use stamp::{SourceTransform, Stamp, StampVariant, Walk, WalkConnections, WalkMesh};
-pub use validate::validate;
+pub use validate::{unknown_text, validate};
 
 use crate::{
     error::{Error, Errors},
