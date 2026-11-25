@@ -181,7 +181,7 @@ A dark mine (dim cold light, Reforged's green-grey mine fog over chasms: Frozen 
   }
 }
 ```
-- `landscape/weather/<name>.json` (id `weather.<name>`) is a weather: what drifts through a map's air, as `motes`, at most one set a kind: `{"kind": "snow" | "rain" | "fireflies", "count": 1–20000, "color": [r, g, b] linear}` (snow and rain tint the light falling on them by it, fireflies glow in it, their cores whiter). The base game has `weather.fireflies` (280 gold fireflies), `weather.rain` and `weather.snow`.
+- `landscape/weather/<name>.json` (id `weather.<name>`) is a weather: what drifts through a map's air, as `motes`, at most one set a kind: `{"kind": "snow" | "rain" | "fireflies", "count": 1–20000, "color": [r, g, b] linear}` (snow and rain tint the light falling on them by it, fireflies glow in it, their cores whiter). The base game has `weather.fireflies` (280 gold fireflies).
 
 ```json
 {"id": "weather.example-snow", "name": "Example snow", "motes": [{"kind": "snow", "count": 9000, "color": [0.95, 0.97, 1.0]}]}
