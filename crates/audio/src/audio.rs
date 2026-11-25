@@ -321,15 +321,6 @@ impl Audio {
         self.play_with(sound, at, PlayOptions::default())
     }
 
-    /// Plays an interface sound.
-    pub fn play_interface(&mut self, sound: SoundId) -> Option<Handle> {
-        self.play_with(
-            sound,
-            At::Listener,
-            PlayOptions::category(Category::Interface),
-        )
-    }
-
     /// Plays a sound. Returns `None` when it is dropped: the same one-shot started a
     /// moment ago in its category ([`crate::Budget::retrigger`]), or too many sources.
     /// One-shots end by themselves; loops play until [`Audio::stop`].
@@ -393,11 +384,6 @@ impl Audio {
 
     pub fn limits(&self) -> &Limits {
         &self.limits
-    }
-
-    /// Changes voice budgets (larger budgets need a restart to raise mixer capacity).
-    pub fn set_limits(&mut self, limits: Limits) {
-        self.limits = limits;
     }
 
     pub fn stats(&self) -> Stats {

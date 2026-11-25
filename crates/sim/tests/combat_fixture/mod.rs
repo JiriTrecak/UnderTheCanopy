@@ -1,7 +1,6 @@
 //! Test-owned content and sandbox maps for the combat tests: melee, ranged, siege, charging
 //! and flying fighters, a levelling hero, camp creatures, a lookout tower and loot. No
 //! shipped content.
-#![allow(dead_code)]
 
 use canopy_content::{
     Content,
@@ -9,10 +8,7 @@ use canopy_content::{
     placement::Owner,
     testing::{DataFolder, image, model},
 };
-use canopy_sim::{
-    Action, MatchSetup, Queued, Slot, SlotKind, World,
-    entity::{Entity, EntityId},
-};
+use canopy_sim::{Action, MatchSetup, Queued, Slot, SlotKind, World, entity::Entity};
 use serde_json::{Value, json};
 use std::sync::{Arc, OnceLock};
 
@@ -446,10 +442,6 @@ pub fn hp(world: &World, placement: &str) -> u32 {
 
 pub fn alive(world: &World, placement: &str) -> bool {
     find(world, placement).is_some_and(|e| e.hp.is_some_and(|hp| hp > 0))
-}
-
-pub fn get(world: &World, id: EntityId) -> &Entity {
-    world.state().entities.get(id).expect("entity")
 }
 
 /// Issues a command for `player` (1-based), applied on the next step.

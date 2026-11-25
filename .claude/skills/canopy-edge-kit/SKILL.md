@@ -30,7 +30,7 @@ The wall itself stands straight down (a sheet), and its top is the ground as it 
 
 ## The reference: ZeroSpace's few rocks (Jiri, 2026-11-18)
 
-Edge kits follow ZeroSpace, never heaped banks of fitted pieces (Wood Grave's, removed with the pieces kits). ZeroSpace's Canyon builds every cliff from about four meshes (the local study in `target/zs-lab`, `zerospace-cliff-breakdown.png`; memory `zerospace-lab`): one face rock about 4 × 4 × 5 m (a solid block, a steep front of stacked vertical facets, light horizontal layering) copied about once a metre; one flat lip slab about 4 m across and 0.6 m thick laid along the top edge every 2 m; two rubble rocks at the foot. A kit is those rocks; nothing is assembled into wall pieces.
+Edge kits follow ZeroSpace, never heaped banks of fitted pieces. ZeroSpace's Canyon builds every cliff from about four meshes (the local study in `target/zs-lab`, `zerospace-cliff-breakdown.png`; memory `zerospace-lab`): one face rock about 4 × 4 × 5 m (a solid block, a steep front of stacked vertical facets, light horizontal layering) copied about once a metre; one flat lip slab about 4 m across and 0.6 m thick laid along the top edge every 2 m; two rubble rocks at the foot. A kit is those rocks; nothing is assembled into wall pieces.
 
 ## Steps
 

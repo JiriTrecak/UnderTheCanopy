@@ -184,7 +184,6 @@ fn model_blob() -> Vec<u8> {
         vertices: vertex_span,
         colors: None,
         leaves: None,
-        lightmap_uvs: None,
         tangents: None,
         skin: Some(skin_span),
         index_format: IndexFormat::U16,

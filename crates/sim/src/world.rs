@@ -362,11 +362,6 @@ impl World {
         self.ai.restyle(&self.catalog, player, style);
     }
 
-    /// The style each AI player plays, by player.
-    pub fn ai_styles(&self) -> Vec<(u8, ai::AiStyle)> {
-        self.ai.styles()
-    }
-
     /// What each AI player is doing, for the debug overlay.
     pub fn ai_summaries(&self) -> Vec<ai::Summary> {
         ai::Brains::summaries(&self.state.ai)

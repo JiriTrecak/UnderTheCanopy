@@ -197,8 +197,7 @@ impl DataFolder {
 }
 
 /// Moves the names and descriptions written into a test package's content files into its
-/// text library (`text/en/content.json`, D96), as `tools/text/migrate_content.py` does for
-/// shipped packages, so tests keep writing their elements whole.
+/// text library (`text/en/content.json`, D96), so tests keep writing their elements whole.
 pub fn extract_text(package: &std::path::Path) {
     use serde_json::Map;
     let mut text = Map::new();

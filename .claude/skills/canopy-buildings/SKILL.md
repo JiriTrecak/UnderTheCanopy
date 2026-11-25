@@ -53,7 +53,7 @@ In the definition, the `entrance` is `{x: 0.5, y: f/2 + 0.5}`.
 - 2-, 6- and 10-cell footprints: centres at 0.5 mod 2;
 - 4- and 8-cell footprints: centres at 1.5 mod 2.
 
-See `snap()` in `tools/maps/lookdev_fall.py`. A misaligned building fails `map_shipped`.
+A misaligned building fails `map_shipped`.
 
 ## Pipeline
 

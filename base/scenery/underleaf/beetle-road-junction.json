@@ -1,7 +1,0 @@
-{
-  "id": "scenery.beetle-road-junction",
-  "name": "Glass Road: junction",
-  "category": "terrain",
-  "type": "prop",
-  "model": "asset.models.environment.beetle-road-junction"
-}

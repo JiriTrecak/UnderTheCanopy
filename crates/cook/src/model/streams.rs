@@ -37,7 +37,6 @@ pub(super) struct Merged {
 pub(super) struct Optional {
     pub(super) colors: bool,
     pub(super) leaves: bool,
-    pub(super) lightmap_uvs: bool,
     pub(super) tangents: bool,
 }
 
@@ -84,7 +83,6 @@ pub(super) fn merge(
         has: Optional {
             colors: all().any(|p| p.colors.is_some()),
             leaves: all().any(|p| p.leaves.is_some()),
-            lightmap_uvs: all().any(|p| p.lightmap_uvs.is_some()),
             tangents: all().any(|p| p.tangents.is_some()),
         },
     }
@@ -99,7 +97,6 @@ pub(super) struct Stream {
     pub(super) bend: Vec<f64>,
     pub(super) colors: Vec<[u8; 4]>,
     pub(super) leaves: Vec<[u16; 4]>,
-    pub(super) lightmap_uvs: Vec<[f32; 2]>,
     pub(super) tangents: Vec<[i16; 4]>,
     pub(super) skin: Vec<SkinVertex>,
     /// Section-local indices.
@@ -163,8 +160,6 @@ impl Stream {
             let leaf = prim.leaves.as_ref().map_or([0.0; 4], |l| l[v]);
             self.leaves
                 .push(leaf.map(|c| (c.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16));
-            self.lightmap_uvs
-                .push(prim.lightmap_uvs.as_ref().map_or([0.0; 2], |l| l[v]));
             // a tangent turns with the surface; a mirroring transform turns its bitangent over
             let tangent = prim.tangents.as_ref().map_or([0.0; 4], |t| {
                 let d = normalize(matrix.transform_vector([

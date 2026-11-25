@@ -30,7 +30,6 @@
     {"name": "giants-bracken", "flat": true, "glb": "giants-bracken.glb", "width": 24, "triangles": 3000, "texture": 1024, "tone": 0.78, "saturation": 0.8, "weld": true, "tags": ["fern", "autumn", "litter"]},
 
     {"name": "giants-beech-trunk", "glb": "giants-beech-trunk.glb", "stretch": {"above": 0.3, "by": 3.0}, "width": 72, "triangles": 6000, "texture": 1024, "tone": 0.78, "saturation": 0.8, "weld": true, "kind": "tree", "tags": ["trunk", "beech"], "capabilities": {"canopy": true}},
-    {"name": "giants-branch", "glb": "giants-branch.glb", "axes": [1.8, 1.0, 1.0], "width": 64, "triangles": 4000, "texture": 1024, "tone": 0.78, "saturation": 0.8, "weld": true, "tags": ["wood"]},
     {"name": "giants-twig", "glb": "giants-twig.glb", "width": 18, "triangles": 1500, "texture": 1024, "tone": 0.82, "saturation": 0.8, "weld": true, "tags": ["wood"]},
     {"name": "giants-bark-slab", "glb": "giants-bark-slab.glb", "width": 16, "triangles": 1500, "texture": 1024, "tone": 0.82, "saturation": 0.82, "weld": true, "tags": ["wood"]},
     {"name": "giants-root", "glb": "giants-root.glb", "width": 40, "triangles": 4000, "texture": 1024, "tone": 0.76, "saturation": 0.8, "weld": true, "tags": ["wood", "root"]},
@@ -43,7 +42,6 @@
     {"name": "giants-moss", "glb": "giants-moss.glb", "width": 7, "triangles": 1500, "texture": 1024, "tone": 0.72, "saturation": 0.78, "weld": true, "kind": "foliage", "tags": ["moss"]},
     {"name": "giants-sorrel", "glb": "giants-sorrel.glb", "height": 14, "triangles": 2500, "texture": 1024, "tone": 0.75, "saturation": 0.8, "weld": true, "kind": "foliage", "tags": ["plant"], "capabilities": {"canopy": true, "wind": {"mode": "tree", "strength": 0.04, "speed": 0.6, "stiffness": 0.8}}},
     {"name": "giants-clover", "glb": "giants-clover.glb", "height": 12, "triangles": 2500, "texture": 1024, "tone": 0.75, "saturation": 0.8, "weld": true, "kind": "foliage", "tags": ["plant"], "capabilities": {"canopy": true, "wind": {"mode": "tree", "strength": 0.04, "speed": 0.6, "stiffness": 0.8}}},
-    {"name": "giants-grass", "glb": "giants-grass.glb", "height": 24, "triangles": 2500, "texture": 1024, "tone": 0.75, "saturation": 0.78, "weld": true, "kind": "foliage", "tags": ["grass"], "capabilities": {"canopy": true, "wind": {"mode": "tree", "strength": 0.04, "speed": 0.6, "stiffness": 0.8}}},
     {"name": "giants-pebbles", "glb": "giants-pebbles.glb", "width": 10, "triangles": 1500, "texture": 1024, "tone": 0.82, "saturation": 0.8, "weld": true, "tags": ["stone"]},
     {"name": "giants-mossy-stone", "glb": "giants-mossy-stone.glb", "width": 9, "triangles": 1000, "texture": 1024, "tone": 0.78, "saturation": 0.8, "weld": true, "tags": ["stone", "moss"]},
 

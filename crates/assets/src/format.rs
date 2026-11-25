@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// First bytes of every pack.
 pub const MAGIC: [u8; 8] = *b"CANOPYPK";
 /// Version of the pack layout and of every metadata type.
-pub const FORMAT_VERSION: u32 = 12;
+pub const FORMAT_VERSION: u32 = 13;
 /// Version of the texture blob alone ([`TextureMeta`], [`TextureFormat`] and the mip
 /// layout): the cooker keys encoded textures by it, so a change to models alone does not
 /// encode every texture again. Bump it with any change to those.
@@ -166,10 +166,6 @@ pub struct ModelMeta {
     /// Per-leaf pivot data (`_LEAF`) as unorm16 RGBA: offset = (rgb · 2 − 1) · 4, a > 0
     /// marks leaf vertices.
     pub leaves: Option<Span>,
-    /// The second texture coordinate set (`TEXCOORD_1`) as f32 pairs, as authored, when
-    /// present: where each vertex lies in the model's baked lightmap (Unreal's lightmap
-    /// coordinates; a placement's baked light scales and offsets them into its atlas).
-    pub lightmap_uvs: Option<Span>,
     /// Tangents (`TANGENT`) as snorm16 xyz and a sign, when present: the direction of the
     /// texture's u on the surface, and the side its v runs to (glTF's: the bitangent is
     /// cross(normal, tangent) x sign). Layered rock reads its normal maps in this frame;
@@ -271,15 +267,7 @@ pub enum AlphaMode {
     Drop,
 }
 
-impl AlphaMode {
-    /// Drawn after the opaque scene, over it, writing no depth.
-    pub fn is_blended(self) -> bool {
-        matches!(
-            self,
-            Self::Blend | Self::Additive | Self::Modulate | Self::Drop
-        )
-    }
-}
+impl AlphaMode {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VertexColor {

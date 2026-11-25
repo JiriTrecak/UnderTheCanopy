@@ -14,4 +14,4 @@ Needs Rust (pinned in `rust-toolchain.toml`), [just](https://github.com/casey/ju
 
 Start with [the status](docs/status.md), [the plan](docs/plan.md), [the structure](docs/structure.md) and [the decisions](docs/decisions.md).
 
-For Codex and Claude, [the agent context and code index](docs/agent-context.md) maps the current Rust codebase and the shared repository skills.
+For agents, the `canopy-codebase` skill (`.claude/skills/canopy-codebase/`) maps the Rust codebase; the other `canopy-*` skills describe the content formats and pipelines.

@@ -483,27 +483,6 @@ impl ChunkGrid {
         }
     }
 
-    /// The lowest and highest ground the sun lights among the chunks `planes` (a view)
-    /// can see; `None` when it sees none.
-    pub fn lit_range(&self, planes: &[Vec4; 6]) -> Option<[f32; 2]> {
-        let mut range: Option<[f32; 2]> = None;
-        for cz in 0..self.chunks {
-            for cx in 0..self.chunks {
-                let [lo, hi] = self.lit[(cz * self.chunks + cx) as usize];
-                let x0 = self.origin + (cx * CHUNK) as f32;
-                let z0 = self.origin + (cz * CHUNK) as f32;
-                let (min, max) = (
-                    Vec3::new(x0, lo, z0),
-                    Vec3::new(x0 + CHUNK as f32, hi, z0 + CHUNK as f32),
-                );
-                if box_visible(planes, min, max) {
-                    range = Some(range.map_or([lo, hi], |[a, b]| [a.min(lo), b.max(hi)]));
-                }
-            }
-        }
-        range
-    }
-
     fn bounds(&self, cx: u32, cz: u32) -> (Vec3, Vec3) {
         let [lo, hi] = self.heights[(cz * self.chunks + cx) as usize];
         let x0 = self.origin + (cx * CHUNK) as f32;

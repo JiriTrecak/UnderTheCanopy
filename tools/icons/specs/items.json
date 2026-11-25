@@ -13,13 +13,6 @@
    "subject": "AMBER CARAPACE: one chitin breastplate seen from the front-left, built of four thick overlapping curved plates of glossy translucent honey amber with light shining through them, held in a heavy gold rim with a few round gold studs. Only the breastplate: no body, no straps. Main colour: honey amber and gold."
   },
   {
-   "name": "item-neutral-amber-hourglass",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-amber-hourglass",
-   "subject": "HOURGLASS OF AMBER: one tall hourglass, tilted slightly, its two bulbs of clear golden amber glass held between round caps of polished ivory bone joined by three thick bone pillars. One bold stream of glowing sky-blue sand falls from the upper bulb into a blue heap in the lower one. Main colour: ivory, amber and glowing sky blue."
-  },
-  {
    "name": "item-neutral-ancient-heartwood",
    "kind": "item",
    "faction": "neutral",
@@ -45,43 +38,11 @@
    "subject": "BROODKEEPER'S LANTERN: one hanging lantern with a gold ring on top and a gold cap and foot, its body a rounded cage of four curved ivory bone ribs around one curled sleeping larva made of soft, warm golden-white light. No leaves. Main colour: warm gold light and ivory."
   },
   {
-   "name": "item-neutral-canopy-aegis",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-canopy-aegis",
-   "subject": "AEGIS OF THE CANOPY: one large round shield seen from the front-left, faced with three big overlapping autumn leaves of burnished copper-red with bold raised veins, a thick gold rim, and one round sapphire boss in the centre glowing soft blue. Main colour: copper-red and gold."
-  },
-  {
-   "name": "item-neutral-deep-moon-scepter",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-deep-moon-scepter",
-   "refs": [
-    ".asset-work/concepts/buildings/refs/icons/old-item-deep-moon-scepter.png"
-   ],
-   "refnote": "the first image is this item's old icon: keep what the object is and its shape, but simplify it to a few big chunky forms with no fine ornament, and follow the colours given below.",
-   "subject": "SCEPTER OF THE DEEP MOON: one short royal scepter lying diagonally from the lower left to the upper right, a shaft of glossy black chitin banded with gold, topped by a thick gold crescent moon cradling a large orb of deep violet light. Main colour: black, gold and deep violet."
-  },
-  {
-   "name": "item-neutral-endless-brood-banner",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-endless-brood-banner",
-   "subject": "BANNER OF THE ENDLESS BROOD: one square banner of heavy violet silk hanging still from a horizontal gold crossbar with round end knobs, its lower edge cut into three bold points, a broad plain gold band along its hem. No pole below it and no emblem. Main colour: violet silk and gold."
-  },
-  {
    "name": "item-neutral-firefly-pendant",
    "kind": "item",
    "faction": "neutral",
    "dir": "base/assets/icons/item-firefly-pendant",
    "subject": "FIREFLY PENDANT: one pendant shaped like a firefly seen from above with its wings spread wide, its head, body and wings of polished gold, its big round abdomen a glass lantern glowing bright sky blue, hanging from a small gold loop. Main colour: gold and glowing sky blue."
-  },
-  {
-   "name": "item-neutral-first-queen-crown",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-first-queen-crown",
-   "subject": "CROWN OF THE FIRST QUEEN: one heavy gold crown seen straight from the front and slightly from above, perfectly symmetric and level, not tilted: its round band rising into five tall curved points shaped like ant mandibles, the middle one tallest, one large royal-blue gem set in the band below it. Main colour: gold, with royal blue."
   },
   {
    "name": "item-neutral-heartseed",
@@ -149,17 +110,6 @@
    "subject": "QUICKSTEP SPURS (move faster): one light, airy anklet woven from pale straw-gold grass and cream silk thread, two small curled fern fronds of dried pale gold sweeping back from it like little wings, one glossy amber seed bead at the front. Delicate and light, nothing metal. Main colour: pale straw gold and cream."
   },
   {
-   "name": "item-neutral-reaper-mandible",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-reaper-mandible",
-   "refs": [
-    ".asset-work/concepts/buildings/refs/icons/old-item-reaper-mandible.png"
-   ],
-   "refnote": "the first image is this item's old icon: keep what the object is and its shape, but simplify it to a few big chunky forms with no fine ornament, and follow the colours given below.",
-   "subject": "REAPER'S MANDIBLE: one huge sickle-shaped mandible blade curving from a gold-banded grip at the lower left up and over to a hooked point, glossy black chitin with a row of big ivory serrated teeth along its inner edge. No gems. Main colour: glossy black and ivory."
-  },
-  {
    "name": "item-neutral-resin-salve",
    "kind": "item",
    "faction": "neutral",
@@ -218,13 +168,6 @@
    "subject": "STORMWING SPURS: one polished silver ankle cuff with a single large dragonfly wing sweeping back from its heel, the wing translucent electric blue with a few bold dark veins, one small blue spark at its tip. Only the one cuff. Main colour: silver and electric blue."
   },
   {
-   "name": "item-neutral-tempest-antennae",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-tempest-antennae",
-   "subject": "TEMPEST ANTENNAE: two thick curved bronze antennae rising from a gold circlet, bending outward and then inward so their round tips nearly meet above it, one bold violet-white lightning fork leaping between the two tips. Main colour: bronze, with violet-white lightning."
-  },
-  {
    "name": "item-neutral-thornband",
    "kind": "item",
    "faction": "neutral",
@@ -252,24 +195,6 @@
    ],
    "refnote": "the first image is this item's old icon: keep what the object is and its shape, but simplify it to a few big chunky forms with no fine ornament, and follow the colours given below.",
    "subject": "WARCALLER'S STANDARD: one war standard held diagonally, a dark wooden spear shaft topped with a bronze crest of two curved mandible blades, one long crimson pennant with a ragged swallowtail streaming from just below the crest. Main colour: crimson and bronze."
-  },
-  {
-   "name": "item-neutral-winter-heart",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-winter-heart",
-   "refs": [
-    ".asset-work/concepts/buildings/refs/icons/old-item-winter-heart.png"
-   ],
-   "refnote": "the first image is this item's old icon: keep what the object is and its shape, but simplify it to a few big chunky forms with no fine ornament, and follow the colours given below.",
-   "subject": "HEART OF WINTER: one large heart of faceted ice, clear pale blue darkening to deep blue inside, with a cold white glow at its core, gripped by four short silver claws. Main colour: ice blue and white."
-  },
-  {
-   "name": "item-neutral-worldroot-heart",
-   "kind": "item",
-   "faction": "neutral",
-   "dir": "base/assets/icons/item-worldroot-heart",
-   "subject": "WORLDROOT HEART: one round knot of thick gnarled roots woven tightly into a ball, dark brown bark, bright warm golden-white light shining out through the gaps between the roots. No leaves. Main colour: dark roots and golden light."
   }
  ]
 }

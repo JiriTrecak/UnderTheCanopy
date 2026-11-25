@@ -1,7 +1,6 @@
 //! Test-owned content and sandbox maps for the movement tests: walkers of several sizes, a
 //! flyer, an idle-wandering worker, an immobile post, a blocking building and a bridge
 //! deck. No shipped content.
-#![allow(dead_code)]
 
 use canopy_content::{
     Content,

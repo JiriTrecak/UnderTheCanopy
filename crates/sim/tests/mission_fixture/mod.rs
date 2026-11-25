@@ -1,5 +1,4 @@
 //! Test-owned content and mission maps for the mission tests. No shipped content or map ids.
-#![allow(dead_code)]
 
 #[path = "../../../content/tests/map_fixture/mod.rs"]
 mod map_fixture;

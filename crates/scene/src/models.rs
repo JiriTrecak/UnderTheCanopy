@@ -163,11 +163,6 @@ impl ModelInfo {
         p + glam::Quat::from_rotation_y(aim) * (point - p)
     }
 
-    /// Whether the model is animated by gameplay states (a character).
-    pub fn is_character(&self) -> bool {
-        !self.states.is_empty()
-    }
-
     pub fn state(&self, semantic: &str) -> Option<&StateInfo> {
         self.states.get(semantic)
     }

@@ -8,7 +8,7 @@
 
 use crate::{
     catalog::Catalog,
-    entity::{Entity, EntityId, Milli},
+    entity::{Entity, EntityId},
     spatial::{Spatial, Spot},
     state::State,
 };
@@ -343,14 +343,5 @@ pub fn neutral_sees(
         sight.terrain.shot_clear(from, to)
     } else {
         sight.terrain.visible(from, to)
-    }
-}
-
-/// A camp's home as a fixed position, for views and tests.
-pub fn home_milli(camp: &Camp) -> Milli {
-    let m = |v: f64| crate::terrain::round_half_up(v * 1000.0) as i32;
-    Milli {
-        x: m(camp.home.0),
-        y: m(camp.home.1),
     }
 }

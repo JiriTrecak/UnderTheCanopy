@@ -1734,11 +1734,6 @@ impl TerrainGpu {
         draws
     }
 
-    /// The focus ground height and terrain queries for cameras.
-    pub fn chunk_grid(&self) -> &ChunkGrid {
-        &self.grid
-    }
-
     /// The map's grass, when it has any.
     pub fn grass(&self) -> Option<&super::grass::GrassGpu> {
         self.grass.as_ref()

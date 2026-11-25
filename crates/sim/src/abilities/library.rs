@@ -503,10 +503,6 @@ impl Spells {
             .map_or(0, |i| i as u8)
     }
 
-    pub fn damage_type_name(&self, index: u8) -> &str {
-        &self.damage_types[usize::from(index)]
-    }
-
     pub fn find(&self, id: &str) -> Option<AbilityId> {
         self.by_id
             .binary_search_by(|&i| self.abilities_id(i).cmp(id))

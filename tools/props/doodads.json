@@ -26,13 +26,6 @@
     {"name": "giant-tree", "id": "asset.models.doodads.giant-tree", "seed": "wood-grave-giant-tree", "title": "Giant tree", "glb": "giant-tree.glb", "kind": "tree", "width": 260, "flatten": {"from": 0.25, "to": 0.45, "keep": 0.08}, "sink": {"metres": 1.5}, "weld": true, "fill": false, "smooth": 50, "triangles": 100000, "texture": 4096, "tone": 0.72, "saturation": 0.82, "tags": ["tree", "landmark", "giant", "moss"],
      "scenery": {"id": "scenery.doodads.giant-tree", "label": "Giant tree", "category": "landmark", "blocker": "trunk", "at": 30}},
 
-    {"name": "log", "id": "asset.models.doodads.log", "seed": "wood-grave-log", "title": "Fallen log", "glb": "log-long.glb", "kind": "prop", "width": 18, "sink": 0.12, "weld": true, "triangles": 5000, "texture": 1024, "tone": 0.84, "saturation": 0.9, "tags": ["log", "wood"],
-     "scenery": {"id": "scenery.doodads.log", "label": "Fallen log", "category": "landmark", "type": "ground", "blocker": "length", "share": 0.85}},
-    {"name": "log-short", "id": "asset.models.doodads.log-short", "seed": "wood-grave-log-short", "title": "Short log", "glb": "log-short.glb", "pick": {"y": [0.5, 1]}, "kind": "prop", "width": 8, "sink": 0.12, "weld": true, "triangles": 1500, "texture": 1024, "tone": 0.84, "saturation": 0.9, "tags": ["log", "wood"],
-     "scenery": {"id": "scenery.doodads.log-short", "label": "Short log", "category": "landmark", "blocker": "length", "share": 0.85}},
-    {"name": "branch", "id": "asset.models.doodads.branch", "seed": "wood-grave-branch", "title": "Broken branch", "glb": "log-short.glb", "pick": {"y": [0, 0.5]}, "kind": "prop", "width": 14, "sink": 0.12, "weld": true, "triangles": 1500, "texture": 1024, "tone": 0.84, "saturation": 0.9, "tags": ["log", "wood", "branch"],
-     "scenery": {"id": "scenery.doodads.branch", "label": "Broken branch", "category": "landmark", "blocker": "length", "share": 0.8}},
-
     {"name": "clover-round", "id": "asset.models.doodads.clover-round", "seed": "wood-grave-clover-round", "title": "Clover clump", "glb": "clover.glb", "pick": {"x": [0, 0.2]}, "kind": "foliage", "width": 3.8, "sink": 0.08, "weld": true, "triangles": 1200, "texture": 1024, "tone": 0.88, "saturation": 0.95, "tags": ["cover", "clover"],
      "scenery": {"id": "scenery.doodads.clover-round", "label": "Clover clump"}},
     {"name": "clover-wide", "id": "asset.models.doodads.clover-wide", "seed": "wood-grave-clover-wide", "title": "Wide clover", "glb": "clover.glb", "pick": {"x": [0.2, 0.52]}, "kind": "foliage", "width": 5, "sink": 0.08, "weld": true, "triangles": 1200, "texture": 1024, "tone": 0.88, "saturation": 0.95, "tags": ["cover", "clover"],
@@ -43,8 +36,6 @@
      "scenery": {"id": "scenery.doodads.clover-spread", "label": "Spreading clover"}},
     {"name": "ivy-mat", "id": "asset.models.doodads.ivy-mat", "seed": "wood-grave-ivy-mat", "title": "Ivy mat", "glb": "ivy.glb", "pick": {"x": [0, 0.3]}, "kind": "foliage", "width": 4, "sink": 0.1, "weld": true, "triangles": 1000, "texture": 1024, "tone": 0.9, "saturation": 0.95, "tags": ["cover", "ivy"],
      "scenery": {"id": "scenery.doodads.ivy-mat", "label": "Ivy mat"}},
-    {"name": "ivy-creeper", "id": "asset.models.doodads.ivy-creeper", "seed": "wood-grave-ivy-creeper", "title": "Creeping ivy", "glb": "ivy.glb", "pick": {"x": [0.3, 0.77]}, "kind": "foliage", "width": 6, "sink": 0.1, "weld": true, "triangles": 1000, "texture": 1024, "tone": 0.9, "saturation": 0.95, "tags": ["cover", "ivy"],
-     "scenery": {"id": "scenery.doodads.ivy-creeper", "label": "Creeping ivy"}},
     {"name": "ivy-heap", "id": "asset.models.doodads.ivy-heap", "seed": "wood-grave-ivy-heap", "title": "Ivy heap", "glb": "ivy.glb", "pick": {"x": [0.77, 1]}, "kind": "foliage", "width": 2.6, "sink": 0.1, "weld": true, "triangles": 800, "texture": 1024, "tone": 0.9, "saturation": 0.95, "tags": ["cover", "ivy"],
      "scenery": {"id": "scenery.doodads.ivy-heap", "label": "Ivy heap"}},
     {"name": "moss-cushion", "id": "asset.models.doodads.moss-cushion", "seed": "wood-grave-moss-cushion", "title": "Moss cushion", "glb": "moss.glb", "pick": {"x": [0, 0.31]}, "kind": "foliage", "width": 3.4, "squash": 0.6, "sink": 0.15, "weld": true, "triangles": 600, "texture": 1024, "tone": 0.82, "saturation": 0.9, "tags": ["cover", "moss"],

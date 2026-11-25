@@ -1,7 +1,6 @@
 //! Test-owned content and testbed maps for the vision tests: scouts with sight 6, a short
 //! sighted watcher, a sightless mole, a flyer, a lookout tower and harvestable trees, on
 //! 256-cell testbeds with optional plateaus and a bridge. No shipped content.
-#![allow(dead_code)]
 
 use canopy_content::{
     Content,
@@ -11,7 +10,7 @@ use canopy_content::{
 use canopy_sim::{
     MatchSetup, Slot, SlotKind, World,
     entity::{EntityId, Milli},
-    vision::{EXPLORED, UNEXPLORED, VISIBLE},
+    vision::VISIBLE,
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, OnceLock};
@@ -243,8 +242,6 @@ pub fn fog(world: &World, player: u8, x: i32, y: i32) -> u8 {
 pub fn visible(world: &World, player: u8, x: i32, y: i32) -> bool {
     fog(world, player, x, y) == VISIBLE
 }
-
-pub const FOG: [u8; 3] = [UNEXPLORED, EXPLORED, VISIBLE];
 
 /// Cells of `player`'s team in sight, row by row.
 pub fn sight_cells(world: &World, player: u8) -> Vec<u32> {

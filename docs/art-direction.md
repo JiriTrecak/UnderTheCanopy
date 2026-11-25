@@ -4,7 +4,7 @@
 - **The look is a hybrid.** Stylized, crisp, saturated Warcraft III: Reforged-style units and buildings stand on a realistic, ZeroSpace-style forest floor at insect scale.
 - **The army comes first.** The playable ground is quiet and toned down, the non-playable frame (trunks, roots, ferns, leaves) carries the detail, and the army is the brightest, sharpest thing on screen ([below](#environment-the-forest-floor-at-low-sun)).
 - **Target frames**: `art/styles/target-autumn.jpg`, `target-summer.jpg` and `target-frost.jpg` for an army on the ground; `target-frost-amber.jpg`, `target-frost-cliff.jpg` and `target-frost-base.jpg` for a resource, a cliff with its ramp, and a base with buildings under construction. `target-fall-wide-map.jpg` shows a wider view: the main base, an expansion with its own amber, shallow water units wade through and deep water that blocks the edge. All are generated concepts, not renders: they set the look the game aims for.
-- **The whole-map target** (Jiri, 2026-11-09, "this is the one. lets work from this one."): `art/styles/target-wood-grave.webp`, the Wood Grave layout under a forest frame, with one giant trunk and its roots, mushrooms, ferns, light through the canopy, and water round the plateaus. The terrain, cliff and ramp work since then (D125 on) aims at it. `target-wood-grave-groves.webp` (Jiri, 2026-11-11: "groves is definitely one to follow… the small islands with shrooms etc. - that is all great") dresses it as a lush forest: mushroom groves on the small islands and corners, saplings, mossy rims, fallen logs. Its ideas count, not its density: generated pictures overdo the detail, and the shipped map stays calmer. `target-wood-grave-close.webp` is the same at play zoom; Jiri called its right half "amazing direction" (2026-11-11): low cliffs of rounded, mossy fieldstone, a raised island with an overgrown stump, clover and ferns, a fallen log with small mushrooms over dark water with lily pads, a mushroom grove on its own island, plain calm soil between.
+- **The whole-map target** (Jiri, 2026-11-09, "this is the one. lets work from this one."): `art/styles/target-wood-grave.webp`, a map under a forest frame (drawn for Wood Grave, the biome before the Enchanted Forest), with one giant trunk and its roots, mushrooms, ferns, light through the canopy, and water round the plateaus. The terrain, cliff and ramp work since then (D125 on) aims at it. `target-wood-grave-groves.webp` (Jiri, 2026-11-11: "groves is definitely one to follow… the small islands with shrooms etc. - that is all great") dresses it as a lush forest: mushroom groves on the small islands and corners, saplings, mossy rims, fallen logs. Its ideas count, not its density: generated pictures overdo the detail, and the shipped map stays calmer. `target-wood-grave-close.webp` is the same at play zoom; Jiri called its right half "amazing direction" (2026-11-11): low cliffs of rounded, mossy fieldstone, a raised island with an overgrown stump, clover and ferns, a fallen log with small mushrooms over dark water with lily pads, a mushroom grove on its own island, plain calm soil between.
 - **The ground at play zoom** (Jiri, 2026-11-13, "lets put this as vision"): `art/styles/target-ground-lush.webp`, an in-game view of Mushroom Grove's ponds repainted. The playable ground is smooth, calm, warm brown earth with soft large patches and a few grass tufts; everything that isn't playable is vivid and clearly raised (emerald moss cushions, ferns, clover, small white and blue flowers, mossy stone rims, clear teal-green water with lily pads, violet mushrooms), with a crisp lip where it meets the ground. The separation between the two is the point. Its earth is the colour to keep (later takes went too sandy); its leaf shadows on the ground are only a reference, since our own scenery will cast them.
 - **Units** are dark fantasy in Warcraft's style: readable and chunky. They look like Jiri's three boards in `art/styles/` (`units-ants.webp`, `units-beetles.webp`, `units-bees.webp`; their backgrounds don't count).
 - **Factions**: ants are a biological army, beetles run on steam and contained magic, bees are a holy order with blood rituals.
@@ -30,7 +30,7 @@ What we don't take: sci-fi hard surfaces, neon, and its budget (its recommended 
 
 ## Environment: the forest floor at low sun
 
-**One biome: Wood Grave (D170, 2026-11-12).** The game has one biome and one feel, `wood-grave` (`base/landscape/biomes/wood-grave.json`): warm forest soil, mossy fieldstone cliffs, clover heights, dark pools and the giants' frame (D161–D166). Every map stands on it; a map varies only by its hour, weather and what its author places, never by a look of its own. Frozen Dream's winter, Underleaf, Charred, the forest-floor trial and the kit bench were learnings and are deleted; the sections below that describe them are history.
+**One biome: the Enchanted Forest (D194, 2026-11-19; D170's rule).** The game has one biome and one feel, `enchanted-forest` (`base/landscape/biomes/enchanted-forest.json`): an ancient forest of moss, roots and glowing plants at bug scale, a cyan night by default, its rock kit along every wall. Every map stands on it; a map varies only by its hour, weather and what its author places, never by a look of its own. Wood Grave, Frozen Dream's winter, Underleaf, Charred, the forest-floor trial and the kit bench were learnings and are deleted; the sections below that describe them are history.
 
 **The army comes first (Jiri, 2026-10-18).** ZeroSpace reads because its backdrops are clean and toned down against the army, and the same rule holds here:
 - **Playable ground** is a calm, smooth, almost uniform realistic surface. It has low contrast, a slightly muted colour and only soft, large-scale variation: just enough detail to sell the illusion of a real surface. It never carries busy texture or scattered objects.
@@ -169,7 +169,7 @@ The pieces, their sizes and where each belongs are listed in [the giants set](#t
 
 Glow: only `mycena` (blue-violet gills and rims, for the Hollow); everything else is unlit. The colours are toned down for the frame (0.64–0.88 value, 0.7–0.85 saturation), so the army stays the brightest thing on screen.
 
-**Showcase: Forest Giants** (`base/maps/showcase/forest-giants.utcm`, built through the editor's MCP by `tools/maps/forest_giants.py`). An ant colony and its army in a clean clearing, the forest floor around it in the layers above: species grow in clusters of two to six, litter (leaves, needles, twigs) lies under everything, height grows with the distance from the clearing, steeper on the far (north) side than on the near one. What it taught:
+**Showcase: Forest Giants** (a map built through the editor's MCP, since deleted). An ant colony and its army in a clean clearing, the forest floor around it in the layers above: species grow in clusters of two to six, litter (leaves, needles, twigs) lies under everything, height grows with the distance from the clearing, steeper on the far (north) side than on the near one. What it taught:
 - **The camera never leaves the playable area**, so the frame must lie inside it (as closed ground, or dressed ground the giants' blockers close), and from the RTS camera only its first 30–60 m show, plus whatever is tall enough to lean into view from further out.
 - **Clusters, not a mix.** A random mix of species along the rim reads as a collection on display; a few species in groups, over a litter carpet, reads as a forest floor.
 - **Giants' shadows cross the play area.** A 70 m parasol's cap throws a 100 m disc of shade over a base at a low sun, and the sun moves with the hour. It sells the scale and keeps the ground calm, but it darkens play: whether the canopy ceiling (D64, shadows above 75 m) should come down to about 40 m for mushrooms and ferns is Jiri's call.
@@ -236,9 +236,9 @@ The bright cartoon image `art/styles/forest-settlement.png` is no longer the tar
 | Production or tech building | 8k | altar of kings 6.7k, ancient of war 6.9k, blacksmith 8.6k, graveyard 8.8k, crypt 15.9k, barracks 16.5k and 16.6k |
 | Main hall (each tier) | 10k | town hall 3.9k, tree of life 8.7k, necropolis 11.6k, great hall 16.3k |
 
-- **The environment comes down to Reforged's level.** Our giants are 5–16k and the Underleaf props 0.2–12k today; the budgets in `tools/props/*.json` now follow the table and take effect when a piece is next made.
+- **The environment comes down to Reforged's level.** Our giants are 5–16k and the campaign props 0.2–12k today; the budgets in `tools/props/*.json` now follow the table and take effect when a piece is next made.
 - **Units and buildings stay at about half of Reforged's.** About 400 units draw at once on a base M1 (Reforged's 12k a soldier would be 5M triangles), and chunky inputs need fewer. Today the ants' great nest, soldier burrow and brood mound are about 20k, the beetles' carapace hall, bastion and shell forge 8.5–9.4k, the ants' soldiers about 4.3k.
-- **Texel density**, measured against unit height: Reforged's environment matches our Underleaf props and is 2–3× our giants'. Its buildings have about 600 texels per unit height (mostly one 2048² set on a 4–17 m building); ours 65–210 with one 2048² set on a building up to 20 m, which is larger against our units (the shell forge, with several sets, about 400).
+- **Texel density**, measured against unit height: Reforged's environment matches our campaign props and is 2–3× our giants'. Its buildings have about 600 texels per unit height (mostly one 2048² set on a 4–17 m building); ours 65–210 with one 2048² set on a building up to 20 m, which is larger against our units (the shell forge, with several sets, about 400).
 
 **Settled (Jiri, 2026-11-07, D119):** the budgets as above, units and buildings at about half of Reforged's; halls and large buildings take a second, shared detail texture set; existing models are not regenerated until their race is reworked; Tripo's material maps are fixed in our import step (Tripo has no material controls); kits are made as one sheet, and additions take the kit's own references.
 
@@ -307,6 +307,8 @@ The target is unchanged: 60 FPS on a base M1 with about 400 units (plan). Most o
 
 ## Order of work
 
+*History: the fall biome and its pieces are gone (D170, D194); this is how the look was first approached.*
+
 **The next goal is one scene rendered in the game (Jiri, 2026-10-18):** `art/styles/target-biome-fall.jpg`, the beetle base by the amber pit in the fall biome. Faction concepts wait until it renders. Cliffs are left out of this scene.
 
 ### What the scene is made of, and what the engine has
@@ -343,62 +345,6 @@ The target is unchanged: 60 FPS on a base M1 with about 400 units (plan). Most o
 4. **Art.** The frame props at the target's quality, the beetle hall model and the amber crater.
 5. **Again side by side, and on the base M1 Medium preset**, until Jiri calls it.
 
-### The look-dev map (2026-10-18)
-
-**Target:** `art/styles/target-fall-lookdev.jpg`. An earlier version of this section compared against `target-fall-wide-map.jpg`, a different generation with another layout, and called the result close. It was not. The layout is now traced from the right frame.
-
-`base/maps/showcase/lookdev-fall.utcm` rebuilds that frame on today's cell terrain, scenery and water, plus the renderer additions of D63 (ground-clutter shadows, foliage variation, a painted frame shade, a painted frame overlay, water glint). The buildings are left out, as the scene's subject is the environment.
-
-**Rendering it:**
-- Map: `tools/maps/lookdev_fall.py`. It runs on Blender's bundled Python, which has numpy.
-- Overhead shot: `just shot --map lookdev-fall --camera 240,240,2.1 --hour 16.5`.
-- The map's layout is traced on the target in pixel coordinates and projected through the game camera, so the shot frames the same composition.
-
-**What it uses:**
-- **Ground.** Four gpt-image tileable textures (soil, leaf litter, sparse litter, waterbed), made seamless and packed by `tools/terrain/pack_ground.py`. They are the `autumn-forest` biome's soil, grass, dirt and waterbed layers.
-  - The leaf litter follows the map's `grass.grid`.
-  - A debris band along the clearing's rim is the map's first paint layer, a Warcraft-style transition atlas (below), toned to the soil's value so it reads as debris on soil, not a stain.
-- **The painted frame.** A gpt-image painting of the forest floor (`asset.texture.lookdev-fall-floor`) is the map's terrain overlay (D63). `tools/terrain/build_overlay.py` fades it in smoothly from 1 m outside the clearing and stores it premultiplied, so it never bleeds onto the clearing. The 3D props stand on it; it supplies the dense small detail between them.
-- **The frame's edge is leaves, not a cut line** (Jiri: dark, with a sprinkle of nice colour, so it reads at once as not walkable). The same tool cuts 136 single leaves out of gpt-image leaf sheets (separate leaves photographed on white) and scatters them over the edge: about 28,000 dark, dry fragments whose density makes the gradient from litter to bare soil, a few hundred twigs, and 1,900 whole leaves, most of them dry and dark brown, a few golden, each with a soft shadow. Leaves thin out into single small ones on the soil and sink into the frame's shade deeper in. The frame shade (`shade.grid`) starts 14 m out, behind the edge.
-- **Frame shade.** `terrain/shade.grid` darkens the frame with distance from the clearing, up to 45 %.
-- **Roots.** `tools/props/build_roots.py` makes gnarled bark-root tubes in Blender. Up to eight fan out from each giant trunk, kept in the frame along their whole length, and more are scattered through the frame pointing away from the clearing.
-- **Frame props from Tripo** (text to 3D), made game-ready by `tools/props/import_tripo.py` in Blender. It decimates to a triangle budget, shrinks the textures and tones them down.
-
-  | Prop | Triangles |
-  |---|---|
-  | two giant trunks | 24k each |
-  | stump | 8k |
-  | arching root | 6k |
-  | round mushroom | 1.6k |
-  | mushroom cluster | 1.4k |
-  | acorn | 700 |
-  | amber crystals | 5k, emissive |
-
-- **Leaf and fern props from gpt-image cut-outs.** `tools/props/build_cards.py` keys out the white and bleeds the edge colour. It builds clusters of subdivided, gently curled cards, 144–240 triangles each, alpha-tested. Ferns arch off the ground, so they cast shadows.
-- **Water.** Two profiles: `water.fall-ford`, a pale, murky shallow ford units wade through, with sun glint (D63), given per cell through the map's water flow; and `water.fall-pool`, deep blue-black. Plus fallen leaves floating on both.
-- **Amber.** Crystals, tinted orange and faintly self-lit, in a crater dug into the heightfield, with damp soil in the bowl and pebbles thrown up on the rim. On this map they are scenery, not a mine, because a mine's foundation would flatten the crater.
-- **Light.** The `autumn-forest` biome: low warm sun from the side (`sunDirection` 120) for long diagonal trunk shadows; a highlight shoulder of 0.6; a darker, warmer grade; a vignette; drifting canopy light. No shipped map uses this biome.
-
-**Measured** on an M4 Max at 1080p (`just shot`, frame to idle):
-- High preset: 3.1 ms.
-- Medium preset: 2.3 ms. A base M1 is roughly 3–4× slower; that is unmeasured.
-- Region averages are within a few levels of 255 of the target for the soil, the pool and the frame's left and bottom. The frame along the top is brighter than the target's.
-
-**Still apart from the target:**
-- **Pool.** The target's pool mirrors the dark trunks; ours is a flat dark blue with floating leaves.
-- **Amber.** The target's crystals are faceted and glow from within; ours read as a flat orange cluster at this zoom.
-- **Frame top.** The target's top edge is dark trunks and roots; ours shows more lit leaves there.
-
-**Transitions, Warcraft-style (2026-10-18).** The band where clean soil meets the litter, and the rim of the ford, is a debris layer of twigs and leaf crumbs on soil that breaks up into clumps and speckle. It is built the way Warcraft III builds tileset transitions:
-- **The atlas.** An atlas ground (`asset.terrain.lookdev-debris`, made by `tools/terrain/build_atlas.py` from one seamless gpt-image texture) has 16 corner-transition tiles, one per combination of covered cell corners, and 48 full-tile variants. The engine already picks a tile per texture cell from the four corners' paint (`atlas_codes`), as the Warcraft imports do.
-- **Seamless meeting.** Every tile's border is the same self-tiling content, so any two tiles meet without a seam.
-- **The edges.** They come from noise periodic over one tile and fade out where a tile is fully covered or empty. A speckle dither thins the debris out instead of ending it on a line.
-- **What to watch.** One shape per corner combination repeats every texture cell (5 m on this map), as Warcraft's tiles do. More variants per corner combination would need the engine to pick among them.
-
-**Engine work this points to** (each a visible change to discuss first; the frame darkening, the per-instance tint and the painted frame are done, D63):
-- a scatter by mask instead of a placement script;
-- statics LOD for the giant props.
-
 ### The canopy (2026-10-18, D64)
 
 *History: the third-person view, the forest beyond the map, the dust in the beams and the falling leaves are gone since the game keeps the RTS camera only; what the RTS view shows stays.*
@@ -410,61 +356,6 @@ What the scene uses for it:
 - **Saplings:** a Tripo sapling with the same cards, 20 m tall, in the frame away from the clearing's rim.
 - **Leaf sprays:** gpt-image cut-outs of autumn oak, maple and beech twigs.
 - **Light:** `atmosphere.shaftElevation` 72° for beams from above, `overheadStrength` 0.08 for the RTS view, thin mist.
-
-## Underleaf: the campaign's forest biome (2026-10-22)
-
-*History: Underleaf is deleted (D170). Wood Grave took over the pieces it still uses (its preview, floor, falling leaves, stone and streambed, the giants' frame and its ambience); the campaign's maps stand on Wood Grave.*
-
-Claude's design while Jiri delegated the look of the first ant campaign; review the captures. `underleaf` (`base/landscape/biomes/underleaf.json`, in `BIOMES` beside `test-match`) is a late-summer forest floor at low sun, generated from a map's blocks like Frozen Dream. Its target frames, one per mood of the first three missions, are `art/styles/target-underleaf-hollow.jpg`, `-glade.jpg` and `-road.jpg` (gpt-image concepts). The look-dev map is `base/maps/showcase/underleaf-lookdev.utcm` ("Underleaf"), authored with block operations and the Place catalog's pieces through MCP by `tools/maps/underleaf_lookdev.py`: the Hollow in the west, the Glade in the middle, the Glass Road in the east.
-
-**One biome, three moods.** The ground, cliffs, water and frame are shared; each mission's mood comes from its map's hour and weather (D83) and from the scenery its author places:
-
-| Mission | Map settings | Placed pieces |
-|---|---|---|
-| The Hollow Brood | dusk (about 18:00), clear; a basin a level down under root banks (face 1) | `underleaf-patch-withered-*`, `substance-pool-*`, `hollow-withered-fern*`, `hollow-bleached-mushrooms`, `hollow-toppled-mushrooms`, `hollow-collapsed-mound` |
-| Founding | morning (8:30–9:30), clear (the god-ray weather's haze hides the ground from the RTS camera); moss shelves, a stream | `underleaf-patch-moss-*`, `underleaf-patch-blossoms`, `underleaf-patch-leaves-*`, `glade-mushroom-ring`, the existing ferns, flowers and leaves |
-| The Glass Road | late morning, rain or clear; terraces faced in beetle masonry (face 2) | `beetle-road-*` (8 × 8 m tiles: straight, corner, junction, crossing, end; `beetle-road-ramp` 8 × 16 m for a four-block ramp), `beetle-lantern`, `beetle-substance-tank*`, `beetle-pipe-run`, `beetle-wall` (8 m) and `beetle-wall-tower` for the walled station, `beetle-condenser` |
-
-**Ground** (gpt-image tiles, packed by `tools/terrain/pack_ground.py`, which now also takes `--saturation` and `--value`): four calm materials that read apart at RTS zoom, each a different value and hue rather than one olive-brown:
-- **soil** `underleaf-soil`, the base: warm umber-to-tan compacted earth (cocoa and dry clay), barely mottled, no olive cast;
-- **moss** `underleaf-moss`: an unbroken velvety cushion moss in golden olive, toned down (saturation 0.62, value 0.7) so it is a step darker and quieter than sunlit soil, height-blended with a frayed edge (`dirt`: blend 0.35, breakup 0.4);
-- **duff** `underleaf-duff` (new, the biome's first `terrain.extra` layer): dark earth with flattened leaf fragments and needles, the ground between soil and litter;
-- **litter** `underleaf-litter` under the frame, unchanged; `underleaf-rubble` at cliffs and ramps, `underleaf-streambed` under water.
-
-They are laid by the recipe's **`patches`** (soft noise patches over walkable ground only, never under the frame's cover): moss in large drifts covering about 70 % of the shelves (levels 2 and 3) with soil showing between, and a few big drifts lower down; duff in a 10 m band along every frame edge (the litter breaking up onto the soil) and in loose drifts over a third of the ground. The patches' outlines are frayed by finer noise, so none is a blob. Level 4 has no moss, so a beetle plateau reads as bare, ordered earth. The playable ground keeps only large, soft variation (D61); the busy detail stays in the frame.
-
-**Cliffs**: the default face is stacked sandstone (`underleaf-stone`); face 1 **Roots** is Frozen Dream's root bank in warm bark and earth (`underleaf-roots`, `underleaf-bark`), without frost; face 2 **Beetle masonry** is a steep (`slope` 0.55), flat, dressed wall of cut blue-grey blocks: large stones (6 m) with almost no relief, so the texture's courses read instead of lumpy cobbles, and a texture 12 % lighter than before (`underleaf-masonry`, value 1.12).
-
-**Water** `water.underleaf-stream`: tea-dark, olive-brown shallows over the streambed, near-black deep pools, gentle ripples, no glints or crests (no sparkle, D61).
-
-**Light and grade**: a warm low sun (`#ffd49c`, strength 2.25, 32° high) with a cool slate-blue ambient (`#8a9dab`, 0.5) and fill (0.75), cool shadows (split toning `#3f5266` at 0.42), contrast 1.15, exposure 1.1, a highlight shoulder of 0.5. **The sun's orbit is turned to 118°** (was 150°): the morning sun now comes from the south-south-east, behind the camera's shoulder, the afternoon sun from the east-south-east (raking light, shadows falling west), and only dusk is backlit from the north. At 150° every face the RTS camera sees (they face south) stood in shade from noon on, which is why the masonry and root banks read black; the fall look-dev Jiri liked uses 120°. Canopy shade in smaller, stronger patches (scale 100, strength 0.62), so the forest's dappled light carries the large-scale variation the playable ground no longer needs to. Haze in the air is light; the light shafts stay thin (`shaftDensity` 0.0012). **By night the army keeps a moonlit rim and a fill** (`nightUnits`: rim `#a9bcff` 0.4, fill 0.25; D83), so units separate from the ground at dusk and night while the forest keeps its dark. Motes: a little dust, a few falling leaves (`asset.texture.underleaf-falling-leaf`).
-
-**Frame: the forest-floor giants.** Closed ground mounds up (`frameRise` 0.8), is shaded (0.35) and is dressed only with the giants (`scenery.giants-*`, [What big means](#what-big-means-the-forest-floor-giants-2026-10-22-proposal)); the old small plants are gone. The scatter rules gained four generic controls for it: `groups` (metres: neighbours share one piece, so the frame grows in stands of one species, not a mix), `clump` (gather into clumps), `depth` (only so many cells into closed ground) and `grow` (scale follows that depth, small at the rim, large deep in). In layers, by depth into the frame:
-- **litter carpet** under everything (2–60 m in): giant oak, beech and maple leaves and bracken in stands, pine needles, twigs and maple seeds;
-- **rim** (within 4 m): moss cushions, pebbles, mossy stones, button mushrooms, bilberries (no puffballs: their white outshone the army);
-- **seeds** (3–12 m): acorns, hazelnuts, beech nuts and acorn cups in twos and threes;
-- **mid** (4.5–14 m): clover, sorrel and fiddlehead trees, taller inwards;
-- **towers** (8–34 m): porcini, ink caps and morels in clusters of one species, taller inwards; burrs, cones and bark slabs among them; roots from 14 m;
-- **ferns** (10–50 m): fern fronds, hart's-tongue and grass;
-- **giants** (24 m and deeper): fern crowns and parasols, leaning into view from beyond the playable rect.
-
-The camera sees only the frame's first 30–60 m inside the playable rect, so the visible band is litter, rim, seeds and mid layers, with towers and giants rising into view behind them. Decals as before: leaves along every edge and cliff foot, sorrel on cliff tops and frame edges, a sprinkle of blossoms in the frame edge; none on open ground.
-
-**Giants' shadows: a shadow ceiling of 30 m** (`light.shadowCeiling`, new, per biome; D64's 75 m stays the default). A giant's parts more than 30 m above its base cast no shadow: a 70 m parasol keeps its stalk's long thin shadow, which still says how tall it is, but its 50 m cap no longer drops a 100 m disc of shade over a base; porcini (26 m), ink caps, ferns and clover cast their whole shadows. The trade-off: the tallest caps and crowns stand in view without a shadow of their own. From the RTS camera their shadow would fall far from them, so the eye does not miss it, and the playable ground keeps the map's own light and the canopy's moving dapple. A lower ceiling would also take the shadows of the mid-size towers, which carry most of the scale at the rim; at 75 m (the default) the forest-giants clearing lay under the parasols' cap shade (`before-giants` against `after-giants`).
-
-**Substance** in the scenery always glows blue-violet (`#8a5cff`, lilac veins), with a small violet light; nothing is green. The pools were rebuilt: a darker liquid (emission 2.2, was 4.0) that is deep and dark at its rim and brightest in the middle, a mottled grey-lilac mineral crust, and a geode's rim of short, chunky, faceted crystals (cloudy lilac, a dim inner light) among dull grey pebbles, instead of tall glowing spikes that read as plastic.
-
-**How the props are made** (all procedural or derived, so they re-run): `tools/props/build_patches.py` (flat soft-alpha ground patches from transparent gpt-image cut-outs), `substance_pool.py`, `beetle_road.py` (road tiles, lantern, tanks, pipe run, condenser; `--ramp` rebuilds the ramp alone), `hollow_props.py` (withered and bleached plants regraded and re-posed from the base game's own models, the mushroom ring). The **collapsed mound** is a Tripo model from a gpt-image concept (after the Hollow target frame), made game-ready by `tools/props/import_tripo.py` from `tools/props/underleaf_tripo.json`. `tools/terrain/build_sprite.py` cuts one shape of a sheet as its own texture (the falling leaf); `build_decals.py` no longer needs the removed overlay tool.
-
-**The road ramp** is built into the block ramp: an embankment of cut stone under the paving whose sides slope out and down into the ground, so where the ground falls away beside a ramp (a ramp through a cliff line has the lower level on both sides near its top) it shows a built bank, not a slab's edge over a gap.
-
-**Editor**: the Generated view showed the world far too dark because egui samples native textures as gamma-encoded and the stage handed it the sRGB view (decoded on sampling); it now gets a plain `Rgba8Unorm` view of the same texels and matches the game (every editor preview, the zinc stage included, is now as authored).
-
-**Missions** (docs/story.md): the mission blockout scripts (`tools/maps/hollow_brood.py`, `founding.py`, `glass_road.py`) still create their maps in `test-match`; switching them to `biome='underleaf'`, setting each map's hour and weather as in the table and placing the pieces is the missions' authoring. The Hollow wants dusk going to night (try 18:00–19:30), Founding morning, the Glass Road a clear cool afternoon (14:00–15:00).
-
-**Review captures** (2026-10-22 polish pass, before and after at normal game zoom in each mood): `target/review/underleaf-polish/` of the polishing worktree, `before-*` against `after-*`.
-
-**Open for review**: the moss on the shelves can still read as lawn at dawn light; the road ramp's embankment reads as a raised causeway (a choice: the block ramp is narrower than the road); the stream's shallows read green-grey at noon; giants scatter has no collision between rules, so pieces of different layers may intersect deep in the frame.
 
 ## Open questions
 

@@ -112,7 +112,7 @@ Directions weighed (2026-10-21):
 | Fungus Garden | Barbed Needles, Volatile Sacs, Living Wall, Sticky Nectar, Pheromone Mastery (needs the Scent Hall), Hardened Wings (Alate +100 hp, +20% speed), Venom Glands (tier 3) |
 | Acid Spire | Venom Spire (upgrade, tier 3) |
 
-Everything here is written by `tools/content/ants/gen.py`, which holds every number; balance passes edit it and regenerate.
+The numbers live in the content itself (`base/units/ants/`, `base/buildings/ants/`, `base/abilities/ants/`, `base/research/ants/`); balance passes edit those files.
 
 ## Building models
 

@@ -412,11 +412,11 @@ pub(super) fn map_flows(ui: &mut Ui) {
         ui.find("Atmosphere").is_some() && ui.find("Point").is_some(),
         "Map's panel holds the atmosphere and symmetry",
     );
-    ui.click("Snow");
+    ui.click("Fireflies");
     ui.settle();
     ui.check(unsaved(ui) > 0, "the weather is an edit");
     ui.check(
-        ui.find("Snow").is_some_and(|w| w.on),
+        ui.find("Fireflies").is_some_and(|w| w.on),
         "the weather shows chosen",
     );
     ui.click("Dusk");

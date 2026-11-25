@@ -69,7 +69,6 @@ pub(super) fn write(model: Model) -> Vec<u8> {
     let vertices_span = builder.push(&vertices);
     let colors_span = has.colors.then(|| builder.push(&stream.colors));
     let leaves_span = has.leaves.then(|| builder.push(&stream.leaves));
-    let lightmap_uvs_span = has.lightmap_uvs.then(|| builder.push(&stream.lightmap_uvs));
     let tangents_span = has.tangents.then(|| builder.push(&stream.tangents));
     let skin_span = skin.as_ref().map(|s| builder.push(s));
     let max_section_vertices = merged
@@ -157,7 +156,6 @@ pub(super) fn write(model: Model) -> Vec<u8> {
         vertices: vertices_span,
         colors: colors_span,
         leaves: leaves_span,
-        lightmap_uvs: lightmap_uvs_span,
         tangents: tangents_span,
         skin: skin_span,
         index_format,
