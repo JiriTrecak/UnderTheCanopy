@@ -14,7 +14,7 @@ use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
 use crate::widgets::{field_label, section};
-use canopy_content::map::{DAY_MINUTES, MAX_DAY_MINUTES, WeatherKind};
+use canopy_content::map::{DAY_MINUTES, MAX_DAY_MINUTES};
 use egui::{Color32, RichText, Sense, Ui, vec2};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -38,13 +38,6 @@ const SIZES: [(&str, u32, u32); 4] = [
 
 /// Times of day to start from: (name, hour).
 const TIMES: [(&str, f64); 4] = [("Dawn", 6.5), ("Day", 12.0), ("Dusk", 18.0), ("Night", 0.0)];
-
-/// Weather a map can have: (kind, name).
-const WEATHER: [(WeatherKind, &str); 3] = [
-    (WeatherKind::Clear, "None"),
-    (WeatherKind::Rain, "Rain"),
-    (WeatherKind::Snow, "Snow"),
-];
 
 /// The panel's state between frames: the size being set, the picture shown.
 #[derive(Default)]
@@ -313,19 +306,22 @@ fn map_settings(
         edits.push(set(session, "Biome", "/biome", json!(biome)));
     }
     let environment = map.landscape.as_ref().map(|l| l.environment.clone());
-    let weather = environment
-        .as_ref()
-        .and_then(|e| e.weather.as_ref())
-        .map_or(WeatherKind::Clear, |w| w.kind);
+    let weather = environment.as_ref().and_then(|e| e.weather.clone());
     let hour = environment.as_ref().map_or(12.0, |e| e.hour);
     let dynamic = environment.as_ref().is_none_or(|e| e.playing);
     let day_minutes = environment.as_ref().and_then(|e| e.day_minutes);
-    let mut next = (weather, hour, dynamic, day_minutes);
+    let mut next = (weather.clone(), hour, dynamic, day_minutes);
     field_label(ui, "Weather");
     ui.horizontal_wrapped(|ui| {
-        for (kind, name) in WEATHER {
-            if ui.selectable_label(weather == kind, name).clicked() {
-                next.0 = kind;
+        if ui.selectable_label(weather.is_none(), "None").clicked() {
+            next.0 = None;
+        }
+        for (id, name) in &session.blocks.pickers.weathers {
+            if ui
+                .selectable_label(weather.as_deref() == Some(id), name)
+                .clicked()
+            {
+                next.0 = Some(id.clone());
             }
         }
     });
@@ -376,7 +372,7 @@ fn map_settings(
         let hours = 24.0 / next.3.unwrap_or(DAY_MINUTES);
         ui.weak(format!("{hours:.2} hours pass a minute"));
     }
-    if next != (weather, hour, dynamic, day_minutes) {
+    if next != (weather.clone(), hour, dynamic, day_minutes) {
         // Only the fields that changed: the atmosphere and the map's own fog stay as
         // they are.
         let mut fields = vec![
@@ -384,10 +380,7 @@ fn map_settings(
             ("playing", Some(json!(next.2))),
         ];
         if next.0 != weather {
-            fields.push((
-                "weather",
-                (next.0 != WeatherKind::Clear).then(|| json!({"kind": next.0})),
-            ));
+            fields.push(("weather", next.0.as_ref().map(|id| json!(id))));
         }
         if next.3 != day_minutes {
             fields.push(("dayMinutes", next.3.map(|m| json!(m))));

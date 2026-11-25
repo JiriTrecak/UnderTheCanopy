@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.sapling",
+  "name": "Sapling",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.sapling",
+  "blockers": [
+    {
+      "width": 0.88,
+      "depth": 0.98,
+      "shape": "ellipse",
+      "x": 0.36,
+      "z": 0.63
+    }
+  ]
+}

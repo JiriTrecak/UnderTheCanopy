@@ -3,15 +3,15 @@
   "name": "Puff lip",
   "pieces": [
     {
-      "scenery": "scenery.wood-grave-puff-bush-round",
+      "scenery": "scenery.doodads.puff-bush-round",
       "weight": 4
     },
     {
-      "scenery": "scenery.wood-grave-puff-bush-twin",
+      "scenery": "scenery.doodads.puff-bush-twin",
       "weight": 3
     },
     {
-      "scenery": "scenery.wood-grave-puff-bush-bank",
+      "scenery": "scenery.doodads.puff-bush-bank",
       "weight": 3
     },
     {

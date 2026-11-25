@@ -403,7 +403,7 @@ fn render_assets(check: &mut Checker) {
     let content = check.content;
     for asset in &content.render_assets {
         let location = format!("assets/{}", asset.id);
-        if asset.character.is_some() && (asset.file.is_none() || asset.carry_asset.is_some()) {
+        if asset.character && (asset.file.is_none() || asset.carry_asset.is_some()) {
             check.fail(
                 &location,
                 "animated characters require a file and use carry animation instead of carryAsset",
@@ -1683,7 +1683,7 @@ fn item_effects(check: &mut Checker) {
     let content = check.content;
     for e in &content.rules.item_effects {
         let at = "rules.itemEffects";
-        if e.event.is_some() || e.state.as_deref() != Some("always") {
+        if e.event.is_some() || e.state != Some(crate::game::PresentationState::Always) {
             check.fail(at, "an item effect plays in state always");
         }
         if !content.effects.iter().any(|v| v.id == e.effect) {
@@ -1722,25 +1722,24 @@ fn item_effects(check: &mut Checker) {
 /// A `presentation.effects` entry (D65): a known effect, exactly one of a state the
 /// definition's kind has and a clip event, and a socket as models name them.
 fn state_effect(check: &mut Checker, d: &Definition, e: &crate::game::StateEffect) {
-    use crate::game::StateEffect;
+    use crate::game::PresentationState;
     let at = d.id.as_str();
-    let states = match d.kind {
-        Kind::Building => StateEffect::BUILDING_STATES,
-        Kind::Unit => StateEffect::UNIT_STATES,
-        Kind::Item => StateEffect::ITEM_STATES,
-        _ => {
-            check.fail(
-                at,
-                "presentation effects are for units, buildings and items",
-            );
-            return;
-        }
-    };
+    let states = PresentationState::of(d.kind);
+    if states.is_empty() {
+        check.fail(
+            at,
+            "presentation effects are for units, buildings and items",
+        );
+        return;
+    }
     match (&e.state, &e.event) {
-        (Some(state), None) if states.contains(&state.as_str()) => {}
+        (Some(state), None) if states.contains(state) => {}
         (Some(state), None) => check.fail(
             at,
-            format!("unknown effect state {state}: {}", states.join(", ")),
+            format!(
+                "unknown effect state {state}: {}",
+                PresentationState::names(states)
+            ),
         ),
         (None, Some(_)) => {}
         _ => check.fail(

@@ -8,13 +8,13 @@ use canopy_assets::{
     Material, MaterialModel, MaterialTextures, ModelMeta, PackWriter, Prototype, Section, Skeleton,
     SkinVertex, Vertex, VertexColor,
 };
+use canopy_content::look::BiomeConfig;
 use canopy_render::{
     Environment, Gpu, Renderer, World,
     actors::{ActorInstance, Pose},
     camera::{FlatGround, RtsCamera},
     capture::{CAPTURE_FORMAT, Capture},
     device::DeviceOptions,
-    environment::BiomeConfig,
 };
 use glam::{Mat4, Vec3};
 

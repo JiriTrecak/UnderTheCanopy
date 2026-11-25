@@ -79,8 +79,10 @@ its code is not a template to translate.
   `placement.rs`, `geography.rs`, `operations.rs`, `tactics.rs`, `powers.rs`.
   Missions: `mission/` (Lua). These paths are relative to `crates/sim/src/`.
 - **Presentation bridge:** [canopy-scene](../crates/scene/src/lib.rs) converts
-  simulation views to renderer inputs: `live.rs`, `interpolate.rs`, `models.rs`,
-  `animation.rs`, `state_effects.rs`, `effects/`, `damage.rs`, `terrain.rs`.
+  simulation views to renderer inputs: `live/` (the presenter, one module per kind
+  shown), `interpolate.rs`, `models.rs`, `animation.rs`, `state_effects.rs`,
+  `effects/`, `damage.rs`, `world_ui.rs`, and the map's world: `generate/`,
+  `terrain.rs`, `statics.rs`, `details.rs`, `surface.rs`.
   It is the bridge; the renderer never depends on simulation types.
 - **Rendering:** [canopy-render](../crates/render/src/lib.rs), especially
   `renderer.rs`, `graph.rs`, `actors.rs`, `statics.rs`, `terrain/`, `water/`,

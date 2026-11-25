@@ -1365,7 +1365,7 @@ def kits():
 
 
 def rift_stone():
-    return {'id': STONE, 'model': 'asset.models.environment.wood-grave-rock-spire-a',
+    return {'id': STONE, 'model': 'asset.models.doodads.rock-spire-a',
             'icon': 'asset.icons.defense-of-the-forest.groundbreaker-rift',
             'body': {'maxHp': 1000, 'armor': 0, 'armorType': 'structure'},
             'dimensions': {'radius': 1.1, 'height': 3.0, 'formationSpacing': 2.4},

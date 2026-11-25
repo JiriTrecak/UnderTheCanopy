@@ -1,6 +1,6 @@
 {
   "id": "unit.lanes.groundbreaker-rift-stone",
-  "model": "asset.models.environment.wood-grave-rock-spire-a",
+  "model": "asset.models.doodads.rock-spire-a",
   "icon": "asset.icons.defense-of-the-forest.groundbreaker-rift",
   "body": {
     "maxHp": 1000,

@@ -12,7 +12,7 @@ use crate::{
     live::affine_point,
     models::ModelInfo,
 };
-use canopy_content::game::{Socket, StateEffect};
+use canopy_content::game::{PresentationState, Socket, StateEffect};
 use glam::{Quat, Vec3};
 use std::collections::BTreeMap;
 
@@ -23,6 +23,33 @@ pub const ACTIVITY_STEP: f32 = 0.06;
 pub fn ease_activity(activity: f32, working: bool) -> f32 {
     let target = if working { 1.0 } else { 0.0 };
     activity + (target - activity).clamp(-ACTIVITY_STEP, ACTIVITY_STEP)
+}
+
+/// Whether a unit whose animation is in `clip_state` is in a presentation state: `always`
+/// while in sight, `move` while `moving` (walking, running, carrying or charging), `cast`
+/// through any cast (`casting`), else while its animation is in that state.
+pub fn unit_in_state(
+    clip_state: &str,
+    moving: bool,
+    casting: bool,
+) -> impl Fn(PresentationState) -> bool + '_ {
+    move |s| match s {
+        PresentationState::Always => true,
+        PresentationState::Move => moving,
+        PresentationState::Cast => casting || s.as_str() == clip_state,
+        _ => s.as_str() == clip_state,
+    }
+}
+
+/// Whether a building whose animation is in `clip_state` (D65's `idle`, `work`, `spawn`,
+/// `attack`) is in a presentation state: `always`, or that state.
+pub fn building_in_state(clip_state: &str) -> impl Fn(PresentationState) -> bool + '_ {
+    move |s| s == PresentationState::Always || s.as_str() == clip_state
+}
+
+/// Whether an item on the ground is in a presentation state: it is only ever `always`.
+pub fn item_in_state(s: PresentationState) -> bool {
+    s == PresentationState::Always
 }
 
 /// A model as drawn this tick, for its effect sockets.
@@ -39,7 +66,26 @@ pub struct Mount<'a> {
     pub aim: Option<f32>,
 }
 
-impl Mount<'_> {
+impl<'a> Mount<'a> {
+    /// The model `info` posed as `actor` is, in `clip` (index, seconds), with the asset's
+    /// declared `sockets`.
+    pub fn of(
+        info: &'a ModelInfo,
+        sockets: Option<&'a [Socket]>,
+        clip: (u16, f32),
+        actor: &crate::live::Actor,
+    ) -> Self {
+        Self {
+            info,
+            sockets,
+            clip,
+            position: actor.position,
+            rotation: actor.rotation,
+            scale: actor.scale,
+            aim: actor.aim,
+        }
+    }
+
     /// Where `socket` stands in the world: a declared socket name resolves to its node,
     /// anything else names a node; the model's origin without a socket or such a node.
     pub fn point(&self, socket: Option<&str>) -> Vec3 {
@@ -73,7 +119,7 @@ pub struct Doing<'a> {
     /// Seen now (a remembered building or an unseen unit plays nothing).
     pub shown: bool,
     /// Whether it is in a state an effect names.
-    pub in_state: &'a dyn Fn(&str) -> bool,
+    pub in_state: &'a dyn Fn(PresentationState) -> bool,
     /// Clip events crossed this tick.
     pub events: &'a [String],
 }
@@ -119,7 +165,7 @@ impl StateCues {
             };
             let socket = effect.socket.as_deref();
             if let Some(wanted) = &effect.state {
-                let active = doing.shown && (doing.in_state)(wanted);
+                let active = doing.shown && (doing.in_state)(*wanted);
                 let playing = self.playing.get(&k).is_some_and(|c| !c.is_empty());
                 if active && !playing {
                     let cues = director.play_ambient(play(mount.point(socket)));
@@ -261,7 +307,7 @@ mod tests {
                            moving: bool,
                            events: &[String],
                            shown: bool| {
-            let in_state = |s: &str| s == "move" && moving;
+            let in_state = |s| s == PresentationState::Move && moving;
             let mut moves = BTreeMap::new();
             cues.update(
                 d,
@@ -327,7 +373,7 @@ mod tests {
                 1,
                 &Doing {
                     shown: true,
-                    in_state: &|s| s == "always",
+                    in_state: &item_in_state,
                     events: &[],
                 },
                 &mount(&info, None, i as f32 * 10.0, 1.0),

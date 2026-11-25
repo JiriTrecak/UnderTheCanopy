@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.clover-round",
+  "name": "Clover clump",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.clover-round"
+}

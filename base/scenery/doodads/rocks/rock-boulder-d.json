@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-boulder-d",
+  "name": "Mossy boulder, twin lobes",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-boulder-d",
+  "blockers": [
+    {
+      "width": 2.89,
+      "depth": 2.75,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": -0.0
+    }
+  ]
+}

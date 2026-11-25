@@ -68,17 +68,17 @@
       "radius": 4
     },
     {
-      "scenery": "scenery.wood-grave-clover-wide",
+      "scenery": "scenery.doodads.clover-wide",
       "weight": 3,
       "radius": 2.5
     },
     {
-      "scenery": "scenery.wood-grave-fern-fronds",
+      "scenery": "scenery.doodads.fern-fronds",
       "weight": 2,
       "radius": 2.1
     },
     {
-      "scenery": "scenery.wood-grave-moss-patch",
+      "scenery": "scenery.doodads.moss-patch",
       "weight": 2,
       "radius": 2.5
     }

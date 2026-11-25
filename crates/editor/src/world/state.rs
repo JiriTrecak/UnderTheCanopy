@@ -434,6 +434,8 @@ pub struct Pickers {
     pub atmospheres_source: usize,
     /// The water profiles the map panel's picker offers: id and name.
     pub waters: Vec<(String, String)>,
+    /// The weathers the map panel's picker offers: id and name.
+    pub weathers: Vec<(String, String)>,
 }
 
 /// What is asked of the next frames, taken once done.

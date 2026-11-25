@@ -22,7 +22,7 @@ UnderTheCanopy/
 ├─ game/               the executable: window, input, platform paths, screens, the match (play/, sim/ thread, replays), updater, packaging; developer tools in tools/ (feature dev-tools)
 ├─ base/               the base package: all game content, its art and its maps (see below)
 ├─ art/                image-generation styles and profiles (tool inputs)
-├─ config/             engine settings owned here: lighting, water, glow, player colours, UI (D30)
+├─ config/             engine settings owned here: player colours, UI (D30)
 ├─ labs/               the combat lab's scenarios: development files, never shipped (docs/editor.md)
 ├─ releases/           the release log, gallery media and the release host's identifiers (D43)
 ├─ server/             the match server, TypeScript on node: lobby and lockstep relay (docs/server.md)
@@ -47,7 +47,7 @@ All content is in packages (docs/packages.md, D53); the agent skills `canopy-pac
 | Folder | What |
 |---|---|
 | `base/` | the base package: `package.json`; rules, races, behaviours, research, loot pools; one file per unit, building, item, resource, ability and effect; `scenery/`; `landscape/` (biomes, water profiles); `assets/` (one folder per asset with `asset.json`, runtime files and working sources); `maps/<group>/<id>.utcm` and `campaigns/<id>.utcc` (nested packages) |
-| `config/` | engine settings edited by hand (lighting, water rendering, glow, player colours, UI; D30), read at start and shipped |
+| `config/` | engine settings edited by hand (player colours, UI; D30), read at start and shipped |
 | `art/` | inputs of the image-generation tooling (styles, profiles) |
 
 Art files (glb, images, `.blend` sources) are in Git LFS; map grids (`.grid`) and every document stay in plain git. `just cook` turns the asset folders and map previews into the runtime pack `target/cooked/canopy.pack` ([D26](decisions.md)) and stages the base package's documents in `target/cooked/base` for packaging; cooked output is never committed. Players' maps live in the user folder (`maps/`, `downloads/`); replays in `Under the Canopy/Replays` in their documents (D60).

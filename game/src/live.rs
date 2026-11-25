@@ -270,12 +270,11 @@ impl LiveScene {
     pub fn attach_effects(
         &mut self,
         renderer: &mut Renderer,
-        gpu: &Gpu,
         pack: &canopy_assets::Pack,
         table: Arc<canopy_assets::EffectTable>,
     ) {
         let evaluator = EffectEvaluator::new(table);
-        renderer.load_effect_textures(gpu, pack, evaluator.textures());
+        renderer.load_effect_textures(pack, evaluator.textures());
         renderer.load_effect_programs(&evaluator.graph_programs());
         self.effects = Some(evaluator);
     }

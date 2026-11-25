@@ -1,6 +1,6 @@
 //! Ground details (D133): flat cut-outs pressed onto the ground, a map's stones, pebbles,
 //! stains, cracks and fallen leaves. Each is a piece of a set's atlas
-//! ([`crate::environment::DetailSet`]): colour with coverage, and a relief (a normal and a
+//! ([`canopy_content::look::DetailSet`]): colour with coverage, and a relief (a normal and a
 //! height) the sun shades it by and it casts a small contact shadow from. The scene
 //! (`canopy_scene::details`) lays every detail on the ground as triangles that follow it,
 //! in drawing order, cut into runs by layer and place; the renderer draws the runs in
@@ -391,7 +391,7 @@ impl DetailsGpu {
 
     /// The details in view ([`Self::prepare`]), blended over the opaque ground; the draw
     /// count.
-    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, frame: &'a wgpu::BindGroup) -> u32 {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let mut draws = 0;
         for batch in self.batches.iter().filter(|b| !b.drawn.is_empty()) {
             if draws == 0 {

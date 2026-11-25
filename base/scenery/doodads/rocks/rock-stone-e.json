@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-stone-e",
+  "name": "Stone, cracked block",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-stone-e",
+  "blockers": [
+    {
+      "width": 1.36,
+      "depth": 1.19,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": -0.01
+    }
+  ]
+}

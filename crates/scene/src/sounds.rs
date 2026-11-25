@@ -3,7 +3,10 @@
 //! and at moments of its life (spawn, complete, death, impact). The scene only says what
 //! should be heard where; the game plays it.
 
-use canopy_content::sounds::{Moment, SoundBinding};
+use canopy_content::{
+    game::PresentationState,
+    sounds::{Moment, SoundBinding},
+};
 use glam::Vec3;
 
 /// A sound the scene asks for this tick.
@@ -28,7 +31,7 @@ pub fn of_state(
     sounds: &[SoundBinding],
     entity: u32,
     shown: bool,
-    in_state: &dyn Fn(&str) -> bool,
+    in_state: &dyn Fn(PresentationState) -> bool,
     events: &[String],
     at: Vec3,
 ) {
@@ -42,7 +45,7 @@ pub fn of_state(
             hold,
         };
         if let Some(state) = &binding.state {
-            if in_state(state) {
+            if in_state(*state) {
                 out.push(cue(Some(key(entity, i))));
             }
         } else if let Some(event) = &binding.event {
@@ -78,7 +81,7 @@ mod tests {
         ]))
         .unwrap();
         let mut out = Vec::new();
-        let working = |s: &str| s == "work";
+        let working = |s| s == PresentationState::Work;
         let events = ["strike".to_string(), "strike".to_string()];
         of_state(
             &mut out,

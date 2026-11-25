@@ -74,6 +74,11 @@ impl fmt::Debug for Grid {
 }
 
 impl Grid {
+    /// `values` as little-endian `f32`s.
+    pub fn from_floats(values: &[f32]) -> Self {
+        Self(values.iter().flat_map(|v| v.to_le_bytes()).collect())
+    }
+
     pub fn bytes(&self) -> &[u8] {
         &self.0
     }

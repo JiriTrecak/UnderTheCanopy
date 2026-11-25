@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.ivy-heap",
+  "name": "Ivy heap",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.ivy-heap"
+}

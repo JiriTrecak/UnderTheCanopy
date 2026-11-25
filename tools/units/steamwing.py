@@ -408,7 +408,7 @@ asset = {
         + [{'name': 'exhaust_' + k, 'node': 'socket_exhaust_' + k, 'offset': [0, 0, 0]} for k in STACKS],
         'groundContact': {'mode': 'pivot'},
     },
-    'display': {'scale': DISPLAY_SCALE, 'character': 'base', 'healthHeight': round((height + 0.35) * DISPLAY_SCALE, 1)},
+    'display': {'scale': DISPLAY_SCALE, 'character': True, 'healthHeight': round((height + 0.35) * DISPLAY_SCALE, 1)},
     'license': 'Generated with Tripo (image to 3D, segmentation) from an ImageGen (gpt-image-2) concept for '
                'Under the Canopy; prepared and animated by tools/units/steamwing.py (the bolt is modelled there).',
 }

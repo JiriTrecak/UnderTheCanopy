@@ -116,7 +116,7 @@ pub struct Overlay {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pane {
     pub light: Arc<SceneLight>,
-    pub weather: canopy_render::environment::Weather,
+    pub weather: Vec<canopy_content::look::Mote>,
 }
 
 /// A map's ground details newer than its scene's (a Detail stroke under way), by a
@@ -158,7 +158,7 @@ pub struct Readback {
 /// A look to light a stage with: a composed biome under its atmosphere.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneLight {
-    pub biome: canopy_render::environment::BiomeConfig,
+    pub biome: canopy_content::look::BiomeConfig,
 }
 
 /// Which light a stage draws in.
@@ -180,7 +180,7 @@ pub struct Stage {
     stage_environment: canopy_render::Environment,
     environment: String,
     /// The look last lit by [`Light::Look`], with its weather.
-    lit: Option<(Arc<SceneLight>, canopy_render::environment::Weather)>,
+    lit: Option<(Arc<SceneLight>, Vec<canopy_content::look::Mote>)>,
     /// Targets of the panes after the first, with their egui textures.
     panes: Vec<(
         wgpu::Texture,
@@ -282,7 +282,7 @@ impl Stage {
         let mut renderer = Renderer::new(gpu, FORMAT, size, environment.clone());
         // A map's light bake after an edit follows over frames, the light it had shown
         // meanwhile (D186).
-        renderer.sliced_bake = true;
+        renderer.set_sliced_bake(true);
         let (target, view, shown) = target(gpu, size);
         Ok(Self {
             renderer,
@@ -400,7 +400,7 @@ impl Stage {
         self.leave_encounter();
         let scene = &shot.scene;
         if shot.panes.is_empty() {
-            self.light(gpu, Light::Look(&scene.light), scene.weather);
+            self.light(gpu, Light::Look(&scene.light), scene.weather.clone());
         }
         self.load_scene(gpu, shot);
         // The biome's ground layers as the Ground textures window has them (D172): given
@@ -516,7 +516,7 @@ impl Stage {
         }
         self.fit_panes(gpu, egui, shot.panes.len() - 1);
         for (i, pane) in shot.panes.iter().enumerate() {
-            self.light(gpu, Light::Look(&pane.light), pane.weather);
+            self.light(gpu, Light::Look(&pane.light), pane.weather.clone());
             let view = if i == 0 {
                 &self.view
             } else {
@@ -622,7 +622,7 @@ impl Stage {
     }
 
     /// Lights the stage with `light` under `weather`.
-    pub fn light(&mut self, gpu: &Gpu, light: Light, weather: canopy_render::environment::Weather) {
+    pub fn light(&mut self, gpu: &Gpu, light: Light, weather: Vec<canopy_content::look::Mote>) {
         let biome = match light {
             Light::Stage => {
                 if self.environment != "stage" {
@@ -639,7 +639,7 @@ impl Stage {
                     });
                 if !same {
                     let environment =
-                        canopy_render::Environment::new(&look.biome).with_weather(weather);
+                        canopy_render::Environment::new(&look.biome).with_motes(weather.clone());
                     self.renderer.set_environment(gpu, environment);
                     self.environment = "look".into();
                     self.lit = Some((look.clone(), weather));
@@ -655,7 +655,7 @@ impl Stage {
         match canopy_scene::Look::load(&self.data, Some(biome)) {
             Ok(look) => {
                 let environment =
-                    canopy_render::Environment::new(&look.biome).with_weather(weather);
+                    canopy_render::Environment::new(&look.biome).with_motes(weather.clone());
                 self.renderer.set_environment(gpu, environment);
                 self.environment = key;
             }
@@ -675,7 +675,7 @@ impl Stage {
         self.light(
             gpu,
             shot.biome.as_deref().map_or(Light::Stage, Light::Biome),
-            canopy_render::environment::Weather::Clear,
+            Vec::new(),
         );
         let b = &shot.b;
         let live = &mut self.live;
@@ -703,7 +703,7 @@ impl Stage {
         {
             let evaluator = EffectEvaluator::new(shot.effects.clone());
             self.renderer
-                .load_effect_textures(gpu, &self.pack, evaluator.textures());
+                .load_effect_textures(&self.pack, evaluator.textures());
             self.renderer
                 .load_effect_programs(&evaluator.graph_programs());
             live.evaluator = Some((shot.effects.clone(), evaluator));
@@ -783,11 +783,7 @@ impl Stage {
     pub fn draw(&mut self, gpu: &Gpu, egui: &mut egui_wgpu::Renderer, shot: &Shot) {
         let size = self.fit(gpu, egui, shot.size);
         self.leave_encounter();
-        self.light(
-            gpu,
-            Light::Stage,
-            canopy_render::environment::Weather::Clear,
-        );
+        self.light(gpu, Light::Stage, Vec::new());
         let kept = match &self.loaded {
             Some(Loaded::Models(models)) => models.iter().position(|(m, _)| *m == shot.model),
             _ => None,
@@ -807,7 +803,6 @@ impl Stage {
         if kept.is_none() && !joins {
             let world = World {
                 terrain: None,
-                landscape: None,
                 statics: Vec::new(),
                 glows: Default::default(),
                 point_lights: Vec::new(),

@@ -231,6 +231,11 @@ impl Shell {
                 .filter(|a| a.water.is_some())
                 .map(|a| (a.id.to_string(), a.name.clone()))
                 .collect();
+            session.blocks.pickers.weathers = content
+                .weathers
+                .values()
+                .map(|w| (w.id.clone(), w.name.clone()))
+                .collect();
             session.blocks.pickers.atmospheres_source = source;
         }
         // The Scatter brush's sets (D164).

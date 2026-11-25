@@ -5,7 +5,7 @@
 //!
 //! The loader hands every biome on resolved: its bases merged, the detail sets it names
 //! by id (`landscape/details/<id>.json`, D133) written out with their ids, and each kit
-//! of its walls that names a `manifest` (`landscape/kits/<id>.json`) completed from it.
+//! of its walls that names a `manifest` (`landscape/kits/<id>.json`) given its rocks.
 //! The renderer reads these documents (`canopy_render::look`) and checks their ranges;
 //! it never reads the package folders itself.
 
@@ -68,6 +68,8 @@ pub struct Looks {
     pub biomes: BTreeMap<String, Value>,
     /// Resolved atmospheres by id.
     pub atmospheres: BTreeMap<String, Value>,
+    /// Weathers by id.
+    pub weathers: BTreeMap<String, crate::look::WeatherFile>,
     /// The file of each, by atmosphere id and [`biome_key`].
     pub files: BTreeMap<String, String>,
     /// The rules' default biome (`rules/game.json` `defaultBiome`).
@@ -82,6 +84,7 @@ impl Looks {
         let packages = std::slice::from_ref(&base);
         let mut errors = Vec::new();
         let mut files = BTreeMap::new();
+        let weathers = crate::look::weather::read(packages, &mut files, &mut errors);
         let atmospheres = crate::atmosphere::read(packages, &mut files, &mut errors);
         let biomes = read(packages, &atmospheres, &mut files, &mut errors);
         let rules = "rules/game.json";
@@ -94,6 +97,7 @@ impl Looks {
             Some(default_biome) if errors.is_empty() => Ok(Self {
                 biomes,
                 atmospheres,
+                weathers,
                 files,
                 default_biome,
             }),
@@ -136,8 +140,8 @@ fn resolve_details(biome: &mut Value, details: &BTreeMap<String, Value>) -> Resu
 }
 
 /// Gives every kit of a biome's walls (`blocks.kit`, `blocks.walls[n].kit`) that names a
-/// `manifest` its manifest's rocks (or pieces, when it lists none) and its rock the
-/// manifest's `top` and `face` colours when it sets none.
+/// `manifest` its manifest's rocks, and its rock the manifest's `face` grade when it sets
+/// none.
 fn resolve_kits(biome: &mut Value, kits: &BTreeMap<String, Value>) -> Result<(), String> {
     let Some(blocks) = biome.get_mut("blocks") else {
         return Ok(());
@@ -164,28 +168,14 @@ fn resolve_kit(kit: &mut Value, kits: &BTreeMap<String, Value>) -> Result<(), St
     let manifest = kits
         .get(&id)
         .ok_or_else(|| format!("no edge kit manifest {id:?} in {}", KITS.dir))?;
-    let listed = kit
-        .get("pieces")
-        .and_then(Value::as_array)
-        .is_some_and(|a| !a.is_empty());
-    // A rock kit (its `rocks`) needs no pieces.
-    if kit.get("rocks").is_none()
-        && let Some(rocks) = manifest.get("rocks")
-    {
-        kit["rocks"] = rocks.clone();
-    }
-    if !listed && kit.get("rocks").is_none() {
-        kit["pieces"] = manifest
-            .get("pieces")
+    if kit.get("rocks").is_none() {
+        kit["rocks"] = manifest
+            .get("rocks")
             .cloned()
-            .ok_or_else(|| format!("edge kit manifest {id}: no pieces"))?;
+            .ok_or_else(|| format!("edge kit manifest {id}: no rocks"))?;
     }
-    if let Some(Value::Object(rock)) = kit.get_mut("rock") {
-        for key in ["top", "face"] {
-            if let Some(value) = manifest.get(key) {
-                rock.entry(key).or_insert_with(|| value.clone());
-            }
-        }
+    if let (Some(Value::Object(rock)), Some(face)) = (kit.get_mut("rock"), manifest.get("face")) {
+        rock.entry("face").or_insert_with(|| face.clone());
     }
     Ok(())
 }
@@ -212,19 +202,31 @@ mod tests {
         )]);
         let kits = BTreeMap::from([(
             "rocks".to_string(),
-            json!({"rocks": [{"model": "asset.rock"}], "top": "#ffffff"}),
+            json!({"rocks": [{"model": "asset.rock"}], "face": "#ffffff"}),
         )]);
         let mut biome = json!({
             "details": ["stones", {"id": "own", "pieces": []}],
-            "blocks": {"kit": {"manifest": "rocks", "rock": {"face": "#000000"}}},
+            "blocks": {
+                "kit": {"manifest": "rocks", "rock": {"face": "#000000"}},
+                "walls": [{"kit": {"manifest": "rocks", "rock": {}}}],
+            },
         });
         resolve_details(&mut biome, &details).unwrap();
         resolve_kits(&mut biome, &kits).unwrap();
         assert_eq!(detail_sets(&biome).collect::<Vec<_>>(), ["stones", "own"]);
         let kit = &biome["blocks"]["kit"];
         assert_eq!(kit["rocks"][0]["model"], "asset.rock");
-        assert_eq!(kit["rock"], json!({"face": "#000000", "top": "#ffffff"}));
-        assert!(kit.get("pieces").is_none());
+        assert_eq!(
+            kit["rock"],
+            json!({"face": "#000000"}),
+            "the biome's own grade wins"
+        );
+        let wall = &biome["blocks"]["walls"][0]["kit"];
+        assert_eq!(
+            wall["rock"],
+            json!({"face": "#ffffff"}),
+            "else the manifest's"
+        );
         let mut missing = json!({"details": ["absent"]});
         let error = resolve_details(&mut missing, &details).unwrap_err();
         assert!(error.contains("absent"), "{error}");

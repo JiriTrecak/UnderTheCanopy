@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.moss-cushion",
+  "name": "Moss cushion",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.moss-cushion"
+}

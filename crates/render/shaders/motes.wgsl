@@ -1,4 +1,4 @@
-// A map's weather (motes.rs): snow, rain and fireflies. Generated from the instance index
+// A map's weather (motes.rs): snow, rain and fireflies, counted and coloured as its motes say. Generated from the instance index
 // alone, in fields that follow the camera and wrap around it, so they cost no buffers and
 // never run out.
 
@@ -14,6 +14,10 @@ struct Motes {
     weather_color: vec4f,
     // x firefly count, y the field's half size, z its height, w brightness
     fireflies: vec4f,
+    // rgb: the snow's and the rain's tint, the fireflies' glow (linear)
+    snow_color: vec4f,
+    rain_color: vec4f,
+    firefly_color: vec4f,
 }
 
 @group(1) @binding(0) var<uniform> motes: Motes;
@@ -136,11 +140,11 @@ fn fs_weather(in: WeatherOut) -> SceneOut {
         // A soft round flake.
         let r = dot(in.quad, in.quad);
         coverage = pow(max(0.0, 1.0 - r), 1.5);
-        tint = vec3f(0.95, 0.97, 1.0);
+        tint = motes.snow_color.rgb;
     } else {
         // A streak, fading at its ends and edges.
         coverage = (1.0 - abs(in.quad.x)) * (1.0 - in.quad.y * in.quad.y);
-        tint = vec3f(0.72, 0.78, 0.86);
+        tint = motes.rain_color.rgb;
     }
     let alpha = coverage * in.alpha;
     if (alpha < 0.004) {
@@ -211,10 +215,10 @@ fn fs_firefly(in: FireflyOut) -> SceneOut {
     if (r > 1.0) {
         discard;
     }
-    // A white-gold core in a warm gold glow.
+    // A whiter core in the weather's glow.
     let core = exp(-r * 22.0);
     let halo = exp(-r * 3.2) * 0.4;
-    let gold = vec3f(1.0, 0.72, 0.28);
+    let gold = motes.firefly_color.rgb;
     let light = (gold * halo + mix(gold, vec3f(1.0, 0.95, 0.8), 0.6) * core) * in.glow * motes.fireflies.w;
     return scene_out_premultiplied(vec4f(light, 0.0), in.world);
 }

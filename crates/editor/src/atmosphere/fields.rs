@@ -807,7 +807,7 @@ fn parse(text: &str) -> Option<[u8; 3]> {
 
 /// What an optional number is when unset, as the renderer reads it.
 fn unset_value(pointer: &str, min: f64) -> f64 {
-    use canopy_render::environment::{DEFAULT_SHADOW_CEILING, DEFAULT_SHADOW_DISTANCE};
+    use canopy_content::look::{DEFAULT_SHADOW_CEILING, DEFAULT_SHADOW_DISTANCE};
     match pointer {
         "/fog/distance/max" | "/fog/height/max" | "/light/reflectionAverage" => 1.0,
         "/light/dynamicShadowDistance" => f64::from(DEFAULT_SHADOW_DISTANCE),

@@ -1,25 +1,7 @@
 // Cooked model materials (group 1), shared by every model pass: statics and actors
 // shade with the same function, so a material looks the same wherever it is drawn.
-// Mirrors `MaterialUniform` in material.rs. Needs Frame, Team, Dither and Lighting.
-
-const VERTEX_TINT: u32 = 1u;
-const VERTEX_OCCLUSION: u32 = 2u;
-const HAS_TEAM: u32 = 1u;
-const HAS_TEAM_MASK: u32 = 2u;
-const FOLIAGE: u32 = 4u;
-const DOUBLE_SIDED: u32 = 8u;
-const HAS_NORMAL_MAP: u32 = 16u;
-const HAS_OCCLUSION_MAP: u32 = 32u;
-const PAINTED: u32 = 64u;
-const ALPHA_MASK: u32 = 128u;
-const ALPHA_BLEND: u32 = 256u;
-// Emission alive only while the instance works: light.w pulse rate, glow_to.w flow.
-const ACTIVE: u32 = 512u;
-// Unlit blends (D118): added to the scene, or multiplying it (`material_out`).
-const ADDITIVE: u32 = 1024u;
-const MODULATE: u32 = 2048u;
-// Layered rock (`Material.rock`): drawn by the rock program (`rock_shaded`).
-const ROCK: u32 = 4096u;
+// Mirrors `MaterialUniform` in material.rs; its flags (`VERTEX_*`, `HAS_TEAM`…`ROCK`) are
+// material.rs's, prepended by shader.rs. Needs Frame, Team, Dither and Lighting.
 
 struct Material {
     base_color: vec4f,
@@ -196,13 +178,6 @@ struct MaterialFragment {
     activity: f32,
     // The instance's point in the emissive pulse, 0–1 (`placement_phase`).
     phase: f32,
-    // Baked light of its own (a placed model with a lightmap; `Surface.lightmap` and the
-    // rest): rgb the lightmap's light, a: 1 with one.
-    lightmap: vec4f,
-    lightmap_sh: vec4f,
-    sky_bent: vec4f,
-    // The stationary sun's baked shadow there (its share of light; below 0 without one).
-    static_shadow: f32,
     // The vertex tangent in the world as interpolated (xyz) and the side its bitangent lies
     // on (w; 0 without tangents: the frame then comes from screen derivatives).
     tangent: vec4f,
@@ -368,13 +343,6 @@ fn shade_rock(f: MaterialFragment) -> vec4f {
     surface.specular = rock.specular * 2.0;
     surface.subsurface = vec3f(0.0);
     surface.model = LIGHT_STANDARD;
-    if (f.lightmap.a > 0.5) {
-        surface.model = LIGHT_LIGHTMAP;
-        surface.lightmap = f.lightmap.rgb;
-        surface.lightmap_sh = f.lightmap_sh;
-        surface.sky_bent = f.sky_bent;
-        surface.static_shadow = f.static_shadow;
-    }
     let view = normalize(frame.eye.xyz - f.world);
     return vec4f(surface_light(surface, view, f.frag.xy), 1.0);
 }
@@ -439,13 +407,6 @@ fn shade_material(f: MaterialFragment) -> vec4f {
     surface.specular = select(1.0, 0.0, has(PAINTED)) * material.shading.x;
     surface.subsurface = material.subsurface.rgb * mix(vec3f(1.0), base.rgb, material.subsurface.a);
     surface.model = LIGHT_STANDARD;
-    if (f.lightmap.a > 0.5) {
-        surface.model = LIGHT_LIGHTMAP;
-        surface.lightmap = f.lightmap.rgb;
-        surface.lightmap_sh = f.lightmap_sh;
-        surface.sky_bent = f.sky_bent;
-        surface.static_shadow = f.static_shadow;
-    }
     let view = normalize(frame.eye.xyz - f.world);
     var glow = vec3f(0.0);
     if (material.glow.a > 0.0) {

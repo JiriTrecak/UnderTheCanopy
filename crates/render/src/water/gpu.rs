@@ -444,7 +444,7 @@ impl WaterGpu {
 
     /// The water over the scene the opaque pass left (with its depth): it writes its own
     /// colour and depth.
-    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, frame: &'a wgpu::BindGroup) -> u32 {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let (Some(behind), false) = (&self.behind, self.draws.is_empty()) else {
             return 0;
         };

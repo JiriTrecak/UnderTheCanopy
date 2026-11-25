@@ -5,10 +5,10 @@
 //!   level is the coarsest whose largest height error stays under a pixel budget on
 //!   screen. Edges next to a coarser neighbour follow the neighbour's edge (vertex
 //!   shader), so there are no cracks. Heights are pulled from a texture.
-//! - **Layers** (old `authoredTerrain`): the base layer, the biome's tiled layers, atlas
-//!   layers (corner tiles per texture cell) and cliffs, composited in order. Each one-unit
-//!   cell lists the at most [`MAX_CELL_LAYERS`] layers that reach it, starting from the
-//!   lowest one that covers it completely, so a pixel blends at most four (D24, Q7).
+//! - **Layers**: the base layer and the biome's tiled layers ([`LayerKind`]), composited in
+//!   order by their painted weights. Each one-unit cell lists the at most
+//!   [`MAX_CELL_LAYERS`] layers that reach it, starting from the lowest one that covers it
+//!   completely, so a pixel blends at most four (D24, Q7).
 
 pub mod foundations;
 pub mod gpu;
@@ -123,10 +123,6 @@ pub struct TerrainDesc {
     pub water: Vec<f32>,
     /// The biome's ground layers in order; the first is the base.
     pub layers: Vec<TerrainLayer>,
-    /// The map's frame shade per vertex, `(span + 1)²`, 0 to 1 ([`crate::shade`]).
-    pub shade: Option<Vec<f32>>,
-    /// The map's painted ground: a pack image over a world rectangle.
-    pub overlay: Option<TerrainOverlay>,
     /// The map's voids, when it has any.
     pub abyss: Option<TerrainAbyss>,
     /// The flat tops of the map's walls, drawn as the ground.
@@ -144,7 +140,7 @@ pub struct TerrainDesc {
     /// follows the drawn ground below it. `None`: the drawn ground.
     pub walkable: Option<Vec<f32>>,
     /// Keep the ground's material as a picture from above for rock that takes the ground
-    /// under it (`statics::StaticInstance::ground`): [`crate::landscape::GroundPicture::for_terrain`].
+    /// under it (`statics::StaticInstance::ground`): [`crate::ground_picture::GroundPicture`].
     pub picture: bool,
 }
 
@@ -205,16 +201,6 @@ impl TerrainAbyss {
         }
         out
     }
-}
-
-/// A map's painted ground (`terrain.overlay` in map.json): an image laid over the ground
-/// layers, composited by its (premultiplied) alpha before lighting.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TerrainOverlay {
-    /// Pack entry of the image.
-    pub texture: String,
-    /// World x, z of its corner and its width, depth.
-    pub rect: [f32; 4],
 }
 
 impl TerrainDesc {
@@ -658,8 +644,6 @@ mod tests {
                 frame: IDENTITY_FRAME,
                 mask: vec![0; samples],
             }],
-            shade: None,
-            overlay: None,
             abyss: None,
             caps: None,
             rocks: None,

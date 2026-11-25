@@ -684,10 +684,17 @@ pub fn import(
     }
     canopy_content::map::package::write(&map, id, "1.0.0", &dir).map_err(|e| e.to_string())?;
     // Its picture, from the ground the biome generates.
-    let generated = canopy_scene::Look::of_biome(data, content, None)
+    let mut generated = map.clone();
+    if let Some(g) = canopy_scene::Look::of_biome(data, content, None)
         .ok()
-        .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
-        .map_or(map.clone(), |g| g.map);
+        .and_then(|look| {
+            canopy_scene::generate::generate(&map, &look.biome)
+                .ok()
+                .flatten()
+        })
+    {
+        generated.authoring.terrain = g.terrain;
+    }
     let trees = crate::map::tools::tree_kinds(content);
     let colours = crate::map::preview::player_colours(data);
     if let Ok(image) =

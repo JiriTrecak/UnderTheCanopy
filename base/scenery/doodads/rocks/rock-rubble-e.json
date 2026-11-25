@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-rubble-e",
+  "name": "Rubble, long",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-rubble-e",
+  "blockers": [
+    {
+      "width": 1.86,
+      "depth": 1.42,
+      "shape": "ellipse",
+      "x": -0.03,
+      "z": 0.02
+    }
+  ]
+}

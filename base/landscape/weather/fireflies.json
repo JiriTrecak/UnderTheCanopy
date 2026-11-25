@@ -1,0 +1,15 @@
+{
+  "id": "weather.fireflies",
+  "name": "Fireflies",
+  "motes": [
+    {
+      "kind": "fireflies",
+      "count": 280,
+      "color": [
+        1.0,
+        0.72,
+        0.28
+      ]
+    }
+  ]
+}

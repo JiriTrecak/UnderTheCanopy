@@ -1,7 +1,7 @@
 //! Unreal's screen-space ambient occlusion
 //! (`shaders/occlusion.wgsl`): a prepass of what the forward pass will shade (its shading
 //! normal and view depth), their three occlusion levels as compute passes, and the result
-//! written a pixel a word into the frame's volume buffer ([`crate::shade::ShadeGpu`]), where
+//! written a pixel a word into the frame's world data buffer ([`crate::world_data::WorldData`]), where
 //! `screen_occlusion` (frame.wgsl) reads it while surfaces are lit.
 
 use crate::camera::CameraView;
@@ -15,32 +15,8 @@ const NOTHING: f32 = 1.0e6;
 /// Unreal's centimetres to a world unit (a metre).
 const CENTIMETRES: f32 = 100.0;
 
-/// Unreal's ambient occlusion settings (its post-process volume's), as the occlusion passes
-/// take them. Its quality picks the levels and the sample set: above 70 three levels (quarter,
-/// half, the picture's own), else two; above 75 six directions at the picture's own level,
-/// else three (the lower levels always take six).
-#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Settings {
-    pub intensity: f32,
-    /// Its radius, in the 400ths of the depth Unreal counts it in.
-    pub radius: f32,
-    pub power: f32,
-    pub bias: f32,
-    /// Centimetres.
-    pub fade_distance: f32,
-    pub fade_radius: f32,
-    pub mip_blend: f32,
-    pub mip_scale: f32,
-    pub mip_threshold: f32,
-    /// Unreal's quality, 0 to 100, already capped by the player's setting.
-    #[serde(default = "full_quality")]
-    pub quality: f32,
-}
-
-fn full_quality() -> f32 {
-    100.0
-}
+/// Unreal's ambient occlusion settings, as an atmosphere authors them.
+pub use canopy_content::look::AmbientOcclusion as Settings;
 
 /// The colour targets of the prepass's pipelines.
 pub fn targets() -> [Option<wgpu::ColorTargetState>; 2] {
@@ -97,7 +73,7 @@ enum Slot<'a> {
 }
 
 impl OcclusionGpu {
-    /// `result`: the buffer the last step writes into (the frame's volume buffer).
+    /// `result`: the buffer the last step writes into (the frame's world data buffer).
     pub fn new(
         device: &wgpu::Device,
         size: [u32; 2],
@@ -312,6 +288,7 @@ impl OcclusionGpu {
         &'a self,
         encoder: &'a mut wgpu::CommandEncoder,
         scene_depth: &'a wgpu::TextureView,
+        timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
     ) -> wgpu::RenderPass<'a> {
         let cleared = |r: f64, g: f64, b: f64| wgpu::Operations {
             load: wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a: 1.0 }),
@@ -341,7 +318,7 @@ impl OcclusionGpu {
                 }),
                 stencil_ops: None,
             }),
-            timestamp_writes: None,
+            timestamp_writes: timestamps,
             occlusion_query_set: None,
             multiview_mask: None,
         })
@@ -356,6 +333,7 @@ impl OcclusionGpu {
         camera: &CameraView,
         settings: &Settings,
         first: u32,
+        timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
     ) {
         // Unreal's GetSSAOShaderParameters: the radius is in 400ths of the depth, grows with
         // each level by the mip scale and is quartered for the levels' sum.
@@ -402,7 +380,7 @@ impl OcclusionGpu {
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("occlusion"),
-            timestamp_writes: None,
+            timestamp_writes: timestamps,
         });
         for (pipeline, group, texels) in &self.steps {
             pass.set_pipeline(pipeline);

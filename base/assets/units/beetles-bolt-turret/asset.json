@@ -77,7 +77,7 @@
   },
   "display": {
     "scale": 1,
-    "character": "base",
+    "character": true,
     "healthHeight": 0.56
   },
   "license": "Generated with Tripo (image to 3D) from an ImageGen (gpt-image-2) concept for Under the Canopy; prepared and animated by tools/units/bolt_turret.py."

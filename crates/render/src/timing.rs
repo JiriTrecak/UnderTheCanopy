@@ -101,6 +101,11 @@ impl GpuTimer {
             .flatten();
     }
 
+    /// Whether this frame is measured.
+    pub fn measuring(&self) -> bool {
+        self.current.is_some()
+    }
+
     /// Timestamp writes for render pass `pass`, when this frame is measured.
     pub fn render_writes(&self, pass: usize) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
         self.current.map(|_| wgpu::RenderPassTimestampWrites {

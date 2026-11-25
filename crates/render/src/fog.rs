@@ -1,11 +1,10 @@
 //! Fog of war (renderer §4.7): the viewer's cells (unexplored, explored, in sight) become
 //! an R8 light texture — in sight 255, explored 90, unexplored 0, softened by a 5×5 box
 //! filter and sampled bilinearly (old `FogRaster`, `FogOfWar`). Only the rectangle around
-//! changed cells is filtered again and uploaded. Every forward surface darkens by it in
-//! `scene_out` (`frame.wgsl`, the old fog look: desaturated and cooled towards the
-//! explored level, black where unexplored and outside the map); the volumetric haze is
-//! masked by it as well. Without fog (observers) the texture is a white texel and the
-//! function returns the colour unchanged.
+//! changed cells is filtered again and uploaded. The final pass lays it over the finished
+//! scene (`post.wgsl` `unreal_fog_of_war`, the atmosphere's `light.fogOfWar`, D182), after
+//! a blur of its edge (the sight pass); the minimap darkens by it too. Without fog
+//! (observers) the texture is a white texel and nothing darkens.
 //!
 //! The texture eases towards the light each frame ([`FogGpu::advance`]): sight moves a
 //! cell at a time, so revealed ground fades in and lost ground fades out instead of

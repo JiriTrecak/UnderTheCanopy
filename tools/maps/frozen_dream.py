@@ -41,7 +41,7 @@ def mirror(p):
     return [SIZE - p[0], SIZE - p[1]]
 
 
-c.call('create_map', id=M, name='Frozen Dream', size=SIZE, biome='wood-grave', folder='skirmish')
+c.call('create_map', id=M, name='Frozen Dream', size=SIZE, biome='enchanted-forest', folder='skirmish')
 D = 'maps/test/test-match.utcm/map.json'
 c.call('edit', label='No starts yet', commands=[
     {'op': 'set', 'document': D, 'pointer': '/playerStarts', 'value': []},

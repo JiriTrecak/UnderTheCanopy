@@ -142,15 +142,56 @@ fn in_view(center: vec3f, radius: f32) -> bool {
     return true;
 }
 
+// How `cell_blades` finds where its blades go.
+// Each tuft takes its room from the list's count as it comes (the order varies by run).
+const APPEND: u32 = 0u;
+// Nothing is written: only the blades the cell would place are counted.
+const COUNT: u32 = 1u;
+// The cell's blades go one after another from `base`.
+const AT_BASE: u32 = 2u;
+
 @compute @workgroup_size(8, 8)
 fn place(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) local: vec3u) {
-    if (group.x >= params.counts.x) {
-        return;
+    cell_blades(group.x, local.xy, APPEND, 0u);
+}
+
+var<workgroup> cell_counts: array<u32, 64>;
+var<workgroup> patch_base: u32;
+
+// `place` with the blades in the same order on every run (repeatable captures; slower): one
+// workgroup takes the patches in turn, counts each cell's blades, and gives each cell its
+// room after the cells before it.
+@compute @workgroup_size(8, 8)
+fn place_ordered(@builtin(local_invocation_index) lane: u32, @builtin(local_invocation_id) local: vec3u) {
+    for (var group = 0u; group < params.counts.x; group++) {
+        cell_counts[lane] = cell_blades(group, local.xy, COUNT, 0u);
+        workgroupBarrier();
+        if (lane == 0u) {
+            var total = 0u;
+            for (var i = 0u; i < 64u; i++) {
+                let n = cell_counts[i];
+                cell_counts[i] = total;
+                total += n;
+            }
+            patch_base = atomicAdd(&args[4], total);
+        }
+        workgroupBarrier();
+        cell_blades(group, local.xy, AT_BASE, patch_base + cell_counts[lane]);
+        workgroupBarrier();
     }
-    let packed = patches[group.x];
-    let cell = vec2i(vec2u(packed & 0xffffu, packed >> 16u) * PATCH + local.xy);
+}
+
+// Places the blades of cell `local` of patch `group` (see `APPEND`, `COUNT`, `AT_BASE`);
+// returns how many it placed or would place.
+fn cell_blades(group: u32, local: vec2u, mode: u32, base: u32) -> u32 {
+    var placed = 0u;
+    if (group >= params.counts.x) {
+        return placed;
+    }
+    let packed = patches[group];
+    let cell = vec2i(vec2u(packed & 0xffffu, packed >> 16u) * PATCH + local);
     if (cell.x >= i32(params.grid.y) || cell.y >= i32(params.grid.y)) {
-        return;
+        return placed;
     }
     // The kind with the most tufts that may reach the cell sets its candidates.
     var most = 0.0;
@@ -163,7 +204,7 @@ fn place(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) loca
         }
     }
     if (most <= 0.0) {
-        return;
+        return placed;
     }
     let origin = params.grid.x;
     let corner = vec2f(cell) + origin;
@@ -222,9 +263,16 @@ fn place(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) loca
         if (!in_view(vec3f(at.x, root_height + tallest * 0.5, at.y), tallest * 0.8 + 0.3)) {
             continue;
         }
-        let first = atomicAdd(&args[4], blades_here);
+        var first = base + placed;
+        if (mode == APPEND) {
+            first = atomicAdd(&args[4], blades_here);
+        }
+        placed += blades_here;
+        if (mode == COUNT) {
+            continue;
+        }
         if (first >= capacity) {
-            return;
+            return placed;
         }
         let uv = (at - origin) / params.grid.y;
         let ground = textureSampleLevel(ground_color, linear_sampler, uv, 0.0).rgb;
@@ -249,6 +297,7 @@ fn place(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) loca
             blades[first + b] = blade;
         }
     }
+    return placed;
 }
 
 // Blades a tuft of `kind` holds: one when evenly spread, up to eight in tight tufts.

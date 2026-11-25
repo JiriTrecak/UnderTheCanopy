@@ -183,7 +183,7 @@
   },
   "display": {
     "scale": 2,
-    "character": "base",
+    "character": true,
     "healthHeight": 2.15
   },
   "modelClass": "hero",

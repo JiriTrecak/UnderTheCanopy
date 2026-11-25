@@ -1,7 +1,0 @@
-{
-  "id": "scenery.lookdev-sapling",
-  "name": "Sapling, leafy",
-  "category": "foliage",
-  "type": "prop",
-  "model": "asset.models.environment.lookdev-sapling"
-}

@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.mushroom-giant",
+  "name": "Giant mushroom",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.mushroom-giant",
+  "blockers": [
+    {
+      "width": 7.02,
+      "depth": 6.97,
+      "shape": "ellipse",
+      "x": 0.33,
+      "z": -0.0
+    }
+  ]
+}

@@ -9,10 +9,10 @@ use crate::map::view::Docs;
 use crate::tabs::Edit;
 use crate::world::scatter::Ground;
 use canopy_content::Content;
+use canopy_content::look::{BiomeConfig, DetailSet};
 use canopy_content::map::MAP_HALO;
 use canopy_content::map::paint::PAINT_PER_CELL;
 use canopy_content::map::{Detail, MAX_DETAILS, Patch, UtcMap};
-use canopy_render::environment::{BiomeConfig, DetailSet};
 use serde_json::{Value, json};
 
 /// What a step did, for the panel and MCP.

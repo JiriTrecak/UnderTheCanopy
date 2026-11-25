@@ -219,15 +219,6 @@ fn tint(object: &AuthoredObject) -> Option<[f32; 3]> {
     (color != [1.0; 3]).then_some(color)
 }
 
-/// An object's baked light, as the renderer takes it.
-fn baked(object: &AuthoredObject) -> Option<canopy_render::statics::BakedLight> {
-    object.baked.map(|b| canopy_render::statics::BakedLight {
-        entry: b.entry,
-        lightmap: b.lightmap,
-        shadow: b.shadow,
-    })
-}
-
 /// The static scene of a match.
 #[derive(Debug, Clone, Default)]
 pub struct StaticScene {
@@ -328,8 +319,6 @@ pub fn build(
                     transform,
                     owner_color: None,
                     tint: object.and_then(tint),
-                    baked: object.and_then(baked),
-                    ground: None,
                 });
             }
             None => scene.missing.push(format!("scenery {}", stamp.asset)),
@@ -393,8 +382,6 @@ pub fn build(
                     transform,
                     owner_color: None,
                     tint: object.and_then(tint),
-                    baked: object.and_then(baked),
-                    ground: None,
                 });
             }
             None => scene.missing.push(format!("scenery {scenery_id}")),
@@ -523,61 +510,12 @@ mod tests {
         assert_eq!(out, None);
     }
 
+    /// A stamp stands at its cell's centre on the ground (or its elevation over it), turned
+    /// yaw, then pitch, then roll, scaled on its own axes; an imported height and
+    /// quaternion replace the ground and the angles; a bridge sits its deck on the walk
+    /// height.
     #[test]
-    fn stamps_stand_at_cell_centres_on_the_ground() {
-        let mut s = stamp();
-        s.elevation = Some(1.5);
-        let m = stamp_transform(&s, |x, z| x + z, None);
-        assert_eq!(m.transform_point3(Vec3::ZERO), Vec3::new(10.5, 32.5, 20.5));
-        // Yaw turns local +z towards +x, scales apply on local axes.
-        s.yaw = Some(std::f64::consts::FRAC_PI_2);
-        s.width_scale = Some(2.0);
-        s.scale = Some(3.0);
-        let m = stamp_transform(&s, |_, _| 0.0, None);
-        let forward = m.transform_vector3(Vec3::Z);
-        assert!((forward - Vec3::new(3.0, 0.0, 0.0)).length() < 1e-5);
-        let side = m.transform_vector3(Vec3::X);
-        assert!((side - Vec3::new(0.0, 0.0, -6.0)).length() < 1e-5);
-    }
-
-    #[test]
-    fn absolute_heights_and_quaternions_override_the_ground() {
-        let mut s = stamp();
-        let half = 0.3f64;
-        s.source_transform = Some(SourceTransform {
-            packed_user_data: None,
-            height: 7.0,
-            quaternion: [0.0, half.sin(), 0.0, half.cos()],
-        });
-        s.elevation = Some(100.0);
-        let m = stamp_transform(&s, |_, _| 50.0, None);
-        assert_eq!(m.transform_point3(Vec3::ZERO).y, 7.0);
-        let forward = m.transform_vector3(Vec3::Z);
-        assert!((forward.x - (0.6f32).sin()).abs() < 1e-5);
-    }
-
-    #[test]
-    fn pitch_follows_yaw_and_roll_comes_last() {
-        let mut s = stamp();
-        s.yaw = Some(std::f64::consts::FRAC_PI_2);
-        s.pitch = Some(std::f64::consts::FRAC_PI_2);
-        let m = stamp_transform(&s, |_, _| 0.0, None);
-        // Ry first: +z → +x; then Rx leaves +x alone.
-        assert!((m.transform_vector3(Vec3::Z) - Vec3::X).length() < 1e-5);
-        // Up: Ry keeps +y; Rx(90°) turns it to +z.
-        assert!((m.transform_vector3(Vec3::Y) - Vec3::Z).length() < 1e-5);
-    }
-
-    #[test]
-    fn bridges_sit_their_deck_on_the_walk_height() {
-        let mut s = stamp();
-        s.walk = Some(canopy_content::map::Walk {
-            mesh: None,
-            level: 1,
-            height: Some(10.0),
-            connections: None,
-        });
-        s.scale = Some(2.0);
+    fn stamps_stand_turn_and_scale_as_placed() {
         let deck = Deck {
             width: 4.0,
             depth: 10.0,
@@ -588,8 +526,86 @@ mod tests {
             level: 1,
             connections: None,
         };
+        // What a case is, how it is placed, its flat ground (NaN: the slope x + z) and
+        // what it must show.
+        type Case = (&'static str, fn(&mut Stamp), f64, fn(Mat4));
+        let cases: [Case; 4] = [
+            (
+                "elevation over the ground",
+                |s| s.elevation = Some(1.5),
+                f64::NAN,
+                |m| assert_eq!(m.transform_point3(Vec3::ZERO), Vec3::new(10.5, 32.5, 20.5)),
+            ),
+            (
+                "yaw turns local +z towards +x, scales on local axes",
+                |s| {
+                    s.yaw = Some(std::f64::consts::FRAC_PI_2);
+                    s.width_scale = Some(2.0);
+                    s.scale = Some(3.0);
+                },
+                0.0,
+                |m| {
+                    assert!(
+                        (m.transform_vector3(Vec3::Z) - Vec3::new(3.0, 0.0, 0.0)).length() < 1e-5
+                    );
+                    assert!(
+                        (m.transform_vector3(Vec3::X) - Vec3::new(0.0, 0.0, -6.0)).length() < 1e-5
+                    );
+                },
+            ),
+            (
+                "pitch after yaw: +z → +x stays, up turns to +z",
+                |s| {
+                    s.yaw = Some(std::f64::consts::FRAC_PI_2);
+                    s.pitch = Some(std::f64::consts::FRAC_PI_2);
+                },
+                0.0,
+                |m| {
+                    assert!((m.transform_vector3(Vec3::Z) - Vec3::X).length() < 1e-5);
+                    assert!((m.transform_vector3(Vec3::Y) - Vec3::Z).length() < 1e-5);
+                },
+            ),
+            (
+                "an imported height and quaternion override the ground",
+                |s| {
+                    s.source_transform = Some(SourceTransform {
+                        packed_user_data: None,
+                        height: 7.0,
+                        quaternion: [0.0, 0.3f64.sin(), 0.0, 0.3f64.cos()],
+                    });
+                    s.elevation = Some(100.0);
+                },
+                50.0,
+                |m| {
+                    assert_eq!(m.transform_point3(Vec3::ZERO).y, 7.0);
+                    assert!((m.transform_vector3(Vec3::Z).x - (0.6f32).sin()).abs() < 1e-5);
+                },
+            ),
+        ];
+        for (_case, place, ground, check) in cases {
+            let mut s = stamp();
+            place(&mut s);
+            let m = if ground.is_nan() {
+                stamp_transform(&s, |x, z| x + z, None)
+            } else {
+                stamp_transform(&s, move |_, _| ground, None)
+            };
+            check(m);
+        }
+        let mut s = stamp();
+        s.walk = Some(canopy_content::map::Walk {
+            mesh: None,
+            level: 1,
+            height: Some(10.0),
+            connections: None,
+        });
+        s.scale = Some(2.0);
         let m = stamp_transform(&s, |_, _| 0.0, Some(&deck));
-        assert_eq!(m.transform_point3(Vec3::ZERO).y, 10.0 - 2.0 * 2.0);
+        assert_eq!(
+            m.transform_point3(Vec3::ZERO).y,
+            10.0 - 2.0 * 2.0,
+            "a bridge's deck"
+        );
     }
 
     #[test]

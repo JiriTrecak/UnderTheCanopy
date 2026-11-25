@@ -112,7 +112,7 @@ struct Bounce {
     // the scene from straight above, and along the sun
     zenith: mat4x4f,
     sun_view: mat4x4f,
-    // rgb the sun's irradiance (lux); w the albedo where no picture (< 0: the picture)
+    // rgb the sun's irradiance (lux)
     sun: vec4f,
     // xyz towards the sun
     to_sun: vec4f,
@@ -162,9 +162,6 @@ fn sunlit(p: vec3f) -> f32 {
 }
 
 fn albedo_at(xz: vec2f) -> vec3f {
-    if (bounce.sun.w >= 0.0) {
-        return vec3f(bounce.sun.w);
-    }
     let size = vec2i(textureDimensions(albedo));
     let uv = (xz - bounce.picture.xy) * bounce.picture.zw;
     let at = clamp(vec2i(uv * vec2f(size)), vec2i(0), size - 1);

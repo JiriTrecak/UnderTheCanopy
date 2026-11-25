@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-stone-d",
+  "name": "Stones, leaning pair",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-stone-d",
+  "blockers": [
+    {
+      "width": 1.47,
+      "depth": 1.5,
+      "shape": "ellipse",
+      "x": 0.01,
+      "z": -0.01
+    }
+  ]
+}

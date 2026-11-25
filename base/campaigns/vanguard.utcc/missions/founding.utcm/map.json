@@ -1583,9 +1583,6 @@
     "environment": {
       "hour": 9.0,
       "playing": false,
-      "weather": {
-        "kind": "clear"
-      },
       "atmosphere": "atmosphere.enchanted-forest-morning"
     }
   },

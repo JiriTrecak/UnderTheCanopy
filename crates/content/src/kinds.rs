@@ -42,6 +42,8 @@ pub mod collections {
     };
     pub const SCENERY: Collection = Collection::files("scenery");
     pub const WATER: Collection = Collection::files("landscape/water");
+    /// Weathers: the motes a map's air holds.
+    pub const WEATHER: Collection = Collection::files("landscape/weather");
     /// The Scatter brush's sets (D164).
     pub const SCATTER: Collection = Collection::files("landscape/scatter");
     /// The Patch tool's recipes (D169).
@@ -82,7 +84,7 @@ const fn kind(collection: Collection, schema: fn(&str) -> Option<Value>) -> Docu
 }
 
 /// Every kind of document a package may hold, by folder.
-pub const KINDS: [DocumentKind; 21] = [
+pub const KINDS: [DocumentKind; 22] = [
     kind(UNITS, schema::definition),
     kind(BUILDINGS, schema::definition),
     kind(ITEMS, schema::definition),
@@ -98,6 +100,7 @@ pub const KINDS: [DocumentKind; 21] = [
     kind(ASSETS, schema::asset),
     kind(SCENERY, schema::scenery),
     kind(WATER, schema::water),
+    kind(WEATHER, schema::weather),
     kind(SCATTER, schema::scatter),
     kind(PATCHES, schema::patch),
     kind(ATMOSPHERES, schema::atmosphere),

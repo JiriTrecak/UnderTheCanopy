@@ -439,7 +439,7 @@ const FLOWS_NEED: &[(&str, &str)] = &[
         "the ground texture searched for",
     ),
     (
-        "assets/terrain/forest-soil-31-reference-earth",
+        "assets/terrain/ancient-grass",
         "a soil the ground flows choose",
     ),
     (
@@ -451,11 +451,11 @@ const FLOWS_NEED: &[(&str, &str)] = &[
         "the ground stand-in's texture",
     ),
     (
-        "landscape/biomes/wood-grave.json",
+        "landscape/biomes/enchanted-forest.json",
         "the biome whose soils the ground flows edit",
     ),
     (
-        "landscape/atmospheres/wood-grave.json",
+        "landscape/atmospheres/enchanted-forest.json",
         "the atmosphere the shell opens",
     ),
     (

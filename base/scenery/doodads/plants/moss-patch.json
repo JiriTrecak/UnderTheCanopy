@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.moss-patch",
+  "name": "Moss patch",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.moss-patch"
+}

@@ -10,15 +10,10 @@
 //! - [`GroundLight`]: the ground's light texture, a texel every [`GROUND_TEXEL`] metres over
 //!   the ground (the bounce, the sky's visibility, its bent normal and the height the texel
 //!   was baked at), read by the ground as a lightmap (`lighting.wgsl` `with_ground_light`);
-//! - the probe volume ([`VolumeFile`] and its four slabs of half floats, as the landscape's
-//!   imported volume): a probe every [`PROBE_STEP`] metres, its bounce as linear spherical
+//! - the probe volume ([`ProbeGrid`] and its four slabs of half floats): a probe every [`PROBE_STEP`] metres, its bounce as linear spherical
 //!   harmonics (L1) per colour, its sky visibility and bent normal, read by units, buildings
 //!   and every placed model (and by the ground where no ground texel fits, its walls).
-//!
-//! Per-mesh lightmaps are not made: a placed model with a lightmap of its own (imported)
-//! keeps the slot (`StaticInstance::baked`).
 
-use crate::landscape::VolumeFile;
 use anyhow::{Result, bail};
 use glam::{Mat4, Vec3, Vec4};
 
@@ -49,82 +44,53 @@ const HEADROOM: f32 = 120.0;
 const MAGIC: &[u8; 4] = b"CLB1";
 const VERSION: u32 = 1;
 
-/// The ground a bake lights: its heights, as drawn.
+/// Where the probes of a bake stand: a grid of `size` probes (x, height, z) `step` metres
+/// apart from `origin`. Its light is four slabs of RGBA half floats stacked along the depth,
+/// each (height, z, x): the diffuse light's constant term per colour and the sky's
+/// visibility; then per colour its linear terms along x, y, z with the sky's bent normal's
+/// x, y, z in the last channels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProbeGrid {
+    pub origin: [f32; 3],
+    pub step: f32,
+    pub size: [u32; 3],
+}
+
+/// The ground a bake lights: the block terrain as drawn, a height per vertex,
+/// `(span + 1)²`, one metre apart from `origin` (x and z alike), row index z.
 #[derive(Debug, Clone, PartialEq)]
-pub enum GroundSource {
-    /// The block terrain: a height per vertex, `(span + 1)²`, one metre apart from `origin`
-    /// (x and z alike), row index z.
-    Terrain {
-        origin: f32,
-        span: u32,
-        heights: Vec<f32>,
-    },
-    /// A landscape: `size` samples (x, z) `spacing` apart from `origin`, row by row along x.
-    Landscape {
-        origin: [f32; 2],
-        spacing: f32,
-        size: [u32; 2],
-        heights: Vec<f32>,
-    },
+pub struct GroundSource {
+    pub origin: f32,
+    pub span: u32,
+    pub heights: Vec<f32>,
 }
 
 impl GroundSource {
     /// The ground's low and high corners (x, z).
     pub fn extent(&self) -> ([f32; 2], [f32; 2]) {
-        match self {
-            Self::Terrain { origin, span, .. } => (
-                [*origin; 2],
-                [*origin + *span as f32, *origin + *span as f32],
-            ),
-            Self::Landscape {
-                origin,
-                spacing,
-                size,
-                ..
-            } => (
-                *origin,
-                [
-                    origin[0] + (size[0].max(2) - 1) as f32 * spacing,
-                    origin[1] + (size[1].max(2) - 1) as f32 * spacing,
-                ],
-            ),
-        }
+        let far = self.origin + self.span as f32;
+        ([self.origin; 2], [far, far])
     }
 
     /// The lowest and highest ground.
     pub fn range(&self) -> (f32, f32) {
-        let heights = match self {
-            Self::Terrain { heights, .. } | Self::Landscape { heights, .. } => heights,
-        };
-        heights
+        self.heights
             .iter()
             .fold((f32::MAX, f32::MIN), |(lo, hi), &h| (lo.min(h), hi.max(h)))
     }
 
     /// The ground's height at world (x, z), bilinear between its samples.
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        let (origin, spacing, nx, nz, heights) = match self {
-            Self::Terrain {
-                origin,
-                span,
-                heights,
-            } => ([*origin; 2], 1.0, *span + 1, *span + 1, heights),
-            Self::Landscape {
-                origin,
-                spacing,
-                size,
-                heights,
-            } => (*origin, *spacing, size[0], size[1], heights),
-        };
-        if heights.is_empty() || nx == 0 || nz == 0 {
+        let (n, heights) = (self.span + 1, &self.heights);
+        if heights.is_empty() {
             return 0.0;
         }
-        let fx = ((x - origin[0]) / spacing).clamp(0.0, (nx - 1) as f32);
-        let fz = ((z - origin[1]) / spacing).clamp(0.0, (nz - 1) as f32);
+        let fx = (x - self.origin).clamp(0.0, (n - 1) as f32);
+        let fz = (z - self.origin).clamp(0.0, (n - 1) as f32);
         let (x0, z0) = (fx.floor() as u32, fz.floor() as u32);
-        let (x1, z1) = ((x0 + 1).min(nx - 1), (z0 + 1).min(nz - 1));
+        let (x1, z1) = ((x0 + 1).min(n - 1), (z0 + 1).min(n - 1));
         let (tx, tz) = (fx - x0 as f32, fz - z0 as f32);
-        let at = |x: u32, z: u32| heights[(z * nx + x) as usize];
+        let at = |x: u32, z: u32| heights[(z * n + x) as usize];
         let a = at(x0, z0) + (at(x1, z0) - at(x0, z0)) * tx;
         let b = at(x0, z1) + (at(x1, z1) - at(x0, z1)) * tx;
         a + (b - a) * tz
@@ -159,8 +125,8 @@ pub struct GroundLight {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LightBake {
     pub ground: GroundLight,
-    pub volume: VolumeFile,
-    /// The volume's four slabs ([`VolumeFile`]).
+    pub volume: ProbeGrid,
+    /// The volume's four slabs ([`ProbeGrid`]).
     pub volume_data: Vec<u8>,
 }
 
@@ -204,7 +170,7 @@ impl LightBake {
         let f = |i| word(i).map(f32::from_le_bytes);
         let u = |i| word(i).map(u32::from_le_bytes);
         let (origin, texel, size) = ([f(2)?, f(3)?], f(4)?, [u(5)?, u(6)?]);
-        let volume = VolumeFile {
+        let volume = ProbeGrid {
             origin: [f(7)?, f(8)?, f(9)?],
             step: f(10)?,
             size: [u(11)?, u(12)?, u(13)?],
@@ -234,7 +200,11 @@ impl LightBake {
 
     /// The ground light's sky visibility per texel (row index z), for measuring.
     pub fn ground_sky(&self) -> Vec<f32> {
-        self.ground.texels.iter().map(|t| f16_value(t[3])).collect()
+        self.ground
+            .texels
+            .iter()
+            .map(|t| crate::half::f16_value(t[3]))
+            .collect()
     }
 }
 
@@ -248,11 +218,7 @@ pub fn bake_key(world: &crate::World, shadow_ceiling: f32) -> u64 {
     h.write(&VERSION.to_le_bytes());
     h.floats(&[shadow_ceiling]);
     h.floats(&[SKY_DIRECTIONS as f32, GROUND_TEXEL, PROBE_STEP]);
-    if let Some(l) = &world.landscape {
-        h.floats(&[l.origin[0], l.origin[1], l.spacing]);
-        h.write(&l.size[0].to_le_bytes());
-        h.floats(&l.heights);
-    } else if let Some(t) = &world.terrain {
+    if let Some(t) = &world.terrain {
         h.floats(&[t.origin]);
         h.write(&t.span.to_le_bytes());
         h.floats(&t.heights);
@@ -288,18 +254,6 @@ impl Fnv {
 
     fn floats(&mut self, values: &[f32]) {
         self.write(bytemuck::cast_slice(values));
-    }
-}
-
-/// A half float's value.
-pub fn f16_value(bits: u16) -> f32 {
-    let sign = if bits & 0x8000 != 0 { -1.0 } else { 1.0 };
-    let exponent = i32::from((bits >> 10) & 0x1f);
-    let mantissa = f32::from(bits & 0x3ff);
-    sign * match exponent {
-        0 => mantissa * 2f32.powi(-24),
-        31 => f32::INFINITY,
-        e => (1.0 + mantissa / 1024.0) * 2f32.powi(e - 15),
     }
 }
 
@@ -379,7 +333,7 @@ pub(crate) struct Plan {
     pub ground_origin: [f32; 2],
     pub ground_texel: f32,
     pub ground_size: [u32; 2],
-    pub volume: VolumeFile,
+    pub volume: ProbeGrid,
     /// The ground under each probe column (x, z), row index z.
     pub column_ground: Vec<f32>,
     /// The bounce's views: the scene from straight above (its texels per side, the height at
@@ -431,7 +385,7 @@ impl Plan {
         let px = ((hi2[0] - lo2[0]) / step).ceil().max(1.0) as u32;
         let pz = ((hi2[1] - lo2[1]) / step).ceil().max(1.0) as u32;
         let py = ((high + PROBES_ABOVE - y0) / step).ceil().max(1.0) as u32;
-        let volume = VolumeFile {
+        let volume = ProbeGrid {
             origin: [lo2[0], y0, lo2[1]],
             step,
             size: [px, py, pz],
@@ -523,7 +477,7 @@ impl Plan {
     ) -> LightBake {
         let _span = tracing::info_span!("light_bake_finish").entered();
         let n = self.directions.len().max(1) as f32;
-        let half = crate::water::f16_bits;
+        let half = crate::half::f16_bits;
         let texels = ground_sky
             .iter()
             .enumerate()
@@ -634,8 +588,6 @@ pub(crate) struct BakeGpu {
 
 /// The ground albedo picture's format (`terrain.wgsl fs_bake` writes it).
 pub(crate) const ALBEDO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-/// The albedo the bounce takes where there is no picture (a landscape): a plain ground's.
-const PLAIN_ALBEDO: f32 = 0.25;
 /// Every how many sky directions a bounce ray runs, and the march's step (metres) and steps.
 const BOUNCE_EVERY: u32 = 8;
 const BOUNCE_STEP: f32 = 1.0;
@@ -675,8 +627,7 @@ struct BounceParams {
 }
 
 impl BakeGpu {
-    /// `picture`: the ground's albedo is drawn (else a plain albedo stands for it).
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, plan: &Plan, picture: bool) -> Self {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, plan: &Plan) -> Self {
         use wgpu::util::DeviceExt;
         let depth = |label, size: u32, layers: u32| {
             device.create_texture(&wgpu::TextureDescriptor {
@@ -712,7 +663,7 @@ impl BakeGpu {
         });
         let zenith = depth("light bake top", plan.zenith_size, 1).create_view(&Default::default());
         let sun = depth("light bake sun", plan.resolution, 1).create_view(&Default::default());
-        let [gx, gz] = if picture { plan.ground_size } else { [1, 1] };
+        let [gx, gz] = plan.ground_size;
         let albedo = device
             .create_texture(&wgpu::TextureDescriptor {
                 label: Some("light bake albedo"),
@@ -786,12 +737,7 @@ impl BakeGpu {
         let bounce = BounceParams {
             zenith: plan.zenith.to_cols_array_2d(),
             sun_view: plan.sun_view.to_cols_array_2d(),
-            sun: [
-                plan.sun.x,
-                plan.sun.y,
-                plan.sun.z,
-                if picture { -1.0 } else { PLAIN_ALBEDO },
-            ],
+            sun: [plan.sun.x, plan.sun.y, plan.sun.z, 0.0],
             to_sun: [plan.to_sun.x, plan.to_sun.y, plan.to_sun.z, 0.0],
             zenith_y: [
                 plan.zenith_y[0],
@@ -1042,6 +988,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_bake_records_mirror_their_wgsl() {
+        let body = include_str!("../shaders/bake.wgsl");
+        crate::shader::assert_mirrors!(&[], body, "Batch", BatchParams, {
+            counts: counts, map: map, probe_origin: probe_origin, probe_size: probe_size,
+            offsets: offsets,
+        });
+        crate::shader::assert_mirrors!(&[], body, "Direction", DirectionRecord, {
+            view_proj: view_proj, towards: towards,
+        });
+        crate::shader::assert_mirrors!(&[], body, "Bounce", BounceParams, {
+            zenith: zenith, sun_view: sun_view, sun: sun, to_sun: to_sun, zenith_y: zenith_y,
+            picture: picture, march: march, sun_map: sun_map,
+        });
+    }
+
+    #[test]
     fn sky_directions_weigh_a_level_surface_evenly() {
         let dirs = sky_directions(SKY_DIRECTIONS);
         assert!(
@@ -1057,7 +1019,7 @@ mod tests {
 
     #[test]
     fn a_bake_reads_back_what_it_wrote() {
-        let source = GroundSource::Terrain {
+        let source = GroundSource {
             origin: -2.0,
             span: 4,
             heights: (0..25).map(|i| i as f32 * 0.1).collect(),

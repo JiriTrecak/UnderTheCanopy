@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.fern-fronds",
+  "name": "Fern fronds",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.fern-fronds"
+}

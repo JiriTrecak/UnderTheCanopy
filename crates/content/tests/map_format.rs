@@ -2,7 +2,7 @@
 
 mod map_fixture;
 
-use canopy_content::map::{DEFAULT_MAP_NAME, Exploration, HeightMode, UtcMap, WeatherKind};
+use canopy_content::map::{DEFAULT_MAP_NAME, Exploration, HeightMode, UtcMap};
 use map_fixture::{map, parse, remove, set, with};
 use serde_json::{Value, json};
 
@@ -41,21 +41,21 @@ fn texts_are_trimmed_and_defaults_not_saved() {
     set(
         &mut document,
         "/landscape",
-        json!({"environment": {"hour": 7, "playing": true, "weather": {"kind": "rain"}}}),
+        json!({"environment": {"hour": 7, "playing": true, "weather": "weather.rain"}}),
     );
     let parsed = parse(document).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(parsed.name, "Spaced");
     assert_eq!(parsed.description, None);
     let landscape = parsed.landscape.as_ref().expect("landscape");
     assert_eq!(
-        landscape.environment.weather.as_ref().map(|w| w.kind),
-        Some(WeatherKind::Rain)
+        landscape.environment.weather.as_deref(),
+        Some("weather.rain")
     );
     let saved = serde_json::to_value(&parsed).expect("serialisable");
     assert_eq!(saved.get("sandbox"), None);
     assert_eq!(
         saved["landscape"],
-        json!({"environment": {"hour": 7.0, "playing": true, "weather": {"kind": "rain"}}})
+        json!({"environment": {"hour": 7.0, "playing": true, "weather": "weather.rain"}})
     );
 }
 
@@ -401,7 +401,7 @@ fn rejects_what_the_format_forbids() {
         ),
         (
             "/landscape",
-            json!({"environment": {"hour": 1, "playing": false, "weather": {"kind": "rain", "wind": 2}}}),
+            json!({"environment": {"hour": 1, "playing": false, "weather": "weather.rain", "wind": 2}}),
         ),
         (
             "/landscape",

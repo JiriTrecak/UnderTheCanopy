@@ -1,0 +1,15 @@
+{
+  "id": "weather.rain",
+  "name": "Rain",
+  "motes": [
+    {
+      "kind": "rain",
+      "count": 12000,
+      "color": [
+        0.72,
+        0.78,
+        0.86
+      ]
+    }
+  ]
+}
