@@ -6,8 +6,6 @@ use crate::mcp::{self, Call};
 use crate::tools::{self, Reply, Timing};
 use serde_json::json;
 
-/// The editor's settings file in the user folder.
-const SETTINGS: &str = "editor.json";
 /// The per-install token MCP clients must send.
 const TOKEN: &str = "editor-mcp-token";
 
@@ -43,24 +41,7 @@ pub(super) fn token(user: Option<&std::path::Path>) -> String {
 
 /// Whether the server starts with the editor (the setting).
 pub(super) fn autostart(user: Option<&std::path::Path>) -> bool {
-    user.and_then(|u| std::fs::read_to_string(u.join(SETTINGS)).ok())
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .and_then(|v| v.get("mcpAutostart").and_then(Value::as_bool))
-        .unwrap_or(false)
-}
-
-fn store_autostart(user: Option<&std::path::Path>, on: bool) {
-    let Some(user) = user else { return };
-    let file = user.join(SETTINGS);
-    let mut settings = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| serde_json::json!({}));
-    settings["mcpAutostart"] = Value::Bool(on);
-    if let Err(error) = std::fs::write(&file, crate::document::format(&settings)) {
-        tracing::warn!(%error, "editor: cannot keep its settings");
-    }
+    user.is_some_and(|user| crate::settings::read(user).mcp_autostart)
 }
 
 impl Shell {
@@ -788,7 +769,9 @@ impl Shell {
         }
         if autostart != self.autostart {
             self.autostart = autostart;
-            store_autostart(self.user.as_deref(), autostart);
+            if let Some(user) = &self.user {
+                crate::settings::update(user, |s| s.mcp_autostart = autostart);
+            }
         }
         if toggle {
             if running.is_some() {

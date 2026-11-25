@@ -813,7 +813,7 @@ pub(super) fn last_map_flows(ui: &mut Ui, paths: &Paths, scratch: &Path) {
     ui.editor = editor;
     ui.frames(2);
     // Later captures start without it.
-    let _ = std::fs::remove_file(paths.user.join("editor/state.json"));
+    let _ = std::fs::remove_file(paths.user.join("editor/settings.json"));
 }
 
 /// Cmd+W closes the tab in front: at once when it is saved; with unsaved edits it asks

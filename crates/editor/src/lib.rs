@@ -33,6 +33,7 @@ mod reference_overlay;
 mod references;
 mod sandbox;
 mod save_rules;
+mod settings;
 mod shell;
 mod sound;
 mod stage;

@@ -859,7 +859,44 @@ pub(super) fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.flow("ground textures: replace from the library");
     ui.click("Replace Soil");
     ui.frames(2);
-    ui.click("Forest soil 36 leaf litter");
+    // The menu lists the library by name in a scroll area of its own: wheel down it till
+    // the texture shows (a layer's own description names it too, outside the menu).
+    const LEAF_LITTER: &str = "Forest soil 36 leaf litter";
+    let item = |ui: &Ui| {
+        ui.widgets()
+            .iter()
+            .find(|w| w.role == "Button" && w.label == LEAF_LITTER)
+            .cloned()
+    };
+    for _ in 0..16 {
+        if item(ui).is_some() {
+            break;
+        }
+        let Some(first) = ui
+            .widgets()
+            .iter()
+            .find(|w| w.role == "Button" && w.label.starts_with("Forest soil"))
+            .cloned()
+        else {
+            break;
+        };
+        ui.send(vec![
+            egui::Event::PointerMoved(first.rect.center()),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -120.0),
+                phase: egui::TouchPhase::Move,
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+        ui.frames(6);
+    }
+    match item(ui) {
+        Some(button) => ui.click_at(button.rect.center(), PointerButton::Primary),
+        None => {
+            ui.check(false, "the Replace menu lists Forest soil 36");
+        }
+    }
     ui.frames(3);
     let ok = soil(ui, "albedo") == json!("asset.terrain.forest-soil-36-leaf-litter")
         && soil(ui, "normal") == json!("asset.terrain.forest-soil-36-leaf-litter-normal");
