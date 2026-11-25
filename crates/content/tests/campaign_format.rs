@@ -3,7 +3,7 @@
 //! campaigns; the shipped campaigns pass the package check (`canopy-sim`'s
 //! `mission_shipped`).
 
-use canopy_content::{Content, campaign, map};
+use canopy_content::{Content, campaign};
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
