@@ -16,6 +16,7 @@ fn empty_view(tick: u32) -> View {
         objectives: Default::default(),
         mission: None,
         outcome: None,
+        won: None,
         colony: None,
         deliveries: Vec::new(),
         denies: Vec::new(),

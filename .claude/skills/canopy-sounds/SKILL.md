@@ -5,7 +5,7 @@ description: Under the Canopy's sounds (D97): sound events (`sounds/`), what pla
 
 # Sounds
 
-Read **canopy-packages** and **canopy-assets** first. The decision is D97 in [decisions](../../../docs/decisions.md); the engine is [docs/audio.md](../../../docs/audio.md). The Rust types are the authority: `crates/content/src/sounds.rs`.
+Read **canopy-packages** and **canopy-assets** first. The decision is D97 in [decisions](../../../docs/decisions.md); the engine is [docs/audio.md](../../../docs/audio.md). A sound event's fields are in the generated [docs/content-reference.md](../../../docs/content-reference.md) (`sounds/<id>.json`); the Rust types behind it: `crates/content/src/sounds.rs`.
 
 ## Sound events
 

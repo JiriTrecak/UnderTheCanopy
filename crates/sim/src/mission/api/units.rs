@@ -67,6 +67,71 @@ pub fn item_create(api: &mut Api, a: &Args) -> Reply {
     )
 }
 
+/// Refuses a building where the map's own could not stand (docs/scripting.md "Creating
+/// units"): off the building grid, turned other than in quarter turns, reaching off the
+/// map, or over a standing building or resource (this run's new ones included). Units
+/// walk off each other, so only buildings are judged.
+fn building_site(
+    api: &Api,
+    definition: &Definition,
+    x: f64,
+    y: f64,
+    facing: f64,
+) -> Result<(), String> {
+    use crate::terrain::footprint::{Extent, footprint_cells, placement_geometry_error};
+    let id = &definition.id;
+    if let Some(problem) = placement_geometry_error(definition, x, y, facing) {
+        let near = crate::ai::placement::snap(
+            definition,
+            crate::ai::geography::Pt { x, y, deck: None },
+            facing as i32,
+        );
+        return Err(format!(
+            "{id} at {x}, {y}: {problem} (footprint edges at -0.5 + 2k, facing in 90-degree steps; the nearest place is {}, {})",
+            near.x, near.y
+        ));
+    }
+    let cells = footprint_cells(x, y, Extent::of(definition.footprint.as_ref()), facing);
+    if !cells.inside(api.script.size) {
+        return Err(format!("{id} at {x}, {y} reaches off the map"));
+    }
+    let blocks = |d: &Definition| matches!(d.kind, DefKind::Building | DefKind::Resource);
+    let standing = api.state.entities.iter().filter(|e| alive(e)).find(|e| {
+        let d = api.catalog.get(e.definition);
+        let (ex, ey) = (
+            f64::from(e.position.x) / 1000.0,
+            f64::from(e.position.y) / 1000.0,
+        );
+        blocks(d)
+            && footprint_cells(
+                ex,
+                ey,
+                Extent::of(d.footprint.as_ref()),
+                f64::from(e.rotation) / 1000.0,
+            )
+            .overlaps(&cells)
+    });
+    if let Some(e) = standing {
+        return Err(format!("{id} at {x}, {y} overlaps {}", script_name(e)));
+    }
+    let created = api.created.iter().find(|p| {
+        api.definition(p.definition.as_str()).is_some_and(|d| {
+            blocks(d)
+                && footprint_cells(
+                    p.position.x,
+                    p.position.y,
+                    Extent::of(d.footprint.as_ref()),
+                    p.rotation,
+                )
+                .overlaps(&cells)
+        })
+    });
+    if let Some(p) = created {
+        return Err(format!("{id} at {x}, {y} overlaps {}", p.id));
+    }
+    Ok(())
+}
+
 /// A unit, a complete building or an item on the ground, from the next tick; a unit of
 /// nobody's may join a camp of the map's (a camp the script brings back). Answers it.
 fn made(
@@ -82,6 +147,9 @@ fn made(
         .filter(|d| matches!(d.kind, DefKind::Unit | DefKind::Building | DefKind::Item))
         .ok_or_else(|| format!("{id} is no unit, building or item"))?;
     let (x, y) = (x.number()?, y.number()?);
+    if definition.kind == DefKind::Building {
+        building_site(api, definition, x, y, facing.unwrap_or(0.0))?;
+    }
     if let Some(camp) = camp {
         if api.script.camp(camp).is_none() {
             return Err(format!("Unknown camp: {camp}"));

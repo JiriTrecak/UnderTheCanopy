@@ -246,6 +246,10 @@ fn main() -> Result<(), String> {
                 }
             }
         }
+        for line in world.take_script_log() {
+            let kind = if line.warning { "warning" } else { "log" };
+            println!("[{}] script {kind}: {}", clock(line.tick), line.text);
+        }
         let error = world.state().mission.as_ref().and_then(|m| m.error.clone());
         if error.is_some() && error != last_error {
             println!(
