@@ -81,10 +81,39 @@ check: tidy
     cargo clippy --workspace --all-targets --features canopy/dev-tools -- -D warnings
     cargo clippy -p canopy --all-targets -- -D warnings
     if [ -d server/node_modules ]; then cd server && npm run -s check && npm test --silent; fi
-    cargo test --workspace --features canopy/dev-tools
+    "{{just_executable()}}" test
 
-test *args:
-    cargo test --workspace --features canopy/dev-tools {{args}}
+# Every test: cargo-nextest runs all binaries' tests in one pool (.config/nextest.toml), then cargo the doctests. With arguments, nextest alone with them: `just test determinism::`, `just test -E 'package(canopy-sim)'`
+[unix]
+[positional-arguments]
+test *args: nextest
+    #!/bin/sh
+    cd "{{justfile_directory()}}"
+    cargo nextest run --workspace --features canopy/dev-tools "$@" || exit 1
+    [ $# -eq 0 ] || exit 0
+    # Nextest runs no doctests, and `cargo test --doc` takes 15-50 s to run rustdoc over every
+    # library, ignoring `doctest = false`. Plain `cargo test` honours the flag; the filter keeps
+    # only doctests, whose names hold " - " (no test function's name can).
+    docs=$(mktemp)
+    cargo test --workspace --features canopy/dev-tools -- ' - ' > "$docs" 2>&1; status=$?
+    if [ $status -ne 0 ]; then cat "$docs"; else grep -h '^test result' "$docs" | awk '{p += $4; i += $8} END {print "Doctests: " p " passed, " i " ignored"}'; fi
+    rm -f "$docs"
+    exit $status
+
+[windows]
+test *args: nextest
+    cargo nextest run --workspace --features canopy/dev-tools {{args}}; if ($LASTEXITCODE) { exit 1 }; if (-not "{{args}}") { cargo test --workspace --features canopy/dev-tools -- ' - ' }
+
+# The test runner `just test` and `just check` use
+[private]
+[unix]
+nextest:
+    @cargo nextest --version > /dev/null 2>&1 || { echo "cargo-nextest is missing; install it with: cargo install cargo-nextest --locked"; exit 1; }
+
+[private]
+[windows]
+nextest:
+    @cargo nextest --version *> $null; if ($LASTEXITCODE) { "cargo-nextest is missing; install it with: cargo install cargo-nextest --locked"; exit 1 }
 
 # Per-agent cook folders, scratch targets and the compiler's incremental caches always go;
 # a whole profile once it passes 40 GB of stale builds. Everything regenerates on the next
