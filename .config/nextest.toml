@@ -1,0 +1,13 @@
+# cargo-nextest, the test runner of `just check` and `just test`: every test in its own
+# process, the tests of all binaries in one pool.
+
+[profile.default]
+# Every failure is reported, not only the first.
+fail-fast = false
+
+# The run lasts as long as its longest tests, so they start first: shipped maps and campaigns
+# played or checked (each process loads the base and the maps on its own), the editor's
+# served shell, the GPU renders. Only the order changes; a test missing here starts later.
+[[profile.default.overrides]]
+filter = 'test(/shipped|map_computers|ai_match|economy_nectar|players32|shell::serve/) | (package(canopy-render) & (binary(headless) | binary(skinned)))'
+priority = 100

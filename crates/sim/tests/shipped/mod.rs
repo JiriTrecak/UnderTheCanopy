@@ -1,6 +1,6 @@
 //! The repository's shipped maps, each with the content it plays on (the base, or the map's
-//! own packages layered over it), loaded once for every test of the binary. No test names a
-//! shipped map.
+//! own packages layered over it), loaded once per test process (every test of the binary
+//! under `cargo test`, each test under nextest). No test names a shipped map.
 
 use canopy_content::{
     Content,
