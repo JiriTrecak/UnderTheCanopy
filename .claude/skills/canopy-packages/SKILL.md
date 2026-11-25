@@ -121,4 +121,5 @@ A package's identity is the SHA-256 of its `.json`, `.lua` and `.grid` files (`P
 
 - **Base:** `base/` in the repository. A packaged game ships its documents (staged by `just cook` into `target/cooked/base`) beside the pack.
 - **Player maps:** `<user folder>/maps/` (the OS data folder, `com.jt.canopy`), plus `downloads/` for maps received from others.
+- **Player campaigns:** `<user folder>/campaigns/<id>.utcc` (beside the progress files): listed after the shipped campaigns, always in full (the early access line is the shipped campaigns'); an id a shipped campaign has is refused (`canopy_content::campaign::installed`).
 - **Zips:** a package as a zip of the same tree is planned with multiplayer map transfer. Today packages are folders.
