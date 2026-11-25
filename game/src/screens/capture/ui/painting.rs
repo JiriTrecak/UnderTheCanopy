@@ -859,40 +859,36 @@ pub(super) fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.flow("ground textures: replace from the library");
     ui.click("Replace Soil");
     ui.frames(2);
-    // The menu lists the library by name in a scroll area of its own: wheel down it till
-    // the texture shows (a layer's own description names it too, outside the menu).
-    const LEAF_LITTER: &str = "Forest soil 36 leaf litter";
-    let item = |ui: &Ui| {
+    // The menu lists the library by name in a scroll area of its own (360 points high):
+    // wheel down it till the texture shows inside it.
+    const LEAF_LITTER: &str = "Forest soil 36, leaf litter";
+    let button = |ui: &Ui, label: &str| {
         ui.widgets()
             .iter()
-            .find(|w| w.role == "Button" && w.label == LEAF_LITTER)
+            .find(|w| w.role == "Button" && w.label == label)
             .cloned()
     };
+    let top = button(ui, "Replace Soil").map(|w| w.rect.bottom());
     for _ in 0..16 {
-        if item(ui).is_some() {
-            break;
-        }
-        let Some(first) = ui
-            .widgets()
-            .iter()
-            .find(|w| w.role == "Button" && w.label.starts_with("Forest soil"))
-            .cloned()
-        else {
+        let (Some(top), Some(item)) = (top, button(ui, LEAF_LITTER)) else {
             break;
         };
+        if item.rect.bottom() < top + 340.0 {
+            break;
+        }
         ui.send(vec![
-            egui::Event::PointerMoved(first.rect.center()),
+            egui::Event::PointerMoved(pos2(item.rect.center().x, top + 100.0)),
             egui::Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Point,
-                delta: egui::vec2(0.0, -120.0),
+                delta: egui::vec2(0.0, -60.0),
                 phase: egui::TouchPhase::Move,
                 modifiers: Modifiers::NONE,
             },
         ]);
         ui.frames(6);
     }
-    match item(ui) {
-        Some(button) => ui.click_at(button.rect.center(), PointerButton::Primary),
+    match button(ui, LEAF_LITTER) {
+        Some(item) => ui.click_at(item.rect.center(), PointerButton::Primary),
         None => {
             ui.check(false, "the Replace menu lists Forest soil 36");
         }
