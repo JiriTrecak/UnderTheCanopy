@@ -942,6 +942,17 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
         "Play runs the campaign's step",
     );
 
+    // Cmd+S, and Save anyway when the check asks: the rename touches campaign missions
+    // whose maps the editor's map check finds unplayable as shipped, which is not the
+    // rename's doing (its uses are checked below).
+    fn save_as_asked(ui: &mut Ui) {
+        ui.key(Key::S, Modifiers::COMMAND);
+        ui.settle();
+        if ui.find("Save anyway").is_some() {
+            ui.click("Save anyway");
+            ui.settle();
+        }
+    }
     ui.flow("rename, saved");
     // Cmd+S saves once the check of the latest edits passes: the earlier flows' edits go
     // first, so only the rename is judged and saved.
@@ -958,8 +969,7 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.type_over("unit.ants.warrior", "unit.ants.warrior-ui");
     ui.click("Rename");
     ui.settle();
-    ui.key(Key::S, Modifiers::COMMAND);
-    ui.settle();
+    save_as_asked(ui);
     let uses = count_in(scratch, "unit.ants.warrior-ui");
     ui.check(uses > 3, "a saved rename rewrote its uses in their files");
     ui.check(
@@ -971,8 +981,7 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.type_over("unit.ants.warrior-ui", "unit.ants.warrior");
     ui.click("Rename");
     ui.settle();
-    ui.key(Key::S, Modifiers::COMMAND);
-    ui.settle();
+    save_as_asked(ui);
     ui.check(
         count_in(scratch, "unit.ants.warrior-ui") == 0,
         "renaming back restores every file",
