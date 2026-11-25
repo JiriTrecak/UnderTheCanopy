@@ -72,6 +72,8 @@ No automated behaviour comparison against the old game. Correctness comes from s
 
 ## D18. One unsafe exception: the Lua instruction hook (2026-10-14)
 
+*Superseded by D231 (2026-11-24): `hook.rs` and its `unsafe` are gone. The sandbox uses mlua's safe hook every 1,000 instructions, a 64 MiB memory limit stops runaway strings, and the 64 KiB limit applies to strings reaching the API.*
+
 `crates/sim/src/mission/hook.rs` uses about 15 lines of `unsafe` to install a raw Lua count hook that counts instructions and inspects the running function's registers for strings over 64 KiB, as the old sandbox did. mlua's safe hook cannot see registers and is several times slower per instruction. The rest of the workspace keeps `unsafe_code = "deny"`; any further exception needs a decision here.
 
 ## D19. Vision: knowledge per team, followed by comparison (2026-10-14)
@@ -117,6 +119,8 @@ Jobs (deliver, construct, repair, harvest, plant with walk, wait, work, fall and
 - **Review**: each visual step comes with side-by-side captures (old game vs new renderer, same map, camera and units) for Jiri to judge.
 
 ## D25. Abilities, statuses and items ported rule for rule (2026-10-14)
+
+*Its items' own auras, actives, rescues and on-hit procs are superseded by D237: items carry them as abilities.*
 
 Casting (targeting, eligibility, mana escrow, cooldowns, ranks, learning, autocast, cast orders and approach, prepare, channel and recover), every delivery (projectile, chain, line, charge, swarm), all sixteen operations with branches, queries, records and scales, persistent zones, toggles and auras, triggers and lifecycle reactions, summons and corpses, containment, split forms, forms, taunt, concealment and detection, spell vision, statuses (stacking, controls, damage policies, periodic effects, shields and mana shields) and items (inventory, pickup, drop and use, equipment, item auras, actives, rescue, on-hit procs, lifesteal and reflection, consumables and power-ups, regeneration accumulators) follow the old code's rules, numbers, messages and tie-breaks. During development, 49 scripted scenarios covering all of these (including a 32-unit brawl with heroes and casters autocasting, neutral camp casters, learning by level, weapon casts with autocast, death-raised summons and hero revival by ability) were run in both games and matched every tick: positions, health, mana and both regeneration accumulators, casts with phases, escrow and channels, cooldowns, ranks, autocast flags, weapon orders, statuses with timers, stacks and shields, item slots, runtimes, item statuses and bonuses, summons, containment, splits, deliveries, persistent instances, spell visions, corpses, missiles, every ability event and error, reaction queues and the random generator. As with D21–D23 these comparisons are not kept as tests (D17).
 
@@ -398,6 +402,8 @@ Jiri reported that right-clicking a tree needed a precise click on the cell of i
 - **No gather cursor**: the game has only system cursors (the old canvas had none for gathering either).
 
 ## D46. Damage effects: burning buildings and hit dust (2026-10-15, Jiri asked for them — review: visible)
+
+*Amended by D229: the rules below still choose where and when; the flames, smoke and hit dust are package effects (`base/effects/combat/`, named by `fightEffects` in `rules/game.json`), no longer shader code.*
 
 New, not in the old game. Both are presentation only: the presenter reads the view's health and swings, the simulation is untouched, and every random choice is a hash of entity ids and ticks. [Captures](captures/damage-fx/).
 
@@ -756,7 +762,7 @@ Jiri: "We need one queue per building." A building's training, research and hero
 - **Order.** Training and revival entries already took their id from the match's queue counter (training and revival shared a lane before). Research entries now take an `order` from the same counter. A building's head is the smallest of its three queues' heads; only it advances. When it finishes or is cancelled, the next item goes on, whatever its kind. Each kind keeps its own list, each in queued order. A workplace whose queue research leads shows the status "Researching".
 - **Unchanged.** An upgrade still holds training, research and revival. Automatic production (planting, a building's own automatic output) is not queued and runs beside the queue. Pausing a workplace pauses its training and revivals as before; research ignores the pause as before.
 - **Capacity.** Kept per kind: training and revivals count together against their `queueCapacity` (as before), research against `research.queueCapacity`. One shared capacity would change every building's numbers in content; the separate caps are safe because only the head advances anyway.
-- **Saves and replays.** The order lives in the entities, so saves and replay keyframes resume exactly. A save from before has no `order` on research (serde default 0); loading (`World::restore`, `rewind`) numbers such research after everything queued, so it waits for the training queued with it.
+- **Saves and replays.** The order lives in the entities, so saves and replay keyframes resume exactly. A save from before has no `order` on research (serde default 0); loading (`World::restore`, `rewind`) numbers such research after everything queued, so it waits for the training queued with it. (Superseded by D228: saves from before no longer load; `order` is required.)
 - **HUD.** The selected building's panel shows one queue: the working item with progress, then the waiting items as tiles in queued order (training, research and revival mixed), each cancelling on click. The observer panel shows progress only for each building's working item. A building is busy (D65) for research or revival only while that leads its queue.
 - **AI.** Research at a building that trains holds its training up, so the AI researches at such a building only with no training queued there and nothing it trains wanted now (army below plan, workers below need) that no other building could train. It queues no training at a building with research queued, and counts a researching barracks as saturated when deciding to add production. Research-only buildings research as before.
 - **Measured** (`ai_duels`, Echo Isles, 4 seeds; wins for player 1–player 2, mean minutes):
@@ -1046,6 +1052,8 @@ Jiri wants campaign maps "expansive, with neutrals, lots of interesting points, 
 
 ## D97. Sound content, music and the ElevenLabs tooling (2026-10-23, agreed with Jiri: "create the sound system … effects of the units … background music … position system … an AI assist … We'll use 11 labs"; the design is Claude's proposal, accepted)
 
+*Amended by D229: an effect's sounds are sound events its Sound nodes play, no longer sound layers.*
+
 - **The engine stays** (`canopy-audio`, D29): kira, the old positional model (quadratic falloff from the camera's ground focus, pan along its right vector), voice budgets per category, buses, music crossfades, the cinematic duck. Added: a gentle drop as the camera zooms out, and caps so a big battle does not turn to noise.
 - **Sound events, not clips:** content names a sound event (`sounds/<free folders>/<name>.json`, id `sound.<scope>.<name>`): its clip variations (audio assets), random pitch and volume ranges, falloff distances, category and cooldown. Definitions and effects refer to events, so polishing or swapping clips touches no unit.
 - **What sounds:** unit sounds on model clip events and animation states (as D65's effects: steps, weapon release and hit, death); unit voice responses Warcraft-style (select, move, attack, annoyed after repeated clicks) to the commanding player only, one at a time, not positional; building work loops, completion, spawn and destruction; ability sounds through their effects' sound layers; interface clicks and each race's spoken alerts; biome ambience by hour and weather, with emitters placed in the world (streams, waterfalls); music playlists for the menu, per race in skirmish, per map, and per campaign step, with victory and defeat stings; dialogue voice clips by line id (D96).
@@ -1122,7 +1130,7 @@ The render thread's live scene, world UI, HUD and menu are optimised under one r
 - **Kept, not rebuilt**: buildings' contact shadows (UND-22) are draped once per building and ground revision (the live scene bumps it when the foundations or the map's terrain change), culled to the frustum and handed over as one shared `WorldUiFrame::under` list the renderer uploads only when it changes. Foundation heights look up a bucketed index (`FoundationIndex`), rings a sine table.
 - **Exact arithmetic only**: replacements must produce the same bits — the sine table evaluates the platform's functions at run time (`black_box`: the compiler folded constant angles an ulp differently), a cue's phase is an exact fused remainder instead of `fmod`, stable sorts become unstable sorts with the index as the tie-break.
 - **What the GPU need not shade**: the UI empties quads a later quad covers with alpha exactly 1 (solid square boxes, and images marked `ImageDesc::opaque` — none of the pack's: their BC7 blocks often store alpha 254, so an image over a box still lets 1/255 of it through); a screen drawn alone turns its leading full-screen opaque box into the clear colour.
-- **A second unsafe exception**: `game/src/allocs.rs` is a counting global allocator (the system's plus a thread-local count), compiled only with the `count-allocs` feature for `canopy bench-render --scenes match`; release builds never contain it. It is the only way to count a frame's allocations; the rest of the workspace keeps `unsafe_code = "deny"` (D18).
+- **An unsafe exception**: `game/src/tools/allocs.rs` is a counting global allocator (the system's plus a thread-local count), compiled only with the `count-allocs` feature for `canopy bench-render --scenes match`; release builds never contain it. It is the only way to count a frame's allocations; the rest of the workspace keeps `unsafe_code = "deny"` (D18; since D231 the Lua hook needs no exception).
 
 ## D105. Difficulty levels: the switches first, one AI behind them (2026-10-25, Jiri: "the engine, the switches, and everything can be implemented, but … no matter what you select … it should play off of the first AI")
 
@@ -1221,6 +1229,8 @@ Jiri approved the new autumn-tree illustration and asked to mirror it so the ant
 - Dialogue, story pages and mission briefings are writing, not labels, and keep their own voice (skill canopy-campaign).
 
 ## D113. Effect graphs and a node editor (2026-11-05, Jiri: "let's build it as node editor with all bells and whistles … this will make authoring MUCH easier and MUCH more powerful. Each step should have preview"; the canvas: "an actual node canvas editor, with draggable arrows connecting node to node … figure it out")
+
+*Its one system is done (D229): every effect is graph layers and the old layer evaluator is deleted.*
 
 - **Why**: Reforged's spells are PopcornFX node graphs (912 effects decoded: median 4 drawn layers, per-particle randoms and curves on everything, events between layers); our renderer already matches their materials, and the gap is the model and the authoring.
 - **Model**: an effect is layers of free-form node graphs (spawners, value and attribute nodes, forces, renderers) with stages inferred from dependencies, events between layers, templates (sub-graphs with inputs: "a small hazy ring, a bigger hazy ring") and parameters the ability fills. JSON in `base/effects/`, schema from the Rust types, editable by agents through MCP.
@@ -2238,6 +2248,8 @@ The study map's heightmap (1,017 × 509 samples at 40 cm) holds flat plateaus at
 
 ## D198. Custom maps the Warcraft III way; Defense of the Forest as the first (2026-11-20, Jiri: a MOBA-style skirmish map "to explore and improve what our custom-map tooling can do"; on hero picks, abilities and items inside the map, the Warcraft III way: "Exactly. And you know, the lobby picker stays as it should - because you still need team 1, team 2 picker"; "I think we need hero AI. It should be relatively simple. For testing purposes, AI is much better than human"; "Name: Defense of the Forest"; the capabilities' shapes Claude's, review: use)
 
+*Amended by D233: the hero AI is the map's own Lua; a map plays its computer seats itself with `mission.computers: "script"`.*
+
 Every capability serves any map, needs no code naming content, and is authored in the editor.
 - **Map rules apart from missions.** Any map may carry a script, regions and players of its own; a map is a mission only inside a campaign. Skirmish maps with them stay in the lobby; winning and losing work per team.
 - **Map players and locked teams.** A start may lock its lobby team; the map's own computer players join a team, own what the map places for them and play a campaign-AI behaviour. The lobby keeps seats, teams, colours and races.
@@ -2267,6 +2279,8 @@ Every capability serves any map, needs no code naming content, and is authored i
 
 
 ## D202. Map scripting API v1: namespaces, handles, events, a map's own interface (2026-11-21, Jiri: "Pascal case, definitely. Version 0 can be totally replaced… I would like a more flexible system, but… the design is clean… the entirety of the game will have to be redone to it… make sure that the conversion touches all the maps, including the campaign… if you see support things that are great to have, maybe we don't have a need for them just yet, build them also"; review: technical, the built-in layouts' look visible)
+
+*Amended by D230: the old operations no longer stay underneath; each spec entry names its implementation, and the names are final.*
 
 Researched in WoW's Lua API and StarCraft II's map interface (notes, 2026-11-21); [scripting](scripting.md) is the design, `crates/sim/src/mission/spec.rs` the spec.
 
@@ -2323,6 +2337,8 @@ The match server's protocol opens a third time (after D10's freeze and D107's pr
 - **Still to come** (agreed): shops where Dota has them with their own trader models, and the whole item list renamed in the forest's flavour.
 
 ## D207. Items carry abilities; shops have a panel with tabs; Defense of the Forest's shop (2026-11-22, Jiri: "Create all items, with their effects, styles etc. And research how traders are done, and where they are"; "I am also in favor of renaming everything and doing a different flavor"; "go"; review: technical, the shop panel visible)
+
+*Amended by D237: an item's own `active`, `aura`, `onHit`, `rescue` and heal are gone; an item does everything through its abilities.*
 
 - **Items carry abilities**: an item's `itemEffect.abilities` names abilities its carrier has while it holds it. Passives (auras, triggers, combat modifiers such as evasion) work at once; the one ability that is not passive is the item's use, cast like the hero's own (mana, cooldown, range, walking into range, the HUD's aiming) as the binding `item-<slot>`. Item bindings take indexes from 128 up, eight a slot, so a definition's own never move; they are at rank 1 and need a caster (a mana pool). An ability's cooldown runs on the carrier, so two copies share it. A consumable's use spends a charge (`charges`, 1 without) at release and is gone with its last; moving the item away before release cancels the cast. An item has either its own `active` or an ability use, not both. Using an item whose ability targets itself casts it at once; one aimed at a unit or the ground arms the aim.
 - **Shop panel**: a ware's `tab` puts it in the shop panel's tab (label: the text `shop-tab.<tab>`); a shop with tabbed wares, when selected, opens the panel (tabs over a grid of icons with prices, stock where it runs short, the restock sweep, recipes in the tooltip) instead of the command card. Buying is the command card's: a hero within the shop's range, the price from the player's stock. Dota's buying from anywhere into a stash, and couriers, are not done.
@@ -2422,6 +2438,8 @@ A match has up to 32 players, one limit everywhere: `canopy_content::placement::
 
 ## D219. Hero play as desires per mode (2026-11-23, Jiri: "create much better AI for the enemy heroes", "join attacking heroes on same lines, sometimes come to help other lines"; review: technical)
 
+*Superseded by D223 (modes) and D233 (the bots are the map's Lua); its spell focus lives in the one caster decision (D236).*
+
 A computer seat that plays only heroes (D198) now plays like a lane-map bot (`crates/sim/src/ai/heroes.rs`, after the desire-per-mode bots of Dota, principles only). Each decision builds one picture from the player's fog-limited knowledge: heroes, creeps, camp creatures, structures, and towers with their reach (own weapon or crew's, past the footprint). Each seen hero is watched for the damage it took lately (a decaying sum in memory). Each own hero scores its modes and runs the highest; its current mode keeps a bonus of 120:
 - Heal: home under 30% health, or a caster out of mana. Retreat: low health, a stronger enemy side within 14 cells, heavy recent damage, or an untanked enemy tower.
 - Fight: an enemy hero in reach whose side its own outweighs (hero and tower strength). It dives a tower only with two creeps tanking it, or for a certain kill.
@@ -2455,6 +2473,8 @@ Spells: the player AI's scorer takes a `Focus` (`abilities::ai`). Hero play coun
 - `Player.Get` takes 1–32 (D218 had left it at 8).
 
 ## D223. Hero bots rebuilt on OpenHyperAI's decision logic (2026-11-23, Jiri: "I thought you'll rebuild the AI based on the github I sent you"; "you don't need to do 1:1 replica … but I think the core decision logic there works"; review: technical)
+
+*Superseded in part by D233: the bots are Defense of the Forest's Lua (`scripts/dotf/bots/` in the map), ported mode for mode; `crates/sim/src/ai/bots/` and `tests/ai_heroes.rs` are deleted.*
 
 Supersedes D219's mode set. A hero-only computer seat (D198) plays with the mode system of OpenHyperAI (dota2bot-OpenHyperAI by Mingyou Xia, MIT; THIRD-PARTY-NOTICES.md), reimplemented in `crates/sim/src/ai/bots/`, one file per mode as there: every decision each hero scores every mode's desire (0–1000 for Dota's 0–1) and runs the winner's think, as Valve's framework does.
 - **Ported**: laning (desire by time and level; last hits counting swings begun and missiles the player saw loosed, denies under the deny rule D221, standing behind where the waves meet by the longest attack range near), retreat (health and mana curve with five seconds' regeneration, enemy and ally counts with recent sightings, creep and tower aggro, the "should run" cases), attack (three seconds' damage against health, strength, numbers, team fight, the target score), team roam (last hit above all, helping an ally a hero hits, hitting a tower the creeps tank), the lane gank OpenHyperAI ships switched off (enabled, its slips mended), farm (time to farm by level and net worth, waves, lane fronts, camps with team claims), push (gates, `WhichLaneToPush`, creeps before structures, tower aggro, structure score with its lock), defend (furthest building, urgency by tier, `ShouldDefend` by position and threat), power-ups (nearest teammate, scaled desire, spots revisited before the next), wards (the support, spots ahead of the outermost towers), purchases (equipment by fit; a laning heal, the support's ward; selling for upgrades), positions 1–5 by seat order among the side's hero seats (mid, safe, off, safe support, off support; larger sides repeat 3-2-3).
@@ -2492,3 +2512,123 @@ Three faults in the core, each fixed the way strategy games do it:
 - **Placed by default**: `patch.ancient-grove` lays a band of megapieces 2–13 m in from its edge (toadstools, mushrooms, leaves, acorns) before its trees, which now start 15 m in so their crowns leave the edge in view; `scatter.mega-rim` (acorns, cups, mushrooms, dew) for the Scatter brush's Rim mode and `scatter.mega-bank` (drops, a leaf, a mushroom) for Bank.
 - **Silver Lake**: the 11× ancient trees on the border are trunks now (three a quadrant, mirrored); an authored arrangement by each main (a trunk at the frame, the toadstool and mushrooms at its foot, an acorn and its cup on the rim, the leaf with dew on it), the grove's trees standing back 34 m from it; rims and banks scattered with the new sets (`tools/maps/silver_lake.py`).
 - **Not yet**: a drop that slows units walking through it is a rule of its own, for a design talk first (the simulation has no ground that slows units today).
+
+## D228. No backward compatibility: what the game does not use is deleted (2026-11-24, Jiri, for the refactor: "remove all the garbage. Totally remove all the garbage"; review: technical)
+
+The refactor's first rule: anything the game does not use is deleted, and no format keeps a reader for its older shapes. Shipped content and maps were converted in the same change.
+- **Maps as they are.** `map.json` is `UtcMap` with no `v`, version wrappers or retired fields; its environment, weather and stamps refuse unknown keys. Gone from the format: the texture grid and layout, paint variants, water profiles, landscape decals, map-level stamps, and the frame shade, terrain overlay, grass and rock grids. One `GRID_FILES` table reads and writes the grids.
+- **Content as it is.** Gone: the daytime-grade pipeline (module, cook job, asset folder), `effects::load_base`, `SchemaVersion`, the asset manifest records (asset and scenery definitions are the truth, with indexes). `rules/game.json` names `defaultBiome` and `defaultRace`, both required; the code's default biome and biome list are gone.
+- **Saves**: the pre-D73 research-order migration is gone, so saves from before D73 no longer load (`ResearchEntry.order` is required).
+- **Code**: dead helpers, the v0 script layer (D230), the engine's hero bots (D233), the items' own effect fields (D237), the old effect format and 41 effects nothing referenced (D229), unused network code (the latency probe, three client messages, the mailbox's release and drop, `MatchConfig.company`).
+- **Not yet**: `package::FORMAT` (1) has not moved with these breaking changes, so a package from another revision fails on a field, not on its format; a proposal is to bump it with each breaking change.
+
+## D229. Effects are graphs only; one director for what is seen and heard (2026-11-24, Jiri: "graphs should be our effect system… for abilities, for everything"; "one unified sound system, one unified effect system. Effects binds to abilities or to items… or to doodads… everything goes through that workbench… nothing is hidden."; review: technical, the converted effects visible)
+
+D113's last step: every effect is graph layers. The old layer format (`VisualLayer`), its cook conversion, its evaluator, `effects.wgsl` and the audio crate's own effect director are deleted. One pipeline draws effects (`graph_parts.wgsl`; `shaders/lib/parts.wgsl` is shared with the editor's thumbnails), and the cooker and the editor's preview cook graphs in one place (`canopy_cook::graphs`).
+- **CPU-played layers** (`canopy_fx::track`): Light, Mesh and Sound nodes end an ordinary chain (spawner, shape, path, size and colour over life, spin, value nodes) that the CPU samples, ranges at their middle; a layer with forces or other GPU-only nodes is refused.
+- **Layers place themselves**: `startTick`, `anchor`, `follow`, `offset`, `sustain` (as long as its cue), `space: world`, and `travel {durationTicks, arcHeight}` from caster to target.
+- **Sounds are sound events** (D97): the 128 effect sound layers became events under `sounds/effects/` (base and Defense of the Forest), played by Sound nodes in their own category (`SoundCategory::Effect`). The scene's director hands its sound cues to the audio, heard while their particle lives; canopy-audio needs the simulation for its tests only.
+- **Nothing hidden in code**: hit sparks, hit dust, blade trails and building fires, drawn by shader code before (D46), are package effects (`base/effects/combat/`) named by `fightEffects` in `rules/game.json`, turned and scaled per hit. Level-up and construction dust already were.
+- **Conversion**: the envelope baked into curves; rotation into spin (−90° for ground planes); untextured shapes into generated masks (`base/assets/effects/fx/mask-*`); status-only effects sustain; loops become repeating bursts (spawner `every`); riding layers travel. Node settings and primitives were added for what the old layers did (`keepAt`, `fall`, `emitterVelocity`, `capDirection`; the part record's fifth vec4 is shading: additivity, erosion, heat, next frame). Converted files are in the editor's JSON format. The comparison harness used for the conversion needs the old evaluator and lives in history only (280ad1b7).
+- **Not identical**: smoke wisps puff at slightly other moments; trails tile along their life and wander smoothly; lightning forks, rain splashes and the pillar's cone are gone.
+- **Open**: `tools/maps/dotf_*.py` still write the old format if re-run; the editor's lane inspector does not edit layer placement yet (JSON only).
+
+## D230. The script API in its final v1 shape: the spec is the implementation (2026-11-24, Jiri: no deprecation machinery, "we will be changing a lot still"; review: technical)
+
+D202's API without its v0 layer underneath, renamed once and checked against its own spec. No versioning: shipped Lua, templates, tests, the reference and the skills were converted in the same change.
+- **One table** (`mission/spec.rs`): `spec::Function { name, step, args, returns, doc, call }` is the docs, the check, the dispatch and the scene behaviour; each entry names its implementation in `mission/api/<area>.rs`, so an unimplemented function cannot exist. Gone: `translate`, `Op`, `Ret`, the name routing, fake placements (`Named` instead), `"player.n"` parsing.
+- **Checked arguments**: a signature is parsed once (`spec::Type`: handles, ranged numbers and integers, `cell`, bounded strings, enums, lists, records, named tables, unions); every call is checked before its implementation runs: arity (extra arguments refused, trailing nils allowed), types, ranges, lengths, exact `Enum` values, unknown option keys. Errors name the function and argument (`Unit.Damage: amount must be an integer in 1..100000`). `Event.On` refuses a filter key its event lacks.
+- **`spec::Step`** (Read, Change, Show, Move, Line, Wait) replaces the lists that decided how a scene numbers and skips a call. One `spec::Event` enum names events and payloads.
+- **Final names**: `Talk.Show`, `Unit.Say`, `Unit.Activate`, `Timer.Remove`, `Effect.Remove`, `Region.HasPoint`, `Unit.AddItem`/`RemoveItem`/`AddHealth`/`Restore`/`SetDefinition`/`PlayAnimation`, `Player.GetUnitCount`/`SetSharedVision`, `Camera.Show`, `Effect.PlayLight`, `Ai.Start`, `Ai.SendWave`; cooldowns by binding; `Bonus.armour`; `UnitFilter.kinds` takes `Enum.Kind`. `Scene.Begin/Follow/End` are gone; `Unit.GetDefinition` answers the current definition; `Team.Get` takes 1–32.
+- **One audience** (`mission::Audience`): nil and `Enum.Audience.All` are everyone, observers included; a Player, a Team or a list name players; an observer sees what everyone is shown. Every cue, `UI.*`, objectives, lines, skips, `Camera.Focus` and `Selection.Set` take it.
+- **Effects settle once**: a run's statuses, removals, doodads and alliances apply on the tick it ran (they were re-applied every tick until the next run); `effect::apply` and `effect::settle` are the one path.
+- The mission check (`mission::check`) builds only with canopy-sim's `check` feature (tests and tools), not into the game.
+
+## D231. A deterministic sandbox without unsafe code (2026-11-24, review: technical)
+
+Supersedes D18. What a map's Lua computes is the same on every machine, and the workspace has no `unsafe` in the simulation.
+- **Maths**: `math.sin/cos/tan/asin/acos/atan/exp/log/fmod` are `libm` (Lua's argument rules kept), and `math.pow` is `libm::pow`. `x ^ y` is the platform's `pow`, so a lexical pass in the one path every chunk compiles through refuses `^` outside strings and comments: "x ^ y differs between machines: write math.pow(x, y)".
+- **No addresses**: `tostring` of tables and functions prints the type, `string.format` refuses `%p`, error messages drop `table: 0x…`, tables crossing to the API are read in key order.
+- **Limits**: mlua's safe hook every 1,000 instructions (`INSTRUCTION_BATCH`); Lua counts the instructions, so the 1,000,000 limit strikes at the same batch boundary everywhere. A 64 MiB memory limit (`MEMORY_LIMIT`) on every state stops runaway strings and tables. Strings reaching the API hold at most 64 KiB, the one place a large string could reach the world. The old per-instruction register scan (D18) was the order-of-magnitude cost of every script: Defense of the Forest's script costs about half per tick without it, with identical fingerprints.
+- **Saved data holds finite numbers**: timer data, `Event.Raise` data and interface settings (at most 512 entries) are refused at the call otherwise.
+- Script and libraries compile once a match (`sandbox::Program`); every run still starts from a fresh state (D202). Autoplay uses the same sandbox.
+- **Open**: `string.format("%.2f")` and `tostring(0.1)` use the C runtime's float formatting; check MSVC's before Windows plays online.
+
+## D232. Campaign assumptions out of the runtime (2026-11-24, Jiri, for the refactor: each assumption becomes a core feature or an API; review: technical)
+
+The engine no longer knows that player 1 is the campaign's human.
+- **Skips** come from the scene's audience (`Scene.Play(name, {players})`, default everyone); `Action::SkipScene` names no seat.
+- **Clicks** are an event (`UnitClicked {unit, player}`), sent by the client only while the script listens (`MissionView.clicks`); `MissionState.clicks`, `Unit.GetClicks` and `CAMPAIGN_PLAYER` are gone, and the missions count clicks in their `Store`.
+- **Objectives and lines** take an audience (D230); each viewer sees the newest that reaches them, as interface settings layer. A cinematic line, which pauses the game, is refused while more than one person plays (`Script::humans`, the setup's Human slots). `Match.Win`/`Lose` require `who`; a script error is told to every human.
+- **Sleep** is state (`Unit.SetAsleep`, `MissionState.asleep`) with the old wake rules; `PlayAnimation("sleep")` is only a pose.
+- **AI tech** is the match's: the computer reads `state.tech`; its own forbidden list and the periodic re-forbid are gone, so a computer recruits what its mission unlocks mid-match. The hero level cap is one read (`heroes::level_cap`), not a copy in every context.
+- **Online**: `canopy_net::wire::carried` (exhaustive) says which actions the server carries; a networked client refuses the rest, offers no skips and sends no clicks. A test reads the server's schema from `protocol.ts`.
+
+## D233. Map scripts own their computer seats; Defense of the Forest's hero bots are its Lua (2026-11-24, Jiri: "the defense of the forest and generally any custom map just needs to access the LUA. It will have no dependency on the core whatsoever"; review: technical)
+
+Supersedes where D223's bots live (and D198's hero AI): `crates/sim/src/ai/bots/` (5.1k lines), its tests and the hero-play branches of the skirmish AI are deleted; the bots are the map's own library, ported mode for mode.
+- **Seats**: a map declares `mission.computers: "script"` and the skirmish AI leaves its lobby computer seats alone; without it computer seats play the skirmish AI. `Player.IsComputer` reads the setup's seats, whoever drives them.
+- **The library** (`scripts/dotf/bots/` in the map, one file per mode as OpenHyperAI: laning, retreat, attack, team roam, roam, farm, push, defend, rune, ward, items, teleport, powers; `bots.lua` decides). Memory lives in `Store`. Lanes are the waves' own routes, structures known by name from the map's data, item roles (wards, teleports, heals) the map's data. A side's picture is one `Unit.FindInfo` through its colony's eyes; the sides take turns, one a run, and each hero rests one turn in five (`REST = 5`): four decisions a second at any team size.
+- **The API it needed, general for any map**: `Unit.FindInfo` (with `visibleTo`) and a richer `GetInfo` (armour, regeneration, order, target, weapon), `GetOrder`, `GetAttackDamage`, `GetBounty`, `GetWares`, `Item.GetInfo`, `Player.GetStash`, `GetItemCooldown`, and `GetNextLearn`/`FindCast` answered by the engine's caster decision (D236), so no map re-implements spell scoring. Commands as the owner would give them (`IssueBuy`, `IssueSell`, `IssueUseItem`, `IssuePickup`, `IssueLearn`, `IssueHold`, `IssueCast` with `item-<slot>`) queue one `MissionEffect::Command` that goes through the one dispatch (D234): the command's own rules decide. `Unit.Find` returns up to 1,000.
+- **Measured**: with D231's hook, Defense of the Forest 8v8 costs about 1.3 ms a tick on average (p99 about 9 ms on a loaded machine), comfortably inside the 25 ms tick, about 134k instructions a run of the 1,000,000. Over seeds 1–3 at three and eight a side the Lua bots push, fight, farm, buy, retreat and end matches in the engine bots' range. Test: `map_computers` plays every shipped map that declares scripted seats with a computer in every start.
+
+## D234. One dispatch for actions (2026-11-24, review: technical)
+
+Player commands, replayed queued orders and a script's commands go through `dispatch::apply`, with an `Origin` that makes their differences explicit: a player's command syncs the spatial model first, casts and uses items at the last completed tick (D25, `Origin::at_tick`), and cancels casts on a new order that neither appends nor unloads. `Action::route` and `Order::command` are exhaustive matches; the old predicate lists and the dead fallback are gone. `World::enqueue` refuses a second command with the same tick, player and sequence (`Rejected::Duplicate`). `Action::kind()` names an action without serialising it.
+
+## D235. One derivation of the world, one set of teams (2026-11-24, review: technical)
+
+- **`World::resync`** is the one derivation for start, restore and rewind: economy indexes and income, level cap, scratch, events, receipts, the script's alliances, hidden doodads, AI tech and navigation. A rewound replay now takes the save's alliances and hidden doodads.
+- **One `Teams`**, owned by the world; vision, motion, views and victory borrow it. Sight groups explicitly drop script alliances, as they did in effect.
+- **Context bundles** are built in one place each: the `senses!` and `ctx!` macros over the world's fields (disjoint borrows, one construction site) and `abilities::Ctx::new`.
+- **`World::advance`** lists its steps, one method each. Vision's sight rules are plain functions (the trait served only a test double). The editor's map checks live in `sim::mapcheck`, apart from spawning.
+
+## D236. One caster decision (2026-11-24, review: technical)
+
+`abilities::decide` chooses what to learn (`next_to_learn`) and what to cast (`choose`) for every computer caster: the skirmish AI (`ai::powers`), neutrals and the campaign AI's players (`abilities::ai::ambient`), and map scripts through `Unit.GetNextLearn`/`FindCast` (D233). A `Seat` says what the side sees, hostility, open ground, aimable points, which bindings are due and whether it plays heroes (D219's focus, ultimate and mana rules); the skirmish seat refuses through its command limits (`accept`), so a refused cast lets the next spell be tried. Campaign heroes now learn and cast; neutral and campaign casters predict release programs in order like the player AI (D25's non-sequential scoring stays for autocast only). A self-cast whose release only restores its caster is refused while every pool it restores is full.
+
+## D237. Items are abilities (2026-11-24, Jiri, for the refactor: items go through abilities; review: technical)
+
+One item-effect system. With no compatibility to keep, the content was converted once instead of compiled from legacy fields at load: `aura`, `active`, `onHit`, `rescue` and a consumable's `heal` are gone from `itemEffect`. The 37 shipped items with them (18 in base, 19 in Defense of the Forest) carry 40 new ability files: `<item>-aura` (a passive aura), `<item>` (the use), `<item>-strike` (a passive `weaponHit` trigger with `every`), `<item>-rescue` (a passive `lethal` trigger). The legacy runtime is deleted (item statuses, item hits, the aura scan, item procs and shields, rescue): statuses, cooldowns, charges, damage and auras run once, for spells and items alike.
+- **`lethal` trigger**: saves its holder from a blow that would kill it, at 1 health, its operations run at once; called from both death paths.
+- **A trigger's `itemCharges`**: the firing needs and spends that many of its item's charges; rescue items are consumables with one charge.
+- **Cooldown scope `others`** (was the unused `all`): every other ability and item use, so a refresher never refreshes itself.
+- **Shown**: the statuses an item's abilities put on a unit are its item statuses in the view (`Spells::item_of`).
+- **Around it**: shops are `items/shop.rs`; `pools.rs` holds regeneration, the one heal (statuses, spell and weapon lifesteal, springs) and pools following their maxima; the step-6 rerun for item auras is gone (charges regain in step 3, stashes collect in step 9).
+
+## D238. One table each for modifier keys and operation traits (2026-11-24, review: technical)
+
+- **Modifier keys**: `canopy_content::modifier_keys!` is the one key table (key, field, JSON name, authored type); it generates the content's `ItemModifiers` and `ModifierKey` and the simulation's `Modifiers`, and a test authors every key under its JSON name. `stats::each_modifier` is the one fold over every source (guard, statuses, items, research, the script's bonus).
+- **Operation traits**: one exhaustive `traits(&Effect)` says each operation's event and whether zero applied is silent. `ReplaceItem`, `ItemCharges` and `Courier` raise no event (they played "summoned"); `Found` and `Illusion` keep `Summoned` on purpose.
+- **Facts are text keys** (`message.bought`, `income`, `bounty`, `researched`, …), translated where shown.
+
+## D239. One home for the simulation's rounding (2026-11-24, review: technical)
+
+`canopy_sim::math` holds `round_half_up`, `round_ratio`, `add_half_floor` (`floor(x + 0.5)`, kept apart because it differs just below a half) and `sq`; `State::random_below` is the one bounded draw. The sim's clippy ban list (D4) covers every remaining transcendental function and `powi` (rounding unspecified for most exponents; `math::sq` instead of `powi(2)`).
+
+## D240. One table of document kinds and one load order (2026-11-24, review: technical)
+
+- **`content::kinds::KINDS`**: every collection with its schema; the editor, schema lookups and "does this package change content" derive from it.
+- **One load order**: `kinds::match_packages(data, map)` gives base, the map's campaign (found from the path), then the map, each only when it holds a document kind, text or script libraries. The game, the editor's check, the cooker, the sim tools and tests use it, so a map whose own content is only scripts or art now plays with it and a mission checked in the editor sees its campaign.
+- **Looks are content**: biomes, detail sets and kits are layered collections whose id is the file's name (`Form::Named`); content resolves a biome and atmospheres' `base`, and render only parses and validates resolved documents. Render still has its own biome and atmosphere types (open).
+- **canopy-colour**: one crate for `#rrggbb` and the sRGB curve (f64, libm), used by cook, fx, content and editor; no shipped colour changed bits. The cooker's `texture::encode` gives the editor's outside ground the shipped mips and BC7. Model checks run in the asset index, so the editor's check reports them.
+
+## D241. One sim test binary; tools in their own profile (2026-11-24, review: technical)
+
+- **One binary**: `crates/sim/tests/main.rs` declares every test file as a module (`autotests = false`, `[[test]] name = "sim"`); a guard test fails when a file in `tests/` is not a module. Run a file's tests with `cargo test -p canopy-sim --test sim <file>::`. The 86 binaries each compiled the optimised simulation's generics again: building them was 3,998 of 7,231 CPU seconds of a full test build; one binary builds in about 550.
+- **`shipped` fixture**: the base and every shipped map with its content load once per binary, in parallel, and a test's maps run side by side.
+- **`[profile.tools]`**: release with 16 codegen units and no LTO for the tools developers wait on (`just autoplay`, `campaign-test`, `lab`, `map-watch`); same digests, a 28 s rebuild instead of 100 s. Benchmarks and the game keep `release`. `just campaign-test` plays the missions side by side.
+- **Measured**: `just check` after a change to the simulation went from 594 s to 240–276 s; the test binaries run in 34 s instead of 209.
+- **Proposals, Jiri's call**: keep the incremental caches (`just check` about 132 s, about 21 GB a checkout; the disk rule), and cargo-nextest to run the binaries in one pool.
+
+## D242. The game: developer tools behind a feature, one match runner (2026-11-24, review: technical)
+
+- **`dev-tools`**: a cargo feature gates `game/src/tools/` (shot, previews, bench and its allocation counter, cheats, the rig, the scene preview) and the screen capture harness; the `just` recipes enable it, `just check` lints with and without it, and the shipped build answers those commands with an error.
+- **One runner, two feeds**: `sim::Runner` is the match loop with named steps; `SimThread` runs it paced, `sim::Stepped` lets a tool step it. `InMatch` reads a `sim::Feed` with an optional tool clock, so captures and the game share every frame step.
+- **Typed where it was text**: `CommandId` (a newtype: the verbs and overrides are the content's), mode sources, a replay's `Verdict`, `CostKind`. One key table (`settings::keys::KEYS`) names every key the match hears; content hotkeys convert once.
+- **Screens**: one module per screen with an `Act` enum parsed from the layout's action name; a test checks every action of the layouts has its screen. Every user, cache and data location is a `Paths` method.
+- **canopy-tls**: one TLS setup for net, the editor, the game's updater and the release tool.
+
+## D243. The protocol pinned by one corpus (2026-11-24, review: technical)
+
+`crates/net/tests/wire/` holds client and server messages as exact text, action cases at every limit and the protocol's constants; `wire_fixtures.rs` reads it, and `server/test/wire-fixtures.test.ts` type-checks it against `protocol.ts` and relays every action, so a drift on either side fails a test. `Action::problem()` carries the server's limits, counting text in code points as the server's zod does. `wire::DROP_AFTER` and `RESUME_BY_OTHERS_AFTER` are checked against `host.ts`. The protocol stays frozen (D10): no server behaviour changed. Reconnection: `Commands` shares the session's current socket sender, and after a mid-match rebind the socket confirms nothing between `history` and `go`, then resumes from `go`, so orders given right after a reconnect arrive.

@@ -2,6 +2,7 @@
 //! tabs and leaving; the workbenches' own panels (atmosphere, outline) and Test in game.
 
 use super::*;
+use canopy_editor::{Play, Test};
 
 /// The shell: the rail, a library's search, an element's rename, delete and create, its
 /// Form and JSON, undo, saving, the file watcher and conflicts, the leave and save
@@ -65,7 +66,7 @@ pub(super) fn shell_flows(ui: &mut Ui, scratch: &Path) {
     let id_field = ui
         .widgets()
         .iter()
-        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("unit.ants.scout"))
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("kind.group.name"))
         .cloned();
     if let Some(field) = id_field {
         ui.click_at(field.rect.center(), egui::PointerButton::Primary);
@@ -324,15 +325,14 @@ pub(super) fn atmosphere_flows(ui: &mut Ui) {
         ui.settle();
         ui.check(unsaved(ui) > before, "raising the sun is an edit");
     }
-    // The sun's edit already marks the atmosphere unsaved: the switch shows in its file.
+    // The sun's edit already marks the atmosphere unsaved: the switch shows in its file
+    // (a derived atmosphere switches off what it inherits with a null).
     let bloom_in_file = |ui: &mut Ui| {
+        let document = ui.editor.active_document()?;
         ui.editor
-            .run_tool(
-                "read_document",
-                serde_json::json!({"document": "landscape/atmospheres/enchanted-forest.json"}),
-            )
+            .run_tool("read_document", serde_json::json!({ "document": document }))
             .ok()
-            .map(|d| !d["value"]["bloom"].is_null())
+            .map(|d| d["value"].get("bloom").cloned())
     };
     let bloom = ui.field(|w| w.role == "CheckBox" && w.label == "Bloom on");
     if ui.check(bloom.is_some(), "bloom switches on and off") {
@@ -343,10 +343,9 @@ pub(super) fn atmosphere_flows(ui: &mut Ui) {
         let shown = ui
             .field(|w| w.role == "CheckBox" && w.label == "Bloom on")
             .map(|w| w.on);
-        let flipped = was.map(|on| !on);
         let now = bloom_in_file(ui);
         ui.check(
-            flipped.is_some() && now == flipped && shown == flipped,
+            was.is_some() && now != was && shown == Some(!bloom.on),
             "switching bloom is an edit",
         );
     }
@@ -423,7 +422,7 @@ pub(super) fn outline_flows(ui: &mut Ui, scratch: &Path) {
     );
     let story = ui
         .editor
-        .campaign_tool("campaign_read_through", json!({}))
+        .run_tool("campaign_read_through", json!({}))
         .unwrap_or_default();
     let steps = story["campaigns"][0]["steps"]
         .as_array()
@@ -445,7 +444,7 @@ pub(super) fn outline_flows(ui: &mut Ui, scratch: &Path) {
         image::ImageFormat::Png,
     );
     let _ = std::fs::write(images.join("ui-check-1.png"), bytes);
-    let set = ui.editor.campaign_tool(
+    let set = ui.editor.run_tool(
         "set_campaign_outline",
         json!({"campaign": "vanguard", "step": 2, "fields": {"images": [{"file": "ui-check-1.png", "caption": "A check"}]}}),
     );
@@ -713,19 +712,28 @@ pub(super) fn test_flows(ui: &mut Ui) {
     ui.frames(4);
     let test = ui.test.take();
     ui.check(
-        test.as_ref()
-            .is_some_and(|t| t.map.is_some() && t.map_package.is_some()),
+        test.as_ref().is_some_and(|t| {
+            matches!(
+                &t.play,
+                Play::Skirmish {
+                    map: Some(_),
+                    package: Some(_),
+                    ..
+                }
+            )
+        }),
         "Don't save plays the edited map",
     );
     let ok = unsaved(ui) > 0;
     ui.check(ok, "and leaves its edits unsaved");
 
     ui.flow("test: back to editor");
-    if let Some(test) = test {
-        let started =
-            ui.rig
-                .game
-                .test_in_game(test.content, test.map, test.map_package, None, false);
+    if let Some(Test {
+        content,
+        play: Play::Skirmish { map, package, .. },
+    }) = test
+    {
+        let started = ui.rig.game.test_in_game(content, map, package, None, false);
         ui.check(started.is_ok(), "the game starts the test match");
         let loaded = ui
             .rig
@@ -764,10 +772,16 @@ pub(super) fn test_flows(ui: &mut Ui) {
     ui.settle();
     let ok = unsaved(ui) == 0;
     ui.check(ok, "Save writes the map");
-    let ok = ui
-        .test
-        .as_ref()
-        .is_some_and(|t| t.map.is_some() && t.map_package.is_none());
+    let ok = ui.test.as_ref().is_some_and(|t| {
+        matches!(
+            &t.play,
+            Play::Skirmish {
+                map: Some(_),
+                package: None,
+                ..
+            }
+        )
+    });
     ui.check(ok, "then plays it as saved");
     ui.test = None;
     let renamed = ui.editor.run_tool(
@@ -799,7 +813,7 @@ pub(super) fn last_map_flows(ui: &mut Ui, paths: &Paths, scratch: &Path) {
     ui.editor = editor;
     ui.frames(2);
     // Later captures start without it.
-    let _ = std::fs::remove_file(paths.user.join("editor/state.json"));
+    let _ = std::fs::remove_file(paths.user.join("editor/settings.json"));
 }
 
 /// Cmd+W closes the tab in front: at once when it is saved; with unsaved edits it asks
@@ -896,7 +910,9 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Test in game");
     ui.frames(4);
     ui.check(
-        ui.test.as_ref().is_some_and(|t| t.map.is_some()),
+        ui.test
+            .as_ref()
+            .is_some_and(|t| matches!(&t.play, Play::Skirmish { map: Some(_), .. })),
         "Test in game hands the game the open map",
     );
 
@@ -907,7 +923,9 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Try it");
     ui.frames(4);
     ui.check(
-        ui.test.as_ref().is_some_and(|t| t.encounter.is_some()),
+        ui.test
+            .as_ref()
+            .is_some_and(|t| matches!(t.play, Play::Encounter(_))),
         "Try it plays the unit's encounter",
     );
 
@@ -918,11 +936,28 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.click("Play");
     ui.frames(4);
     ui.check(
-        ui.test.as_ref().is_some_and(|t| t.campaign.is_some()),
+        ui.test
+            .as_ref()
+            .is_some_and(|t| matches!(t.play, Play::Campaign(_))),
         "Play runs the campaign's step",
     );
 
+    // Cmd+S, and Save anyway when the check asks: the rename touches campaign missions
+    // whose maps the editor's map check finds unplayable as shipped, which is not the
+    // rename's doing (its uses are checked below).
+    fn save_as_asked(ui: &mut Ui) {
+        ui.key(Key::S, Modifiers::COMMAND);
+        ui.settle();
+        if ui.find("Save anyway").is_some() {
+            ui.click("Save anyway");
+            ui.settle();
+        }
+    }
     ui.flow("rename, saved");
+    // Cmd+S saves once the check of the latest edits passes: the earlier flows' edits go
+    // first, so only the rename is judged and saved.
+    ui.editor.undo_all();
+    ui.settle();
     ui.click("Units");
     ui.settle();
     ui.type_into("Search units", "Raider");
@@ -934,8 +969,7 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.type_over("unit.ants.warrior", "unit.ants.warrior-ui");
     ui.click("Rename");
     ui.settle();
-    ui.key(Key::S, Modifiers::COMMAND);
-    ui.settle();
+    save_as_asked(ui);
     let uses = count_in(scratch, "unit.ants.warrior-ui");
     ui.check(uses > 3, "a saved rename rewrote its uses in their files");
     ui.check(
@@ -947,8 +981,7 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     ui.type_over("unit.ants.warrior-ui", "unit.ants.warrior");
     ui.click("Rename");
     ui.settle();
-    ui.key(Key::S, Modifiers::COMMAND);
-    ui.settle();
+    save_as_asked(ui);
     ui.check(
         count_in(scratch, "unit.ants.warrior-ui") == 0,
         "renaming back restores every file",
@@ -960,7 +993,7 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     if let Some(field) = ui
         .widgets()
         .iter()
-        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("unit.ants.scout"))
+        .find(|w| w.role.contains("TextInput") && w.placeholder.contains("kind.group.name"))
         .cloned()
     {
         ui.click_at(field.rect.center(), egui::PointerButton::Primary);

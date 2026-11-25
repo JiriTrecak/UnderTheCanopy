@@ -9,6 +9,8 @@
 
 use canopy_assets::{CookedEffect, EffectTable};
 use canopy_content::Content;
+use canopy_content::effects::{Effect, Layer, LayerAnchor, Space};
+use canopy_content::id::Id;
 use canopy_cook::graphs::{GraphPlacement, cook_graph, cook_program, link_events};
 use canopy_render::graph_fx::GraphFrame;
 use canopy_render::graph_thumbs::{CELLS, ThumbCamera, ThumbFrame};
@@ -86,6 +88,46 @@ fn without_layout(graph: &Value) -> Value {
         }
     }
     graph
+}
+
+/// The effect as the previews play it: every layer at the target from the start, staying
+/// where it is born (where the previews' camera looks), so the cooker makes it as it makes
+/// the game's.
+fn in_place(layers: &[&Value], duration_ticks: u32) -> Effect {
+    let layers = layers
+        .iter()
+        .filter_map(|l| {
+            let graph = l
+                .get("graph")
+                .and_then(|g| serde_json::from_value::<canopy_fx::Graph>(g.clone()).ok())
+                .filter(canopy_fx::flow::is_flow)?;
+            Some(Layer {
+                id: l
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("preview")
+                    .to_string(),
+                name: None,
+                enabled: l.get("enabled").and_then(Value::as_bool).unwrap_or(true),
+                start_tick: 0,
+                anchor: LayerAnchor::Target,
+                follow: None,
+                offset: None,
+                sustain: false,
+                space: Space::Local,
+                travel: None,
+                graph,
+            })
+        })
+        .collect();
+    Effect {
+        id: Id::new("effect.preview").expect("a valid id"),
+        name: String::new(),
+        description: String::new(),
+        duration_ticks,
+        looping: false,
+        layers,
+    }
 }
 
 /// The layer an event-born layer's spawner names.
@@ -255,28 +297,12 @@ impl NodePreviews {
         let mut last_birth = 0.0f32;
         let mut effects = Vec::new();
         // The whole effect first: every layer as the game cooks it.
-        let mut whole: Vec<canopy_assets::EffectLayer> = Vec::new();
-        for (l, graph) in graphs.iter().enumerate() {
-            let Some(graph) = graph else { continue };
-            for (id, part) in sprayers[l]
-                .iter()
-                .cloned()
-                .chain(std::iter::once((id_of(layers[l]), graph.clone())))
-            {
-                if let Ok((cooked, _)) = cook_graph(
-                    GraphPlacement {
-                        id,
-                        ..placement.clone()
-                    },
-                    &part,
-                    duration,
-                    image,
-                ) {
-                    whole.push(cooked);
-                }
-            }
-        }
-        link_events(&mut whole);
+        let whole = canopy_cook::graphs::cook_effect_layers(
+            &in_place(&layers, duration_ticks),
+            image,
+            |_, _| None,
+        )
+        .layers;
         let mut effect_cell = None;
         if !whole.is_empty() {
             texture_of.push(

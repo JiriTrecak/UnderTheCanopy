@@ -8,10 +8,11 @@ use crate::document::{Command, Context, Outside, Store};
 use crate::forms::Form;
 use crate::icons::{self, Icon};
 use crate::inspector::{self, Inspect, Request};
-use crate::library::{Element, KINDS, Kind, Library, Node};
+use crate::library::{DocKind, Element, KINDS, Kind, Library, Node};
 use crate::references::{self, Use};
 use crate::tabs::{self, Doc, Edit, Viewer};
 use crate::theme::*;
+use crate::viewports::{Draw, Pane};
 use crate::watch::Watch;
 use crate::widgets::*;
 use canopy_content::package::{Form as Storage, Package};
@@ -27,7 +28,10 @@ use std::time::{Duration, Instant};
 
 mod art;
 mod campaigns;
-mod maps;
+mod dialogs;
+mod map_sessions;
+use dialogs::Dialog;
+pub(crate) mod maps;
 mod pictures;
 mod prompts;
 mod serve;
@@ -117,56 +121,24 @@ impl Workspace {
     }
 }
 
-/// A dialog about one element.
-enum Dialog {
-    Rename {
-        document: String,
-        old: String,
-        new: String,
-    },
-    Delete {
-        document: String,
-        id: String,
-    },
-    Create {
-        kind: Kind,
-        /// Index into the editor's sections.
-        section: usize,
-        folder: String,
-        id: String,
-    },
-    /// Art copied in as a new asset folder.
-    Import {
-        source: String,
-        id: String,
-        name: String,
-        kind: String,
-        folder: String,
-    },
-    /// A StarCraft II map imported as a new map package: the file, the maps found on
-    /// this machine (read once), the new id and folder.
-    ImportStarcraft {
-        source: String,
-        found: Option<Vec<crate::starcraft::Found>>,
-        id: String,
-        folder: String,
-    },
-    /// A new campaign package in `campaigns/`: its id, name and race, and the races.
-    NewCampaign {
-        id: String,
-        name: String,
-        race: String,
-        races: Vec<(String, String)>,
-    },
-    /// A new map package in `maps/<group>/`.
-    NewMap {
-        group: String,
-        id: String,
-        name: String,
-        size: u32,
-        biome: String,
-        biomes: Vec<String>,
-    },
+/// Every JSON file under `dir` (a package path) on disk below `root`, as package paths.
+fn json_files(root: &std::path::Path, dir: String, out: &mut Vec<String>) {
+    let mut stack = vec![dir];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(root.join(&dir))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let path = format!("{dir}/{name}");
+            if entry.path().is_dir() {
+                stack.push(path);
+            } else if name.ends_with(".json") {
+                out.push(path);
+            }
+        }
+    }
 }
 
 /// The map of a session that has one (checked before scenes are made).
@@ -242,6 +214,8 @@ pub struct Shell {
     problems_open: bool,
     /// Asking whether to save although the check found problems.
     confirm_save: bool,
+    /// Cmd+S or Save, waiting for the check of the latest edits.
+    save_requested: bool,
     /// Files changed on disk.
     watch: Option<Watch>,
     /// The lab's scenario folder ([`crate::lab`]).
@@ -270,33 +244,13 @@ pub struct Shell {
     dialog: Option<Dialog>,
     /// The user folder (the MCP token, the editor's settings).
     user: Option<std::path::PathBuf>,
-    /// MCP: tool calls from the server's thread, the server, its token, setting and panel.
-    calls: (
-        std::sync::mpsc::Sender<crate::mcp::Call>,
-        std::sync::mpsc::Receiver<crate::mcp::Call>,
-    ),
-    /// Calls that arrived while the window slept ([`Shell::wants_frame`]), served first.
-    queued_calls: Vec<crate::mcp::Call>,
+    /// The MCP server and the tool calls on their way (`serve.rs`).
+    mcp: serve::Mcp,
     /// When work held back this frame is due (a map's scene after a stroke): the window
     /// draws only on change, so it wakes then.
     wake: Option<Duration>,
-    server: Option<crate::mcp::Server>,
-    token: String,
-    autostart: bool,
-    mcp_error: Option<String>,
-    mcp_open: bool,
-    /// The viewport: last frame's picture, why it cannot draw, this frame's request and
-    /// its camera.
-    pub viewport_texture: Option<egui::TextureId>,
-    /// A map's scene's last picture, and the stages' (an ability's or effect's, the lab's).
-    pub viewport_texture_scene: Option<egui::TextureId>,
-    pub viewport_texture_encounter: Option<egui::TextureId>,
-    /// The second viewport's last picture: the split view's generated world.
-    pub viewport_texture_generated: Option<egui::TextureId>,
-    /// The atmosphere workbench's extra panes' last pictures, and its first pane read
-    /// back (the scopes, the eyedropper).
-    pub viewport_pane_textures: Vec<egui::TextureId>,
-    pub stage_readback: Option<crate::stage::Readback>,
+    /// The viewports: this frame's requests, last frame's pictures.
+    pub viewports: crate::viewports::Viewports,
     /// Atmosphere workbenches by document (D124), and every map to see them on as of a
     /// store generation.
     atmospheres: HashMap<String, crate::atmosphere::workbench::Session>,
@@ -317,8 +271,6 @@ pub struct Shell {
     cook_waiting: Vec<tokio::sync::oneshot::Sender<Result<Value, String>>>,
     /// Outline pictures being painted (`crate::images`), and the calls waiting for them.
     image_jobs: Vec<pictures::ImageJob>,
-    pub viewport_error: Option<String>,
-    pub shot: Option<crate::stage::Shot>,
     orbit: crate::stage::Orbit,
     /// The preview's clip playing, and the clips of the model last previewed.
     clip: Option<usize>,
@@ -337,9 +289,8 @@ pub struct Shell {
     /// No looks (while the pack cannot open).
     no_looks: HashMap<String, canopy_scene::Look>,
     data: Option<std::path::PathBuf>,
-    pub scene: Option<crate::stage::SceneShot>,
-    /// The split view's generated world to draw this frame, in the second viewport.
-    pub scene_generated: Option<crate::stage::SceneShot>,
+    /// Folders StarCraft II's melee maps may lie in (the game's paths).
+    starcraft: Vec<std::path::PathBuf>,
     /// Abilities' stages by document, the looks their grounds asked for, and the
     /// encounter to draw this frame.
     encounters: HashMap<String, crate::encounter::Session>,
@@ -351,18 +302,8 @@ pub struct Shell {
     /// The lab's open scenarios, by document.
     labs: HashMap<String, crate::lab::Session>,
     wanted_looks: Vec<String>,
-    pub encounter: Option<crate::stage::EncounterShot>,
-    /// The stage drawn this frame plays (its take or run steps in the interface's frames).
-    pub encounter_playing: bool,
     /// Test in game, asked for this frame.
     pub test: Option<crate::Test>,
-    /// `problems` calls waiting for the current check.
-    waiting: Vec<tokio::sync::oneshot::Sender<Result<Value, String>>>,
-    /// `encounter` calls waiting for the current check.
-    encounter_waiting: Vec<(
-        crate::mcp::EncounterArgs,
-        tokio::sync::oneshot::Sender<Result<Value, String>>,
-    )>,
     /// Campaign views' thumbnails, states and requests.
     campaigns: crate::campaign::view::Shared,
     /// The editor is done: back to the menu, or quit the game.
@@ -376,7 +317,10 @@ impl Shell {
         data: Option<std::path::PathBuf>,
     ) -> Self {
         let _span = tracing::info_span!("editor_shell").entered();
-        let mut store = package.as_ref().ok().map(|p| Store::new(&p.root));
+        let mut store = package
+            .as_ref()
+            .ok()
+            .map(|p| Store::new(&p.root).with_rules(crate::save_rules::RULES));
         let checker = package.as_ref().ok().cloned().map(Checker::new);
         let watch = package.as_ref().ok().and_then(|p| Watch::new(&p.root));
         // The combat lab's scenarios live beside the package, never in it (never shipped).
@@ -390,32 +334,15 @@ impl Shell {
             store.mount(crate::lab::MOUNT_NAME, labs);
         }
         let chat = crate::assistant::Assistant::new(user.clone(), data.clone());
-        let token = serve::token(user.as_deref());
-        let autostart = serve::autostart(user.as_deref());
         let last_map = prompts::last_map(user.as_deref());
         let last_editor = prompts::last_editor(user.as_deref());
         Self {
-            calls: std::sync::mpsc::channel(),
-            queued_calls: Vec::new(),
+            mcp: serve::Mcp::new(user.as_deref()),
             wake: None,
-            server: None,
-            token,
-            autostart,
-            mcp_error: None,
-            mcp_open: false,
-            waiting: Vec::new(),
-            encounter_waiting: Vec::new(),
             test: None,
-            viewport_texture: None,
-            viewport_texture_scene: None,
-            viewport_texture_encounter: None,
-            viewport_texture_generated: None,
-            viewport_pane_textures: Vec::new(),
-            stage_readback: None,
+            viewports: Default::default(),
             atmospheres: HashMap::new(),
             map_list: (u64::MAX, Vec::new()),
-            viewport_error: None,
-            shot: None,
             orbit: crate::stage::Orbit::default(),
             clip: None,
             clips: None,
@@ -432,16 +359,13 @@ impl Shell {
             resources: None,
             no_looks: HashMap::new(),
             data,
-            scene: None,
-            scene_generated: None,
+            starcraft: Vec::new(),
             encounters: HashMap::new(),
             graphs: HashMap::new(),
             thumbs: None,
             thumbs_texture: None,
             labs: HashMap::new(),
             wanted_looks: Vec::new(),
-            encounter: None,
-            encounter_playing: false,
             user,
             watch,
             lab_watch,
@@ -459,6 +383,7 @@ impl Shell {
             checked: None,
             problems_open: false,
             confirm_save: false,
+            save_requested: false,
             package,
             store,
             current: last_editor,
@@ -490,13 +415,7 @@ impl Shell {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
-        let span = tracing::info_span!("shell_poll").entered();
-        if let Some(checker) = &mut self.checker {
-            checker.poll();
-        }
-        self.poll_cook();
-        self.follow_disk();
-        drop(span);
+        self.poll();
         self.shortcuts(ui.ctx());
         self.rail(ui);
         // A call waiting for the user's approval brings the sidebar back.
@@ -544,7 +463,7 @@ impl Shell {
                 collection.form == Storage::Files
                     || active
                         .as_deref()
-                        .is_some_and(|d| d.starts_with("assets/") && d.ends_with("/asset.json")),
+                        .is_some_and(|d| DocKind::of(d) == DocKind::Asset),
             ),
             None => (false, false),
         };
@@ -560,7 +479,7 @@ impl Shell {
         // An atmosphere's workbench sees it on a map's generated world.
         let atmosphere_map = active
             .as_deref()
-            .filter(|d| crate::tabs::is_atmosphere(d))
+            .filter(|d| DocKind::of(d) == DocKind::Atmosphere)
             .and_then(|d| {
                 self.refresh_map_list();
                 self.atmospheres
@@ -578,7 +497,7 @@ impl Shell {
                 &mut session.blocks,
                 crate::world::toolbar::Mode::Detail,
             );
-            if std::mem::take(&mut session.blocks.restage) {
+            if std::mem::take(&mut session.blocks.requests.restage) {
                 session.stale = true;
             }
             self.prepare_map(root);
@@ -632,14 +551,10 @@ impl Shell {
         } else {
             LibraryAction::default()
         };
-        // The Maps editor's own panel (the map's settings, or what is selected) stands in
-        // for the properties.
-        let request = if !panels.properties
-            || kind == Kind::Maps
-            || kind == Kind::Atmospheres
-            || kind == Kind::Campaigns
-            || kind == Kind::Lab
-        {
+        // A workbench's own panel (a map's settings, what is selected) stands in for the
+        // properties.
+        let mut model_shot = None;
+        let request = if !panels.properties || kind.spec().own_panel {
             None
         } else {
             let _span = tracing::info_span!("shell_inspector").entered();
@@ -661,16 +576,19 @@ impl Shell {
                     preview: subject.map(|(model, scale)| inspector::Preview {
                         model,
                         scale,
-                        texture: self.viewport_texture,
-                        error: self.viewport_error.as_deref(),
+                        texture: self.viewports.picture(Pane::Model),
+                        error: self.viewports.error(),
                         orbit: &mut self.orbit,
-                        shot: &mut self.shot,
+                        shot: &mut model_shot,
                         clips,
                         clip: &mut self.clip,
                     }),
                 },
             )
         };
+        if let Some(shot) = model_shot {
+            self.viewports.ask(Pane::Model, Draw::Model(shot));
+        }
         if workspace
             .highlight
             .as_ref()
@@ -722,7 +640,7 @@ impl Shell {
         let mut encounter_size = None;
         let mut lab_size = None;
         let mut atmosphere_request = None;
-        let readback = self.stage_readback.take();
+        let readback = self.viewports.readback.take();
         let mut closing = None;
         let documents = tracing::info_span!("shell_documents").entered();
         tabs::documents(
@@ -743,10 +661,10 @@ impl Shell {
                 maps: &mut self.maps,
                 ground: &mut self.ground,
                 content,
-                scene_texture: self.viewport_texture_scene,
-                encounter_texture: self.viewport_texture_encounter,
+                scene_texture: self.viewports.picture(Pane::Scene),
+                encounter_texture: self.viewports.picture(Pane::Encounter),
                 map_size: &mut map_size,
-                generated_texture: self.viewport_texture_generated,
+                generated_texture: self.viewports.picture(Pane::Generated),
                 generated_size: &mut generated_size,
                 preview: &mut preview,
                 root: Some(package.root.clone()),
@@ -759,7 +677,7 @@ impl Shell {
                 atmospheres: &mut self.atmospheres,
                 atmosphere_request: &mut atmosphere_request,
                 map_list: &self.map_list.1,
-                pane_textures: &self.viewport_pane_textures,
+                pane_textures: &self.viewports.pane_pictures,
                 readback: readback.as_ref(),
                 user: self.user.as_deref(),
                 closing: &mut closing,
@@ -783,14 +701,18 @@ impl Shell {
         if let Some((document, size)) = encounter_size
             && let Some(session) = self.encounters.get(&document)
         {
-            self.encounter = session.shot(size);
-            self.encounter_playing = session.playing();
+            if let Some(shot) = session.shot(size) {
+                self.viewports.ask(Pane::Encounter, Draw::Encounter(shot));
+            }
+            self.viewports.playing = session.playing();
         }
         if let Some((document, size)) = lab_size
             && let Some(session) = self.labs.get(&document)
         {
-            self.encounter = session.shot(size);
-            self.encounter_playing = session.playing();
+            if let Some(shot) = session.shot(size) {
+                self.viewports.ask(Pane::Encounter, Draw::Encounter(shot));
+            }
+            self.viewports.playing = session.playing();
         }
         if let Some(root) = preview {
             match self.write_preview(&root) {
@@ -815,7 +737,7 @@ impl Shell {
         {
             let ground =
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
-            self.scene_generated = Some(crate::stage::SceneShot {
+            let shot = crate::stage::SceneShot {
                 root: root.clone(),
                 scene: scene.clone(),
                 camera: session.camera,
@@ -827,7 +749,8 @@ impl Shell {
                 reference: session.blocks.reference.overlay(),
                 details: session.details.clone(),
                 ground_look: ground_generated,
-            });
+            };
+            self.viewports.ask(Pane::Generated, Draw::Scene(shot));
         }
         if let Some(request) = atmosphere_request
             && !request.panes.is_empty()
@@ -836,19 +759,22 @@ impl Shell {
         {
             let ground =
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
-            self.scene = Some(crate::stage::SceneShot {
-                root: request.stage.clone(),
-                scene: scene.clone(),
-                camera: session.camera,
-                ground,
-                size: request.size,
-                overlay: Default::default(),
-                panes: request.panes,
-                read: request.read,
-                reference: None,
-                details: None,
-                ground_look: ground_scene.clone(),
-            });
+            self.viewports.ask(
+                Pane::Scene,
+                Draw::Scene(crate::stage::SceneShot {
+                    root: request.stage.clone(),
+                    scene: scene.clone(),
+                    camera: session.camera,
+                    ground,
+                    size: request.size,
+                    overlay: Default::default(),
+                    panes: request.panes,
+                    read: request.read,
+                    reference: None,
+                    details: None,
+                    ground_look: ground_scene.clone(),
+                }),
+            );
         }
         if let Some((root, size)) = map_size
             && let Some(session) = self.maps.get(&root)
@@ -856,23 +782,26 @@ impl Shell {
         {
             let ground =
                 crate::map::tools::ground_at(map, session.camera.focus[0], session.camera.focus[1]);
-            self.scene = Some(crate::stage::SceneShot {
-                root: root.clone(),
-                scene: scene.clone(),
-                camera: session.camera,
-                ground,
-                size,
-                overlay: session.overlay.clone(),
-                panes: Vec::new(),
-                read: false,
-                reference: session.blocks.reference.overlay(),
-                // The split view's details lie on its generated half.
-                details: session
-                    .details
-                    .clone()
-                    .filter(|_| session.blocks.view == crate::world::View::Generated),
-                ground_look: ground_scene,
-            });
+            self.viewports.ask(
+                Pane::Scene,
+                Draw::Scene(crate::stage::SceneShot {
+                    root: root.clone(),
+                    scene: scene.clone(),
+                    camera: session.camera,
+                    ground,
+                    size,
+                    overlay: session.overlay.clone(),
+                    panes: Vec::new(),
+                    read: false,
+                    reference: session.blocks.reference.overlay(),
+                    // The split view's details lie on its generated half.
+                    details: session
+                        .details
+                        .clone()
+                        .filter(|_| session.blocks.view == crate::world::View::Generated),
+                    ground_look: ground_scene,
+                }),
+            );
         }
         for edit in edits {
             self.run(edit);
@@ -888,11 +817,7 @@ impl Shell {
                 Some(content) => {
                     self.test = Some(crate::Test {
                         content,
-                        map: None,
-                        map_package: None,
-                        encounter: Some(unit),
-                        campaign: None,
-                        autoplay: false,
+                        play: crate::Play::Encounter(unit),
                     });
                 }
                 None => self.say(
@@ -904,7 +829,7 @@ impl Shell {
         }
         if let Some(prefix) = new_ability {
             self.start_create(Kind::Abilities);
-            if let Some(Dialog::Create { id, folder, .. }) = &mut self.dialog {
+            if let Some(Dialog::Create(dialogs::Create { id, folder, .. })) = &mut self.dialog {
                 *id = prefix;
                 folder.clear();
             }
@@ -913,20 +838,20 @@ impl Shell {
             self.start_create(kind);
         }
         if import && kind == Kind::Maps {
-            self.dialog = Some(Dialog::ImportStarcraft {
+            self.dialog = Some(Dialog::ImportStarcraft(dialogs::ImportStarcraft {
                 source: String::new(),
-                found: None,
+                found: crate::starcraft::Finding::start(self.starcraft.clone()),
                 id: String::new(),
-                folder: "skirmish".into(),
-            });
+                folder: crate::map::DEFAULT_MAP_FOLDER.into(),
+            }));
         } else if import {
-            self.dialog = Some(Dialog::Import {
+            self.dialog = Some(Dialog::Import(dialogs::Import {
                 source: String::new(),
                 id: String::new(),
                 name: String::new(),
                 kind: String::new(),
                 folder: String::new(),
-            });
+            }));
         }
         if import_ground {
             self.start_polyhaven();
@@ -937,15 +862,15 @@ impl Shell {
         match request {
             Some(Request::Rename(document)) => {
                 let old = self.id_of(&document);
-                self.dialog = Some(Dialog::Rename {
+                self.dialog = Some(Dialog::Rename(dialogs::Rename {
                     new: old.clone(),
                     old,
                     document,
-                });
+                }));
             }
             Some(Request::Delete(document)) => {
                 let id = self.id_of(&document);
-                self.dialog = Some(Dialog::Delete { document, id });
+                self.dialog = Some(Dialog::Delete(dialogs::Delete { document, id }));
             }
             Some(Request::Reveal(document)) => self.reveal_document(&document),
             None => {}
@@ -954,6 +879,7 @@ impl Shell {
         self.check();
         self.conflict_dialog(ui.ctx());
         self.leave_dialog(ui.ctx());
+        self.settle_save();
         self.save_dialog(ui.ctx());
         self.test_dialog(ui.ctx());
         self.close_dialog(ui.ctx());
@@ -966,54 +892,31 @@ impl Shell {
         }
     }
 
-    /// Every map package of the base package (`maps/<group>/<id>.utcm`) with its name,
-    /// read again when the store changed.
+    /// Every map with its name, from the Maps library (unsaved maps and campaigns'
+    /// missions too), for the atmosphere workbench's "Seen on".
     fn refresh_map_list(&mut self) {
-        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
+        let Some(store) = &self.store else {
             return;
         };
         let generation = store.generation();
         if self.map_list.0 == generation {
             return;
         }
-        let mut list = Vec::new();
-        let maps = package.root.join("maps");
-        for group in std::fs::read_dir(&maps).into_iter().flatten().flatten() {
-            for entry in std::fs::read_dir(group.path())
-                .into_iter()
-                .flatten()
-                .flatten()
-            {
-                let path = entry.path();
-                if path.extension().and_then(|e| e.to_str())
-                    != Some(canopy_content::package::MAP_EXTENSION)
-                {
-                    continue;
-                }
-                let (Some(group), Some(file)) = (
-                    group.file_name().to_str().map(str::to_string),
-                    path.file_name()
-                        .and_then(|f| f.to_str())
-                        .map(str::to_string),
-                ) else {
-                    continue;
-                };
-                let root = format!("maps/{group}/{file}");
-                let name = std::fs::read(path.join("package.json"))
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                    .and_then(|p| p.get("name").and_then(Value::as_str).map(str::to_string))
-                    .unwrap_or_else(|| file.trim_end_matches(".utcm").to_string());
-                list.push((root, name));
-            }
-        }
+        let mut list: Vec<(String, String)> = self
+            .workspaces
+            .get(&Kind::Maps)
+            .map(|w| w.library.elements())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| (e.path.clone(), e.name.clone()))
+            .collect();
         list.sort_by_key(|(_, n)| n.to_lowercase());
         self.map_list = (generation, list);
     }
 
     /// Starts the MCP server when the setting asks for it.
     pub fn autostart_mcp(&mut self) {
-        if self.autostart {
+        if self.mcp.autostart {
             self.start_mcp();
         }
     }
@@ -1032,562 +935,6 @@ impl Shell {
             _ => None,
         }?;
         Some((look.file.clone()?, look.scale.unwrap_or(1.0) as f32))
-    }
-
-    /// Loads the map at `root` from the store when it changed (an undo, MCP, a file on disk)
-    /// and places its scene again when it changed, at most every 150 ms while a stroke
-    /// paints; its world is made again only when what it is made from changed
-    /// ([`crate::map::WorldKey`], D145), the generated one on another thread. The split
-    /// view's generated world follows [`crate::map::GENERATE_AFTER`] after the last change.
-    fn prepare_map(&mut self, root: &str) {
-        let _span = tracing::info_span!("prepare_map").entered();
-        self.load_map(root);
-        // The biomes' documents as checked: a change to one places the scene again, and
-        // makes its world again only when it changed more than the terrain takes in place.
-        let biomes = self
-            .store
-            .as_ref()
-            .map_or(0, |s| s.latest_revision(crate::ground::is_biome));
-        let checked = !self.checking();
-        let Some(session) = self.maps.get_mut(root) else {
-            return;
-        };
-        if checked && session.biome_seen != biomes {
-            session.biome_seen = biomes;
-            session.stale = true;
-        }
-        let split = session.blocks.view == crate::world::View::Split;
-        if !split {
-            session.scene_generated = None;
-            session.generated_due = None;
-        }
-        // What Place holds has its model loaded, for its ghost.
-        let ghost = self
-            .checker
-            .as_ref()
-            .and_then(|c| c.content().cloned())
-            .filter(|_| session.blocks.tool == crate::world::BlockTool::Place)
-            .and_then(|content| crate::world::ghost_look(&content, &session.blocks.placing));
-        if ghost != session.scene_ghost {
-            session.stale = true;
-        }
-        // Worlds made on other threads: placed in at once, the newest change following.
-        let mut i = 0;
-        while i < session.jobs.len() {
-            match session.jobs[i].done.try_recv() {
-                Err(std::sync::mpsc::TryRecvError::Empty) => i += 1,
-                done => {
-                    let job = session.jobs.remove(i);
-                    match done {
-                        Ok(Ok(mut built)) => {
-                            session.error = None;
-                            session.worlds += 1;
-                            built.id = session.worlds;
-                            if job.generated {
-                                session.made_generated = Some(Arc::new(built));
-                                session.generated_due =
-                                    Some(Instant::now() - crate::map::GENERATE_AFTER);
-                            } else {
-                                session.made = Some(Arc::new(built));
-                                session.stale = true;
-                                session.last_build = None;
-                            }
-                        }
-                        Ok(Err(error)) => {
-                            session.error = Some(error);
-                            session.failed = true;
-                        }
-                        Err(_) => {
-                            session.error = Some("the world's maker stopped".into());
-                            session.failed = true;
-                        }
-                    }
-                }
-            }
-        }
-        // A world that waited for a drag is made once it ends.
-        if session.after_drag && session.blocks.drag.is_none() {
-            session.after_drag = false;
-            session.stale = true;
-        }
-        let making = |generated: bool| session.jobs.iter().any(|j| j.generated == generated);
-        let due = (session.scene.is_none() && !making(false) && !session.failed)
-            || (session.stale
-                && session
-                    .last_build
-                    .is_none_or(|t| t.elapsed() > Duration::from_millis(150)));
-        let due_generated = split
-            && session.blocks.drag.is_none()
-            && (session.scene_generated.is_none()
-                && session.generated_due.is_none()
-                && !making(true)
-                || session
-                    .generated_due
-                    .is_some_and(|t| t.elapsed() >= crate::map::GENERATE_AFTER));
-        if !due && !due_generated {
-            // What waits is built when its time comes: the window wakes for it.
-            let throttled = (session.stale && session.scene.is_some())
-                .then(|| {
-                    session
-                        .last_build
-                        .map(|t| Duration::from_millis(151).saturating_sub(t.elapsed()))
-                })
-                .flatten();
-            let generating = session.generated_due.filter(|_| split).map(|t| {
-                (crate::map::GENERATE_AFTER + Duration::from_millis(1)).saturating_sub(t.elapsed())
-            });
-            self.wake = [self.wake, throttled, generating]
-                .into_iter()
-                .flatten()
-                .min();
-            return;
-        }
-        let Some(content) = self
-            .checker
-            .as_ref()
-            .and_then(|c| c.content_for(root).cloned())
-        else {
-            return;
-        };
-        let Some(map) = &session.map else {
-            return;
-        };
-        let biome = content.biome_of(map).to_string();
-        let resources = self
-            .resources
-            .get_or_insert_with(|| Resources::open(self.data.as_deref()));
-        let Ok(resources) = resources else {
-            session.error = resources.as_ref().err().cloned();
-            return;
-        };
-        // The map's own look: its biome under its atmosphere and overrides (D118), cached
-        // by what decides it.
-        let environment = map
-            .landscape
-            .as_ref()
-            .and_then(|l| serde_json::to_string(&l.environment).ok())
-            .unwrap_or_default();
-        // The atmospheres' documents change with every edit of one: the content the look
-        // is composed from is part of what decides it.
-        let key = format!(
-            "map {biome} {environment} {}",
-            Arc::as_ptr(&content) as usize
-        );
-        if !resources.looks.contains_key(&key) {
-            resources
-                .looks
-                .retain(|k, _| !k.starts_with("map ") || k.starts_with(&format!("map {biome} ")));
-            let Some(data) = &self.data else { return };
-            match canopy_scene::Look::for_map(data, &content, map, None, None) {
-                Ok(look) => {
-                    resources.looks.insert(key.clone(), look);
-                }
-                Err(error) => {
-                    session.error = Some(error.to_string());
-                    return;
-                }
-            }
-        }
-        let started = Instant::now();
-        // The Patch tool's biome (D169): its soils and detail sets, whatever the view shows.
-        session.blocks.patch.biome = Some(Arc::new(resources.looks[&key].biome.clone()));
-        // The soils, wall faces and grass kinds the panels paint (D125, D127).
-        let layers = crate::previews::Layers::of(&resources.looks[&key].biome);
-        session.blocks.grounds = layers.grounds;
-        session.blocks.walls = layers.walls;
-        session.blocks.grasses = layers.grasses;
-        if !session
-            .blocks
-            .grasses
-            .iter()
-            .any(|(v, _)| *v == session.blocks.grass)
-        {
-            session.blocks.grass = 1;
-        }
-        if session.blocks.palette.biome != biome {
-            session.blocks.palette = crate::world::palette::Palette::new(
-                &biome,
-                &resources.pack,
-                &resources.looks[&key],
-            );
-        }
-        session.blocks.palette.set_previews(
-            self.package
-                .as_ref()
-                .ok()
-                .map(|p| p.root.join(crate::previews::DIR)),
-        );
-        // The biomes the map panel's picker offers: the base game's (D194).
-        if session.blocks.biomes.is_empty()
-            && let Some(data) = &self.data
-        {
-            for id in content
-                .biomes
-                .keys()
-                .filter(|id| **id == content.rules.default_biome)
-            {
-                if !resources.looks.contains_key(id)
-                    && let Ok(look) = canopy_scene::Look::of_biome(data, &content, Some(id))
-                {
-                    resources.looks.insert(id.to_string(), look);
-                }
-                if let Some(look) = resources.looks.get(id) {
-                    session
-                        .blocks
-                        .biomes
-                        .push(crate::world::settings::BiomeInfo {
-                            id: id.to_string(),
-                            name: look.biome.name.clone(),
-                            description: look.biome.description.clone().unwrap_or_default(),
-                            picture: look
-                                .biome
-                                .preview
-                                .as_ref()
-                                .map(|p| format!("{p}/image.png")),
-                        });
-                }
-            }
-        }
-        // The atmospheres the map panel's picker offers.
-        let source = Arc::as_ptr(&content) as usize;
-        if session.blocks.atmospheres_source != source {
-            session.blocks.atmospheres = crate::atmosphere::infos(&content);
-            session.blocks.waters = content
-                .landscape
-                .iter()
-                .filter(|a| a.water.is_some())
-                .map(|a| (a.id.to_string(), a.name.clone()))
-                .collect();
-            session.blocks.weathers = content
-                .weathers
-                .values()
-                .map(|w| (w.id.clone(), w.name.clone()))
-                .collect();
-            session.blocks.atmospheres_source = source;
-        }
-        // The Scatter brush's sets (D164).
-        if session.blocks.scatter.sets_source != source {
-            session.blocks.scatter.sets = crate::world::scatter::infos(&content);
-            session.blocks.scatter.sets_source = source;
-        }
-        // The Patch tool's recipes (D169).
-        if session.blocks.patch.recipes_source != source {
-            session.blocks.patch.recipes = crate::world::patch::recipes(&content);
-            session.blocks.patch.recipes_source = source;
-        }
-        // What Place can put down, from the content of the last passing check.
-        if session.blocks.catalog.source != source {
-            session.blocks.catalog = crate::world::catalog::Catalog::new(&content);
-            session.blocks.catalog.source = source;
-        }
-        // The package's documents outside the map, when this content came: a change there
-        // (a biome, scenery, an atmosphere) makes the worlds again, an edit of the map's
-        // own placements does not.
-        if session.outside.0 != source {
-            let prefix = format!("{root}/");
-            let revision = self.store.as_ref().map_or(0, |s| {
-                // Biomes count by what they make ([`crate::map::WorldKey`]): a ground
-                // layer's numbers and tiles change the terrain in place (D171).
-                s.latest_revision(|p| !p.starts_with(&prefix) && !crate::ground::is_biome(p))
-            });
-            session.outside = (source, revision);
-        }
-        let look = &resources.looks[&key];
-        // The world shown, or the newest one made; when what it is made from changed, a new
-        // one is made: here when it is cheap (the blocks), else on another thread while the
-        // old one shows, and not while a drag is under way (its end makes it once).
-        let world =
-            |generated: bool, view: crate::world::View, session: &mut crate::map::Session| {
-                let outside = session.outside.1;
-                let (made, shown) = if generated {
-                    (
-                        session.made_generated.take(),
-                        session.scene_generated.as_ref(),
-                    )
-                } else {
-                    (session.made.take(), session.scene.as_ref())
-                };
-                let fresh = made.is_some();
-                let newest = made.or_else(|| shown.map(|s| s.built.clone()));
-                if newest
-                    .as_ref()
-                    .is_some_and(|b| b.key.fits(map_of(session), view, outside, &look.biome))
-                {
-                    return (newest, fresh);
-                }
-                let costly = matches!(
-                    view,
-                    crate::world::View::Generated | crate::world::View::Pathing
-                );
-                if !costly {
-                    let Some(map) = &session.map else {
-                        return (newest, fresh);
-                    };
-                    let key = crate::map::WorldKey::of(map, view, outside, &look.biome);
-                    return match crate::map::build_world(
-                        map,
-                        &content,
-                        &resources.pack,
-                        look,
-                        key,
-                        &mut session.blocks.mesh,
-                    ) {
-                        Ok(mut built) => {
-                            session.worlds += 1;
-                            built.id = session.worlds;
-                            (Some(Arc::new(built)), true)
-                        }
-                        Err(error) => {
-                            session.error = Some(error);
-                            (newest, fresh)
-                        }
-                    };
-                }
-                if session.blocks.drag.is_some() {
-                    session.after_drag = true;
-                } else if !session.jobs.iter().any(|j| j.generated == generated) {
-                    let key = crate::map::WorldKey::of(map_of(session), view, outside, &look.biome);
-                    session.jobs.push(crate::map::WorldJob::start(
-                        generated,
-                        map_of(session).clone(),
-                        content.clone(),
-                        resources.pack.clone(),
-                        look.clone(),
-                        key,
-                    ));
-                }
-                // The newer change follows when the world being made is ready.
-                (newest, fresh)
-            };
-        if due {
-            // An edit in the split view: the generated world follows a moment after.
-            if split && session.stale && session.scene_generated.is_some() {
-                session.generated_due = Some(Instant::now());
-            }
-            session.failed = false;
-            let (built, fresh) = world(false, session.blocks.view, session);
-            if let Some(built) = built {
-                let scene = crate::map::place(
-                    map_of(session),
-                    &content,
-                    &resources.pack,
-                    look,
-                    &built,
-                    ghost.clone(),
-                );
-                session.scene = Some(Arc::new(scene));
-                session.scene_ghost = ghost.clone();
-                session.version += 1;
-                if fresh && !split {
-                    session.details = None;
-                }
-                tracing::debug!(ms = started.elapsed().as_millis() as u64, map = %root, "editor: map scene");
-            }
-            session.stale = false;
-            session.last_build = Some(Instant::now());
-        }
-        if due_generated {
-            let (built, fresh) = world(true, crate::world::View::Generated, session);
-            if let Some(built) = built {
-                let scene = crate::map::place(
-                    map_of(session),
-                    &content,
-                    &resources.pack,
-                    look,
-                    &built,
-                    ghost.clone(),
-                );
-                session.scene_generated = Some(Arc::new(scene));
-                if fresh {
-                    session.details = None;
-                }
-            }
-            session.generated_due = None;
-        }
-    }
-
-    /// The ground the map at `root` asks of its terrain (D171): its biome's layers as the
-    /// store holds the biome now, with the outside textures shown in their places.
-    fn ground_shot(&mut self, root: &str) -> Option<Arc<crate::ground::Shot>> {
-        let biome = self.maps.get(root)?.map.as_ref()?.biome.clone()?;
-        let path = crate::ground::biome_document(&biome);
-        let store = self.store.as_mut()?;
-        let revision = store.revision(&path);
-        let document = store.get(&path).ok().flatten()?.clone();
-        let Some(Ok(resources)) = &self.resources else {
-            return None;
-        };
-        self.ground
-            .shot(&path, Some(&document), revision, &resources.pack)
-    }
-
-    /// Writes the outside textures the Ground textures window confirmed keeping (D171) as
-    /// ground textures of the package, points their layers at them and cooks.
-    fn ground_requests(&mut self) {
-        for request in std::mem::take(&mut self.ground.requests) {
-            match self.keep_ground(&request) {
-                Ok(id) => {
-                    self.say(format!("Kept as {id}; cooking it into the pack."), false);
-                    self.start_cook();
-                }
-                Err(error) => {
-                    self.ground.status = Some((error.clone(), true));
-                    self.say(error, true);
-                }
-            }
-        }
-    }
-
-    fn keep_ground(&mut self, request: &crate::ground::KeepRequest) -> Result<String, String> {
-        let keep = &request.keep;
-        let root = self.package.as_ref().map_err(Clone::clone)?.root.clone();
-        let document = self
-            .store
-            .as_mut()
-            .ok_or("no package")?
-            .get(&keep.biome)
-            .map_err(|e| e.to_string())?
-            .cloned()
-            .ok_or("the biome's document is gone")?;
-        let pointer = crate::ground::layers(&document)
-            .get(keep.layer)
-            .map(|l| l.pointer.clone())
-            .ok_or("the layer is gone")?;
-        let (albedo, normal) = crate::ground::outside::write_asset(
-            &root.join("assets"),
-            &keep.name,
-            &request.title,
-            keep.license.trim(),
-            &["outside"],
-            crate::ground::outside::Tiles {
-                albedo: &request.albedo,
-                normal: &request.normal,
-                size: request.size,
-            },
-        )?;
-        // The folders appeared on disk: read the libraries again.
-        self.structure = None;
-        self.reread = None;
-        if let Ok(package) = self.package.clone() {
-            self.refresh_libraries(&package);
-        }
-        self.checked = None;
-        let set = |field: &str, value: &str| crate::document::Command::Set {
-            document: keep.biome.clone(),
-            pointer: format!("{pointer}/{field}"),
-            value: serde_json::Value::String(value.to_string()),
-            at: None,
-        };
-        self.run(crate::tabs::Edit {
-            label: "Keep a ground texture".into(),
-            context: Context {
-                editor: Kind::Maps,
-                document: keep.map.clone(),
-                pointer: None,
-            },
-            commands: vec![set("albedo", &albedo), set("normal", &normal)],
-            merge: None,
-        });
-        self.ground.kept(&keep.biome, keep.layer, &albedo);
-        Ok(albedo)
-    }
-
-    /// The map package at `root` with its unsaved edits, written to a temporary folder;
-    /// none when it has no unsaved edits.
-    pub(crate) fn unsaved_map(
-        &self,
-        root: &str,
-        id: &str,
-    ) -> Result<Option<std::path::PathBuf>, String> {
-        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
-            return Ok(None);
-        };
-        let overlay = store.overlay().below(root);
-        if overlay.0.is_empty() {
-            return Ok(None);
-        }
-        let target = std::env::temp_dir()
-            .join(format!("canopy-editor-test-{}", std::process::id()))
-            .join(format!("{id}.utcm"));
-        let _ = std::fs::remove_dir_all(&target);
-        let source = package.root.join(root);
-        crate::map::write_overlaid(&source, &overlay, &target).map_err(|e| e.to_string())?;
-        Ok(Some(target))
-    }
-
-    /// Loads the map at `root` into its session when the store changed since (an undo,
-    /// MCP, a file on disk), unless the session made that change itself.
-    fn load_map(&mut self, root: &str) {
-        let (Some(store), Ok(package)) = (&self.store, &self.package) else {
-            return;
-        };
-        let generation = store.generation();
-        let session = self
-            .maps
-            .entry(root.to_string())
-            .or_insert_with(|| crate::map::Session::new(root));
-        if session.loaded_at != Some(generation) && session.blocks.drag.is_none() {
-            // Nothing of this map changed since it loaded (an edit elsewhere: its
-            // campaign's tech, another document).
-            let prefix = format!("{root}/");
-            let untouched = session.map.is_some()
-                && session
-                    .loaded_at
-                    .is_some_and(|at| store.latest_revision(|p| p.starts_with(&prefix)) <= at);
-            // Its ground details alone changed (a stroke undone, MCP): they are laid
-            // again on the world as it stands.
-            let details_only = session.map.is_some()
-                && session.loaded_at.is_some_and(|at| {
-                    let details = format!("/{}", canopy_content::map::package::DETAILS_FILE);
-                    store.latest_revision(|p| p.starts_with(&prefix) && !p.ends_with(&details))
-                        <= at
-                });
-            if untouched || (std::mem::take(&mut session.own) && session.map.is_some()) {
-                session.loaded_at = Some(generation);
-            } else {
-                let _span = tracing::info_span!("load_map").entered();
-                let overlay = Arc::new(store.overlay().below(root));
-                let loaded = Package::open_overlaid(&package.root.join(root), Some(overlay))
-                    .map_err(|e| e.to_string())
-                    .and_then(|p| {
-                        canopy_content::map::package::load_package(&p).map_err(|e| e.to_string())
-                    });
-                match loaded {
-                    Ok(map) => {
-                        // A base's decal is a ground detail under its hall spot (D167): a
-                        // base moved, turned or given another decal lays the details again
-                        // (its world, which bases do not decide, stays).
-                        let decals = |m: &canopy_content::map::UtcMap| {
-                            m.bases
-                                .iter()
-                                .filter_map(|b| b.decal_detail())
-                                .collect::<Vec<_>>()
-                        };
-                        let decals_moved = session
-                            .map
-                            .as_ref()
-                            .is_some_and(|old| decals(old) != decals(&map));
-                        if session.map.is_none() {
-                            session.camera = crate::map::Camera::over(map.size);
-                            if let Some(start) = map.player_starts.first() {
-                                session.camera.focus = [start.x as f32, start.z as f32];
-                                session.camera.distance = 140.0;
-                            }
-                        }
-                        session.map = Some(map);
-                        session.error = None;
-                        if details_only || decals_moved {
-                            session.refresh_details();
-                        }
-                        if !details_only {
-                            session.stale = true;
-                        }
-                    }
-                    Err(error) => session.error = Some(error),
-                }
-                session.loaded_at = Some(generation);
-            }
-        }
     }
 
     /// The ids of assets nothing names: no document of the package (other than the asset
@@ -1663,16 +1010,8 @@ impl Shell {
 
     /// The cooked pack the viewports draw from, opened on first use.
     fn pack(&mut self) -> Result<Arc<canopy_assets::Pack>, String> {
-        let resources = self.resources.get_or_insert_with(|| {
-            let data = self.data.as_ref().ok_or("no data folder")?;
-            let path =
-                canopy_assets::find_pack(data).ok_or("no cooked asset pack (run `just cook`)")?;
-            let pack = canopy_assets::Pack::open(&path).map_err(|e| e.to_string())?;
-            Ok(Resources {
-                pack: Arc::new(pack),
-                looks: HashMap::new(),
-            })
-        });
+        let data = self.data.as_deref();
+        let resources = self.resources.get_or_insert_with(|| Resources::open(data));
         resources
             .as_ref()
             .map(|r| r.pack.clone())
@@ -1808,12 +1147,67 @@ impl Shell {
                 }
             }
         }
-        // The text library names elements by id (D96), so a rename carries its keys.
-        if let Some(store) = &self.store {
-            out.extend(store.text_documents(crate::text::LANGUAGE));
-        }
+        // The text library names elements by id (D96), so a rename carries its keys; a map
+        // or campaign with content of its own (D198) names the base's elements too.
+        out.extend(self.text_documents());
+        out.extend(self.nested_documents());
         out.sort();
         out.dedup();
+        out
+    }
+
+    /// The content documents of the map and campaign packages in the package (their
+    /// own units, abilities, rules …, D198), on disk or made in this session.
+    fn nested_documents(&self) -> Vec<String> {
+        let Some(store) = &self.store else {
+            return Vec::new();
+        };
+        let roots: Vec<String> = [Kind::Maps, Kind::Campaigns]
+            .into_iter()
+            .filter_map(|kind| self.workspaces.get(&kind))
+            .flat_map(|w| w.library.elements())
+            .map(|e| e.path.clone())
+            .collect();
+        let folders: Vec<String> = roots
+            .iter()
+            .flat_map(|root| {
+                canopy_content::kinds::KINDS
+                    .iter()
+                    .map(move |kind| format!("{root}/{}", kind.collection.dir))
+            })
+            .collect();
+        let mut out = store.held_where(|p| folders.iter().any(|f| p.starts_with(&format!("{f}/"))));
+        let disk = store.file("");
+        for folder in folders {
+            json_files(&disk, folder, &mut out);
+        }
+        out
+    }
+
+    /// The text library's files (D96) of the package and of the map and campaign packages
+    /// in it, on disk or made in this session.
+    fn text_documents(&self) -> Vec<String> {
+        let Some(store) = &self.store else {
+            return Vec::new();
+        };
+        let folder = format!(
+            "{}/{}",
+            canopy_content::kinds::TEXT_DIR,
+            crate::text::LANGUAGE
+        );
+        let mut out = store.held_where(|p| {
+            DocKind::of(p) == DocKind::Text
+                && (p.starts_with(&folder) || p.contains(&format!("/{folder}/")))
+        });
+        let packages = [Kind::Maps, Kind::Campaigns]
+            .into_iter()
+            .filter_map(|kind| self.workspaces.get(&kind))
+            .flat_map(|w| w.library.elements())
+            .map(|e| format!("{}/", e.path));
+        let root = store.file("");
+        for package in std::iter::once(String::new()).chain(packages) {
+            json_files(&root, format!("{package}{folder}"), &mut out);
+        }
         out
     }
 
@@ -1963,14 +1357,14 @@ impl Shell {
                 .map(|c| c.rules.default_biome.clone())
                 .into_iter()
                 .collect();
-            self.dialog = Some(Dialog::NewMap {
-                group: "skirmish".into(),
+            self.dialog = Some(Dialog::NewMap(dialogs::NewMap {
+                group: crate::map::DEFAULT_MAP_FOLDER.into(),
                 id: String::new(),
                 name: String::new(),
                 size: 512,
                 biome: biomes.first().cloned().unwrap_or_default(),
                 biomes,
-            });
+            }));
             return;
         }
         let Some(section) = kind
@@ -1989,579 +1383,12 @@ impl Shell {
                     .map(|(folder, _)| folder.to_string())
             })
             .unwrap_or_default();
-        self.dialog = Some(Dialog::Create {
+        self.dialog = Some(Dialog::Create(dialogs::Create {
             kind,
             section,
             folder,
             id: String::new(),
-        });
-    }
-
-    /// The rename, delete and create dialogs.
-    fn element_dialog(&mut self, ctx: &egui::Context) {
-        let Some(mut dialog) = self.dialog.take() else {
-            return;
-        };
-        // What the dialog decided: keep it open, close it, or run a step.
-        enum Outcome {
-            Open,
-            Close,
-            Run(Edit),
-            Reveal(String),
-            Fail(String),
-            Import(crate::assets::Import),
-            Starcraft(String, String, String),
-        }
-        let mut outcome = Outcome::Open;
-        let uses = match &dialog {
-            Dialog::Rename { document, .. } | Dialog::Delete { document, .. } => {
-                self.uses_of(&document.clone())
-            }
-            Dialog::Create { .. }
-            | Dialog::NewCampaign { .. }
-            | Dialog::NewMap { .. }
-            | Dialog::Import { .. }
-            | Dialog::ImportStarcraft { .. } => Vec::new(),
-        };
-        let content = self.checker.as_ref().and_then(|c| c.content().cloned());
-        let base_version = self
-            .package
-            .as_ref()
-            .map(|p| p.manifest.version.to_string())
-            .unwrap_or_default();
-        let ids = self.ids.clone();
-        let exists = |store: &mut Option<Store>, path: &str| {
-            store
-                .as_mut()
-                .is_some_and(|s| matches!(s.get(path), Ok(Some(_)) | Err(_)))
-        };
-        let modal = egui::Modal::new(Id::new("element-dialog"))
-            .backdrop_color(egui::Color32::from_black_alpha(150))
-            .frame(
-                Frame::new()
-                    .fill(RAISED)
-                    .stroke(Stroke::new(1.0, BORDER))
-                    .corner_radius(10)
-                    .inner_margin(Margin::same(20)),
-            );
-        let store = &mut self.store;
-        let response = modal.show(ctx, |ui| {
-            ui.set_width(420.0);
-            match &mut dialog {
-                Dialog::Rename { document, old, new } => {
-                    ui.label(RichText::new("Rename id").size(14.0).color(TEXT));
-                    ui.label(RichText::new(old.as_str()).monospace().color(SOFT));
-                    ui.add_space(6.0);
-                    ui.add(TextEdit::singleline(new).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    let valid = canopy_content::Id::new(new.as_str());
-                    let problem = if new == old {
-                        Some("Type the new id.".to_string())
-                    } else if let Err(e) = valid {
-                        Some(e)
-                    } else if ids.binary_search(new).is_ok() {
-                        Some("Another element has this id.".into())
-                    } else {
-                        None
-                    };
-                    let places = uses.len();
-                    let files = {
-                        let mut d: Vec<&str> = uses.iter().map(|u| u.document.as_str()).collect();
-                        d.dedup();
-                        d.len()
-                    };
-                    ui.label(
-                        RichText::new(match &problem {
-                            Some(p) => p.clone(),
-                            None => format!("Changes {places} uses in {files} documents, in one undo step."),
-                        })
-                        .color(if problem.is_some() { FAINT } else { MUTED })
-                        .size(11.0),
-                    );
-                    ui.add_space(12.0);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.add_enabled(problem.is_none(), primary("Rename")).clicked() {
-                            let values = |d: &str| {
-                                store.as_mut().and_then(|s| s.get(d).ok().flatten().cloned())
-                            };
-                            let commands = references::rename(&uses, new, values);
-                            outcome = Outcome::Run(Edit {
-                                label: format!("Rename {old} to {new}"),
-                                context: Context {
-                                    editor: Kind::of_document(document).unwrap_or(Kind::Units),
-                                    document: document.clone(),
-                                    pointer: Some("/id".into()),
-                                },
-                                commands,
-                                merge: None,
-                            });
-                        }
-                        if ui.button("Cancel").clicked() {
-                            outcome = Outcome::Close;
-                        }
-                    });
-                }
-                Dialog::Delete { document, id } => {
-                    // The element's own entries in the text library (its name and
-                    // description, D96) are not uses: they go with it.
-                    let own_text: Vec<&Use> = uses
-                        .iter()
-                        .filter(|u| u.key && u.around.is_some() && u.document != *document)
-                        .collect();
-                    let elsewhere: Vec<&Use> = uses
-                        .iter()
-                        .filter(|u| u.document != *document && !(u.key && u.around.is_some()))
-                        .collect();
-                    if elsewhere.is_empty() {
-                        ui.label(RichText::new(format!("Delete {id}?")).size(14.0).color(TEXT));
-                        ui.label(
-                            RichText::new(if document.ends_with("/asset.json") {
-                                "Nothing uses it. Its folder and files go on the next save; undo brings them back until then."
-                            } else {
-                                "Nothing uses it. Its file goes on the next save; undo brings it back."
-                            })
-                                .color(MUTED),
-                        );
-                        ui.add_space(12.0);
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let delete = egui::Button::new(RichText::new("Delete").color(TEXT))
-                                .fill(egui::Color32::from_rgb(0x99, 0x1b, 0x1b))
-                                .stroke(Stroke::NONE);
-                            if ui.add(delete).clicked() {
-                                outcome = Outcome::Run(Edit {
-                                    label: format!("Delete {id}"),
-                                    context: Context {
-                                        editor: Kind::of_document(document).unwrap_or(Kind::Units),
-                                        document: document.clone(),
-                                        pointer: None,
-                                    },
-                                    commands: own_text
-                                        .iter()
-                                        .map(|u| Command::Remove {
-                                            document: u.document.clone(),
-                                            pointer: u.pointer.clone(),
-                                        })
-                                        .chain([Command::Delete {
-                                            document: document.clone(),
-                                        }])
-                                        .collect(),
-                                    merge: None,
-                                });
-                            }
-                            if ui.button("Cancel").clicked() {
-                                outcome = Outcome::Close;
-                            }
-                        });
-                    } else {
-                        ui.label(RichText::new(format!("{id} is still used")).size(14.0).color(TEXT));
-                        ui.label(
-                            RichText::new("Remove these uses first; then it can be deleted.").color(MUTED),
-                        );
-                        ui.add_space(6.0);
-                        for u in elsewhere.iter().take(12) {
-                            let text = format!("{} · {}", u.document, u.pointer);
-                            let label = egui::Label::new(RichText::new(text).monospace().color(SOFT).size(11.0))
-                                .truncate()
-                                .sense(Sense::click());
-                            if ui.add(label).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                                outcome = Outcome::Reveal(u.document.clone());
-                            }
-                        }
-                        if elsewhere.len() > 12 {
-                            ui.label(RichText::new(format!("and {} more", elsewhere.len() - 12)).color(FAINT));
-                        }
-                        ui.add_space(12.0);
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.button("Close").clicked() {
-                                outcome = Outcome::Close;
-                            }
-                        });
-                    }
-                }
-                Dialog::Import { source, id, name, kind, folder } => {
-                    ui.label(RichText::new("Import art").size(14.0).color(TEXT));
-                    ui.label(
-                        RichText::new("A glTF binary (.glb) becomes a model, a PNG an icon or texture, in a new folder under assets/. It is written at once; cook to see it in the viewport.")
-                            .color(MUTED)
-                            .size(11.0),
-                    );
-                    ui.add_space(6.0);
-                    ui.label(RichText::new("File").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(source).font(egui::TextStyle::Monospace).hint_text("/path/to/model.glb").desired_width(f32::INFINITY));
-                    let path = std::path::PathBuf::from(source.trim());
-                    let kinds = crate::assets::kinds_for(&path);
-                    if !kinds.contains(&kind.as_str())
-                        && let Some(first) = kinds.first()
-                    {
-                        *kind = first.to_string();
-                    }
-                    let stem = path
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or_default()
-                        .to_ascii_lowercase()
-                        .replace([' ', '_'], "-");
-                    // The id and folder follow the file (once it is one the importer takes)
-                    // until either is typed in.
-                    let automatic = id.is_empty()
-                        || id
-                            .strip_prefix("asset.")
-                            .and_then(|rest| rest.split_once('.'))
-                            .is_some_and(|(group, name)| *folder == format!("{group}/{name}"));
-                    if automatic && !stem.is_empty() && !kinds.is_empty() && path.is_file() {
-                        let group = if kinds.first() == Some(&"icon") { "icons" } else { "models" };
-                        *id = format!("asset.{group}.{stem}");
-                        *folder = format!("{group}/{stem}");
-                    }
-                    ui.label(RichText::new("Id").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(id).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    ui.label(RichText::new("Name").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(name).hint_text(stem.replace('-', " ")).desired_width(f32::INFINITY));
-                    ui.label(RichText::new("Folder below assets/").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(folder).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    if !kinds.is_empty() {
-                        egui::ComboBox::from_label("Kind")
-                            .selected_text(kind.as_str())
-                            .show_ui(ui, |ui| {
-                                for k in kinds {
-                                    ui.selectable_value(kind, k.to_string(), *k);
-                                }
-                            });
-                    }
-                    let problem = if kinds.is_empty() {
-                        Some("Choose a .glb or .png file.".to_string())
-                    } else if !path.is_file() {
-                        Some("No such file.".to_string())
-                    } else if ids.binary_search(id).is_ok() {
-                        Some("Another element has this id.".into())
-                    } else {
-                        None
-                    };
-                    if let Some(problem) = &problem {
-                        ui.label(RichText::new(problem).color(FAINT).size(11.0));
-                    }
-                    ui.add_space(12.0);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.add_enabled(problem.is_none(), primary("Import")).clicked() {
-                            outcome = Outcome::Import(crate::assets::Import {
-                                source: path.clone(),
-                                id: id.trim().to_string(),
-                                name: name.clone(),
-                                kind: kind.clone(),
-                                folder: folder.trim().to_string(),
-                            });
-                        }
-                        if ui.button("Cancel").clicked() {
-                            outcome = Outcome::Close;
-                        }
-                    });
-                }
-                Dialog::ImportStarcraft { source, found, id, folder } => {
-                    ui.label(RichText::new("Import a StarCraft II map").size(14.0).color(TEXT));
-                    ui.label(
-                        RichText::new("A melee map becomes a block map: its cliff levels, ramps and chasms (as deep water), its playable area with a forest border, its starts, bases for its starts and mineral fields and substance deposits for its geysers. Rocks, towers and decoration are left out. One of its cells is two here.")
-                            .color(MUTED)
-                            .size(11.0),
-                    );
-                    ui.add_space(6.0);
-                    let maps = found.get_or_insert_with(crate::starcraft::find);
-                    if !maps.is_empty() {
-                        ui.label(RichText::new(format!("On this machine ({})", maps.len())).color(MUTED).size(11.0));
-                        egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-                            for map in maps.iter() {
-                                let path = map.file.to_string_lossy().into_owned();
-                                let on = *source == path;
-                                if ui
-                                    .selectable_label(on, format!("{}  ·  {} players", map.name, map.players))
-                                    .clicked()
-                                {
-                                    *source = path;
-                                    // "Oxide LE" → "oxide".
-                                    let name = map.name.trim_end_matches(" LE");
-                                    *id = name
-                                        .to_lowercase()
-                                        .split(|c: char| !c.is_ascii_alphanumeric())
-                                        .filter(|w| !w.is_empty())
-                                        .collect::<Vec<_>>()
-                                        .join("-");
-                                }
-                            }
-                        });
-                        ui.add_space(6.0);
-                    }
-                    ui.label(RichText::new("File").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(source).font(egui::TextStyle::Monospace).hint_text("/path/to/Map.SC2Map").desired_width(f32::INFINITY));
-                    let path = std::path::PathBuf::from(source.trim());
-                    ui.label(RichText::new("Id").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(id).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    ui.label(RichText::new("Folder under maps/").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(folder).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    let problem = if !path.is_file() {
-                        Some("Choose a StarCraft II map.".to_string())
-                    } else if let Err(e) = canopy_content::Id::new(id.as_str()) {
-                        Some(e)
-                    } else if exists(store, &format!("maps/{}/{id}.utcm/map.json", folder.trim_matches('/'))) {
-                        Some("A map with this id is there already.".into())
-                    } else {
-                        None
-                    };
-                    if let Some(problem) = &problem {
-                        ui.label(RichText::new(problem).color(FAINT).size(11.0));
-                    }
-                    ui.add_space(12.0);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.add_enabled(problem.is_none(), primary("Import")).clicked() {
-                            outcome = Outcome::Starcraft(source.trim().to_string(), id.clone(), folder.trim_matches('/').to_string());
-                        }
-                        if ui.button("Cancel").clicked() {
-                            outcome = Outcome::Close;
-                        }
-                    });
-                }
-                Dialog::NewCampaign { id, name, race, races } => {
-                    let root = format!("{}/{id}.utcc", crate::campaign::DIR);
-                    let taken = exists(store, &crate::campaign::document(&root));
-                    match campaigns::new_campaign_dialog(ui, id, name, race, races, taken, &base_version) {
-                        campaigns::Answer::Run(edit) => outcome = Outcome::Run(edit),
-                        campaigns::Answer::Close => outcome = Outcome::Close,
-                        campaigns::Answer::Open => {}
-                    }
-                }
-                Dialog::NewMap { group, id, name, size, biome, biomes } => {
-                    ui.label(RichText::new("New map").size(14.0).color(TEXT));
-                    ui.add_space(6.0);
-                    ui.label(RichText::new("Id").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(id).font(egui::TextStyle::Monospace).hint_text("amber-falls").desired_width(f32::INFINITY));
-                    ui.label(RichText::new("Name").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(name).hint_text("Amber Falls").desired_width(f32::INFINITY));
-                    ui.label(RichText::new("Folder").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(group).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    ui.horizontal(|ui| {
-                        egui::ComboBox::from_label("Size")
-                            .selected_text(format!("{size} cells"))
-                            .show_ui(ui, |ui| {
-                                for s in [192, 256, 320, 384, 512, 640, 768, 1024, 1536, 2048] {
-                                    ui.selectable_value(size, s, format!("{s} cells"));
-                                }
-                            });
-                        egui::ComboBox::from_label("Biome")
-                            .selected_text(biome.as_str())
-                            .show_ui(ui, |ui| {
-                                for b in biomes.iter() {
-                                    ui.selectable_value(biome, b.clone(), b.as_str());
-                                }
-                            });
-                    });
-                    let root = format!("maps/{}/{id}.utcm", group.trim_matches('/'));
-                    let problem = if id.is_empty() {
-                        Some("Type its id.".to_string())
-                    } else if let Err(e) = canopy_content::Id::new(id.as_str()) {
-                        Some(e)
-                    } else if id.contains('.') {
-                        Some("A map id has no dots.".into())
-                    } else if group.trim_matches('/').is_empty() {
-                        Some("Type its folder.".into())
-                    } else if exists(store, &format!("{root}/map.json")) {
-                        Some(format!("{root} already exists."))
-                    } else if content.is_none() {
-                        Some("Waiting for the package to pass its check.".into())
-                    } else {
-                        None
-                    };
-                    ui.label(
-                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {root}, flat, with two main bases in opposite corners: move them and add camps with the map tools.")))
-                            .color(FAINT)
-                            .size(11.0),
-                    );
-                    ui.add_space(12.0);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.add_enabled(problem.is_none(), primary("Create")).clicked() {
-                            let title = if name.trim().is_empty() { id.clone() } else { name.trim().to_string() };
-                            if let Some(content) = &content {
-                                match crate::map::new_map(content, &base_version, group.trim_matches('/'), id, &title, *size, biome) {
-                                    Ok(commands) => {
-                                        outcome = Outcome::Run(Edit {
-                                            label: format!("Create map {id}"),
-                                            context: Context {
-                                                editor: Kind::Maps,
-                                                document: format!("{root}/map.json"),
-                                                pointer: None,
-                                            },
-                                            commands,
-                                            merge: None,
-                                        });
-                                    }
-                                    Err(e) => outcome = Outcome::Fail(e),
-                                }
-                            }
-                        }
-                        if ui.button("Cancel").clicked() {
-                            outcome = Outcome::Close;
-                        }
-                    });
-                }
-                Dialog::Create { kind, section, folder, id } => {
-                    ui.label(RichText::new(format!("New in {}", kind.name())).size(14.0).color(TEXT));
-                    ui.add_space(6.0);
-                    let files: Vec<usize> = kind
-                        .sections()
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, (_, c))| c.form == Storage::Files)
-                        .map(|(i, _)| i)
-                        .collect();
-                    if files.len() > 1 {
-                        egui::ComboBox::from_label("Collection")
-                            .selected_text(kind.sections()[*section].0)
-                            .show_ui(ui, |ui| {
-                                for i in &files {
-                                    ui.selectable_value(section, *i, kind.sections()[*i].0);
-                                }
-                            });
-                    }
-                    ui.label(RichText::new("Id").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(id).font(egui::TextStyle::Monospace).hint_text("unit.ants.scout").desired_width(f32::INFINITY));
-                    ui.label(RichText::new("Folder").color(MUTED).size(11.0));
-                    ui.add(TextEdit::singleline(folder).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
-                    let dir = kind.sections()[*section].1.dir;
-                    let tail = id.rsplit('.').next().unwrap_or_default();
-                    let folder_part = folder.trim_matches('/');
-                    let path = if folder_part.is_empty() {
-                        format!("{dir}/{tail}.json")
-                    } else {
-                        format!("{dir}/{folder_part}/{tail}.json")
-                    };
-                    let problem = if id.is_empty() {
-                        Some("Type its id.".to_string())
-                    } else if let Err(e) = canopy_content::Id::new(id.as_str()) {
-                        Some(e)
-                    } else if ids.binary_search(id).is_ok() {
-                        Some("Another element has this id.".into())
-                    } else if exists(store, &path) {
-                        Some(format!("{path} already exists."))
-                    } else {
-                        None
-                    };
-                    ui.label(
-                        RichText::new(problem.clone().unwrap_or_else(|| format!("Creates {path}")))
-                            .color(FAINT)
-                            .size(11.0),
-                    );
-                    ui.add_space(12.0);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.add_enabled(problem.is_none(), primary("Create")).clicked() {
-                            let schema = canopy_content::schema::of_document(&path);
-                            let mut value = match &schema {
-                                Some(schema) => Form::new(Some(schema), &path, &[]).default_of(schema),
-                                None => Value::Object(Default::default()),
-                            };
-                            let mut commands = Vec::new();
-                            if let Value::Object(object) = &mut value {
-                                object.shift_insert(0, "id".into(), Value::String(id.clone()));
-                                // A named element's name goes to its package's text library
-                                // (D96); other documents keep a `name` of their own.
-                                object.shift_remove("description");
-                                let text = crate::text::key(&path, &Value::Object(object.clone()))
-                                    .zip(crate::text::file(&path));
-                                if let Some((key, file)) = text {
-                                    object.shift_remove("name");
-                                    let entry = format!("{key}.name");
-                                    let name = Value::String(tail.to_string());
-                                    commands.push(match store.as_mut().map(|s| s.get(&file)) {
-                                        Some(Ok(Some(_))) => Command::Set {
-                                            document: file,
-                                            pointer: crate::text::pointer(&entry),
-                                            value: name,
-                                            at: None,
-                                        },
-                                        _ => Command::Create {
-                                            document: file,
-                                            value: serde_json::json!({ entry: name }),
-                                        },
-                                    });
-                                } else {
-                                    let named = schema
-                                        .as_ref()
-                                        .and_then(|s| s.pointer("/properties/name"))
-                                        .is_some();
-                                    if named && !object.contains_key("name") {
-                                        object.shift_insert(1, "name".into(), Value::String(tail.to_string()));
-                                    }
-                                }
-                            }
-                            outcome = Outcome::Run(Edit {
-                                label: format!("Create {id}"),
-                                context: Context {
-                                    editor: *kind,
-                                    document: path.clone(),
-                                    pointer: None,
-                                },
-                                commands: std::iter::once(Command::Create {
-                                    document: path,
-                                    value,
-                                })
-                                .chain(commands)
-                                .collect(),
-                                merge: None,
-                            });
-                        }
-                        if ui.button("Cancel").clicked() {
-                            outcome = Outcome::Close;
-                        }
-                    });
-                }
-            }
-        });
-        if response.should_close() && matches!(outcome, Outcome::Open) {
-            outcome = Outcome::Close;
-        }
-        match outcome {
-            Outcome::Open => self.dialog = Some(dialog),
-            Outcome::Close => {}
-            Outcome::Reveal(document) => self.reveal_document(&document),
-            Outcome::Fail(message) => self.say(message, true),
-            Outcome::Starcraft(source, id, folder) => {
-                match self.import_starcraft(&source, &id, &folder) {
-                    Ok(report) => {
-                        let notes = if report.warnings.is_empty() {
-                            String::new()
-                        } else {
-                            format!(
-                                " ({} notes: {})",
-                                report.warnings.len(),
-                                report.warnings.join("; ")
-                            )
-                        };
-                        self.say(
-                            format!("Imported {} as maps/{folder}/{id}.utcm{notes}", report.name),
-                            false,
-                        );
-                        self.reveal_document(&format!("maps/{folder}/{id}.utcm/map.json"));
-                    }
-                    Err(error) => {
-                        self.say(error, true);
-                        self.dialog = Some(dialog);
-                    }
-                }
-            }
-            Outcome::Import(request) => match self.import_asset(&request) {
-                Ok(document) => {
-                    self.say(format!("Imported {}; cook to see it.", request.id), false);
-                    self.reveal_document(&document);
-                }
-                Err(error) => {
-                    self.say(error, true);
-                    self.dialog = Some(dialog);
-                }
-            },
-            Outcome::Run(edit) => {
-                let context = edit.context.clone();
-                self.run(edit);
-                if let Ok(package) = self.package.clone() {
-                    self.refresh_libraries(&package);
-                }
-                self.reveal(&context);
-            }
-        }
+        }));
     }
 
     /// Takes in files changed on disk: documents reload or become conflicts, and the
@@ -2854,11 +1681,20 @@ impl Shell {
         }
     }
 
-    /// Saves, or asks first when the last check found problems.
+    /// Asks for a save: it waits for the check of the latest edits ([`Self::settle_save`]).
     fn request_save(&mut self) {
-        if self.store.as_ref().is_none_or(|s| s.dirty().is_empty()) {
+        if self.store.as_ref().is_some_and(|s| !s.dirty().is_empty()) {
+            self.save_requested = true;
+        }
+    }
+
+    /// Saves once the check of the latest edits has landed, or asks first when it finds
+    /// problems: a save never goes by an older check's verdict.
+    fn settle_save(&mut self) {
+        if !self.save_requested || self.checking() {
             return;
         }
+        self.save_requested = false;
         if self.problem_count().unwrap_or(0) > 0 {
             self.confirm_save = true;
         } else {
@@ -3023,6 +1859,7 @@ impl Shell {
     /// out of existence (an undone creation), whose tabs close instead.
     fn after_history(&mut self, context: &Context) {
         self.close_vanished_tabs();
+        self.drop_vanished_maps();
         if !self.vanished(&context.document) {
             self.reveal(context);
         }
@@ -3031,10 +1868,7 @@ impl Shell {
     /// Whether `document` is gone altogether: the store holds nothing and no file is
     /// left that saving would remove (a deleted document keeps its tab, saying so).
     fn vanished(&mut self, document: &str) -> bool {
-        let held = self
-            .store
-            .as_mut()
-            .is_some_and(|s| matches!(s.get(document), Ok(Some(_))));
+        let held = self.store.as_mut().is_some_and(|s| s.exists(document));
         if held {
             return false;
         }
@@ -3049,6 +1883,20 @@ impl Shell {
                 .is_ok_and(|p| p.root.join(document).exists()),
         };
         !on_disk
+    }
+
+    /// Forgets the sessions of maps that are gone altogether (an undone new map), so the
+    /// check no longer asks for them.
+    fn drop_vanished_maps(&mut self) {
+        let roots: Vec<String> = self.maps.keys().cloned().collect();
+        for root in roots {
+            if self.vanished(&format!(
+                "{root}/{}",
+                canopy_content::map::package::MAP_FILE
+            )) {
+                self.maps.remove(&root);
+            }
+        }
     }
 
     fn close_vanished_tabs(&mut self) {
@@ -3144,7 +1992,6 @@ impl Shell {
         }
     }
 
-    /// Whether the check of the latest edits has not finished yet.
     /// Whether work in flight wants frames until it lands: a check, a cook, pictures being
     /// painted, the assistant's turn, calls waiting for any of them.
     pub fn busy(&self) -> bool {
@@ -3156,10 +2003,10 @@ impl Shell {
             || self.checking()
             || self.cooking.is_some()
             || !self.image_jobs.is_empty()
-            || !self.waiting.is_empty()
-            || !self.encounter_waiting.is_empty()
+            || !self.mcp.after_check.is_empty()
+            || self.save_requested
             || !self.cook_waiting.is_empty()
-            || !self.queued_calls.is_empty()
+            || !self.mcp.queued.is_empty()
             || self.chat.running.is_some()
             || self.maps.values().any(|s| !s.jobs.is_empty())
     }
@@ -3167,7 +2014,7 @@ impl Shell {
     /// Whether something arrived that a frame must take in (MCP calls, files changed on
     /// disk), or work is in flight; cheap enough to ask between frames.
     pub fn wants_frame(&mut self) -> bool {
-        self.queued_calls.extend(self.calls.1.try_iter());
+        self.mcp.queued.extend(self.mcp.calls.1.try_iter());
         let disk = self.watch.as_mut().is_some_and(Watch::pending)
             | self.lab_watch.as_mut().is_some_and(Watch::pending);
         disk || self.busy()
@@ -3180,12 +2027,14 @@ impl Shell {
             .any(|s| s.stale || s.generated_due.is_some() || !s.jobs.is_empty())
     }
 
+    /// Whether the check of the latest edits has not landed yet: one is running, or the
+    /// documents changed since the last one began (an edit this frame, before the next
+    /// check is asked for).
     pub fn checking(&self) -> bool {
-        self.checker.as_ref().is_some_and(|c| {
-            c.busy()
-                || c.report()
-                    .is_none_or(|r| Some(r.generation) != self.checked)
-        })
+        let latest = self.store.as_ref().map(Store::generation);
+        self.checker
+            .as_ref()
+            .is_some_and(|c| c.busy() || c.report().is_none_or(|r| Some(r.generation) != latest))
     }
 
     /// The data of a check that passed for the latest edits (what Test in game plays).
@@ -3207,12 +2056,25 @@ impl Shell {
             .and_then(|d| crate::map::root_of(&d).map(str::to_string))
     }
 
-    /// The block editor's tool by name (captures).
+    /// The editor's clock for folding continuous edits into one step.
+    pub fn set_edit_clock(&mut self, seconds: f64) {
+        if let Some(store) = &mut self.store {
+            store.set_clock(seconds);
+        }
+    }
+
+    /// The shell, looking for StarCraft II's maps in `folders`.
+    pub fn with_starcraft(mut self, folders: Vec<std::path::PathBuf>) -> Self {
+        self.starcraft = folders;
+        self
+    }
+
     /// Shows or hides the library (captures).
     pub fn set_library(&mut self, shown: bool) {
         self.library = shown;
     }
 
+    /// The block editor's tool by name (captures).
     pub fn set_block_tool(&mut self, name: &str) {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
@@ -3232,7 +2094,7 @@ impl Shell {
                     use crate::world::toolbar;
                     if let Some(mode) = toolbar::Mode::named(tool) {
                         toolbar::enter_mode(&mut session.blocks, mode);
-                        if std::mem::take(&mut session.blocks.restage) {
+                        if std::mem::take(&mut session.blocks.requests.restage) {
                             session.stale = true;
                         }
                     } else if let Some(category) = toolbar::Category::named(tool) {
@@ -3245,10 +2107,10 @@ impl Shell {
                 session.blocks.lights.set_options(parts.clone());
             }
             if let Some(brush) = parts.next().and_then(crate::world::sculpt::Brush::named) {
-                session.blocks.sculpt.brush = brush;
+                session.blocks.tools.sculpt.brush = brush;
             }
             if let Some(amount) = parts.next().and_then(|a| a.parse().ok()) {
-                session.blocks.sculpt.amount = amount;
+                session.blocks.tools.sculpt.amount = amount;
             }
         }
     }
@@ -3265,15 +2127,15 @@ impl Shell {
             match kind {
                 "outline" => {
                     state.tool = BlockTool::Outline;
-                    state.outline.select(id);
+                    state.tools.outline.select(id);
                 }
                 "river" => {
                     state.tool = BlockTool::River;
-                    state.river.curve.select(id);
+                    state.tools.river.curve.select(id);
                 }
                 "hill" => {
                     state.tool = BlockTool::Hill;
-                    state.hill.curve.select(id);
+                    state.tools.hill.curve.select(id);
                 }
                 _ => {}
             }
@@ -3326,12 +2188,7 @@ impl Shell {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
         {
-            session.blocks.symmetry = match symmetry {
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                _ => Symmetry::None,
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry).unwrap_or(Symmetry::None);
             session.blocks.brush = brush;
             session.blocks.lasso = false;
         }
@@ -3342,19 +2199,7 @@ impl Shell {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
         {
-            session.blocks.open_picker = true;
-        }
-    }
-
-    /// Selects the map placement `id` with the Select tool, so the map's panel shows it
-    /// (captures).
-    pub fn select_placement(&mut self, id: &str) {
-        if let Some(root) = self.active_map_root()
-            && let Some(session) = self.maps.get_mut(&root)
-        {
-            session.blocks.tool = crate::world::BlockTool::Select;
-            session.blocks.category = crate::world::toolbar::Category::Select;
-            session.blocks.selection = vec![(crate::map::tools::Picked::Entity, id.to_string())];
+            session.blocks.requests.open_picker = true;
         }
     }
 
@@ -3385,8 +2230,12 @@ impl Shell {
             .and_then(|root| self.maps.get(&root))
             .map(|s| {
                 (
-                    s.blocks.hovered.as_ref().map(|(_, id)| id.clone()),
-                    s.blocks.hovered_count,
+                    s.blocks
+                        .selection
+                        .hovered
+                        .as_ref()
+                        .map(|(_, id)| id.clone()),
+                    s.blocks.selection.hovered_count,
                 )
             })
             .unwrap_or_default()
@@ -3398,9 +2247,9 @@ impl Shell {
         let root = self.active_map_root()?;
         let state = &self.maps.get(&root)?.blocks;
         match kind {
-            "outline" => state.outline.hover.clone(),
-            "river" => state.river.curve.hover.clone(),
-            "hill" => state.hill.curve.hover.clone(),
+            "outline" => state.tools.outline.hover.clone(),
+            "river" => state.tools.river.curve.hover.clone(),
+            "hill" => state.tools.hill.curve.hover.clone(),
             _ => None,
         }
     }
@@ -3410,9 +2259,18 @@ impl Shell {
         let root = self.active_map_root()?;
         let state = &self.maps.get(&root)?.blocks;
         match kind {
-            "outline" => Some((state.outline.selected.clone()?, state.outline.point)),
-            "river" => Some((state.river.curve.selected.clone()?, state.river.curve.point)),
-            "hill" => Some((state.hill.curve.selected.clone()?, state.hill.curve.point)),
+            "outline" => Some((
+                state.tools.outline.selected.clone()?,
+                state.tools.outline.point,
+            )),
+            "river" => Some((
+                state.tools.river.curve.selected.clone()?,
+                state.tools.river.curve.point,
+            )),
+            "hill" => Some((
+                state.tools.hill.curve.selected.clone()?,
+                state.tools.hill.curve.point,
+            )),
             _ => None,
         }
     }
@@ -3423,6 +2281,7 @@ impl Shell {
             .map(|s| {
                 s.blocks
                     .selection
+                    .items
                     .iter()
                     .map(|(_, id)| id.clone())
                     .collect()
@@ -3455,28 +2314,8 @@ impl Shell {
     /// Where world point `point` showed in the open map's view last frame (captures).
     pub fn map_screen_point(&mut self, point: [f32; 3]) -> Option<egui::Pos2> {
         let root = self.active_map_root()?;
-        let (view_projection, rect) = self.maps.get(&root)?.blocks.last_view?;
+        let (view_projection, rect) = self.maps.get(&root)?.blocks.caches.last_view?;
         crate::map::view::project(view_projection, rect, glam::Vec3::from(point))
-    }
-
-    /// Shows Place's category and group by name (captures).
-    pub fn set_place_group(&mut self, category: &str, group: &str) {
-        if let Some(root) = self.active_map_root()
-            && let Some(session) = self.maps.get_mut(&root)
-            && let Some(c) = session
-                .blocks
-                .catalog
-                .categories
-                .iter()
-                .position(|c| c.name == category)
-        {
-            session.blocks.place_category = c;
-            session.blocks.place_group = session.blocks.catalog.categories[c]
-                .groups
-                .iter()
-                .position(|g| g.name == group)
-                .unwrap_or(0);
-        }
     }
 
     /// The block editor's lasso (captures).
@@ -3497,7 +2336,7 @@ impl Shell {
             _ => Layout::One,
         };
         let active = self.active_document();
-        if let Some(document) = active.filter(|d| crate::tabs::is_atmosphere(d)) {
+        if let Some(document) = active.filter(|d| DocKind::of(d) == DocKind::Atmosphere) {
             self.atmospheres
                 .entry(document.clone())
                 .or_insert_with(|| crate::atmosphere::workbench::Session::new(&document));
@@ -3538,26 +2377,6 @@ impl Shell {
         }
     }
 
-    /// Selects saved camera `id` (looking through it or not), the view over `focus`.
-    pub fn show_camera(&mut self, id: &str, look_through: bool, focus: [f32; 2], distance: f32) {
-        if let Some(root) = self.active_map_root()
-            && let Some(session) = self.maps.get_mut(&root)
-        {
-            if let Some((_, before)) = session.blocks.looking.take() {
-                session.camera = before;
-            }
-            session.camera.focus = focus;
-            session.camera.distance = distance;
-            session.blocks.tool = crate::world::BlockTool::Select;
-            session.blocks.category = crate::world::toolbar::Category::Select;
-            session.blocks.selection = vec![(crate::map::tools::Picked::Camera, id.to_string())];
-            if look_through {
-                session.blocks.looking = Some((id.to_string(), session.camera));
-            }
-            session.stale = true;
-        }
-    }
-
     pub fn undo_all(&mut self) {
         while let Some(store) = &mut self.store
             && store.undo().is_some()
@@ -3588,7 +2407,7 @@ impl Shell {
     pub(crate) fn assistant_send(&mut self, text: &str) {
         self.assistant = true;
         let context = self.assistant_context();
-        let calls = self.calls.0.clone();
+        let calls = self.mcp.calls.0.clone();
         self.chat.composer = text.to_string();
         self.chat.send(&crate::assistant::Env {
             calls: &calls,
@@ -3663,19 +2482,7 @@ impl Shell {
                     );
                     ui.add_space(10.0);
                     for kind in KINDS {
-                        let icon = match kind {
-                            Kind::Maps => Icon::Map,
-                            Kind::Campaigns => Icon::Campaign,
-                            Kind::Lab => Icon::Lab,
-                            Kind::Units => Icon::Units,
-                            Kind::Abilities => Icon::Abilities,
-                            Kind::Effects => Icon::Effects,
-                            Kind::Buildings => Icon::Buildings,
-                            Kind::Races => Icon::Races,
-                            Kind::Assets => Icon::Assets,
-                            Kind::Atmospheres => Icon::Atmosphere,
-                        };
-                        if rail_item(ui, icon, kind.label(), self.current == kind)
+                        if rail_item(ui, kind.spec().icon, kind.label(), self.current == kind)
                             .on_hover_text(kind.name())
                             .clicked()
                         {
@@ -3868,7 +2675,7 @@ impl Shell {
                                 .on_hover_text("Save every changed document (Cmd+S)")
                                 .clicked();
                         }
-                        let (text, dot) = match self.server.as_ref().map(|s| s.port) {
+                        let (text, dot) = match self.mcp.server.as_ref().map(|s| s.port) {
                             Some(port) => (format!("MCP :{port}"), LIVE),
                             None => ("MCP off".to_string(), FAINT),
                         };
@@ -3877,7 +2684,7 @@ impl Shell {
                             .on_hover_cursor(egui::CursorIcon::PointingHand)
                             .clicked()
                         {
-                            self.mcp_open = true;
+                            self.mcp.open = true;
                         }
                         let ready = testable.is_some();
                         let hint = if ready {
@@ -4097,7 +2904,7 @@ impl Shell {
 
     fn assistant(&mut self, ui: &mut Ui) {
         let context = self.assistant_context();
-        let calls = self.calls.0.clone();
+        let calls = self.mcp.calls.0.clone();
         let mut close = false;
         egui::Panel::right("assistant")
             .default_size(ASSISTANT)
@@ -4167,7 +2974,7 @@ impl Shell {
 /// lists may be anything). A campaign also orders the Maps library's missions.
 fn libraries_of<'a>(documents: impl Iterator<Item = &'a str>, kinds: &mut Vec<Kind>) -> bool {
     for document in documents {
-        let text = document.starts_with("text/") || document.contains("/text/");
+        let text = DocKind::of(document) == DocKind::Text;
         let Some(kind) = Kind::of_document(document).filter(|_| !text) else {
             return true;
         };

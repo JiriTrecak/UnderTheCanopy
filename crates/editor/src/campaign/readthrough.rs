@@ -40,10 +40,7 @@ pub fn show(ui: &mut Ui, ctx: &mut Ctx, state: &mut State) {
         if campaigns.last().is_none_or(|(_, r, _)| *r != place.root) {
             let value = ctx
                 .store
-                .get(&super::document(&place.root))
-                .ok()
-                .flatten()
-                .cloned()
+                .value(&super::document(&place.root))
                 .unwrap_or_default();
             numbers.insert(place.root.clone(), mission_numbers(&value));
             campaigns.push((columns.len(), place.root.clone(), is_draft(&value)));

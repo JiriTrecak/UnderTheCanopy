@@ -330,7 +330,9 @@ fn asset_preview(editor: &mut EditorRig) -> Result<()> {
 /// The map view: edited in blocks, a start moved where its room is clear.
 fn map_view(editor: &mut EditorRig) -> Result<()> {
     editor.select(Kind::Maps);
-    editor.open_first(1);
+    // Test Match: the strokes and spots below are laid out for its ground (the first
+    // map in the list is a large one of closed forest now).
+    editor.open_document("maps/test/test-match.utcm/map.json");
     // The map view builds its scene once the content check has passed.
     editor.settle(40);
     editor.shoot_checked(4, "editor-maps")?;
@@ -605,7 +607,7 @@ struct Campaign {
 /// The editor's campaign tool `name`.
 fn campaign_tool(editor: &mut canopy_editor::Editor, name: &str, args: Value) -> Result<Value> {
     editor
-        .campaign_tool(name, args)
+        .run_tool(name, args)
         .map_err(|e| anyhow::anyhow!("{name}: {e}"))
 }
 

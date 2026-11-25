@@ -778,7 +778,7 @@ pub(super) fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.frames(10);
     let _ = ui.shoot("editor-ui-ground-soil-4m");
     // Typing again moments later would fold into the same undo step.
-    std::thread::sleep(Duration::from_millis(1600));
+    ui.editor.pass_time(1.6);
     typed(ui, "40");
     ui.frames(3);
     let ok = (tiling(ui) - 12.5 / 40.0).abs() < 1e-3;
@@ -859,7 +859,40 @@ pub(super) fn ground_flows(ui: &mut Ui, scratch: &Path) {
     ui.flow("ground textures: replace from the library");
     ui.click("Replace Soil");
     ui.frames(2);
-    ui.click("Forest soil 36, leaf litter");
+    // The menu lists the library by name in a scroll area of its own (360 points high):
+    // wheel down it till the texture shows inside it.
+    const LEAF_LITTER: &str = "Forest soil 36, leaf litter";
+    let button = |ui: &Ui, label: &str| {
+        ui.widgets()
+            .iter()
+            .find(|w| w.role == "Button" && w.label == label)
+            .cloned()
+    };
+    let top = button(ui, "Replace Soil").map(|w| w.rect.bottom());
+    for _ in 0..16 {
+        let (Some(top), Some(item)) = (top, button(ui, LEAF_LITTER)) else {
+            break;
+        };
+        if item.rect.bottom() < top + 340.0 {
+            break;
+        }
+        ui.send(vec![
+            egui::Event::PointerMoved(pos2(item.rect.center().x, top + 100.0)),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -60.0),
+                phase: egui::TouchPhase::Move,
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+        ui.frames(6);
+    }
+    match button(ui, LEAF_LITTER) {
+        Some(item) => ui.click_at(item.rect.center(), PointerButton::Primary),
+        None => {
+            ui.check(false, "the Replace menu lists Forest soil 36");
+        }
+    }
     ui.frames(3);
     let ok = soil(ui, "albedo") == json!("asset.terrain.forest-soil-36-leaf-litter")
         && soil(ui, "normal") == json!("asset.terrain.forest-soil-36-leaf-litter-normal");

@@ -5,22 +5,19 @@
 //! weather, time of day, atmosphere and water, a mission's players and tech, symmetry, its
 //! script). Debug: the views and overlays for checking it.
 
+use super::resize::{SIZE_STEP, total_size};
 use super::{Picked, catalog, palette::Palette};
-use crate::document::{Command, Sample};
+use crate::atmosphere::AtmosphereInfo;
+use crate::document::Command;
 use crate::map::Session;
 use crate::map::view::{Docs, step};
 use crate::tabs::Edit;
 use crate::theme::*;
-use crate::widgets::eyebrow;
-use canopy_content::map::blocks::{Block, BlockKind, Blocks};
-use canopy_content::map::{DAY_MINUTES, MAP_HALO, MAX_DAY_MINUTES};
+use crate::widgets::{field_label, section};
+use canopy_content::map::{DAY_MINUTES, MAX_DAY_MINUTES};
 use egui::{Color32, RichText, Sense, Ui, vec2};
 use serde_json::{Value, json};
 use std::path::Path;
-
-/// Cells a map's playable size and its place in the map step by: four, so the building
-/// lattice and every grid keep their places when it grows or shrinks.
-const SIZE_STEP: u32 = 4;
 
 /// A biome the picker offers: id, name, what it is about, its picture (a pack entry).
 #[derive(Debug, Clone)]
@@ -68,29 +65,13 @@ impl Clone for State {
     }
 }
 
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(14.0);
-    ui.label(eyebrow(title));
-    ui.add_space(4.0);
-}
-
-fn field(ui: &mut Ui, name: &str) {
-    ui.add_space(6.0);
-    ui.label(RichText::new(name).size(11.0).color(MUTED));
-}
-
-/// [`set`] for the other panels of the map.
-pub(super) fn set_value(session: &Session, label: &str, pointer: &str, value: Value) -> Edit {
-    set(session, label, pointer, value)
-}
-
 /// A setting of map.json at `pointer`, as one undo step (typing merges into one).
-fn set(session: &Session, label: &str, pointer: &str, value: Value) -> Edit {
+pub(super) fn set(session: &Session, label: &str, pointer: &str, value: Value) -> Edit {
     let mut edit = step(
         session,
         label,
         vec![Command::Set {
-            document: session.path("map.json"),
+            document: session.path(canopy_content::map::package::MAP_FILE),
             pointer: pointer.into(),
             value,
             at: None,
@@ -118,6 +99,7 @@ pub fn show(
                 session
                     .blocks
                     .selection
+                    .items
                     .retain(|(kind, id)| super::selection_at(map, *kind, id).is_some());
             }
             use super::toolbar::{Category, Sub};
@@ -146,9 +128,9 @@ pub fn show(
                     // The Ramp tool holding a ramp (a click on one): its panel.
                     Some(Sub::Ramps | Sub::Edges)
                         if session.blocks.tool == super::BlockTool::Ramp
-                            && session.blocks.ramp_selected.is_some() =>
+                            && session.blocks.selection.ramp.is_some() =>
                     {
-                        if let Some(index) = session.blocks.ramp_selected {
+                        if let Some(index) = session.blocks.selection.ramp {
                             super::ramps::panel(ui, session, index, &mut edits);
                         }
                     }
@@ -176,7 +158,7 @@ fn map_settings(
 
     // --- Meta ----------------------------------------------------------------------
     section(ui, "Meta");
-    field(ui, "Name");
+    field_label(ui, "Name");
     let mut name = docs.package["name"]
         .as_str()
         .unwrap_or_default()
@@ -187,7 +169,7 @@ fn map_settings(
     {
         edits.push(package_set(session, "Name", "/name", json!(name)));
     }
-    field(ui, "Description");
+    field_label(ui, "Description");
     let mut description = docs.package["description"]
         .as_str()
         .unwrap_or_default()
@@ -207,7 +189,7 @@ fn map_settings(
             json!(description),
         ));
     }
-    field(ui, "Picture");
+    field_label(ui, "Picture");
     picture(ui, session, package);
     ui.horizontal(|ui| {
         if ui
@@ -215,7 +197,7 @@ fn map_settings(
             .on_hover_text("Draws the map's picture from its ground, starts, amber and camps")
             .clicked()
         {
-            session.blocks.write_picture = true;
+            session.blocks.requests.write_picture = true;
         }
         if ui
             .button("Upload…")
@@ -306,7 +288,7 @@ fn map_settings(
                     canopy_content::map::MAX_MAP_SIZE
                 ))
                 .clicked()
-                && let Some(edit) = resize(session, docs, size)
+                && let Ok(edit) = super::resize::resize(session, docs, size)
             {
                 edits.push(edit);
                 session.blocks.settings.size = None;
@@ -319,7 +301,7 @@ fn map_settings(
 
     // --- Visuals -------------------------------------------------------------------
     section(ui, "Visuals");
-    field(ui, "Biome");
+    field_label(ui, "Biome");
     if let Some(biome) = biome_picker(ui, session, map.biome.as_deref().unwrap_or_default()) {
         edits.push(set(session, "Biome", "/biome", json!(biome)));
     }
@@ -329,12 +311,12 @@ fn map_settings(
     let dynamic = environment.as_ref().is_none_or(|e| e.playing);
     let day_minutes = environment.as_ref().and_then(|e| e.day_minutes);
     let mut next = (weather.clone(), hour, dynamic, day_minutes);
-    field(ui, "Weather");
+    field_label(ui, "Weather");
     ui.horizontal_wrapped(|ui| {
         if ui.selectable_label(weather.is_none(), "None").clicked() {
             next.0 = None;
         }
-        for (id, name) in &session.blocks.weathers {
+        for (id, name) in &session.blocks.pickers.weathers {
             if ui
                 .selectable_label(weather.as_deref() == Some(id), name)
                 .clicked()
@@ -343,7 +325,7 @@ fn map_settings(
             }
         }
     });
-    field(ui, "Time of day");
+    field_label(ui, "Time of day");
     ui.horizontal_wrapped(|ui| {
         for (name, at) in TIMES {
             if ui
@@ -370,7 +352,7 @@ fn map_settings(
     ui.checkbox(&mut next.2, "Time passes")
         .on_hover_text("The day goes on from this hour during the match; off, it stays");
     if next.2 {
-        field(ui, "Day length");
+        field_label(ui, "Day length");
         let mut minutes = next.3.unwrap_or(DAY_MINUTES) as f32;
         let response = ui
             .add(
@@ -405,7 +387,7 @@ fn map_settings(
         }
         edits.push(environment_edit(session, docs, "Weather and time", &fields));
     }
-    field(ui, "Atmosphere");
+    field_label(ui, "Atmosphere");
     let current = environment.as_ref().and_then(|e| e.atmosphere.clone());
     if let Some(chosen) = atmosphere_picker(ui, session, current.as_deref()) {
         edits.push(environment_edit(
@@ -415,7 +397,7 @@ fn map_settings(
             &[("atmosphere", chosen.map(Value::String))],
         ));
     }
-    // The biome's ground layers at their scale (D171), last: what the panel lays out
+    // The biome's ground layers at their scale (D172), last: what the panel lays out
     // above stays where it was.
     ui.add_space(6.0);
     if ui
@@ -423,10 +405,10 @@ fn map_settings(
         .on_hover_text("The biome's layers: their textures, scale and tint")
         .clicked()
     {
-        session.blocks.open_ground = true;
+        session.blocks.requests.open_ground = true;
     }
 
-    field(ui, "Water");
+    field_label(ui, "Water");
     let current = environment.as_ref().and_then(|e| e.water.clone());
     if let Some(chosen) = water_picker(ui, session, current.as_deref()) {
         edits.push(environment_edit(
@@ -536,9 +518,9 @@ fn select(
     docs: Option<&Docs>,
     edits: &mut Vec<Edit>,
 ) {
-    let items = session.blocks.selection.clone();
+    let items = session.blocks.selection.items.clone();
     if items.is_empty()
-        && let Some(index) = session.blocks.ramp_selected
+        && let Some(index) = session.blocks.selection.ramp
     {
         super::ramps::panel(ui, session, index, edits);
         return;
@@ -608,7 +590,7 @@ fn select(
             let commands = crate::map::view::delete_all(session, docs, &items);
             if !commands.is_empty() {
                 edits.push(step(session, "Delete", commands));
-                session.blocks.selection.clear();
+                session.blocks.selection.items.clear();
             }
         }
     });
@@ -656,16 +638,6 @@ fn measures(ui: &mut Ui, session: &Session, content: Option<&canopy_content::Con
     ui.add_space(10.0);
 }
 
-/// An atmosphere the picker offers: id, name, what it is about.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AtmosphereInfo {
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    /// Its sky, sun and lower hemisphere colours, linear (none where it takes its base's).
-    pub colors: [Option<[f32; 3]>; 3],
-}
-
 /// An atmosphere's swatch in `rect`: its sky fading into the light from below, its sun.
 fn atmosphere_swatch(ui: &Ui, rect: egui::Rect, atmosphere: Option<&AtmosphereInfo>) {
     let display = |c: [f32; 3]| {
@@ -711,7 +683,7 @@ pub(crate) fn environment_edit(
     label: &str,
     fields: &[(&str, Option<Value>)],
 ) -> Edit {
-    let document = session.path("map.json");
+    let document = session.path(canopy_content::map::package::MAP_FILE);
     let environment = docs
         .map
         .pointer("/landscape/environment")
@@ -759,7 +731,7 @@ pub(crate) fn environment_edit(
     edit
 }
 
-/// The water picker (D171): the biome's own water, or any water profile of the packages
+/// The water picker: the biome's own water, or any water profile of the packages
 /// (still pond, breezy lake), each with its preview. Returns the choice when it changed
 /// (`Some(None)`: back to the biome's own).
 fn water_picker(
@@ -777,11 +749,12 @@ fn water_picker(
     items.extend(
         session
             .blocks
+            .pickers
             .waters
             .iter()
             .map(|(id, name)| (Some(id.clone()), name.clone(), Some(id.clone()))),
     );
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     let current = current.map(str::to_string);
     super::gallery::picture_dropdown(ui, "Water", &current, &items, |ui, r, id| {
         let key = crate::previews::water(id.as_deref().unwrap_or(&format!("biome.{biome}")));
@@ -798,7 +771,7 @@ fn atmosphere_picker(
     session: &mut Session,
     current: Option<&str>,
 ) -> Option<Option<String>> {
-    let atmospheres = session.blocks.atmospheres.clone();
+    let atmospheres = session.blocks.pickers.atmospheres.clone();
     let shown = current.and_then(|c| atmospheres.iter().find(|a| a.id == c));
     // The biome's own: the atmosphere named for it.
     let biome = session
@@ -975,7 +948,7 @@ fn picture(ui: &mut Ui, session: &mut Session, package: Option<&Path>) {
         .on_hover_text("Click to draw the picture again")
         .clicked()
     {
-        session.blocks.write_picture = true;
+        session.blocks.requests.write_picture = true;
     }
 }
 
@@ -1006,8 +979,8 @@ fn upload(file: &Path, dir: &Path) -> Result<(), String> {
 /// The biome picker: the current biome's picture and name, opening every biome with its
 /// picture and what it is about. Returns the biome chosen.
 fn biome_picker(ui: &mut Ui, session: &mut Session, current: &str) -> Option<String> {
-    let biomes = session.blocks.biomes.clone();
-    let palette = &mut session.blocks.palette;
+    let biomes = session.blocks.pickers.biomes.clone();
+    let palette = &mut session.blocks.caches.palette;
     let shown = biomes.iter().find(|b| b.id == current);
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(vec2(width, 56.0), Sense::click());
@@ -1090,315 +1063,6 @@ fn biome_picture(ui: &Ui, palette: &mut Palette, rect: egui::Rect, biome: Option
     }
 }
 
-/// Cells across in all for playable `width` × `height` with `border` round it: the next
-/// multiple of 32, or none past the largest map.
-fn total_size([width, height, border]: [u32; 3]) -> Option<u32> {
-    let total = (width.max(height) + 2 * border).div_ceil(32) * 32;
-    canopy_content::map::valid_size(total.max(128)).then_some(total.max(128))
-}
-
-/// The commands that give the map a playable area of `width` × `height` with `border`
-/// round it: the map grows or shrinks round its playable area, keeping its blocks and
-/// everything on them where they stand on the old playable area (new ground inside, forest
-/// in the border), as one undo step.
-fn resize(session: &Session, docs: &Docs, size: [u32; 3]) -> Option<Edit> {
-    let map = session.map.as_ref()?;
-    let old = Blocks::of(&map.authoring.terrain)?.ok()?;
-    let total = total_size(size)?;
-    let [width, height, _] = size;
-    let snap = |v: u32| v - v % SIZE_STEP;
-    let (x, z) = (snap((total - width) / 2), snap((total - height) / 2));
-    let area = map.playable_area();
-    // How far everything moves (whole steps, so the building lattice holds).
-    let (dx, dz) = (
-        i64::from(x) - i64::from(area.x),
-        i64::from(z) - i64::from(area.z),
-    );
-    let (cx, cz) = (dx as i32, dz as i32);
-    let mut blocks = Blocks::flat(total);
-    let side = blocks.side as i32;
-    let halo = MAP_HALO as i32;
-    // The base layer under the outlines (D191) moves; the outlines are laid on it again.
-    let mut under = old.clone();
-    if let Some(base) = old.base.clone().filter(|b| b.len() == old.columns.len()) {
-        under.columns = base;
-    }
-    for column_z in 0..side {
-        for column_x in 0..side {
-            let (ox, oz) = (column_x - cx, column_z - cz);
-            let block = match under.get(ox, oz) {
-                Some(block) => block,
-                None => {
-                    // New ground: open inside the playable area, forest in the border.
-                    let (wx, wz) = (column_x - halo, column_z - halo);
-                    let inside = wx >= x as i32
-                        && wz >= z as i32
-                        && wx < (x + width) as i32
-                        && wz < (z + height) as i32;
-                    let mut block = Block::ground(1);
-                    if !inside {
-                        block.kind = BlockKind::Wall;
-                    }
-                    block
-                }
-            };
-            blocks.set(column_x, column_z, block);
-        }
-    }
-    // The ramps (D160) move with the ground; those left outside go.
-    blocks.ramps = old
-        .ramps
-        .iter()
-        .map(|r| canopy_content::map::ramp::Ramp {
-            x: r.x + dx as i32,
-            z: r.z + dz as i32,
-            ..*r
-        })
-        .filter(|r| r.x >= 0 && r.z >= 0 && r.x <= total as i32 && r.z <= total as i32)
-        .collect();
-    // The outlines (D191) move with the ground; those left off the map go.
-    let reach = (-(MAP_HALO as f32))..=(total + MAP_HALO) as f32;
-    blocks.outlines = old
-        .outlines
-        .iter()
-        .map(|o| canopy_content::map::outline::Outline {
-            points: o
-                .points
-                .iter()
-                .map(|p| [p[0] + dx as f32, p[1] + dz as f32])
-                .collect(),
-            ..o.clone()
-        })
-        .filter(|o| o.points.iter().flatten().all(|v| reach.contains(v)))
-        .collect();
-    // Their lakes and ramps go with them (keyed by the outline, along its curve); rivers
-    // and hills move with the ground, those left off the map go.
-    let moved = |points: &[[f32; 2]]| -> Option<Vec<[f32; 2]>> {
-        let points: Vec<[f32; 2]> = points
-            .iter()
-            .map(|p| [p[0] + dx as f32, p[1] + dz as f32])
-            .collect();
-        points
-            .iter()
-            .flatten()
-            .all(|v| reach.contains(v))
-            .then_some(points)
-    };
-    blocks.curves = old.curves.clone();
-    blocks.curves.rivers = old
-        .curves
-        .rivers
-        .iter()
-        .filter_map(|r| {
-            Some(canopy_content::map::curves::River {
-                points: moved(&r.points)?,
-                ..r.clone()
-            })
-        })
-        .collect();
-    blocks.curves.hills = old
-        .curves
-        .hills
-        .iter()
-        .filter_map(|h| {
-            Some(canopy_content::map::curves::Hill {
-                points: moved(&h.points)?,
-                ..h.clone()
-            })
-        })
-        .collect();
-    blocks.curves.prune(&blocks.outlines);
-    // The sculpted ground (D122) moves with it, a corner a cell (the hills' part with it).
-    if let Some(shape) = &old.shape {
-        let (n_old, n_new) = (old.corners() as i64, blocks.corners() as i64);
-        let mut moved = vec![0i16; (n_new * n_new) as usize];
-        for j in 0..n_new {
-            for i in 0..n_new {
-                let (oi, oj) = (i - dx, j - dz);
-                if (0..n_old).contains(&oi) && (0..n_old).contains(&oj) {
-                    moved[(j * n_new + i) as usize] = shape[(oj * n_old + oi) as usize];
-                }
-            }
-        }
-        blocks.shape = moved.iter().any(|&v| v != 0).then_some(moved);
-    }
-    blocks.lay_outlines();
-    let terrain = blocks.terrain(total);
-    let (span, vertices) = (terrain.span(), terrain.vertices());
-    let map_doc = session.path("map.json");
-    let set = |document: &str, pointer: &str, value: Value| Command::Set {
-        document: document.to_string(),
-        pointer: pointer.into(),
-        value,
-        at: None,
-    };
-    let (fx, fz) = (dx as f64, dz as f64);
-    let inside =
-        |px: f64, pz: f64| px >= 0.0 && pz >= 0.0 && px < f64::from(total) && pz < f64::from(total);
-    let shifted = |list: &Value, f: &dyn Fn(&Value) -> Option<Value>| -> Value {
-        Value::Array(
-            list.as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(f)
-                .collect(),
-        )
-    };
-    let num = |v: &Value| v.as_f64().unwrap_or(0.0);
-    let entities = shifted(&docs.map["entities"], &|e| {
-        let (px, pz) = (num(&e["position"]["x"]) + fx, num(&e["position"]["y"]) + fz);
-        inside(px, pz).then(|| {
-            let mut e = e.clone();
-            e["position"] = json!({"x": px, "y": pz});
-            e
-        })
-    });
-    let kept: Vec<String> = entities
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|e| e["id"].as_str().map(str::to_string))
-        .collect();
-    let starts = shifted(&docs.map["playerStarts"], &|s| {
-        let (px, pz) = (num(&s["x"]) + fx, num(&s["z"]) + fz);
-        inside(px, pz).then(|| {
-            let mut s = s.clone();
-            s["x"] = json!(px);
-            s["z"] = json!(pz);
-            s
-        })
-    });
-    // Bases (D167) move with the ground; one whose hall spot leaves the map goes.
-    let bases = shifted(&docs.map["bases"], &|b| {
-        let (px, pz) = (num(&b["x"]) + fx, num(&b["z"]) + fz);
-        inside(px, pz).then(|| {
-            let mut b = b.clone();
-            b["x"] = json!(px);
-            b["z"] = json!(pz);
-            b
-        })
-    });
-    let camps = shifted(&docs.map["camps"], &|c| {
-        let members: Vec<Value> = c["members"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|m| m.as_str().is_some_and(|m| kept.iter().any(|k| k == m)))
-            .cloned()
-            .collect();
-        (!members.is_empty()).then(|| {
-            let mut c = c.clone();
-            c["members"] = Value::Array(members);
-            c["home"] = json!({"x": num(&c["home"]["x"]) + fx, "y": num(&c["home"]["y"]) + fz});
-            c
-        })
-    });
-    let objects = shifted(&docs.scenery["objects"], &|o| {
-        let (px, pz) = (num(&o["x"]) + fx, num(&o["z"]) + fz);
-        inside(px, pz).then(|| {
-            let mut o = o.clone();
-            o["x"] = json!(px);
-            o["z"] = json!(pz);
-            o
-        })
-    });
-    let grid = |file: &str, element: Sample, side: u32, bytes: &[u8]| Command::Grid {
-        document: session.path(&format!("terrain/{file}.grid")),
-        element,
-        width: side,
-        height: side,
-        bytes: bytes.to_vec(),
-    };
-    let mut commands = vec![
-        set(&map_doc, "/size", json!(total)),
-        set(
-            &map_doc,
-            "/playable",
-            json!({"x": x, "z": z, "width": width, "height": height}),
-        ),
-        set(&map_doc, "/entities", entities),
-        set(&map_doc, "/playerStarts", starts),
-        set(&map_doc, "/camps", camps),
-        set(&session.path("scenery.json"), "/objects", objects),
-        set(&map_doc, "/bases", bases),
-        grid("heights", Sample::F32, vertices, &terrain.heights.0),
-        grid(
-            "water-heights",
-            Sample::F32,
-            vertices,
-            &terrain.water_heights.0,
-        ),
-        grid("water-flow", Sample::Rgba8, span, &terrain.water_flow.0),
-    ];
-    if let Some(blocks) = &terrain.blocks {
-        commands.push(grid("blocks", Sample::Rgba8, span, &blocks.0));
-    }
-    if let Some(blocked) = &terrain.blocked {
-        commands.push(grid("blocked", Sample::U8, span, &blocked.0));
-    }
-    if old.shape.is_some() {
-        let document = session.path("terrain/shape.grid");
-        commands.push(match &terrain.shape {
-            Some(shape) => {
-                let n = canopy_content::map::shape::corners(total) as u32;
-                Command::Grid {
-                    document,
-                    element: Sample::I16,
-                    width: n,
-                    height: n,
-                    bytes: shape.0.clone(),
-                }
-            }
-            None => Command::Delete { document },
-        });
-    }
-    if !old.curves.is_empty() {
-        let document = session.path(canopy_content::map::package::CURVES_FILE);
-        commands.push(if terrain.curves.is_empty() {
-            Command::Delete { document }
-        } else {
-            set(
-                &document,
-                "",
-                serde_json::to_value(&terrain.curves).unwrap_or_default(),
-            )
-        });
-    }
-    if !old.ramps.is_empty() {
-        let document = session.path(canopy_content::map::package::RAMPS_FILE);
-        commands.push(if terrain.ramps.is_empty() {
-            Command::Delete { document }
-        } else {
-            set(&document, "/ramps", json!(terrain.ramps))
-        });
-    }
-    if !old.outlines.is_empty() {
-        let document = session.path(canopy_content::map::package::OUTLINES_FILE);
-        commands.push(if terrain.outlines.is_empty() {
-            Command::Delete { document }
-        } else {
-            set(&document, "/outlines", json!(terrain.outlines))
-        });
-    }
-    if old.has_layers() {
-        use canopy_content::map::package::BLOCKS_BASE_FILE;
-        let base = session.path(BLOCKS_BASE_FILE);
-        commands.push(match &terrain.blocks_base {
-            Some(grid) => Command::Grid {
-                document: base,
-                element: Sample::Rgba8,
-                width: span,
-                height: span,
-                bytes: grid.0.clone(),
-            },
-            None => Command::Delete { document: base },
-        });
-    }
-    let mut edit = step(session, "Map size", commands);
-    edit.merge = None;
-    Some(edit)
-}
-
 /// What the selection is: one thing in full, several counted; a placement's turn, drops
 /// and wares and a scenery object's turn and scale are edited here.
 fn selection(
@@ -1411,7 +1075,7 @@ fn selection(
     let Some(map) = session.map.clone() else {
         return;
     };
-    let items = session.blocks.selection.clone();
+    let items = session.blocks.selection.items.clone();
     if items.len() > 1 {
         ui.label(
             RichText::new(format!("{} selected", items.len()))
@@ -1576,6 +1240,7 @@ fn selection(
             };
             let name = session
                 .blocks
+                .pickers
                 .catalog
                 .find(&super::Placing::Scenery(object.asset.clone()))
                 .map_or(object.asset.clone(), |e| e.name.clone());
@@ -1669,7 +1334,7 @@ fn number(
 /// Field `field` of scenery.json's object `index`, as one undo step (a drag merges into
 /// one).
 fn object_set(session: &Session, label: &str, index: usize, field: &str, value: f64) -> Edit {
-    let document = session.path("scenery.json");
+    let document = session.path(canopy_content::map::package::SCENERY_FILE);
     let pointer = format!("/objects/{index}/{field}");
     let merge = format!("{document}{pointer}");
     let mut edit = step(
@@ -1697,7 +1362,7 @@ fn header(
     ui.horizontal(|ui| {
         if let Some(texture) = icon
             .as_deref()
-            .and_then(|i| session.blocks.palette.icon(ui.ctx(), i))
+            .and_then(|i| session.blocks.caches.palette.icon(ui.ctx(), i))
         {
             ui.add(egui::Image::from_texture((texture, vec2(40.0, 40.0))).corner_radius(6));
         }

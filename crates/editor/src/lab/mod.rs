@@ -617,3 +617,18 @@ impl Session {
         })
     }
 }
+
+/// A Combat Lab scenario run to its end (or `ticks`), with the lab's tuning switches.
+#[derive(Debug, Clone, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LabRunArgs {
+    /// The scenario: its id (`tower-melee`) or its document (`@labs/tower-melee.lab.json`).
+    /// Unsaved edits play.
+    pub scenario: String,
+    /// Ticks to run (40 a second); the scenario's whole duration when absent.
+    pub ticks: Option<u32>,
+    /// The melee approach: spots (the game's), direct or ring.
+    pub approach: Option<String>,
+    /// Fast melee units lead a fleeing target (lab only).
+    pub lead: Option<bool>,
+}

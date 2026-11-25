@@ -193,9 +193,19 @@ impl<'a> Ui<'a> {
         self.frames(1);
     }
 
-    /// Clicks the widget named `label`; whether there was one (a failed check if not).
+    /// Clicks the widget named `label`; whether there was one (a failed check if not). A
+    /// widget laid out below the view (a long panel) is scrolled up first, as a person
+    /// would.
     pub fn click(&mut self, label: &str) -> bool {
-        match self.find(label) {
+        let height = self.rig.size[1] as f32 / self.rig.scale;
+        let found = match self.find(label) {
+            Some(w) if w.rect.center().y > height => {
+                let (role, name) = (w.role.clone(), w.label.clone());
+                self.field(|v| v.role == role && v.label == name)
+            }
+            found => found,
+        };
+        match found {
             Some(w) if w.enabled => {
                 self.click_at(w.rect.center(), egui::PointerButton::Primary);
                 true
@@ -485,10 +495,39 @@ pub(super) fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The repository's Combat Lab scenarios, put back as they were when the flows end:
+/// the editor mounts them beside the package, so a saved rename writes into them.
+struct LabsKept {
+    labs: PathBuf,
+    copy: PathBuf,
+}
+
+impl LabsKept {
+    fn new(paths: &Paths) -> Result<Self> {
+        let labs = paths.data.join(canopy_content::lab::LABS_FOLDER);
+        let copy = paths.user.join("ui-labs");
+        let _ = std::fs::remove_dir_all(&copy);
+        copy_tree(&labs, &copy)?;
+        Ok(Self { labs, copy })
+    }
+}
+
+impl Drop for LabsKept {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.labs);
+        if let Err(error) = copy_tree(&self.copy, &self.labs) {
+            tracing::warn!(%error, "editor-ui: the lab scenarios could not be put back");
+            return;
+        }
+        let _ = std::fs::remove_dir_all(&self.copy);
+    }
+}
+
 pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
     require(paths, FLOWS_NEED)?;
     let scratch = paths.user.join("ui-base");
     scratch_package(&paths.base(), &scratch)?;
+    let _labs = LabsKept::new(paths)?;
     let mut setup = crate::app::editor_setup(paths);
     setup.base = scratch.clone();
     let format = CAPTURE_FORMAT.remove_srgb_suffix();
@@ -508,26 +547,73 @@ pub(super) fn editor_ui(rig: &mut Rig, paths: &Paths) -> Result<()> {
         report.push_str(&format!("===== {kind:?}\n{}\n\n", ui.dump()));
     }
     std::fs::write(ui.rig.out.join("editor-ui-widgets.txt"), &report)?;
-    shell_flows(&mut ui, &scratch);
-    map_flows(&mut ui);
-    reference_flows(&mut ui, &scratch);
-    select_flows(&mut ui);
-    selection_rules_flows(&mut ui);
-    light_flows(&mut ui);
-    lock_flows(&mut ui);
-    decal_flows(&mut ui);
-    test_flows(&mut ui);
-    last_map_flows(&mut ui, paths, &scratch);
-    detail_flows(&mut ui);
-    scatter_flows(&mut ui);
-    brush_flows(&mut ui);
-    patch_flows(&mut ui);
-    ground_flows(&mut ui, &scratch);
-    workbench_flows(&mut ui);
-    atmosphere_flows(&mut ui);
-    outline_flows(&mut ui, &scratch);
-    close_tab_flows(&mut ui, &scratch);
-    leaving_flows(&mut ui, &scratch);
+    // `CANOPY_UI_FLOWS=atmosphere,lights` runs only those (while working on one; later
+    // flows may count on what earlier ones left).
+    let only = std::env::var("CANOPY_UI_FLOWS").ok();
+    let wanted = |name: &str| {
+        only.as_deref()
+            .is_none_or(|o| o.split(',').any(|n| n == name))
+    };
+    if wanted("shell") {
+        shell_flows(&mut ui, &scratch);
+    }
+    if wanted("map") {
+        map_flows(&mut ui);
+    }
+    if wanted("reference") {
+        reference_flows(&mut ui, &scratch);
+    }
+    if wanted("select") {
+        select_flows(&mut ui);
+    }
+    if wanted("selection_rules") {
+        selection_rules_flows(&mut ui);
+    }
+    if wanted("light") {
+        light_flows(&mut ui);
+    }
+    if wanted("lock") {
+        lock_flows(&mut ui);
+    }
+    if wanted("decal") {
+        decal_flows(&mut ui);
+    }
+    if wanted("test") {
+        test_flows(&mut ui);
+    }
+    if wanted("last_map") {
+        last_map_flows(&mut ui, paths, &scratch);
+    }
+    if wanted("detail") {
+        detail_flows(&mut ui);
+    }
+    if wanted("scatter") {
+        scatter_flows(&mut ui);
+    }
+    if wanted("brush") {
+        brush_flows(&mut ui);
+    }
+    if wanted("patch") {
+        patch_flows(&mut ui);
+    }
+    if wanted("ground") {
+        ground_flows(&mut ui, &scratch);
+    }
+    if wanted("workbench") {
+        workbench_flows(&mut ui);
+    }
+    if wanted("atmosphere") {
+        atmosphere_flows(&mut ui);
+    }
+    if wanted("outline") {
+        outline_flows(&mut ui, &scratch);
+    }
+    if wanted("close_tab") {
+        close_tab_flows(&mut ui, &scratch);
+    }
+    if wanted("leaving") {
+        leaving_flows(&mut ui, &scratch);
+    }
     println!("{}", ui.summary());
     let failures = std::mem::take(&mut ui.failures);
     anyhow::ensure!(

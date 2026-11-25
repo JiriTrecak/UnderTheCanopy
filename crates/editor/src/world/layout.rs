@@ -1717,7 +1717,7 @@ fn measure(
     content: Option<&canopy_content::Content>,
     rect: Rect,
 ) {
-    if !measuring(&session.blocks) || session.blocks.selection.is_empty() {
+    if !measuring(&session.blocks) || session.blocks.selection.items.is_empty() {
         session.blocks.layout.measures = None;
         return;
     }
@@ -1728,6 +1728,7 @@ fn measure(
     let places: Vec<(super::Picked, String, [f64; 2])> = session
         .blocks
         .selection
+        .items
         .iter()
         .filter_map(|(kind, id)| {
             let (x, z) = super::selection_at(map, *kind, id)?;

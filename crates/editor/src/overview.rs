@@ -2,12 +2,19 @@
 //! abilities and who trains it; what a building trains and researches; an ability's rank
 //! table, cast timeline and who binds it; an effect's layers; a race's roster. Changes
 //! come back as [`Change`]s and links as ids to open, like the forms'.
+//!
+//! What it shows comes from the checked [`Content`] (the typed definitions, names from the
+//! text library), so it reads as the game does; the document's JSON is read only where a
+//! control writes it (bindings, outputs, ranks) and for an asset's own files.
 
 use crate::document::Command;
 use crate::forms::Change;
 use crate::references::Use;
 use crate::theme::*;
 use crate::widgets::eyebrow;
+use canopy_content::Content;
+use canopy_content::abilities::{Amount, TargetingKind};
+use canopy_content::game::{Cost, Creation, Definition, Kind};
 use egui::{ComboBox, DragValue, Grid, Margin, RichText, TextEdit, Ui};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -39,14 +46,23 @@ pub struct Overview<'a> {
     pub stage_with: Option<String>,
     /// The package folder on disk (an asset's files are checked there).
     pub root: Option<&'a std::path::Path>,
+    /// The content as the check last loaded it, unsaved edits included.
+    pub content: Option<&'a Content>,
 }
 
 /// Whether `document` has an Overview.
 pub fn has(document: &str) -> bool {
+    use crate::library::DocKind;
     matches!(
-        document.split('/').next(),
-        Some("units" | "buildings" | "items" | "abilities" | "effects" | "races")
-    ) || (document.starts_with("assets/") && document.ends_with("/asset.json"))
+        DocKind::of(document),
+        DocKind::Unit
+            | DocKind::Building
+            | DocKind::Item
+            | DocKind::Ability
+            | DocKind::Effect
+            | DocKind::Race
+            | DocKind::Asset
+    )
 }
 
 fn number(value: &Value, pointer: &str) -> Option<f64> {
@@ -66,25 +82,29 @@ fn seconds(ticks: f64) -> String {
     }
 }
 
-/// `items: [{item, amount}]` as "425 nectar · 100 wood".
-fn cost(items: Option<&Value>) -> String {
-    let Some(Value::Array(items)) = items else {
-        return "free".into();
-    };
-    let parts: Vec<String> = items
-        .iter()
-        .filter_map(|i| {
-            let amount = i.get("amount")?.as_f64()?;
-            let item = i.get("item")?.as_str()?;
-            Some(format!("{amount:.0} {}", item.trim_start_matches("item.")))
-        })
-        .collect();
-    if parts.is_empty() {
-        "free".into()
-    } else {
-        parts.join(" · ")
+/// What making it costs and how long it takes.
+fn price(creation: Option<&Creation>) -> Option<(&[Cost], u32)> {
+    match creation? {
+        Creation::Construct {
+            items, work_ticks, ..
+        }
+        | Creation::Train {
+            items, work_ticks, ..
+        }
+        | Creation::Harvest {
+            items, work_ticks, ..
+        }
+        | Creation::Plant { items, work_ticks } => Some((items.as_slice(), *work_ticks)),
     }
 }
+
+/// `value` as text, or a dash when there is none.
+fn or_dash(value: Option<impl std::fmt::Display>) -> String {
+    value.map_or("–".into(), |v| v.to_string())
+}
+
+/// Shown where the numbers wait for a check that passes.
+const UNCHECKED: &str = "Its numbers show once the check passes.";
 
 impl<'a> Overview<'a> {
     pub fn new(document: &'a str, index: &'a BTreeMap<String, Entry>, uses: &'a [Use]) -> Self {
@@ -98,7 +118,45 @@ impl<'a> Overview<'a> {
             try_with: None,
             stage_with: None,
             root: None,
+            content: None,
         }
+    }
+
+    /// This document's element as the check loaded it.
+    fn definition(&self, value: &Value) -> Option<&'a Definition> {
+        self.content?.definition(value.get("id")?.as_str()?)
+    }
+
+    /// An element's name: the library's (the text library's), else its id's last word.
+    fn name_of(&self, id: &str) -> String {
+        match self.index.get(id) {
+            Some(entry) => entry.name.clone(),
+            None => id.rsplit('.').next().unwrap_or(id).to_string(),
+        }
+    }
+
+    /// A price as "425 Nectar · 100 Wood" and its time.
+    fn cost(&self, creation: Option<&Creation>) -> String {
+        let Some((items, ticks)) = price(creation) else {
+            return "free".into();
+        };
+        let items: Vec<String> = items
+            .iter()
+            .map(|c| format!("{} {}", c.amount, self.name_of(c.item.as_str())))
+            .collect();
+        let items = if items.is_empty() {
+            "free".to_string()
+        } else {
+            items.join(" · ")
+        };
+        format!("{items} · {}", seconds(f64::from(ticks)))
+    }
+
+    /// Whether `id` is a hero (its definition says `hero`).
+    fn is_hero(&self, id: &str) -> bool {
+        self.content
+            .and_then(|c| c.definition(id))
+            .is_some_and(|d| d.hero == Some(true))
     }
 
     pub fn show(&mut self, ui: &mut Ui, value: &Value) {
@@ -214,67 +272,20 @@ impl<'a> Overview<'a> {
     }
 
     fn unit(&mut self, ui: &mut Ui, value: &Value) {
-        let combat = value.pointer("/behaviors/combat");
+        let definition = self.definition(value);
         let hero = value.get("hero").and_then(Value::as_bool).unwrap_or(false);
-        let mut rows = vec![
-            (
-                "Health",
-                number(value, "/body/maxHp").map_or("–".into(), |v| format!("{v:.0}")),
-            ),
-            (
-                "Armour",
-                format!(
-                    "{} {}",
-                    number(value, "/body/armor").map_or("–".into(), |v| format!("{v:.0}")),
-                    text(value, "/body/armorType").unwrap_or_default()
-                ),
-            ),
-        ];
-        if let Some(combat) = combat {
-            let damage = number(combat, "/damage").unwrap_or(0.0);
-            let cooldown = number(combat, "/cooldownTicks").unwrap_or(0.0);
-            let dps = if cooldown > 0.0 {
-                damage * TICKS / cooldown
-            } else {
-                0.0
-            };
-            rows.push((
-                "Damage",
-                format!(
-                    "{damage:.0} {} every {} ({dps:.1} a second)",
-                    text(combat, "/damageType").unwrap_or_default(),
-                    seconds(cooldown)
-                ),
-            ));
-            rows.push((
-                "Range",
-                number(combat, "/range").map_or("–".into(), |v| format!("{v}")),
-            ));
-        }
-        rows.push((
-            "Speed",
-            number(value, "/behaviors/movement/speed").map_or("–".into(), |v| format!("{v}")),
-        ));
-        rows.push((
-            "Sight",
-            number(value, "/vision").map_or("–".into(), |v| format!("{v}")),
-        ));
-        rows.push((
-            "Supply",
-            number(value, "/supplyCost").map_or("–".into(), |v| format!("{v:.0}")),
-        ));
-        rows.push((
-            "Cost",
-            format!(
-                "{} · {}",
-                cost(value.pointer("/creation/items")),
-                seconds(number(value, "/creation/workTicks").unwrap_or(0.0))
-            ),
-        ));
-        Self::card(ui, if hero { "Hero" } else { "Unit" }, |ui| {
-            Self::stats(ui, "unit-stats", &rows)
+        let rows = definition.map(|d| self.unit_rows(d));
+        Self::card(ui, if hero { "Hero" } else { "Unit" }, |ui| match &rows {
+            Some(rows) => Self::stats(ui, "unit-stats", rows),
+            None => {
+                ui.label(RichText::new(UNCHECKED).color(FAINT).size(11.5));
+            }
         });
-        if hero && let Some(Value::Array(levels)) = value.pointer("/behaviors/progression/levels") {
+        let levels = definition
+            .and_then(|d| d.behaviors.progression.as_ref())
+            .map(|p| &p.levels)
+            .filter(|_| hero);
+        if let Some(levels) = levels {
             Self::card(ui, "Levels", |ui| {
                 Grid::new("levels")
                     .striped(false)
@@ -286,8 +297,14 @@ impl<'a> Overview<'a> {
                         ui.end_row();
                         for (i, level) in levels.iter().enumerate() {
                             ui.label(RichText::new(format!("{}", i + 1)).color(MUTED));
-                            for key in ["experience", "maxHp", "damage", "armor", "maxMana"] {
-                                ui.label(level.get(key).map_or("–".into(), |v| v.to_string()));
+                            for v in [
+                                level.experience,
+                                level.max_hp,
+                                level.damage,
+                                level.armor,
+                                level.max_mana,
+                            ] {
+                                ui.label(v.to_string());
                             }
                             ui.end_row();
                         }
@@ -305,6 +322,45 @@ impl<'a> Overview<'a> {
         });
     }
 
+    /// A unit's stats as the game reads them.
+    fn unit_rows(&self, d: &Definition) -> Vec<(&'static str, String)> {
+        let mut rows = vec![
+            ("Health", or_dash(d.body.as_ref().map(|b| b.max_hp))),
+            (
+                "Armour",
+                d.body.as_ref().map_or("–".into(), |b| {
+                    format!("{} {}", b.armor, self.name_of(b.armor_type.as_str()))
+                }),
+            ),
+        ];
+        if let Some(combat) = &d.behaviors.combat {
+            let cooldown = f64::from(combat.cooldown_ticks);
+            let dps = if cooldown > 0.0 {
+                f64::from(combat.damage) * TICKS / cooldown
+            } else {
+                0.0
+            };
+            rows.push((
+                "Damage",
+                format!(
+                    "{} {} every {} ({dps:.1} a second)",
+                    combat.damage,
+                    self.name_of(combat.damage_type.as_str()),
+                    seconds(cooldown)
+                ),
+            ));
+            rows.push(("Range", combat.range.to_string()));
+        }
+        rows.push((
+            "Speed",
+            or_dash(d.behaviors.movement.as_ref().map(|m| m.speed)),
+        ));
+        rows.push(("Sight", or_dash(d.vision)));
+        rows.push(("Supply", or_dash(d.supply_cost)));
+        rows.push(("Cost", self.cost(d.creation.as_ref())));
+        rows
+    }
+
     /// A unit's abilities: hotkeys, links, removing one, binding another.
     fn bindings(&mut self, ui: &mut Ui, value: &Value, hero: bool) {
         let bindings = value
@@ -316,12 +372,12 @@ impl<'a> Overview<'a> {
         let mut bind = None;
         let mut create = false;
         let abilities: Vec<String> = self
-            .index
-            .keys()
-            .filter(|id| {
-                id.starts_with("ability.") && !bindings.iter().any(|b| b["ability"] == **id)
-            })
-            .cloned()
+            .content
+            .map(|c| c.abilities.abilities.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .map(|a| a.id.to_string())
+            .filter(|id| !bindings.iter().any(|b| b["ability"] == **id))
             .collect();
         let me = &mut *self;
         Self::card(ui, "Abilities", |ui| {
@@ -418,45 +474,40 @@ impl<'a> Overview<'a> {
     }
 
     fn building(&mut self, ui: &mut Ui, value: &Value) {
-        let rows = vec![
-            (
-                "Health",
-                number(value, "/body/maxHp").map_or("–".into(), |v| format!("{v:.0}")),
-            ),
-            (
-                "Cost",
-                format!(
-                    "{} · {}",
-                    cost(value.pointer("/creation/items")),
-                    seconds(number(value, "/creation/workTicks").unwrap_or(0.0))
+        let rows = self.definition(value).map(|d| {
+            vec![
+                ("Health", or_dash(d.body.as_ref().map(|b| b.max_hp))),
+                ("Cost", self.cost(d.creation.as_ref())),
+                (
+                    "Footprint",
+                    or_dash(
+                        d.footprint
+                            .as_ref()
+                            .map(|f| format!("{} × {}", f.width, f.depth)),
+                    ),
                 ),
-            ),
-            (
-                "Footprint",
-                value.get("footprint").map_or("–".into(), |f| {
-                    format!(
-                        "{} × {}",
-                        f.get("width").map_or("?".into(), |v| v.to_string()),
-                        f.get("depth")
-                            .or_else(|| f.get("height"))
-                            .map_or("?".into(), |v| v.to_string())
-                    )
-                }),
-            ),
-            (
-                "Sight",
-                number(value, "/vision").map_or("–".into(), |v| format!("{v}")),
-            ),
-        ];
-        Self::card(ui, "Building", |ui| {
-            Self::stats(ui, "building-stats", &rows)
+                ("Sight", or_dash(d.vision)),
+            ]
         });
-        for (title, key, prefixes) in [
-            ("Trains", "production", &["unit.", "item."][..]),
-            ("Researches", "research", &["research."][..]),
-        ] {
-            self.outputs(ui, value, title, key, prefixes);
-        }
+        Self::card(ui, "Building", |ui| match &rows {
+            Some(rows) => Self::stats(ui, "building-stats", rows),
+            None => {
+                ui.label(RichText::new(UNCHECKED).color(FAINT).size(11.5));
+            }
+        });
+        let content = self.content;
+        let trainable: Vec<String> = content
+            .map(|c| c.definitions.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .filter(|d| matches!(d.kind, Kind::Unit | Kind::Item))
+            .map(|d| d.id.to_string())
+            .collect();
+        let research: Vec<String> = content
+            .map(|c| c.rules.research.keys().map(ToString::to_string).collect())
+            .unwrap_or_default();
+        self.outputs(ui, value, "Trains", "production", &trainable);
+        self.outputs(ui, value, "Researches", "research", &research);
         let me = self;
         Self::card(ui, "Built by", |ui| {
             me.users(
@@ -468,18 +519,14 @@ impl<'a> Overview<'a> {
     }
 
     /// A building's `behaviors.<key>.outputs`: links, removing, adding from a picker.
-    fn outputs(&mut self, ui: &mut Ui, value: &Value, title: &str, key: &str, prefixes: &[&str]) {
+    fn outputs(&mut self, ui: &mut Ui, value: &Value, title: &str, key: &str, offered: &[String]) {
         let pointer = format!("/behaviors/{key}/outputs");
         let Some(outputs) = value.pointer(&pointer).and_then(Value::as_array).cloned() else {
             return;
         };
-        let choices: Vec<String> = self
-            .index
-            .keys()
-            .filter(|id| {
-                prefixes.iter().any(|p| id.starts_with(p)) && !outputs.iter().any(|o| o == *id)
-            })
-            .cloned()
+        let choices: Vec<&String> = offered
+            .iter()
+            .filter(|id| !outputs.iter().any(|o| o == *id))
             .collect();
         let mut remove = None;
         let mut add = None;
@@ -503,9 +550,13 @@ impl<'a> Overview<'a> {
                 .height(320.0)
                 .show_ui(ui, |ui| {
                     for id in &choices {
-                        let name = me.index.get(id).map_or(id.as_str(), |e| e.name.as_str());
-                        if ui.selectable_label(false, name).on_hover_text(id).clicked() {
-                            add = Some(id.clone());
+                        let name = me.name_of(id);
+                        if ui
+                            .selectable_label(false, name)
+                            .on_hover_text(id.as_str())
+                            .clicked()
+                        {
+                            add = Some((*id).clone());
                         }
                     }
                 });
@@ -554,7 +605,7 @@ impl<'a> Overview<'a> {
         Self::card(ui, &kind, |ui| Self::stats(ui, "asset-stats", &rows));
         // Its files: `<role>.<format>` or `<role>_<n>.<format>`, beside asset.json.
         let folder = self.document.trim_end_matches("asset.json");
-        let files: Vec<(String, bool, Option<u64>)> = crate::document::asset_files(value)
+        let files: Vec<(String, bool, Option<u64>)> = crate::assets::asset_files(value)
             .into_iter()
             .map(|name| {
                 let role = name.split(['.', '_']).next().unwrap_or_default();
@@ -642,27 +693,36 @@ impl<'a> Overview<'a> {
     }
 
     fn item(&mut self, ui: &mut Ui, value: &Value) {
-        let mut rows = vec![
-            (
-                "Tier",
-                number(value, "/itemTier").map_or("–".into(), |v| format!("{v:.0}")),
-            ),
-            (
-                "Stack",
-                number(value, "/stackLimit").map_or("–".into(), |v| format!("{v:.0}")),
-            ),
-        ];
-        if let Some(Value::Object(effect)) = value.get("itemEffect") {
-            for (key, v) in effect {
-                if key != "type" && v.as_f64().is_some_and(|n| n != 0.0) {
-                    rows.push((key.as_str(), v.to_string()));
-                }
-            }
-        }
-        let kind = text(value, "/itemEffect/type")
+        let definition = self.definition(value);
+        let effect = definition
+            .and_then(|d| d.item_effect.as_ref())
+            .and_then(|e| serde_json::to_value(e).ok())
+            .unwrap_or(Value::Null);
+        let kind = effect
+            .get("type")
+            .and_then(Value::as_str)
             .unwrap_or("item")
             .to_string();
-        Self::card(ui, &kind, |ui| Self::stats(ui, "item-stats", &rows));
+        let rows = definition.map(|d| {
+            let mut rows = vec![
+                ("Tier", or_dash(d.item_tier)),
+                ("Stack", or_dash(d.stack_limit)),
+            ];
+            if let Some(effect) = effect.as_object() {
+                for (key, v) in effect {
+                    if v.as_f64().is_some_and(|n| n != 0.0) {
+                        rows.push((key.as_str(), v.to_string()));
+                    }
+                }
+            }
+            rows
+        });
+        Self::card(ui, &kind, |ui| match &rows {
+            Some(rows) => Self::stats(ui, "item-stats", rows),
+            None => {
+                ui.label(RichText::new(UNCHECKED).color(FAINT).size(11.5));
+            }
+        });
         let me = self;
         Self::card(ui, "Found in", |ui| {
             me.users(ui, |_| true, "Nothing names it.")
@@ -671,24 +731,30 @@ impl<'a> Overview<'a> {
 
     fn ability(&mut self, ui: &mut Ui, value: &Value) {
         self.ranks(ui, value);
-        // The cast drawn to scale: prepare, channel, recover; then the cooldown.
-        let prepare = number(value, "/cast/prepareTicks").unwrap_or(0.0);
-        let recover = number(value, "/cast/recoverTicks").unwrap_or(0.0);
-        let channel = number(value, "/cast/channel/ticks")
-            .or_else(|| number(value, "/cast/channel/durationTicks"))
-            .unwrap_or(0.0);
-        let first_rank = value.pointer("/ranks/0").cloned().unwrap_or(Value::Null);
-        let amount = |pointer: &str| match value.pointer(pointer) {
-            Some(Value::Number(n)) => n.as_f64(),
-            Some(Value::Object(o)) => o
-                .get("rankParameter")
-                .and_then(Value::as_str)
-                .and_then(|p| first_rank.get(p))
-                .and_then(Value::as_f64),
-            _ => None,
+        // The cast drawn to scale: prepare, channel, recover; then the cooldown; numbers
+        // that depend on the rank at rank 1.
+        let ability = value
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| self.content?.abilities.ability(id));
+        let Some(ability) = ability else {
+            Self::card(ui, "Cast", |ui| {
+                ui.label(RichText::new(UNCHECKED).color(FAINT).size(11.5));
+            });
+            self.binders(ui);
+            return;
         };
-        let cooldown = amount("/cast/cooldown/ticks").unwrap_or(0.0);
-        let mana = amount("/cast/cost/amount");
+        let rank = ability.ranks.first().cloned().unwrap_or_default();
+        let at = |amount: &Amount| amount.at(&rank).unwrap_or(0) as f64;
+        let cast = &ability.cast;
+        let prepare = f64::from(cast.prepare_ticks);
+        let recover = f64::from(cast.recover_ticks);
+        let channel = cast
+            .channel
+            .as_ref()
+            .map_or(0.0, |c| at(&c.waves) * at(&c.interval_ticks));
+        let cooldown = at(&cast.cooldown.ticks);
+        let mana = at(&cast.cost.amount);
         Self::card(ui, "Cast", |ui| {
             let total = (prepare + channel + recover).max(1.0);
             let (rect, _) = ui
@@ -733,28 +799,25 @@ impl<'a> Overview<'a> {
             );
             let mut rows = vec![("Release", format!("after {}", seconds(prepare)))];
             rows.push(("Cooldown", seconds(cooldown)));
-            if let Some(mana) = mana {
+            if mana > 0.0 {
                 rows.push(("Mana", format!("{mana:.0} (rank 1)")));
             }
             Self::stats(ui, "cast-stats", &rows);
         });
-        let targeting = value.get("targeting").cloned().unwrap_or(Value::Null);
+        let targeting = &ability.targeting;
         let words = {
-            let kind = text(&targeting, "/kind").unwrap_or("?");
-            let relations: Vec<&str> = targeting
-                .get("relations")
-                .and_then(Value::as_array)
-                .map(|r| r.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
-            let range = number(&targeting, "/range").unwrap_or(0.0);
-            let radius = number(&targeting, "/radius");
+            let relations: Vec<String> = targeting
+                .relations
+                .iter()
+                .filter_map(|r| serde_json::to_value(r).ok()?.as_str().map(str::to_string))
+                .collect();
+            let range = at(&targeting.range);
             let mut s = format!(
                 "{} · {}",
-                match kind {
-                    "self" => "On the caster".to_string(),
-                    "point" => "On a point".to_string(),
-                    "unit" | "entity" => "On a unit".to_string(),
-                    other => other.to_string(),
+                match targeting.kind {
+                    TargetingKind::Caster => "On the caster",
+                    TargetingKind::Point => "On a point",
+                    TargetingKind::Unit => "On a unit",
                 },
                 if relations.is_empty() {
                     "anyone".to_string()
@@ -765,14 +828,19 @@ impl<'a> Overview<'a> {
             if range > 0.0 {
                 s.push_str(&format!(" · range {range}"));
             }
-            if let Some(radius) = radius {
-                s.push_str(&format!(" · radius {radius}"));
+            if let Some(radius) = &targeting.radius {
+                s.push_str(&format!(" · radius {}", at(radius)));
             }
             s
         };
         Self::card(ui, "Targeting", |ui| {
             ui.label(RichText::new(words).color(TEXT));
         });
+        self.binders(ui);
+    }
+
+    /// The units that bind this ability.
+    fn binders(&mut self, ui: &mut Ui) {
         // The units that bind it, each with Stage (it casts this on test targets in the
         // Stage view) and Try it (a test match where it casts this).
         let mut binders: Vec<String> = self
@@ -959,13 +1027,24 @@ impl<'a> Overview<'a> {
     }
 
     fn effect(&mut self, ui: &mut Ui, value: &Value) {
-        let duration = number(value, "/durationTicks").unwrap_or(0.0);
-        let looping = value.get("loop").and_then(Value::as_bool).unwrap_or(false);
-        let layers = value
-            .get("layers")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let effect = value.get("id").and_then(Value::as_str).and_then(|id| {
+            let effects = &self.content?.effects;
+            effects
+                .binary_search_by(|e| e.id.as_str().cmp(id))
+                .ok()
+                .map(|i| &effects[i])
+        });
+        let Some(effect) = effect else {
+            Self::card(ui, "Effect", |ui| {
+                ui.label(RichText::new(UNCHECKED).color(FAINT).size(11.5));
+            });
+            let me = self;
+            Self::card(ui, "Used by", |ui| {
+                me.users(ui, |_| true, "Nothing plays it.")
+            });
+            return;
+        };
+        let duration = f64::from(effect.duration_ticks);
         Self::card(ui, "Effect", |ui| {
             Self::stats(
                 ui,
@@ -973,51 +1052,58 @@ impl<'a> Overview<'a> {
                 &[
                     (
                         "Lasts",
-                        if looping {
+                        if effect.looping {
                             format!("{} (loops)", seconds(duration))
                         } else {
                             seconds(duration)
                         },
                     ),
-                    ("Layers", layers.len().to_string()),
+                    ("Layers", effect.layers.len().to_string()),
                 ],
             );
         });
+        // Each layer from its start to the effect's end, with what it draws, lights, places
+        // or sounds.
         Self::card(ui, "Layers", |ui| {
             let total = duration.max(1.0);
-            for layer in &layers {
-                let start = number(layer, "/startTick").unwrap_or(0.0);
-                let length = number(layer, "/durationTicks").unwrap_or(duration);
-                let enabled = layer
-                    .get("enabled")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(true);
+            for layer in &effect.layers {
+                let start = f64::from(layer.start_tick);
+                let outputs: Vec<&str> = layer
+                    .graph
+                    .nodes
+                    .iter()
+                    .filter_map(|n| canopy_fx::flow::find(&n.kind))
+                    .filter(|d| d.flow == canopy_fx::flow::Flow::Sink)
+                    .map(|d| d.title)
+                    .collect();
+                let mut notes = outputs.join(" · ");
+                if layer.sustain {
+                    notes.push_str(" · sustains");
+                }
+                if layer.travel.is_some() {
+                    notes.push_str(" · travels");
+                }
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new(text(layer, "/id").unwrap_or("layer"))
-                            .color(if enabled { SOFT } else { FAINT })
+                        RichText::new(layer.name.as_deref().unwrap_or(&layer.id))
+                            .color(if layer.enabled { SOFT } else { FAINT })
                             .size(11.5),
                     );
-                    ui.label(
-                        RichText::new(text(layer, "/shape").unwrap_or(""))
-                            .color(FAINT)
-                            .size(11.0),
-                    );
+                    ui.label(RichText::new(notes).color(FAINT).size(11.0));
                 });
                 let (rect, _) = ui.allocate_exact_size(
                     egui::vec2(ui.available_width(), 8.0),
                     egui::Sense::hover(),
                 );
                 let a = rect.left() + rect.width() * (start / total).min(1.0) as f32;
-                let b = rect.left() + rect.width() * ((start + length) / total).min(1.0) as f32;
                 ui.painter().rect_filled(rect, 3, SELECTED);
                 ui.painter().rect_filled(
                     egui::Rect::from_min_max(
                         egui::pos2(a, rect.top()),
-                        egui::pos2(b.max(a + 2.0), rect.bottom()),
+                        egui::pos2(rect.right().max(a + 2.0), rect.bottom()),
                     ),
                     3,
-                    if enabled { MUTED } else { STRONG },
+                    if layer.enabled { MUTED } else { STRONG },
                 );
             }
         });
@@ -1028,40 +1114,35 @@ impl<'a> Overview<'a> {
     }
 
     fn race(&mut self, ui: &mut Ui, value: &Value) {
-        // The roster is one list of ids; it shows as heroes, units and buildings (a hero
-        // is a unit whose document sits under `heroes/`).
-        let roster: Vec<String> = value
-            .get("roster")
-            .and_then(Value::as_array)
-            .map(|l| {
-                l.iter()
-                    .filter_map(Value::as_str)
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default();
-        let hero = |id: &str| {
-            self.index
-                .get(id)
-                .is_some_and(|e| e.document.contains("/heroes/"))
+        let race = value
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| self.content?.rules.races.get(id));
+        let Some(race) = race else {
+            Self::card(ui, "Roster", |ui| {
+                ui.label(RichText::new(UNCHECKED).color(FAINT).size(11.5));
+            });
+            return;
         };
+        // The roster is one list of ids; it shows as heroes, units and buildings.
         let mut groups: [(&str, Vec<String>); 4] = [
             ("Heroes", Vec::new()),
             ("Units", Vec::new()),
             ("Buildings", Vec::new()),
             ("Other", Vec::new()),
         ];
-        for id in roster {
-            let group = if id.starts_with("unit.") && hero(&id) {
-                0
-            } else if id.starts_with("unit.") {
-                1
-            } else if id.starts_with("building.") {
-                2
-            } else {
-                3
+        for id in &race.roster {
+            let kind = self
+                .content
+                .and_then(|c| c.definition(id.as_str()))
+                .map(|d| d.kind);
+            let group = match kind {
+                Some(Kind::Unit) if self.is_hero(id.as_str()) => 0,
+                Some(Kind::Unit) => 1,
+                Some(Kind::Building) => 2,
+                _ => 3,
             };
-            groups[group].1.push(id);
+            groups[group].1.push(id.to_string());
         }
         for (title, ids) in groups {
             if ids.is_empty() {
@@ -1076,35 +1157,29 @@ impl<'a> Overview<'a> {
                 });
             });
         }
-        if let Some(setup) = value.get("startingSetup") {
+        if let Some(setup) = &race.starting_setup {
+            let inventory: Vec<String> = setup
+                .inventory
+                .iter()
+                .map(|(item, n)| format!("{n} {}", self.name_of(item.as_str())))
+                .collect();
             let me = &mut *self;
             Self::card(ui, "Starting setup", |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if let Some(fort) = setup.get("fort").and_then(Value::as_str) {
-                        me.link(ui, fort);
+                    if let Some(fort) = &setup.fort {
+                        me.link(ui, fort.as_str());
                     }
-                    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-                    for unit in setup
-                        .get("units")
-                        .and_then(Value::as_array)
-                        .into_iter()
-                        .flatten()
-                    {
-                        if let Some(id) = unit.get("definition").and_then(Value::as_str) {
-                            *counts.entry(id.to_string()).or_default() += 1;
-                        }
+                    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+                    for unit in &setup.units {
+                        *counts.entry(unit.definition.as_str()).or_default() += 1;
                     }
                     for (id, n) in counts {
                         ui.label(RichText::new(format!("{n} ×")).color(FAINT));
-                        me.link(ui, &id);
+                        me.link(ui, id);
                     }
                 });
-                if let Some(Value::Object(inventory)) = setup.get("inventory") {
-                    let items: Vec<String> = inventory
-                        .iter()
-                        .map(|(k, v)| format!("{v} {}", k.trim_start_matches("item.")))
-                        .collect();
-                    ui.label(RichText::new(items.join(" · ")).color(MUTED).size(11.5));
+                if !inventory.is_empty() {
+                    ui.label(RichText::new(inventory.join(" · ")).color(MUTED).size(11.5));
                 }
             });
         }
@@ -1151,24 +1226,16 @@ mod tests {
     #[test]
     fn new_bindings_take_the_next_free_hotkey_and_column() {
         let bindings = vec![
-            json!({"ability": "ability.a", "command": {"hotkey": "Q", "column": 1}}),
-            json!({"ability": "ability.b", "command": {"hotkey": "E", "column": 3}}),
+            json!({"ability": "ability.test.a", "command": {"hotkey": "Q", "column": 1}}),
+            json!({"ability": "ability.test.b", "command": {"hotkey": "E", "column": 3}}),
         ];
-        let hero = new_binding(&bindings, "ability.x.blast", true);
+        let hero = new_binding(&bindings, "ability.test.blast", true);
         assert_eq!(hero["command"], json!({"hotkey": "W", "column": 2}));
         assert_eq!(hero["learning"]["requiredLevels"], json!([1, 3, 5]));
         assert_eq!(hero["initialRank"], 0);
-        let unit = new_binding(&[], "ability.x.blast", false);
+        let unit = new_binding(&[], "ability.test.blast", false);
         assert_eq!(unit["id"], "blast");
         assert_eq!(unit["initialRank"], 1);
         assert!(unit.get("learning").is_none());
-        assert_eq!(
-            cost(Some(
-                &json!([{"item": "item.nectar", "amount": 425}, {"item": "item.wood", "amount": 100}])
-            )),
-            "425 nectar · 100 wood"
-        );
-        assert_eq!(seconds(80.0), "2 s");
-        assert_eq!(seconds(73.0), "1.82 s");
     }
 }

@@ -204,7 +204,7 @@ const STRIP: i32 = 16;
 /// looks at its own neighbours).
 const REACH: i32 = 2;
 /// Blocks per side of the squares flat tops on sculpted ground merge within: the view
-/// lays its tops over the shape at a corner every 4 m, as it did when a block was 4 m.
+/// lays its tops over the shape at a corner every 4 m.
 const TILE: i32 = 4;
 
 /// The block view's mesh of `blocks`, built whole: what [`mesh_cached`] must equal.

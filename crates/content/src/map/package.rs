@@ -187,6 +187,35 @@ fn grid_path(stem: &str) -> String {
     format!("{TERRAIN_DIR}/{stem}.{GRID_EXTENSION}")
 }
 
+/// One grid file of a map package as `terrain` fills it.
+pub struct TerrainGrid<'a> {
+    /// Its path in the package.
+    pub path: String,
+    pub element: Element,
+    /// Samples across and rows (the paint's rows are its layers' slices stacked).
+    pub width: u32,
+    pub height: u32,
+    /// What `terrain` holds; none where the map has none (its file is absent).
+    pub grid: Option<&'a Grid>,
+}
+
+/// Every grid file the format knows, as `terrain` fills it, in the order the package
+/// lists them.
+pub fn terrain_grids(terrain: &TerrainData) -> impl Iterator<Item = TerrainGrid<'_>> {
+    GRID_FILES.iter().map(move |file| {
+        let grid = (file.get)(terrain);
+        let rows = grid.map_or(0, |g| super::paint::Paint::rows(g, terrain.size));
+        let (width, height) = file.side.of(terrain, rows);
+        TerrainGrid {
+            path: grid_path(file.stem),
+            element: file.element,
+            width,
+            height,
+            grid,
+        }
+    })
+}
+
 fn read_json(package: &Package, file: &str) -> Result<Value, Error> {
     let label = package.label(file);
     let text = package
@@ -468,13 +497,11 @@ pub fn write(map: &UtcMap, id: &str, version: &str, dir: &Path) -> std::io::Resu
     )?;
     write_or_remove(&dir.join(DETAILS_FILE), listed("details", &scene.details))?;
     write_or_remove(&dir.join(PATCHES_FILE), listed("patches", &scene.patches))?;
-    for grid in &GRID_FILES {
-        let bytes = (grid.get)(terrain).map(|g| {
-            let rows = super::paint::Paint::rows(g, terrain.size);
-            let (width, height) = grid.side.of(terrain, rows);
-            g.to_file(grid.element, width, height)
-        });
-        write_or_remove(&dir.join(grid_path(grid.stem)), bytes)?;
+    for file in terrain_grids(terrain) {
+        let bytes = file
+            .grid
+            .map(|g| g.to_file(file.element, file.width, file.height));
+        write_or_remove(&dir.join(&file.path), bytes)?;
     }
     write_or_remove(&dir.join(RAMPS_FILE), listed("ramps", &terrain.ramps))?;
     write_or_remove(

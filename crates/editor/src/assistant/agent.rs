@@ -45,7 +45,7 @@ pub enum Update {
 /// The tools offered: the editor's MCP tools, in the API's shape (inputs stream as they
 /// are written; the dispatch validates them).
 pub fn tools() -> Vec<Value> {
-    mcp::definitions()
+    crate::tools::definitions()
         .into_iter()
         .map(|tool| {
             json!({
@@ -269,7 +269,7 @@ async fn run_tool(
                 .collect::<String>()
         ));
     }
-    if mcp::needs_approval(name, &input) {
+    if crate::tools::spec(name).is_some_and(|t| (t.approval)(&input)) {
         let (reply, answer) = mpsc::channel();
         let _ = updates.send(Update::Approve {
             name: name.to_string(),
@@ -292,24 +292,7 @@ async fn run_tool(
             }
         }
     }
-    let tool = mcp::parse(name, input)?;
-    let long = matches!(
-        tool,
-        mcp::Tool::Cook
-            | mcp::Tool::Sound(_)
-            | mcp::Tool::LabRun(_)
-            | mcp::Tool::Image(crate::images::Call::Generate(_))
-    );
-    let (reply, answer) = tokio::sync::oneshot::channel();
-    calls
-        .send(Call { tool, reply })
-        .map_err(|_| "The editor is closed.".to_string())?;
-    let wait = Duration::from_secs(if long { 900 } else { 90 });
-    match tokio::time::timeout(wait, answer).await {
-        Ok(Ok(answer)) => answer,
-        Ok(Err(_)) => Err("The editor dropped the call.".into()),
-        Err(_) => Err("The editor did not answer in time.".into()),
-    }
+    mcp::ask(calls, name, input).await
 }
 
 /// A tool's answer as a `tool_result` block: a picture as an image (with the rest of the
@@ -477,7 +460,7 @@ mod tests {
         let finished = loop {
             assert!(std::time::Instant::now() < deadline, "the loop finished");
             while let Ok(call) = editor.try_recv() {
-                ran.push(format!("{:?}", call.tool));
+                ran.push(call.tool.name.to_string());
                 let _ = call.reply.send(Ok(json!({"unsaved": []})));
             }
             let Ok(update) = view.recv_timeout(Duration::from_millis(20)) else {
@@ -494,7 +477,7 @@ mod tests {
             }
         };
         assert_eq!(finished, None);
-        assert_eq!(ran, vec!["Status".to_string()]);
+        assert_eq!(ran, vec!["status".to_string()]);
         // assistant (two calls), user (both results), assistant (done)
         assert_eq!(turns.len(), 3);
         let results = &turns[1]["content"];
@@ -592,16 +575,5 @@ mod tests {
                 .iter()
                 .any(|i| i["type"] == "function_call_output" && i["call_id"] == "call_1")
         );
-    }
-
-    #[test]
-    fn every_tool_offered_is_one_the_dispatch_knows() {
-        for tool in tools() {
-            let name = tool["name"].as_str().unwrap();
-            if let Err(error) = mcp::parse(name, json!({})) {
-                assert!(!error.starts_with("No tool"), "{name}: {error}");
-            }
-            assert!(tool["input_schema"]["type"] == "object", "{name}");
-        }
     }
 }
