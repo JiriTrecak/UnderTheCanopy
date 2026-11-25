@@ -136,6 +136,9 @@ pub struct Unit {
     pub route: Vec<u32>,
     /// Where the current route ends.
     pub goal: Option<u32>,
+    /// The point the route ends on when not its goal's centre: where a melee attacker
+    /// stands against a building's wall (`combat::approach`). Kept while the goal is.
+    pub stand: Option<Milli>,
     pub segment: Option<Segment>,
     pub detour: Option<Detour>,
     pub last_moved_tick: Option<u32>,

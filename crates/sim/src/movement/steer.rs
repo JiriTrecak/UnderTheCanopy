@@ -81,28 +81,34 @@ impl Motion {
         let u = e.unit.as_ref().expect("unit");
         let mut route = u.route.clone();
         let since = u.last_moved_tick.unwrap_or(e.ready_tick);
+        // Where a waypoint lies: its cell's centre, or for the goal the stand the route
+        // ends on (a melee attacker against a wall).
+        let stand = u.goal.zip(u.stand);
+        let at = |route: &[u32], i: usize| match stand {
+            Some((goal, p)) if i + 1 == route.len() && route[i] == goal => {
+                Fixed::on(p.x, p.y, self.spatial.point(goal).deck)
+            }
+            _ => self.spatial.point(route[i]),
+        };
         // Only a move order arrives with its group; other routes (work, pursuit, strolls,
         // separation) end on their spot.
         let group_move = matches!(u.order, Some(crate::orders::Order::Move { .. }));
         // Waypoints reached, then the next one if the one after is already in sight.
-        while route
-            .first()
-            .is_some_and(|&n| self.spatial.point(n).same_place(current))
-        {
+        while !route.is_empty() && at(&route, 0).same_place(current) {
             route.remove(0);
         }
         if route.len() >= 2
             && self
                 .spatial
-                .clear_segment(current, self.spatial.point(route[1]), None, &body)
+                .clear_segment(current, at(&route, 1), None, &body)
         {
             route.remove(0);
         }
-        let Some(&next) = route.first() else {
+        if route.is_empty() {
             self.write_route(state, id, route);
             return;
-        };
-        let target = self.spatial.point(next);
+        }
+        let target = at(&route, 0);
         note(trace, |t| {
             t.waypoint = Some((target.x, target.y));
             t.stalled = tick.saturating_sub(since);
@@ -340,6 +346,9 @@ impl Motion {
 
     fn write_route(&self, state: &mut State, id: EntityId, route: Vec<u32>) {
         if let Some(u) = state.entities.get_mut(id).and_then(|e| e.unit.as_mut()) {
+            if route.is_empty() {
+                u.stand = None;
+            }
             u.route = route;
             u.segment = None;
         }
