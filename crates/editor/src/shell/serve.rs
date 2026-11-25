@@ -44,33 +44,74 @@ pub(super) fn autostart(user: Option<&std::path::Path>) -> bool {
     user.is_some_and(|user| crate::settings::read(user).mcp_autostart)
 }
 
+/// The MCP side of the shell: the calls from the server's thread and the assistant's,
+/// those waiting, the server, its token, its setting and its panel.
+pub(super) struct Mcp {
+    pub(super) calls: (
+        std::sync::mpsc::Sender<Call>,
+        std::sync::mpsc::Receiver<Call>,
+    ),
+    /// Calls that arrived while the window slept ([`Shell::wants_frame`]), served first.
+    pub(super) queued: Vec<Call>,
+    /// Calls answered in the order they came: those at the front that depend on the
+    /// check wait for the check of the latest edits (`crate::tools::Timing`).
+    pub(super) after_check: Vec<Call>,
+    pub(super) server: Option<mcp::Server>,
+    pub(super) token: String,
+    /// The server starts with the editor (the setting).
+    pub(super) autostart: bool,
+    /// Why the server could not start.
+    pub(super) error: Option<String>,
+    /// The MCP panel is open.
+    pub(super) open: bool,
+}
+
+impl Mcp {
+    pub(super) fn new(user: Option<&std::path::Path>) -> Self {
+        Self {
+            calls: std::sync::mpsc::channel(),
+            queued: Vec::new(),
+            after_check: Vec::new(),
+            server: None,
+            token: token(user),
+            autostart: autostart(user),
+            error: None,
+            open: false,
+        }
+    }
+}
+
 impl Shell {
     /// The port of the running server.
     pub fn mcp_port(&self) -> Option<u16> {
-        self.server.as_ref().map(|s| s.port)
+        self.mcp.server.as_ref().map(|s| s.port)
     }
 
     /// Starts the server on the port (`CANOPY_MCP_PORT`, else 7431); a taken port is
     /// shown in the MCP panel.
     pub fn start_mcp(&mut self) {
-        if self.server.is_some() || self.store.is_none() {
+        if self.mcp.server.is_some() || self.store.is_none() {
             return;
         }
-        match mcp::start(mcp::port(), self.token.clone(), self.calls.0.clone()) {
+        match mcp::start(
+            mcp::port(),
+            self.mcp.token.clone(),
+            self.mcp.calls.0.clone(),
+        ) {
             Ok(server) => {
-                self.server = Some(server);
-                self.mcp_error = None;
+                self.mcp.server = Some(server);
+                self.mcp.error = None;
             }
             Err(error) => {
                 tracing::warn!(%error, "editor: MCP server");
-                self.mcp_error = Some(format!("Port {} is taken: {error}", mcp::port()));
+                self.mcp.error = Some(format!("Port {} is taken: {error}", mcp::port()));
             }
         }
     }
 
     /// Stops the server.
     pub fn stop_mcp(&mut self) {
-        self.server = None;
+        self.mcp.server = None;
     }
 
     /// Takes in what finished between frames: a check, a cook, files changed on disk.
@@ -85,7 +126,7 @@ impl Shell {
 
     /// The command that adds the server to Claude Code.
     pub fn claude_command(&self) -> String {
-        mcp::claude_command(mcp::port(), &self.token)
+        mcp::claude_command(mcp::port(), &self.mcp.token)
     }
 
     /// What the editor does each frame besides drawing: finished checks, files changed on
@@ -131,20 +172,20 @@ impl Shell {
     /// call waits for it; a tool whose answer depends on the check waits for the check of
     /// the latest edits, including those of calls answered just before it.
     pub fn serve_calls(&mut self) {
-        let arrived: Vec<Call> = std::mem::take(&mut self.queued_calls)
+        let arrived: Vec<Call> = std::mem::take(&mut self.mcp.queued)
             .into_iter()
-            .chain(self.calls.1.try_iter())
+            .chain(self.mcp.calls.1.try_iter())
             .collect();
         if self.first_check_pending() {
-            self.queued_calls = arrived;
+            self.mcp.queued = arrived;
         } else {
-            self.after_check.extend(arrived);
+            self.mcp.after_check.extend(arrived);
         }
-        while let Some(call) = self.after_check.first() {
+        while let Some(call) = self.mcp.after_check.first() {
             if call.tool.timing == Timing::AfterCheck && self.checking() {
                 break;
             }
-            let Call { tool, args, reply } = self.after_check.remove(0);
+            let Call { tool, args, reply } = self.mcp.after_check.remove(0);
             (tool.run)(self, args, reply);
         }
         self.poll_images();
@@ -709,12 +750,12 @@ impl Shell {
     /// The MCP panel: server state, start and stop, the setting, and the command for
     /// Claude Code.
     pub(super) fn mcp_dialog(&mut self, ctx: &egui::Context) {
-        if !self.mcp_open {
+        if !self.mcp.open {
             return;
         }
         let command = self.claude_command();
         let running = self.mcp_port();
-        let mut autostart = self.autostart;
+        let mut autostart = self.mcp.autostart;
         let mut toggle = false;
         let response = egui::Modal::new(Id::new("mcp"))
             .backdrop_color(egui::Color32::from_black_alpha(150))
@@ -729,7 +770,7 @@ impl Shell {
                 ui.set_width(480.0);
                 ui.label(RichText::new("MCP server for agents").size(14.0).color(TEXT));
                 ui.add_space(4.0);
-                let state = match (running, &self.mcp_error) {
+                let state = match (running, &self.mcp.error) {
                     (Some(port), _) => format!("Running on 127.0.0.1:{port}. Agents edit through the editor's commands: their steps undo like yours."),
                     (None, Some(error)) => error.clone(),
                     (None, None) => "Stopped.".into(),
@@ -760,15 +801,15 @@ impl Shell {
                 ui.add_space(8.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.button("Close").clicked() {
-                        self.mcp_open = false;
+                        self.mcp.open = false;
                     }
                 });
             });
         if response.should_close() {
-            self.mcp_open = false;
+            self.mcp.open = false;
         }
-        if autostart != self.autostart {
-            self.autostart = autostart;
+        if autostart != self.mcp.autostart {
+            self.mcp.autostart = autostart;
             if let Some(user) = &self.user {
                 crate::settings::update(user, |s| s.mcp_autostart = autostart);
             }
@@ -831,7 +872,7 @@ mod tests {
     ) -> tokio::sync::oneshot::Receiver<Result<Value, String>> {
         let (reply, answer) = tokio::sync::oneshot::channel();
         let tool = tools::spec(name).unwrap();
-        shell.calls.0.send(Call { tool, args, reply }).unwrap();
+        shell.mcp.calls.0.send(Call { tool, args, reply }).unwrap();
         answer
     }
 
