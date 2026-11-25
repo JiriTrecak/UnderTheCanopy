@@ -143,7 +143,7 @@ fn plan_unit(
         let escaped = !attack.released
             && victim.is_some_and(|v| {
                 weapon.is_some_and(|w| {
-                    let reach = super::swing_reach(senses.catalog, &w, v);
+                    let reach = super::swing_reach(senses.catalog, spatial, &w, e, v);
                     spatial.body_range(e, v) > reach * reach
                 })
             });
@@ -275,15 +275,15 @@ fn plan_unit(
     let holding = matches!(order, Some(Order::Hold)) || unit(state, id).garrison.is_some();
     if holding {
         let e = state.entities.get(id).expect("unit");
-        let out_of_reach = unit(state, id).target.is_some_and(|t| {
+        let beyond = unit(state, id).target.is_some_and(|t| {
             state
                 .entities
                 .get(t)
-                .is_none_or(|t| weapon.is_none_or(|w| spatial.body_range(e, t) > w.range * w.range))
+                .is_none_or(|t| weapon.is_none_or(|w| out_of_reach(spatial, w.range, e, t)))
         });
         let u = unit_mut(state, id);
         discard_navigation(u);
-        if out_of_reach {
+        if beyond {
             finish_combat(u, tick);
         }
     }
@@ -366,7 +366,7 @@ fn plan_unit(
     {
         let e = state.entities.get(id).expect("unit");
         let te = state.entities.get(t).expect("target");
-        if spatial.body_range(e, te) > w.range * w.range
+        if out_of_reach(spatial, w.range, e, te)
             && let Some(near) = closest(
                 senses, spatial, state, targets, candidates, id, w.range, true,
             )
@@ -445,7 +445,7 @@ fn plan_unit(
             state.entities.get(id).expect("unit"),
             state.entities.get(t).expect("target"),
         );
-        if spatial.body_range(e, te) <= w.range * w.range && senses.terrain_clear(state, e, te) {
+        if !out_of_reach(spatial, w.range, e, te) && senses.terrain_clear(state, e, te) {
             let u = unit_mut(state, id);
             discard_navigation(u);
             if u.combat.attack.is_none() && u.combat.cooldown == 0 {
@@ -525,7 +525,7 @@ fn taunted(
         state.entities.get(id).expect("unit"),
         state.entities.get(source).expect("taunter"),
     );
-    if spatial.body_range(e, t) <= w.range * w.range && senses.terrain_clear(state, e, t) {
+    if !out_of_reach(spatial, w.range, e, t) && senses.terrain_clear(state, e, t) {
         let u = unit_mut(state, id);
         discard_navigation(u);
         if u.combat.attack.is_none() && u.combat.cooldown == 0 {
@@ -536,6 +536,12 @@ fn taunted(
         unit_mut(state, id).retry_at = tick + APPROACH_RETRY_TICKS;
     }
     spatial.update_body(state.entities.get(id).expect("unit"));
+}
+
+/// Whether `t` lies past the [`super::reach`] of `e`'s weapon of `range`.
+fn out_of_reach(spatial: &Spatial, range: f64, e: &Entity, t: &Entity) -> bool {
+    let reach = super::reach(spatial, range, e, t);
+    spatial.body_range(e, t) > reach * reach
 }
 
 /// Records where `target` is seen now (old `rememberTarget`).
@@ -555,9 +561,6 @@ fn remember(state: &mut State, id: EntityId, target: EntityId) {
     });
 }
 
-/// The nearest hostile body the unit's weapon can hit and that it perceives, by distance
-/// then id (old `closestTarget`). With `weapon_reach` distances are between body edges
-/// (in reach of the weapon), else from the unit's centre.
 /// Whether `t` stands inside `e`'s weapon's minimum range (siege weapons cannot hit it).
 fn too_close(senses: &Senses, spatial: &Spatial, e: &Entity, t: &Entity) -> bool {
     senses
@@ -565,6 +568,9 @@ fn too_close(senses: &Senses, spatial: &Spatial, e: &Entity, t: &Entity) -> bool
         .is_some_and(|w| w.min_range > 0.0 && spatial.body_range(e, t) < w.min_range * w.min_range)
 }
 
+/// The nearest hostile body the unit's weapon can hit and that it perceives, by distance
+/// then id (old `closestTarget`). With `weapon_reach` distances are between body edges
+/// (in the weapon's [`super::reach`]), else from the unit's centre.
 #[allow(clippy::too_many_arguments)]
 fn closest(
     senses: &Senses,
@@ -578,8 +584,9 @@ fn closest(
 ) -> Option<EntityId> {
     let _span = tracing::trace_span!("target acquisition").entered();
     let actor = state.entities.get(id).expect("unit");
+    // Within a weapon's reach a building counts from the cells beside it, at most a cell.
     let radius = if weapon_reach {
-        spatial.body_of(actor).radius
+        spatial.body_of(actor).radius + (1.0 - range).max(0.0)
     } else {
         0.0
     };
@@ -589,19 +596,19 @@ fn closest(
         f64::from(actor.position.y) / 1000.0,
     );
     let mut best: Option<(f64, EntityId)> = None;
-    let mut best_distance = range * range;
     for &candidate in candidates.iter() {
         let t = state.entities.get(candidate).expect("indexed");
         if !senses.hostile(actor, t) {
             continue;
         }
-        let distance = if weapon_reach {
-            spatial.body_range(actor, t)
+        let (distance, limit) = if weapon_reach {
+            let reach = super::reach(spatial, range, actor, t);
+            (spatial.body_range(actor, t), reach * reach)
         } else {
-            spatial.point_range(x, y, t)
+            (spatial.point_range(x, y, t), range * range)
         };
-        if distance > best_distance
-            || best.is_some_and(|(_, b)| distance == best_distance && candidate >= b)
+        if distance > limit
+            || best.is_some_and(|(d, b)| distance > d || (distance == d && candidate >= b))
         {
             continue;
         }
@@ -612,7 +619,6 @@ fn closest(
             continue;
         }
         best = Some((distance, candidate));
-        best_distance = distance;
     }
     best.map(|(_, id)| id)
 }

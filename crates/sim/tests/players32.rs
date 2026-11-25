@@ -100,12 +100,15 @@ fn thirty_two_players_play_a_skirmish() {
         if tick % 40 == 0 {
             prints.push(world.fingerprint());
         }
+        // Before anyone has walked off: player 32 sees its own hall, not player 31's
+        // beside it nor player 1's far away.
+        if tick == 40 {
+            assert!(sees(&world, last, halls[usize::from(last)]));
+            assert!(!sees(&world, last, halls[usize::from(last - 1)]));
+            assert!(!sees(&world, last, halls[0]));
+            assert!(sees(&world, 0, halls[0]) && !sees(&world, 0, halls[usize::from(last)]));
+        }
     }
-    // Player 32 sees its own hall, not player 31's beside it nor player 1's far away.
-    assert!(sees(&world, last, halls[usize::from(last)]));
-    assert!(!sees(&world, last, halls[usize::from(last - 1)]));
-    assert!(!sees(&world, last, halls[0]));
-    assert!(sees(&world, 0, halls[0]) && !sees(&world, 0, halls[usize::from(last)]));
     world
         .vision()
         .verify(world.state(), world.catalog(), world.terrain())
