@@ -133,7 +133,7 @@ impl Light {
     }
 }
 
-/// Unreal's cascaded shadow maps for its directional light ([`crate::shadow::cascades`]): two
+/// Unreal's cascaded shadow maps for its directional light (the renderer's `shadow::cascades`): two
 /// cascades, the split at 1 / (1 + `exponent`) of the dynamic shadow distance.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -266,7 +266,8 @@ pub struct AmbientOcclusion {
     pub mip_blend: f32,
     pub mip_scale: f32,
     pub mip_threshold: f32,
-    /// Unreal's quality, 0 to 100, already capped by the player's setting.
+    /// Unreal's quality, 0 to 100 (the volume's; the player's setting caps it). 100 when
+    /// absent.
     #[serde(default = "full_quality")]
     pub quality: f32,
 }
