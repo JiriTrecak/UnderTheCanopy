@@ -157,6 +157,11 @@ impl Shell {
             .map(|c| crate::map::tools::tree_kinds(&c))
             .unwrap_or_default();
         let package = self.package.as_ref().map_err(Clone::clone)?.root.clone();
+        // The picture is written at once into the map's folder: a map not saved yet would
+        // be left a folder without its package.
+        if !package.join(root).join("package.json").is_file() {
+            return Err(format!("Save {root} first: its picture goes beside its saved files"));
+        }
         let data = self.data.clone();
         let map = self.loaded_map(root)?.clone();
         // The ground its biome generates from the blocks, as the game shows it.
