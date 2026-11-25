@@ -160,7 +160,9 @@ impl Shell {
         // The picture is written at once into the map's folder: a map not saved yet would
         // be left a folder without its package.
         if !package.join(root).join("package.json").is_file() {
-            return Err(format!("Save {root} first: its picture goes beside its saved files"));
+            return Err(format!(
+                "Save {root} first: its picture goes beside its saved files"
+            ));
         }
         let data = self.data.clone();
         let map = self.loaded_map(root)?.clone();
