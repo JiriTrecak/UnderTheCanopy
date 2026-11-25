@@ -4,8 +4,7 @@
   "kind": "terrain-material",
   "tags": [
     "lookdev",
-    "imagegen",
-    "wood-grave"
+    "imagegen"
   ],
   "resources": [
     {
