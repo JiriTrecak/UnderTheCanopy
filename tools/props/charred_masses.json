@@ -3,10 +3,7 @@
   "tags": ["charred", "rock-mass", "tripo"],
   "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy; made game-ready by tools/props/import_tripo.py (tools/props/charred_masses.json).",
   "items": [
-    {"name": "charred-mass-lobes", "title": "Charred rock mass, lobes", "glb": "mass-lobes.glb", "width": 6.5, "sink": 0.04, "triangles": 5200, "texture": 1024, "tone": 0.95, "saturation": 0.9},
-    {"name": "charred-mass-slab", "title": "Charred rock mass, slab", "glb": "mass-slab.glb", "width": 8.0, "sink": 0.04, "triangles": 5200, "texture": 1024, "tone": 0.95, "saturation": 0.9},
     {"name": "charred-mass-knob", "title": "Charred rock mass, knob", "glb": "mass-knob.glb", "height": 6.0, "sink": 0.03, "triangles": 5200, "texture": 1024, "tone": 0.95, "saturation": 0.9},
-    {"name": "charred-mass-shelf", "title": "Charred rock mass, overhanging shelf", "glb": "mass-shelf.glb", "width": 7.0, "sink": 0.04, "triangles": 5200, "texture": 1024, "tone": 0.95, "saturation": 0.9},
-    {"name": "charred-mass-pair", "title": "Charred rock mass, pair", "glb": "mass-pair.glb", "height": 3.5, "sink": 0.04, "triangles": 5200, "texture": 1024, "tone": 0.95, "saturation": 0.9}
+    {"name": "charred-mass-shelf", "title": "Charred rock mass, overhanging shelf", "glb": "mass-shelf.glb", "width": 7.0, "sink": 0.04, "triangles": 5200, "texture": 1024, "tone": 0.95, "saturation": 0.9}
   ]
 }

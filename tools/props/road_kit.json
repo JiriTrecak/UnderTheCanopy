@@ -115,37 +115,6 @@
       }
     },
     {
-      "name": "footbridge",
-      "id": "asset.models.road.footbridge",
-      "title": "Root road: footbridge",
-      "glb": "road-kit-b.glb",
-      "pick": {
-        "x": [
-          0.0,
-          0.52
-        ]
-      },
-      "width": 14.0,
-      "triangles": 6000,
-      "texture": 1024,
-      "tone": 0.95,
-      "saturation": 0.95,
-      "tags": [
-        "bridge"
-      ],
-      "lay": [
-        0,
-        0,
-        90
-      ],
-      "axes": [
-        0.72,
-        1.0,
-        0.85
-      ],
-      "kind": "bridge"
-    },
-    {
       "name": "arch",
       "id": "asset.models.road.arch",
       "title": "Root road: arch",

@@ -32,18 +32,6 @@
       "tags": ["webs", "cocoon"]
     },
     {
-      "name": "hollow-cocoon-hanging",
-      "title": "Silk cocoon on a dead stalk",
-      "glb": "mp-cocoon-hanging.glb",
-      "height": 8.5,
-      "triangles": 2000,
-      "texture": 1024,
-      "tone": 0.84,
-      "saturation": 0.8,
-      "weld": true,
-      "tags": ["webs", "cocoon"]
-    },
-    {
       "name": "hollow-ant-corpse",
       "title": "Dead ant",
       "glb": "mp-ant-corpse-dark.glb",
