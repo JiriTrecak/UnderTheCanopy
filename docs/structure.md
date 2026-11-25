@@ -1,58 +1,60 @@
 # Repository structure
 
+The overview. Where each system lives in detail, the flows end to end and how to add each kind of thing: the skill [canopy-codebase](../.claude/skills/canopy-codebase/SKILL.md) and its [module index](../.claude/skills/canopy-codebase/modules.md).
+
 ```
 UnderTheCanopy/
-├─ Cargo.toml          Rust workspace
-├─ justfile            every command: just play | replay | profile | cook | check | test | package | server
+├─ Cargo.toml          Rust workspace (crates/*, game)
+├─ justfile            every command: just play | edit | cook | check | autoplay | bench-sim | shot | …
 ├─ AGENTS.md           rules for anyone changing this repository
-├─ crates/             libraries, named canopy-*; added when a milestone needs them
-│  ├─ content/         packages, data model, loading, validation (M1, D53)
-│  ├─ sim/             deterministic simulation; depends only on content (M2)
-│  ├─ assets/          runtime asset format and loader (M3)
-│  ├─ cook/            asset folders → the runtime pack, library and CLI (M3)
-│  ├─ render/          wgpu renderer; knows nothing about the simulation (M3)
-│  ├─ scene/           simulation snapshots → render world, interpolation (M3)
-│  ├─ ui/              HUD toolkit: taffy layout, cosmic-text (M4)
-│  ├─ audio/           playback, voice limiting, music (M4)
-│  ├─ editor/          the editor the game opens as a mode: egui shell, zinc theme (docs/editor.md)
-│  ├─ headless/        the headless tools makers run: autoplay and watch (`canopy autoplay`, `canopy watch`)
-│  ├─ net/             client for the existing match server protocol (M5)
-│  ├─ release/         release log, update feed, package signatures (D43)
-│  ├─ release-tool/    `just release-*`: notes, prepare, build, publish (docs/releases.md)
-│  └─ tls/             the TLS client configuration every HTTPS and WSS client shares
-├─ game/               the executable: window, input, platform paths, screens, the match (play/, sim/ thread, replays), updater, packaging; developer tools in tools/ (feature dev-tools)
-├─ base/               the base package: all game content, its art and its maps (see below)
-├─ art/                image-generation styles and profiles (tool inputs)
-├─ config/             engine settings owned here: player colours, UI (D30)
-├─ labs/               the combat lab's scenarios: development files, never shipped (docs/editor.md)
+├─ crates/             the libraries, named canopy-*
+├─ game/               the executable `canopy`: window, screens, the match, its simulation thread,
+│                      replays, updater, the command line; developer tools behind feature `dev-tools`
+├─ server/             the match server, TypeScript on node: lobby, rooms, lockstep relay (docs/server.md)
+├─ base/               the base package: all game content, its art and its maps
+├─ config/             engine settings owned here: player colours, the UI's theme, layouts and fonts
+├─ labs/               the Combat Lab's scenarios: development files, never shipped
+├─ art/                inputs of the image-generation tooling (styles, profiles)
 ├─ releases/           the release log, gallery media and the release host's identifiers (D43)
-├─ server/             the match server, TypeScript on node: lobby and lockstep relay (docs/server.md)
-├─ docs/               plan, decisions, design; reference/ describes the old game
-├─ .claude/skills/     agent skills describing the content formats (canopy-*)
-└─ tools/              repository scripts
+├─ tools/              authoring scripts (Python, shell); tools/lua holds the generated Lua annotations
+├─ docs/               plan, decisions, design per area; reference/ describes the old game
+└─ .claude/skills/     agent skills: content formats (canopy-*), the codebase, releases
 ```
 
-Phase 2 adds one native editor (docs/plan.md, phase 2).
+## Crates
+
+| Crate | What |
+|---|---|
+| `crates/colour` | `#rrggbb` and the sRGB curve, the same bits on every platform |
+| `crates/tls` | the one TLS setup for every HTTPS and WSS client |
+| `crates/fx` | effect graphs: nodes, checking, compiling to GPU kernels (D113) |
+| `crates/content` | packages, document kinds, loading and layering, validation, schemas, text (D53) |
+| `crates/sim` | the deterministic simulation: rules, AI, map scripts (docs/simulation.md) |
+| `crates/headless` | the headless tools: `canopy autoplay`, `canopy watch` |
+| `crates/assets` | the runtime pack's format, reader and writer |
+| `crates/cook` | asset folders → the runtime pack (`just cook`) |
+| `crates/ui` | the HUD and menu toolkit (docs/ui.md) |
+| `crates/render` | the wgpu renderer over plain data (docs/renderer.md) |
+| `crates/scene` | the only bridge from the simulation and maps to the renderer |
+| `crates/audio` | sound events played: positional sound, voices, music (docs/audio.md) |
+| `crates/net` | the match server's client and its frozen protocol (docs/server.md) |
+| `crates/editor` | the editor the game opens as a mode, with its MCP server (docs/editor.md) |
+| `crates/release`, `crates/release-tool` | release log, update feed, signatures; `just release-*` (docs/releases.md) |
 
 ## Dependency rules
 
 - Crates never depend on `game/`.
-- `canopy-sim` depends only on `canopy-content` (and deterministic math, Lua and `rayon` for order-merged parallel work, D116). No I/O, no clocks, no threads it doesn't own deterministically.
-- `canopy-render` never sees simulation types; `canopy-scene` is the only bridge.
-- Content is always passed in. No code names a shipped content id (`unit.ants.warrior`, a race, a map); tests use their own fixtures.
+- `canopy-sim` depends only on `canopy-content`: no I/O, no clocks, threads only for independent work merged in a fixed order (D4, D116). `crates/sim/clippy.toml` bans unordered containers and the platform's transcendental functions.
+- `canopy-render` never sees simulation types; `canopy-scene` is the only bridge. The renderer reads content's looks, which are data (D240).
+- Content is always passed in. No code names a shipped content id; tests own their data.
+- The game finds every file through `game/src/paths.rs`; tools through `crates/content/src/sources.rs`.
 
 ## Data
 
-All content is in packages (docs/packages.md, D53); the agent skills `canopy-packages`, `canopy-definitions`, `canopy-abilities`, `canopy-assets` and `canopy-maps` describe the formats.
+All content is in packages (docs/packages.md, D53): the base game in `base/`, maps as `base/maps/<group>/<id>.utcm`, campaigns as `base/campaigns/<id>.utcc`. The skills canopy-packages, canopy-definitions, canopy-abilities, canopy-assets and canopy-maps describe the formats; `docs/content-reference.md` lists every field (generated, `just script-docs`).
 
-| Folder | What |
-|---|---|
-| `base/` | the base package: `package.json`; rules, races, behaviours, research, loot pools; one file per unit, building, item, resource, ability and effect; `scenery/`; `landscape/` (biomes, water profiles); `assets/` (one folder per asset with `asset.json`, runtime files and working sources); `maps/<group>/<id>.utcm` and `campaigns/<id>.utcc` (nested packages) |
-| `config/` | engine settings edited by hand (player colours, UI; D30), read at start and shipped |
-| `art/` | inputs of the image-generation tooling (styles, profiles) |
-
-Art files (glb, images, `.blend` sources) are in Git LFS; map grids (`.grid`) and every document stay in plain git. `just cook` turns the asset folders and map previews into the runtime pack `target/cooked/canopy.pack` ([D26](decisions.md)) and stages the base package's documents in `target/cooked/base` for packaging; cooked output is never committed. Players' maps live in the user folder (`maps/`, `downloads/`); replays in `Under the Canopy/Replays` in their documents (D60).
+Art files (glb, images, `.blend` sources) are in Git LFS; documents and map grids stay in plain git. `just cook` turns the asset folders and map previews into the runtime pack (target/cooked/canopy.pack, D26) and stages the base package's documents beside it for packaging; cooked output is never committed. Players' maps live in the user folder; replays in `Under the Canopy/Replays` in their documents (D60).
 
 ## Tests
 
-Unit tests inline; integration tests in each crate's `tests/`. The simulation's are one test binary (`crates/sim/tests/main.rs`, `cargo test -p canopy-sim --test sim <file>::`): every file there is a module of it, because a binary per file compiles the optimised simulation's generic code once a file. Scenario tests are data files beside the simulation crate, with golden replay hashes. Fixtures are test-owned, never shipped content.
+Unit tests inline; integration tests in each crate's tests folder. The simulation's are one test binary: every file in `crates/sim/tests/` is a module declared in `crates/sim/tests/main.rs` (D241); run one with `cargo test -p canopy-sim --test sim <file>::`. Fixtures are test-owned, never shipped content. `just check` (format, clippy with warnings denied, the server's checks, every test) passes before every commit; there is no CI (D50).
