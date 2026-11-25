@@ -1,9 +1,7 @@
 //! Attack, attack-move, hold and stop orders; target choice and switching.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_sim::{World, entity::EntityId, orders::Order};
-use combat_fixture::*;
 use serde_json::json;
 
 fn order(world: &World, placement: &str) -> Option<Order> {

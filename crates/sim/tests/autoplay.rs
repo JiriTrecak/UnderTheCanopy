@@ -1,14 +1,12 @@
 //! Autoplay (docs/campaign.md "Autoplay"): a plan steers player 1 with ordinary commands,
 //! so its run replays exactly from those commands alone.
 
-mod mission_fixture;
-
+use crate::mission_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     Queued, World,
     autoplay::{Autoplay, Status},
 };
-use mission_fixture::*;
 use serde_json::json;
 use std::sync::Arc;
 

@@ -10,8 +10,10 @@
 //! ```
 //!
 //! Options: `--seed <n>` (1), `--minutes <n>` (60, the limit), `--talk` (the mission's
-//! lines too), `--plan <file>` (play another plan on the map, to try changes), `--verify` (replays the run's commands in a fresh match and compares the
-//! fingerprints). Exits non-zero unless every mission played is won.
+//! lines too), `--plan <file>` (play another plan on the map, to try changes), `--verify`
+//! (replays the run's commands in a fresh match alongside, on its own thread, and compares
+//! the fingerprints). Several missions play side by side, one thread each, and print in
+//! order as they finish. Exits non-zero unless every mission played is won.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the run
 
 use canopy_content::{
@@ -27,8 +29,9 @@ use canopy_sim::{
 };
 use std::{
     collections::BTreeMap,
+    fmt::Write as _,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, mpsc},
     time::Instant,
 };
 
@@ -156,7 +159,64 @@ struct Played {
     seconds: f64,
 }
 
-fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, String> {
+/// A mission's printed lines: straight out when it plays alone, kept to print in order when
+/// missions play side by side.
+struct Log {
+    live: bool,
+    kept: String,
+}
+
+impl Log {
+    fn line(&mut self, line: impl std::fmt::Display) {
+        if self.live {
+            println!("{line}");
+        } else {
+            let _ = writeln!(self.kept, "{line}");
+        }
+    }
+}
+
+/// What the replay of a run's commands hears from the run.
+enum Replayed {
+    Command(Queued),
+    /// The run ended at this tick: play up to it and answer the fingerprint.
+    End(u32),
+}
+
+/// Replays the commands `heard` in a fresh match as they come, and answers its fingerprint
+/// at the tick the run ended.
+fn replay(
+    content: Arc<Content>,
+    map: &UtcMap,
+    setup: MatchSetup,
+    start: &CampaignStart,
+    heard: mpsc::Receiver<Replayed>,
+) -> Result<u32, String> {
+    let mut again = World::new_campaign(content, map, setup, start).map_err(|e| e.to_string())?;
+    for message in heard {
+        let tick = match &message {
+            Replayed::Command(command) => command.tick,
+            Replayed::End(tick) => *tick,
+        };
+        while again.tick() < tick {
+            again.step();
+        }
+        match message {
+            Replayed::Command(command) => {
+                let _ = again.enqueue(command);
+            }
+            Replayed::End(_) => return Ok(again.fingerprint()),
+        }
+    }
+    Err("the run ended without its last tick".into())
+}
+
+fn play(
+    args: &Args,
+    base: &Arc<Content>,
+    mission: &Mission,
+    log: &mut Log,
+) -> Result<Played, String> {
     let plan = match &args.plan {
         Some(file) => {
             std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?
@@ -214,10 +274,50 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
     let mut world = World::new_campaign(content.clone(), &map, setup.clone(), &start)
         .map_err(|e| e.to_string())?;
     let mut autoplay = Autoplay::new(&plan, map.clone())?;
-    println!("{} · seed {}", mission.label, args.seed);
+    std::thread::scope(|threads| {
+        let (tell, heard) = mpsc::channel();
+        let verify = args.verify.then(|| {
+            let (content, map, setup, start) = (content.clone(), &map, setup.clone(), &start);
+            threads.spawn(move || replay(content, map, setup, start, heard))
+        });
+        let played = play_out(
+            args,
+            &content,
+            mission,
+            &mut world,
+            &mut autoplay,
+            &tell,
+            log,
+        );
+        let _ = tell.send(Replayed::End(world.tick()));
+        if let Some(verify) = verify {
+            let same = verify.join().expect("the replay")? == world.fingerprint();
+            log.line(format!(
+                "        replay of the commands alone: {}",
+                if same { "the same match" } else { "DIFFERS" }
+            ));
+            if !same {
+                return Err("the replay of the run's commands differs".into());
+            }
+        }
+        Ok(played)
+    })
+}
+
+/// Plays the mission to its end or the time limit, telling the replay every command sent.
+fn play_out(
+    args: &Args,
+    content: &Content,
+    mission: &Mission,
+    world: &mut World,
+    autoplay: &mut Autoplay,
+    replay: &mpsc::Sender<Replayed>,
+    log: &mut Log,
+) -> Played {
+    log.line(format!("{} · seed {}", mission.label, args.seed));
     let started = Instant::now();
     let limit = args.minutes * 60 * SECOND;
-    let mut sent = Vec::new();
+    let mut sent = 0;
     let mut said = u32::MAX;
     let mut objectives = BTreeMap::new();
     let mut error = None;
@@ -225,7 +325,7 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
     while world.tick() < limit && world.state().outcome.is_none() {
         world.step();
         let tick = world.tick();
-        for (seq, action) in autoplay.tick(&mut world).into_iter().enumerate() {
+        for (seq, action) in autoplay.tick(world).into_iter().enumerate() {
             let command = Queued {
                 tick,
                 player: 0,
@@ -233,15 +333,17 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
                 action,
             };
             if std::env::var_os("AUTOPLAY_COMMANDS").is_some() {
-                println!("{}  {:?}", clock(tick), command.action);
+                log.line(format!("{}  {:?}", clock(tick), command.action));
             }
             if let Err(e) = world.enqueue(command.clone()) {
-                println!("{}  command refused: {e}", clock(tick));
+                log.line(format!("{}  command refused: {e}", clock(tick)));
             }
-            sent.push(command);
+            // A replay that failed to start says so when it is joined.
+            let _ = replay.send(Replayed::Command(command));
+            sent += 1;
         }
         for line in autoplay.drain_lines() {
-            println!("{line}");
+            log.line(line);
         }
         let state = world.state();
         if let Ok(watch) = std::env::var("AUTOPLAY_WATCH")
@@ -252,7 +354,7 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
                 .find(|e| e.placement.as_deref() == Some(watch.as_str()))
         {
             let u = e.unit.as_ref();
-            println!(
+            log.line(format!(
                 "{}  {watch} at {:.1},{:.1} hp {:?} order {:?} route {} settled {:?} contained {:?} statuses {} tunnel {:?}",
                 clock(state.tick),
                 f64::from(e.position.x) / 1000.0,
@@ -264,7 +366,7 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
                 u.and_then(|u| u.contained),
                 e.statuses.len(),
                 u.and_then(|u| u.tunnel.as_ref())
-            );
+            ));
         }
         // Refused commands, each new reason once in a row.
         let after = refused.0;
@@ -275,11 +377,11 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
         }) {
             // Each reason once in a row, or again after ten seconds.
             if fact.message != refused.1 || fact.tick >= refused.2 + 10 * SECOND {
-                println!(
+                log.line(format!(
                     "{}  refused: {}",
                     clock(state.tick),
                     content.text.say(&fact.message)
-                );
+                ));
                 refused.2 = fact.tick;
                 if std::env::var_os("AUTOPLAY_COMMANDS").is_some() {
                     for e in state.entities.iter().filter(|e| {
@@ -287,13 +389,13 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
                             && e.unit.as_ref().is_some_and(|u| u.order.is_none())
                             && e.hp.is_some_and(|h| h > 0)
                     }) {
-                        println!(
+                        log.line(format!(
                             "          idle {} {:?} at {},{}",
                             e.id.0,
                             e.placement,
                             e.position.x / 1000,
                             e.position.y / 1000
-                        );
+                        ));
                     }
                 }
             }
@@ -305,23 +407,26 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
             {
                 said = line.id;
                 let say = |s: &str| content.text.say(s);
-                println!(
+                log.line(format!(
                     "{}    {}: {}",
                     clock(state.tick),
                     say(&line.speaker),
                     say(&line.text)
-                );
+                ));
             }
             for (id, objective) in &m.objective_states {
                 if objectives.get(id) != Some(objective) {
-                    println!("{}  objective {id}: {objective:?}", clock(state.tick));
+                    log.line(format!(
+                        "{}  objective {id}: {objective:?}",
+                        clock(state.tick)
+                    ));
                     objectives.insert(id.clone(), *objective);
                 }
             }
             if m.error != error {
                 error = m.error.clone();
                 if let Some(e) = &error {
-                    println!("{}  MISSION SCRIPT ERROR: {e}", clock(state.tick));
+                    log.line(format!("{}  MISSION SCRIPT ERROR: {e}", clock(state.tick)));
                 }
             }
         }
@@ -347,38 +452,17 @@ fn play(args: &Args, base: &Arc<Content>, mission: &Mission) -> Result<Played, S
         Status::Finished => "done".to_string(),
         Status::Failed(e) => format!("failed: {e}"),
     };
-    println!(
+    log.line(format!(
         "{}  {outcome} · {} units left · plan {plan_state} · {} commands · {seconds:.1} s",
         clock(state.tick),
         army,
-        sent.len(),
-    );
-    if args.verify {
-        let mut again =
-            World::new_campaign(content, &map, setup, &start).map_err(|e| e.to_string())?;
-        for command in sent {
-            while again.tick() < command.tick {
-                again.step();
-            }
-            let _ = again.enqueue(command);
-        }
-        while again.tick() < world.tick() {
-            again.step();
-        }
-        let same = again.fingerprint() == world.fingerprint();
-        println!(
-            "        replay of the commands alone: {}",
-            if same { "the same match" } else { "DIFFERS" }
-        );
-        if !same {
-            return Err("the replay of the run's commands differs".into());
-        }
-    }
-    Ok(Played {
+        sent,
+    ));
+    Played {
         won,
         tick: state.tick,
         seconds,
-    })
+    }
 }
 
 fn main() {
@@ -402,15 +486,35 @@ fn main() {
             }
         }
     }
-    let mut results = Vec::new();
-    for name in &names {
-        let result = find(&campaigns, name).and_then(|m| play(&args, &base, &m));
-        if let Err(e) = &result {
-            println!("{name}: {e}");
-        }
-        println!();
-        results.push((name.clone(), result));
-    }
+    let live = names.len() == 1;
+    let results: Vec<(String, Result<Played, String>)> = std::thread::scope(|threads| {
+        let running: Vec<_> = names
+            .iter()
+            .map(|name| {
+                let (args, base, campaigns) = (&args, &base, &campaigns);
+                threads.spawn(move || {
+                    let mut log = Log {
+                        live,
+                        kept: String::new(),
+                    };
+                    let result = find(campaigns, name).and_then(|m| play(args, base, &m, &mut log));
+                    if let Err(e) = &result {
+                        log.line(format!("{name}: {e}"));
+                    }
+                    (log.kept, result)
+                })
+            })
+            .collect();
+        names
+            .iter()
+            .zip(running)
+            .map(|(name, thread)| {
+                let (kept, result) = thread.join().expect("a mission's thread");
+                println!("{kept}");
+                (name.clone(), result)
+            })
+            .collect()
+    });
     if results.len() > 1 {
         println!("mission              outcome   game time   run");
         for (name, result) in &results {

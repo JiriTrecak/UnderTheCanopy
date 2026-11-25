@@ -2,9 +2,7 @@
 //! back, triggers on the holder's own spells, images, items that swap themselves, ability
 //! upgrades, spell block and split shots. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::abilities::EventKind;
 use serde_json::{Value, json};
 

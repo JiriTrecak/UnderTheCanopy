@@ -125,6 +125,15 @@ lto = "thin"
 codegen-units = 1
 debug = "line-tables-only"
 
+[profile.tools]
+# The simulation tools developers wait on (`just autoplay`, `just campaign-test`, `just lab`):
+# release speed without the shipped build's single codegen unit and link-time optimisation,
+# so a change to the simulation rebuilds them in a fraction of the time. Benchmarks and the
+# game keep `release`.
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [profile.profiling]
 # Release speed with full symbols, for Tracy and Instruments.
 inherits = "release"

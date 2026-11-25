@@ -1,11 +1,9 @@
 //! What the HUD and renderer see of the economy: goods, supply and workers, queue and
 //! construction progress, a worker's job and work pose, and a mine's workforce.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_content::game::WorkAnimation;
 use canopy_sim::economy::{JobKind, Phase};
-use economy_fixture::*;
 use serde_json::json;
 
 #[test]

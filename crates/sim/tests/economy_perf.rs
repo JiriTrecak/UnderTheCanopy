@@ -2,10 +2,10 @@
 //! (mining, felling, delivering, building, training, repairing) on a shipped map. A
 //! measurement, not a behaviour test; run it in release:
 //!
-//! `cargo test --release -p canopy-sim --test economy_perf -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim economy_perf:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
-mod span_timer;
+use crate::span_timer;
 
 use canopy_content::{
     Content,

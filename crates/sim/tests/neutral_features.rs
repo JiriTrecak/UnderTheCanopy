@@ -1,9 +1,7 @@
 //! Neutral map features: breakable crates and rubble, items placed on the ground, springs
 //! and shops. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_content::game::Kind;
 use canopy_sim::{World, entity::EntityId};
 use serde_json::{Value, json};

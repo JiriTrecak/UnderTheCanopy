@@ -2,7 +2,7 @@
 //! hides is not drawn and the ground it closed opens, through saves; one it shows closes
 //! that ground again.
 
-mod terrain_fixture;
+use crate::terrain_fixture;
 
 use canopy_sim::{World, mission::sandbox::Scalar};
 use serde_json::json;

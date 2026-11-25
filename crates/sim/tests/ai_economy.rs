@@ -1,8 +1,6 @@
 //! The AI colony planner on test-owned content: build order, placement and recovery.
 
-mod ai_fixture;
-
-use ai_fixture::*;
+use crate::ai_fixture::*;
 use canopy_sim::{
     World,
     terrain::footprint::{Extent, footprint_cells},

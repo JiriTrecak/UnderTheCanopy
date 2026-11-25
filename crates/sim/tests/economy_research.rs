@@ -1,11 +1,9 @@
 //! Research and building upgrades: payment, progress, completion and effects, refunds on
 //! cancel, and their validation.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_content::Id;
 use canopy_sim::{economy::Status, entity::EntityId, state::FactKind};
-use economy_fixture::*;
 use serde_json::json;
 
 fn research(building: u32, id: &str) -> serde_json::Value {

@@ -16,7 +16,6 @@ pub mod audience;
 pub mod check;
 pub mod cinema;
 mod effect;
-mod hook;
 pub mod sandbox;
 mod script;
 pub mod spec;

@@ -4,10 +4,8 @@
 //! while the building is unpowered, stopped when it falls, and resumed exactly from a
 //! save.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::{World, entity::EntityId, state::FactKind};
-use economy_fixture::*;
 use serde_json::{Value, json};
 
 const AT: (f64, f64) = (41.5, 41.5);

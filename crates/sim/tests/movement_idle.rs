@@ -1,9 +1,7 @@
 //! Idle strolls, separating stacked bodies and placing released units.
 
-mod movement_fixture;
-
+use crate::movement_fixture::*;
 use canopy_sim::entity::{Milli, Place};
-use movement_fixture::*;
 
 #[test]
 fn idle_workers_stroll_around_home_at_walking_speed() {

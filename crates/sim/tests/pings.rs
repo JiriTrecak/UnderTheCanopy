@@ -1,8 +1,6 @@
 //! Map pings: the pinging player's team sees them for four seconds, rivals never.
 
-mod economy_fixture;
-
-use economy_fixture::*;
+use crate::economy_fixture::*;
 use serde_json::json;
 
 #[test]

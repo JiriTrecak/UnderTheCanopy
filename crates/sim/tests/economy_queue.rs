@@ -2,8 +2,7 @@
 //! at a time, in the order the player queued them; cancelling lets the next go on; saves
 //! keep the order.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_content::map::UtcMap;
 use canopy_sim::{
     World,
@@ -12,7 +11,6 @@ use canopy_sim::{
         lane::{self, Lane},
     },
 };
-use economy_fixture::*;
 use serde_json::{Value, json};
 
 /// A powered workshop (trains soldiers, researches Amplify) and a house for supply.

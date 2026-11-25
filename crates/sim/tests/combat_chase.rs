@@ -1,9 +1,7 @@
 //! Hitting what moves (Dota's attack range buffer) and picking the next target after a
 //! kill. Test-owned content only.
 
-mod combat_fixture;
-
-use combat_fixture::*;
+use crate::combat_fixture::*;
 use serde_json::json;
 
 #[test]

@@ -1,10 +1,9 @@
 //! `World::rewind` (replays, D60): a world moved to a save of another moment of its match,
 //! back or ahead, plays on exactly as a world restored from that save.
 
-mod ai_fixture;
-mod terrain_fixture;
+use crate::terrain_fixture;
 
-use ai_fixture::*;
+use crate::ai_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{World, teams::Relation};
 use serde_json::json;

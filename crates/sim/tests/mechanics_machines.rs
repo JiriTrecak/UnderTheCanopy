@@ -3,9 +3,7 @@
 //! and speeds units up or follows earlier research, and one-at-a-time units.
 //! Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_content::{Content, testing::DataFolder};
 use canopy_sim::{World, abilities::EventKind};
 use serde_json::{Value, json};

@@ -1,10 +1,8 @@
 //! A busy two-player economy runs identically twice and across a save and restore taken
 //! mid-job; derived indexes rebuilt on load match the incremental ones.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::World;
-use economy_fixture::*;
 use serde_json::json;
 
 fn map() -> canopy_content::map::UtcMap {

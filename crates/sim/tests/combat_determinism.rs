@@ -1,10 +1,8 @@
 //! Battles replay identically, and a save taken mid-fight (swings, missiles and shells in
 //! flight, slows, charges, a lookout, a camp) continues exactly as the original.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_sim::World;
-use combat_fixture::*;
 use serde_json::{Value, json};
 
 const KINDS: [&str; 6] = [

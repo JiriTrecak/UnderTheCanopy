@@ -110,7 +110,7 @@ Every change to a mission ends with its autoplay plan winning headless (docs/cam
 - **Corridor spawns:** a scripted neutral building where the corridor is under 7 cells.
 - **A dry run of every scene,** skipped with every scripted placement spawned: no script error, cinematic mode off at its end, nobody left where it cannot step.
 
-Read the routes, widths and flags with `cargo test -p canopy-sim --test mission_shipped -- --nocapture`. Fix a finding in the map package (map.json, scenery.json, mission.lua, or the blocks for terrain), then prove the mission again.
+Read the routes, widths and flags with `cargo test -p canopy-sim --test sim mission_shipped:: -- --nocapture`. Fix a finding in the map package (map.json, scenery.json, mission.lua, or the blocks for terrain), then prove the mission again.
 
 ## Pitfalls that already cost a day
 

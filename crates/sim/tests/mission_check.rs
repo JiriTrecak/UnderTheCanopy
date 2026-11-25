@@ -2,11 +2,9 @@
 //! units, wave regions on buildings, routes judged by the real pathfinder with their
 //! narrowest width, scripted crates walling a corridor, and every scene dry-run skipped.
 
-mod mission_fixture;
-
+use crate::mission_fixture::*;
 use canopy_content::map::{UtcMap, grid::Grid};
 use canopy_sim::mission::check::{self, Report};
-use mission_fixture::*;
 use serde_json::json;
 
 /// A valid scene: the hero walks, turns, speaks; the battle comes back.

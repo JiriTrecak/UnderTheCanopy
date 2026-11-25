@@ -1,9 +1,7 @@
 //! Experience, levels and fallen heroes on test-owned content.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_sim::{World, mission::Systems, state::FactKind, stats::Stats};
-use combat_fixture::*;
 use serde_json::{Value, json};
 
 fn experience(world: &World, placement: &str) -> u32 {

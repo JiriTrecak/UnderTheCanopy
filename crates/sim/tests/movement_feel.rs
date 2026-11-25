@@ -5,13 +5,11 @@
 //! distance, how deep bodies overlapped and how much units kept moving after arriving.
 //! Measurements, not behaviour tests:
 //!
-//! `cargo test --release -p canopy-sim --test movement_feel -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim movement_feel:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // facing measured with platform trigonometry, not simulated
 
-mod movement_fixture;
-
+use crate::movement_fixture::*;
 use canopy_sim::World;
-use movement_fixture::*;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 

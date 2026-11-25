@@ -54,4 +54,4 @@ Art files (glb, images, `.blend` sources) are in Git LFS; map grids (`.grid`) an
 
 ## Tests
 
-Unit tests inline; integration tests in each crate's `tests/`. Scenario tests are data files beside the simulation crate, with golden replay hashes. Fixtures are test-owned, never shipped content.
+Unit tests inline; integration tests in each crate's `tests/`. The simulation's are one test binary (`crates/sim/tests/main.rs`, `cargo test -p canopy-sim --test sim <file>::`): every file there is a module of it, because a binary per file compiles the optimised simulation's generic code once a file. Scenario tests are data files beside the simulation crate, with golden replay hashes. Fixtures are test-owned, never shipped content.

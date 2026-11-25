@@ -3,9 +3,7 @@
 //! concealment and detection, and forms (combat profile, scale, flight, grounding).
 //! Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::{abilities::EventKind, stats::move_speed_permille};
 use serde_json::json;
 

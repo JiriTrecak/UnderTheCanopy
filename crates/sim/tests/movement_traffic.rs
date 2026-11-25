@@ -1,10 +1,8 @@
 //! Traffic: bodies never overlap or cut through terrain, crowds pass chokepoints, opposing
 //! streams pass each other, deadlocks are negotiated and idle allies step aside.
 
-mod movement_fixture;
-
+use crate::movement_fixture::*;
 use canopy_sim::{World, entity::EntityId, spatial::Fixed};
-use movement_fixture::*;
 use serde_json::json;
 
 /// Runs `ticks`, checking after every tick that each unit's step was clear of terrain and

@@ -1,7 +1,7 @@
 //! Construction: placement rules with the old messages, a site from bill to completion,
 //! cancelling with a refund, and repair.
 
-mod economy_fixture;
+use crate::economy_fixture;
 
 use canopy_sim::{orders::Order, state::FactKind};
 use economy_fixture::*;

@@ -2,9 +2,7 @@
 //! shield, a rescue from a lethal blow, weapon-hit procs, lifesteal and reflection, item
 //! blocking. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::stats::Stats;
 use serde_json::{Value, json};
 

@@ -5,27 +5,23 @@
 //!
 //! The full matches take minutes and are ignored; run them in release:
 //!
-//! `cargo test --release -p canopy-sim --test ai_match -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim ai_match:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the long matches
 
-use canopy_content::{Content, map, map::UtcMap};
+use crate::shipped;
+use canopy_content::{Content, map::UtcMap};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, state::Outcome};
-use std::{path::Path, sync::Arc, time::Instant};
-
-fn data() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
+use std::{sync::Arc, time::Instant};
 
 fn content() -> Arc<Content> {
-    Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}")))
+    shipped::base().clone()
 }
 
 /// The shipped maps that can hold a match (not testbeds or missions), fewest starts first.
 fn maps() -> Vec<UtcMap> {
-    let mut maps: Vec<UtcMap> = map::library(data())
-        .unwrap_or_else(|errors| panic!("{errors}"))
+    let mut maps: Vec<UtcMap> = shipped::maps()
         .iter()
-        .map(|file| file.load().unwrap_or_else(|errors| panic!("{errors}")))
+        .map(|s| s.map.clone())
         .filter(|map| !map.sandbox && map.mission.is_none())
         .collect();
     maps.sort_by(|a, b| (a.player_starts.len(), &a.name).cmp(&(b.player_starts.len(), &b.name)));
@@ -160,8 +156,11 @@ fn a_match_plays_the_same_on_one_worker_thread_and_on_many() {
             .expect("thread pool")
             .install(|| play(&content, &map, 400, None))
     };
-    let (alone, alone_world) = on(1);
-    let (many, many_world) = on(4);
+    // The two pools play side by side.
+    let ((alone, alone_world), (many, many_world)) = std::thread::scope(|scope| {
+        let many = scope.spawn(|| on(4));
+        (on(1), many.join().expect("the match on four threads"))
+    });
     assert_eq!(alone, many, "{}: thread count changes the match", map.name);
     assert_eq!(alone_world.state(), many_world.state());
 }

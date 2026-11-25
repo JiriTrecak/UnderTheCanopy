@@ -1,10 +1,8 @@
 //! Duels with exact outcomes: melee, missiles, armour, shells, charges, flying targets.
 //! The numbers are the old game's (`settlers-web`) for the same content and map.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_sim::{World, entity::EntityId, state::FactKind};
-use combat_fixture::*;
 use serde_json::json;
 
 /// Ticks at which `placement`'s health changed while it lived, with the new health.

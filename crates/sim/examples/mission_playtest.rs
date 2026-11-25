@@ -5,7 +5,7 @@
 //! build up, hold the waves and win, the mission is winnable and its waves are fair.
 //!
 //! ```text
-//! cargo run --release -p canopy-sim --example mission_playtest -- --data . \
+//! cargo run --profile tools -p canopy-sim --example mission_playtest -- --data . \
 //!     --map base/campaigns/<campaign>.utcc/missions/<map>.utcm [--minutes 30] \
 //!     [--seed 1] [--tech id,id,…] [--style standard|rush|expand|tech] [--every 60]
 //! ```

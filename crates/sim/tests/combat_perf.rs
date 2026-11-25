@@ -1,13 +1,12 @@
 //! Combat cost per tick. Measurements, not behaviour tests; run them in release:
 //!
-//! `cargo test --release -p canopy-sim --test combat_perf -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim combat_perf:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
-mod combat_fixture;
-mod span_timer;
+use crate::span_timer;
 
+use crate::combat_fixture::*;
 use canopy_sim::World;
-use combat_fixture::*;
 use serde_json::{Value, json};
 use span_timer::SpanTimer;
 use std::{sync::Arc, time::Instant};

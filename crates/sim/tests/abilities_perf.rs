@@ -1,12 +1,11 @@
 //! Ability cost per tick. Measurements, not behaviour tests; run them in release:
 //!
-//! `cargo test --release -p canopy-sim --test abilities_perf -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim abilities_perf:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
-mod abilities_fixture;
-mod span_timer;
+use crate::span_timer;
 
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 use serde_json::{Value, json};
 use span_timer::SpanTimer;

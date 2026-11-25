@@ -15,7 +15,7 @@
 //! seconds and prints the tally at the end (where its time goes).
 //!
 //! ```text
-//! cargo run --release -p canopy-sim --example map_watch -- --data . --map <id> \
+//! cargo run --profile tools -p canopy-sim --example map_watch -- --data . --map <id> \
 //!     [--minutes 20] [--every 60] [--seed 1] [--races ants,beetles] [--seats 6]
 //! ```
 #![allow(clippy::disallowed_methods)]

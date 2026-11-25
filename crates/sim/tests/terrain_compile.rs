@@ -1,6 +1,6 @@
 //! Compiling a map into simulation terrain, on test-owned content and maps.
 
-mod terrain_fixture;
+use crate::terrain_fixture;
 
 use canopy_content::{map::HeightMode, placement::Owner};
 use canopy_sim::terrain::{SurfacePoint, Terrain, TerrainPoint, WADING_DEPTH_CM};

@@ -1,14 +1,9 @@
 //! Every shipped map runs identically twice and across save/restore.
 
-use canopy_content::{Content, map};
+use crate::shipped;
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
-use std::{path::Path, sync::Arc};
 
 const TICKS: u32 = 400;
-
-fn data() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
 
 fn setup(players: usize) -> MatchSetup {
     let slots = (0..players as u8)
@@ -82,19 +77,8 @@ fn run(world: &mut World, ticks: u32) -> Vec<u32> {
 
 #[test]
 fn shipped_maps_simulate_deterministically() {
-    let content = Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}")));
-    let maps = map::library(data()).unwrap_or_else(|errors| panic!("{errors}"));
-    assert!(!maps.is_empty());
-    for file in maps {
-        let map = file.load().unwrap_or_else(|errors| panic!("{errors}"));
-        let packages = canopy_content::kinds::match_packages(data(), &file.path)
-            .unwrap_or_else(|e| panic!("{}: {e}", file.file));
-        let content = match Content::layered(&packages, canopy_content::assets::Files::Check) {
-            Some(loaded) => {
-                Arc::new(loaded.unwrap_or_else(|errors| panic!("{}: {errors}", file.file)))
-            }
-            None => content.clone(),
-        };
+    shipped::each(|shipped| {
+        let (file, map, content) = (&shipped.file, &shipped.map, &shipped.content);
         // A mission seats player 1 with or without a start.
         let setup = setup(
             map.player_starts
@@ -102,7 +86,7 @@ fn shipped_maps_simulate_deterministically() {
                 .max(usize::from(map.mission.is_some())),
         );
         let start = || {
-            let mut world = World::new(content.clone(), &map, setup.clone())
+            let mut world = World::new(content.clone(), map, setup.clone())
                 .unwrap_or_else(|e| panic!("{}: {e}", file.id));
             march(&mut world);
             world
@@ -126,12 +110,12 @@ fn shipped_maps_simulate_deterministically() {
         let mut resumed_fingerprints = run(&mut halfway, TICKS / 2);
         let save = serde_json::to_string(&halfway.save()).unwrap();
         let mut resumed =
-            World::restore(content.clone(), &map, serde_json::from_str(&save).unwrap()).unwrap();
+            World::restore(content.clone(), map, serde_json::from_str(&save).unwrap()).unwrap();
         resumed_fingerprints.extend(run(&mut resumed, TICKS / 2));
         assert_eq!(
             resumed_fingerprints, reference,
             "{}: save/restore changes the simulation",
             file.id
         );
-    }
+    });
 }

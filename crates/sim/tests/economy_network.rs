@@ -2,10 +2,8 @@
 //! pauses work until power returns, construction goes on regardless, research widens it,
 //! and the derived network survives saves.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::{World, economy::Status, entity::EntityId};
-use economy_fixture::*;
 use serde_json::{Value, json};
 
 fn build(worker: u32, definition: &str, x: f64, y: f64) -> Value {

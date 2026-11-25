@@ -1,9 +1,7 @@
 //! Casting: command validation, phases, mana and cooldowns, autocast, learning, channels,
 //! determinism and save/restore in the middle of a cast. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::{World, abilities::EventKind};
 use serde_json::json;
 
