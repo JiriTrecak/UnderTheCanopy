@@ -9,7 +9,9 @@
 //!   computer players' to keep and whose ways the mission check judges);
 //! - pass the mission check when it has a script ([`crate::mission::check`]: stranded
 //!   units, routes, the scenes' dry run);
-//! - name only text keys its text library holds ([`canopy_content::map::unknown_text`]).
+//! - name only text keys its text library holds: in its objectives
+//!   ([`canopy_content::map::unknown_text`]), and in its script and layouts (the mission
+//!   check).
 //!
 //! The shipped maps' and campaigns' tests run this too. Nothing here reads files.
 

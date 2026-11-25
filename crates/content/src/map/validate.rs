@@ -61,13 +61,10 @@ fn race_setup<'r>(rules: &'r Rules, race: Option<&str>) -> Result<&'r StartingSe
     }
 }
 
-/// The prefixes of the text keys a mission script names as string literals (D96): its
-/// lines, objectives, campaign fields and speakers. Other dotted strings in a script are
-/// ids and store keys, not text.
-const SCRIPT_KEY_PREFIXES: [&str; 4] = ["line.", "objective.", "campaign.", "speaker."];
-
-/// The text keys `map`'s objectives and mission script name that `text` (the base, the
-/// campaign's and the map's text layered) does not hold: one error each.
+/// The text keys `map`'s objectives name (their titles and descriptions) that `text` (the
+/// base, the campaign's and the map's text layered) does not hold: one error each. The
+/// keys a script names are the mission check's (`canopy_sim::mission::check`), which reads
+/// them by the API's signatures.
 pub fn unknown_text(map: &UtcMap, text: &crate::text::Text) -> Vec<Error> {
     let Some(mission) = &map.mission else {
         return Vec::new();
@@ -77,14 +74,7 @@ pub fn unknown_text(map: &UtcMap, text: &crate::text::Text) -> Vec<Error> {
         .iter()
         .flatten()
         .flat_map(|o| [o.title.as_str(), o.description.as_str()]);
-    let literals = mission
-        .script
-        .split('"')
-        .skip(1)
-        .step_by(2)
-        .filter(|s| SCRIPT_KEY_PREFIXES.iter().any(|p| s.starts_with(p)));
     let mut unknown: Vec<&str> = objectives
-        .chain(literals)
         .filter(|key| text.get(key).is_none() && crate::text::looks_like_key(key))
         .collect();
     unknown.sort_unstable();
