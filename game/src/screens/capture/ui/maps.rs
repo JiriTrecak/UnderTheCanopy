@@ -205,7 +205,7 @@ pub(super) fn map_flows(ui: &mut Ui) {
     let soil = ui
         .widgets()
         .iter()
-        .find(|w| w.role == "Button" && w.label == "Reference earth")
+        .find(|w| w.role == "Button" && w.label == "Ancient grass")
         .map(|w| w.rect.top());
     ui.check(
         matches!((brush, soil), (Some(b), Some(s)) if b < s),
@@ -220,7 +220,7 @@ pub(super) fn map_flows(ui: &mut Ui) {
     ui.key(Key::A, Modifiers::NONE);
     ui.settle();
     ui.check(
-        ui.find("Short grass").is_some(),
+        ui.find("Moss grass").is_some(),
         "Grass shows its kinds as tiles",
     );
     let _ = ui.shoot("editor-ui-gallery-grass");
@@ -228,7 +228,7 @@ pub(super) fn map_flows(ui: &mut Ui) {
     ui.settle();
     if open_dropdown(ui, "Water") {
         ui.check(
-            ui.shows("The biome's own") && ui.shows("Forest pond"),
+            ui.shows("The biome's own") && ui.shows("Enchanted Forest water"),
             "the map's water is a gallery of the water profiles",
         );
         let _ = ui.shoot("editor-ui-gallery-water");

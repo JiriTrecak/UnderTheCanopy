@@ -359,7 +359,7 @@ pub(super) fn brush_flows(ui: &mut Ui) {
     );
     let _ = ui.shoot("editor-ui-brush-presets-soil");
     // A soil that differs from the ground there, speckled and then hard.
-    ui.click("Clover carpet");
+    ui.click("Leaf litter");
     hover(ui);
     let shown = brush(ui)["shown"].clone();
     ui.check(
@@ -378,7 +378,7 @@ pub(super) fn brush_flows(ui: &mut Ui) {
     ui.settle();
     ui.check(unsaved(ui) > before, "a speckled dab paints");
     undo_all(ui, 3);
-    ui.click("Damp brown");
+    ui.click("Ancient ground");
     ui.click("Soft");
     ui.send(vec![egui::Event::PointerMoved(view)]);
     ui.key(Key::OpenBracket, Modifiers::NONE);
