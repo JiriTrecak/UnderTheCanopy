@@ -250,7 +250,8 @@
       "The observer panel's income counts every delivery at any frame rate or speed.",
       "Orders work again after an online match reconnects on its own, including one given right after.",
       "Defense of the Forest: computer heroes judge enemy respawns by Turbo's timings.",
-      "Allies of the winning player now see Victory and hear the victory music."
+      "Allies of the winning player now see Victory and hear the victory music.",
+      "Melee units attack buildings again instead of standing still in front of them."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
