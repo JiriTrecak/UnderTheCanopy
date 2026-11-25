@@ -35,7 +35,12 @@ fn material(id: &str) -> [f32; 3] {
 
 /// The map as an RGB picture, `scale` pixels per cell, the starts in the players'
 /// `colours`.
-pub fn picture(map: &UtcMap, scale: u32, colours: &[[u8; 3]]) -> Result<image::RgbImage, String> {
+pub fn picture(
+    map: &UtcMap,
+    scale: u32,
+    colours: &[[u8; 3]],
+    trees: &[String],
+) -> Result<image::RgbImage, String> {
     let scale = scale.max(1);
     let mut out = match crate::world::layout::sheet(map, scale as usize) {
         Some(sheet) => {
@@ -51,7 +56,7 @@ pub fn picture(map: &UtcMap, scale: u32, colours: &[[u8; 3]]) -> Result<image::R
         None => heights(map, scale)?,
     };
     curves(&mut out, map, scale);
-    marks(&mut out, map, scale, colours);
+    marks(&mut out, map, scale, colours, trees);
     Ok(out)
 }
 
@@ -209,16 +214,22 @@ fn heights(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
     Ok(out)
 }
 
-/// Trees and props, placements, camps' reach and starts marked over the ground.
-fn marks(out: &mut image::RgbImage, map: &UtcMap, scale: u32, colours: &[[u8; 3]]) {
+/// Trees (the content's tree kinds) and props, placements, camps' reach and starts marked
+/// over the ground.
+fn marks(
+    out: &mut image::RgbImage,
+    map: &UtcMap,
+    scale: u32,
+    colours: &[[u8; 3]],
+    trees: &[String],
+) {
     let out = &mut *out;
     for o in &map.authoring.objects {
-        let colour =
-            if o.asset.contains("pine") || o.asset.contains("tree") || o.asset.contains("oak") {
-                [26, 64, 30]
-            } else {
-                [70, 70, 60]
-            };
+        let colour = if trees.contains(&o.asset) {
+            [26, 64, 30]
+        } else {
+            [70, 70, 60]
+        };
         fill(
             out,
             scale,
@@ -265,8 +276,13 @@ fn marks(out: &mut image::RgbImage, map: &UtcMap, scale: u32, colours: &[[u8; 3]
 }
 
 /// The picture as PNG bytes.
-pub fn png(map: &UtcMap, scale: u32, colours: &[[u8; 3]]) -> Result<Vec<u8>, String> {
-    let picture = picture(map, scale, colours)?;
+pub fn png(
+    map: &UtcMap,
+    scale: u32,
+    colours: &[[u8; 3]],
+    trees: &[String],
+) -> Result<Vec<u8>, String> {
+    let picture = picture(map, scale, colours, trees)?;
     let mut bytes = Vec::new();
     picture
         .write_to(
@@ -322,7 +338,7 @@ mod tests {
         }))
         .expect("a test map");
         map.authoring.terrain = Blocks::flat(256).terrain(256);
-        let bare = picture(&map, 1, &[]).unwrap();
+        let bare = picture(&map, 1, &[], &[]).unwrap();
         let mut blocks = Blocks::of(&map.authoring.terrain).unwrap().unwrap();
         let prior = blocks.clone();
         blocks.curves.hills = vec![Hill {
@@ -342,7 +358,7 @@ mod tests {
         }];
         blocks.settle_outlines(&prior);
         blocks.apply(&mut map.authoring.terrain);
-        let shown = picture(&map, 1, &[]).unwrap();
+        let shown = picture(&map, 1, &[], &[]).unwrap();
         if let Ok(path) = std::env::var("CANOPY_PICTURE_OUT") {
             shown.save(path).unwrap();
         }

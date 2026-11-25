@@ -22,9 +22,13 @@ impl Shell {
             .as_deref()
             .map(crate::map::preview::player_colours)
             .unwrap_or_default();
+        let trees = self
+            .content()
+            .map(|c| crate::map::tools::tree_kinds(&c))
+            .unwrap_or_default();
         let map = self.loaded_map(&root)?;
         let scale = args.scale.unwrap_or((1024 / map.size).max(1)).clamp(1, 4);
-        let png = crate::map::picture::png(map, scale, &colours)?;
+        let png = crate::map::picture::png(map, scale, &colours, &trees)?;
         use base64::Engine;
         Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
     }
@@ -174,9 +178,7 @@ impl Shell {
             })
             .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
             .map_or(map, |generated| generated.map);
-        let is_tree = |asset: &str| {
-            trees.iter().any(|t| t == asset) || asset.contains("pine") || asset.contains("tree")
-        };
+        let is_tree = |asset: &str| trees.iter().any(|t| t == asset);
         let colours = self
             .data
             .as_deref()
