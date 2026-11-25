@@ -87,7 +87,9 @@
       "Map scripts can show objectives and lines to some players only.",
       "Alt+Z hides the interface.",
       "Map makers: canopy check tests a map or campaign without playing it, and canopy --help lists every command.",
-      "Map makers: canopy autoplay and canopy watch play campaigns and maps headless."
+      "Map makers: canopy autoplay and canopy watch play campaigns and maps headless.",
+      "Maps and mods can give their own models a glow.",
+      "Maps and mods can bring their own weathers, and the editor offers every one."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -195,7 +197,10 @@
       "Defense of the Forest: computer heroes think twice as often in big games.",
       "Defense of the Forest's computer heroes live in the map: edit it to change how they play.",
       "Map editor: reopens your last map, asks before testing or closing with unsaved changes, Back to editor from a test match, and Lock from the right-click menu.",
-      "Map scripting: Debug.Log and pcall, warnings for missing text keys and interface nodes, and clearer errors for misplaced buildings and inherited fields."
+      "Map scripting: Debug.Log and pcall, warnings for missing text keys and interface nodes, and clearer errors for misplaced buildings and inherited fields.",
+      "Editor: the effect Graph view edits every layer's placement and the effect's length and loop.",
+      "Editor assistant: deletes elements and resizes maps, and waits out long Combat Lab runs.",
+      "Map makers: the headless tools take maps and campaigns from any folder, play a campaign with its carried heroes, stop at the first script error and can print JSON."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -254,7 +259,17 @@
       "Defense of the Forest: computer heroes judge enemy respawns by Turbo's timings.",
       "Allies of the winning player now see Victory and hear the victory music.",
       "Melee units attack buildings again instead of standing still in front of them.",
-      "Test in game from the editor starts on maps that bring their own units and abilities."
+      "Test in game from the editor starts on maps that bring their own units and abilities.",
+      "Editor: Save and Cmd+S wait for the check of your latest edits, so a broken package never saves without asking.",
+      "Map editor: undoing a new map no longer leaves a problem behind that blocks Test in game.",
+      "Editor: renaming an element also renames it inside maps that bring their own content.",
+      "Editor: switching off a section of an inherited atmosphere, such as Bloom, now works.",
+      "Map editor: resizing a map keeps its painted ground, details, patches and mission cameras in place.",
+      "Editor: the StarCraft II import no longer freezes while it looks for maps.",
+      "Map editor: Write map picture refuses a map that was never saved instead of breaking it.",
+      "Map editor: wall tops and rock slabs are lit, and the camera follows the ground, as in the game.",
+      "A map with a broken walls grid reports an error instead of showing no walls.",
+      "Editor: overview costs name their resources, and the cast timeline shows a channel's full length."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
