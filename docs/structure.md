@@ -14,7 +14,7 @@ UnderTheCanopy/
 ├─ base/               the base package: all game content, its art and its maps
 ├─ config/             engine settings owned here: player colours, the UI's theme, layouts and fonts
 ├─ labs/               the Combat Lab's scenarios: development files, never shipped
-├─ art/                inputs of the image-generation tooling (styles, profiles)
+├─ art/                inputs of the image-generation tooling (styles)
 ├─ releases/           the release log, gallery media and the release host's identifiers (D43)
 ├─ tools/              authoring scripts (Python, shell); tools/lua holds the generated Lua annotations
 ├─ docs/               plan, decisions, design per area; reference/ describes the old game

@@ -713,7 +713,7 @@ The beetles won 12 of 12 duels from the first start and 1 of 12 from the second.
   - Positive statuses on allies score only with a threat within the binding's threat radius.
   - Computer seats that chose no hero draw one of the setup's choices from the seed.
 - **Finishing.** Late, or with a full army, and with no enemy building known, the army stops farming camps. With every start seen, it searches as a whole, longest-unseen first, on two rings around every start and at every resource site.
-- **Beetle numbers** (`tools/content/beetles/gen.py`):
+- **Beetle numbers**:
   - Troops and machines train 4–10 s longer.
   - Great Bastion 450 amber + 150 Substance (was 400 + 75); Elder Bastion 650 + 250 (was 600 + 150); Alembic 225 + 75; Engine Yard 275 + 100.
   - Troop health and damage scale 1.15 (was 1.3).
@@ -774,11 +774,11 @@ Jiri: "We need one queue per building." A building's training, research and hero
   | Ant mirror | 2–2, 24.4 | 2–2, 24.4 (identical) |
 
   Every match finished (the longest 52 minutes, under the hour cap). The AI chose research 42 → 37 and 56 → 41 times across the two beetle–ant pairings.
-- **Open:** beetle research moving out of the production halls into a research building is content work under way separately (`tools/content/beetles/gen.py`).
+- **Open:** beetle research moving out of the production halls into a research building is content work under way separately.
 
 ## D74. The ant race's gameplay: tunnels, broods and founding (2026-10-20, Jiri: "build everything … add tunnels. Surprise me" — review: felt)
 
-Jiri asked for the whole ant race at once: every unit, building, ability and research, with abilities of Claude's choosing, and the tunnels. The kits and numbers are in [docs/ants.md](ants.md) and `tools/content/ants/gen.py`, which writes them. Three engine features came with them.
+Jiri asked for the whole ant race at once: every unit, building, ability and research, with abilities of Claude's choosing, and the tunnels. The kits and numbers are in [docs/ants.md](ants.md); the generator that first wrote them is gone (D228), so the JSON is the source. Three engine features came with them.
 
 - **Tunnels** (`crates/sim/src/tunnels.rs`, content `tunnel` on buildings, `underground` on units, research `tunnelThroughputPermille`).
   - When to tunnel. A unit with a move order, about to route, compares walking with a trip from the mound nearest it to the mound nearest its destination: the walk to the first mound, its queue, the underground transit and the walk from the second. Distances are straight lines. It takes the trip when that wins by two seconds. Nothing is chosen by the player; routing is automatic, as the design says.
@@ -2531,7 +2531,7 @@ D113's last step: every effect is graph layers. The old layer format (`VisualLay
 - **Nothing hidden in code**: hit sparks, hit dust, blade trails and building fires, drawn by shader code before (D46), are package effects (`base/effects/combat/`) named by `fightEffects` in `rules/game.json`, turned and scaled per hit. Level-up and construction dust already were.
 - **Conversion**: the envelope baked into curves; rotation into spin (−90° for ground planes); untextured shapes into generated masks (`base/assets/effects/fx/mask-*`); status-only effects sustain; loops become repeating bursts (spawner `every`); riding layers travel. Node settings and primitives were added for what the old layers did (`keepAt`, `fall`, `emitterVelocity`, `capDirection`; the part record's fifth vec4 is shading: additivity, erosion, heat, next frame). Converted files are in the editor's JSON format. The comparison harness used for the conversion needs the old evaluator and lives in history only (280ad1b7).
 - **Not identical**: smoke wisps puff at slightly other moments; trails tile along their life and wander smoothly; lightning forks, rain splashes and the pillar's cone are gone.
-- **Open**: `tools/maps/dotf_*.py` still write the old format if re-run; the editor's lane inspector does not edit layer placement yet (JSON only).
+- **Open**: the editor's lane inspector does not edit layer placement yet (JSON only).
 
 ## D230. The script API in its final v1 shape: the spec is the implementation (2026-11-24, Jiri: no deprecation machinery, "we will be changing a lot still"; review: technical)
 
