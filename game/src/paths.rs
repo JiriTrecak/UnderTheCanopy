@@ -42,8 +42,10 @@ pub const FEEDBACK_OUTBOX: &str = "feedback";
 pub const INSTALL_ID: &str = "install-id";
 /// The seat of a networked match under way, kept to rejoin it after a restart (D107).
 const MULTIPLAYER_SEAT: &str = "multiplayer-seat.json";
-/// The player's progress through each campaign (`<campaign id>.json`), in the user folder.
-const CAMPAIGN_PROGRESS: &str = "campaigns";
+/// The player's campaigns, in the user folder: the campaign packages they install
+/// (`<id>.utcc`), and their progress through every campaign (`<campaign id>.json`), whose
+/// ids are unique among the installed and the shipped (`canopy_content::campaign::installed`).
+const CAMPAIGNS: &str = "campaigns";
 /// What maps keep for the player across matches (`<map id>.json`, D203), in the user
 /// folder.
 const PERSISTENT_STORES: &str = "persistent";
@@ -67,8 +69,10 @@ impl Paths {
         let dirs = directories::ProjectDirs::from("com", "jt", "canopy")
             .context("cannot locate the user data folder")?;
         let user = dirs.data_dir().to_path_buf();
-        std::fs::create_dir_all(user.join(USER_MAPS))
-            .with_context(|| format!("cannot create {}", user.display()))?;
+        for folder in [USER_MAPS, CAMPAIGNS] {
+            std::fs::create_dir_all(user.join(folder))
+                .with_context(|| format!("cannot create {}", user.display()))?;
+        }
         let replays = directories::UserDirs::new()
             .and_then(|u| {
                 u.document_dir()
@@ -87,7 +91,20 @@ impl Paths {
 impl Paths {
     /// The player's progress through campaign `id`.
     pub fn campaign_progress(&self, id: &str) -> PathBuf {
-        self.user.join(CAMPAIGN_PROGRESS).join(format!("{id}.json"))
+        self.user_campaigns().join(format!("{id}.json"))
+    }
+
+    /// The player's installed campaign packages (and their progress files).
+    pub fn user_campaigns(&self) -> PathBuf {
+        self.user.join(CAMPAIGNS)
+    }
+
+    /// Where the game, `canopy check` and the headless tools find maps and campaigns: the
+    /// data folder and the player's installed campaigns.
+    pub fn sources(&self) -> canopy_content::sources::Sources {
+        let mut sources = canopy_content::sources::Sources::new(&self.data);
+        sources.player_campaigns = Some(self.user_campaigns());
+        sources
     }
 
     /// The player's persistent store for map `map` (D203); `None` for an id that is not a

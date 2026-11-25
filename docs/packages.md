@@ -9,7 +9,7 @@ Everything is a package: a folder for authoring and git, or (with map transfer, 
 | Kind | Form | Notes |
 |---|---|---|
 | `base` | `base/` in the repository; read-only inside the app | The whole shipped game. |
-| `campaign` | `<name>.utcc` | Campaign file, missions (`.utcm`), campaign-wide overrides and art. Shipped campaigns live inside base under `campaigns/`. |
+| `campaign` | `<name>.utcc` | Campaign file, missions (`.utcm`), campaign-wide overrides and art. Shipped campaigns live inside base under `campaigns/`, the player's in the user folder's `campaigns/`. |
 | `map` | `<name>.utcm` | A map; may carry overrides and new definitions for itself. |
 | `mod` | later | Same tree, no extra files. |
 
@@ -143,7 +143,7 @@ The terrain data stays what it is today; only the container changes. Map data wi
 ## Where packages live
 
 - The base package ships inside the app, read-only. Developer mode (`--data <repository>`) edits the repository's.
-- The user folder (the OS data directory, D6) holds `maps/` (the player's own, created at start) and `downloads/` (received); `mods/` later. The menus list them after the shipped maps; a map whose id is already taken is left out with a warning.
+- The user folder (the OS data directory, D6) holds `maps/` (the player's own, created at start), `downloads/` (received) and `campaigns/` (campaign packages the player installs, created at start, beside their campaign progress); `mods/` later. The menus list them after the shipped maps and campaigns; a map or campaign whose id is already taken is left out with a warning. Player campaigns always play in full: the early access line is the shipped campaigns' ([campaign](campaign.md) "Player campaigns").
 - Packages are folders today. Reading a package from a zip of the same tree comes with multiplayer map transfer (M5), where maps start to travel.
 
 ## The match server
