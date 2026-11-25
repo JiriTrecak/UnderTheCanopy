@@ -188,10 +188,6 @@ impl UiRenderer {
         self.textures.insert(id, group);
     }
 
-    pub fn remove_texture(&mut self, id: TextureId) {
-        self.textures.remove(&id);
-    }
-
     /// Uploads a frame: atlas changes, instances and globals.
     pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, list: &DrawList) {
         let size = list.atlas.size.max(1);

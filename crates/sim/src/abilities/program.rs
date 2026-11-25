@@ -1635,8 +1635,3 @@ pub fn script_unstatus(
         super::status_ops::after_status_change(ctx, state, target, true);
     }
 }
-
-/// The subject of a [`Subject`] recipient field.
-pub fn subject_anchor(s: canopy_content::conditions::Subject) -> Anchor {
-    s.into()
-}

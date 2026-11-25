@@ -1,7 +1,7 @@
 //! Test-owned content for the ability and item tests: a hero and a caster whose bindings
 //! each test chooses, fighters, summonable units, a flyer, a camp creature and items. No
 //! shipped content.
-#![allow(dead_code)]
+#![allow(dead_code)] // Shared by several test binaries; each uses part of it.
 
 use canopy_content::{
     Content,
@@ -506,15 +506,6 @@ pub fn cast_at(world: &mut World, player: u8, actor: u32, binding: &str, target:
     );
 }
 
-/// Casts `binding` of `actor` at a cell.
-pub fn cast_point(world: &mut World, player: u8, actor: u32, binding: &str, x: u32, y: u32) {
-    command(
-        world,
-        player,
-        json!({"type": "castAbility", "actor": actor, "binding": binding, "target": {"kind": "point", "position": {"x": x, "y": y}}}),
-    );
-}
-
 pub fn run(world: &mut World, ticks: u32) {
     for _ in 0..ticks {
         world.step();
@@ -529,10 +520,6 @@ pub fn errors(world: &World) -> Vec<String> {
         .filter(|f| f.kind == canopy_sim::state::FactKind::Error)
         .map(|f| f.message.clone())
         .collect()
-}
-
-pub fn events(world: &mut World) -> Vec<AbilityEvent> {
-    world.drain_events()
 }
 
 pub fn player(n: u8) -> Owner {

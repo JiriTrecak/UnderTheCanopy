@@ -3,10 +3,7 @@
 //! stream (D97).
 
 use canopy_assets::{EntryKind, Pack};
-use canopy_content::{
-    Content,
-    assets::{AUDIO_FORMATS, FileRole, audio_format},
-};
+use canopy_content::assets::{AUDIO_FORMATS, audio_format};
 use kira::sound::static_sound::{StaticSoundData, StaticSoundSettings};
 use std::{collections::HashMap, sync::Arc};
 
@@ -190,16 +187,6 @@ impl SoundLibrary {
         AUDIO_FORMATS
             .iter()
             .find_map(|f| self.find(&format!("{asset}/audio.{}", f.extension)))
-    }
-
-    /// The sound of `asset`'s audio file `index` (one-based) in `content`, as effect sound
-    /// layers reference them.
-    pub fn find_published(&self, content: &Content, asset: &str, index: u32) -> Option<SoundId> {
-        let asset = content.asset_definition(asset)?;
-        asset
-            .runtime_files()
-            .filter(|f| f.role == FileRole::Audio && f.index == index)
-            .find_map(|f| self.find(&asset.entry(f)))
     }
 
     pub fn clip(&self, id: SoundId) -> &Clip {

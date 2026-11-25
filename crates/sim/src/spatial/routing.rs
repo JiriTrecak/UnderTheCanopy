@@ -16,7 +16,7 @@ use crate::{
         surfaces,
     },
     orders::Order,
-    spatial::geometry::{append_ray_cells, length, length_ceil},
+    spatial::geometry::{append_ray_cells, length_ceil},
 };
 
 /// Routing counters for profiling and tests.
@@ -1093,18 +1093,6 @@ impl Spatial {
         unit.goal = Some(goal);
         unit.settled = false;
         true
-    }
-
-    /// The straight-line length in milli-cells of a route from `from` through its nodes.
-    pub fn route_length(&self, from: Fixed, route: &[u32]) -> f64 {
-        let mut total = 0.0;
-        let mut anchor = from;
-        for &node in route {
-            let p = self.point(node);
-            total += length(i64::from(p.x - anchor.x), i64::from(p.y - anchor.y));
-            anchor = p;
-        }
-        total
     }
 }
 

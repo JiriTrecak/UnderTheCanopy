@@ -2,9 +2,6 @@
 //! platform computes identical bits; the standard library versions are forbidden in this
 //! crate (`clippy.toml`).
 
-/// Milli-units per navigation cell: positions are stored in 1/1000 cells.
-pub const MILLI: i64 = 1000;
-
 pub fn sin(x: f64) -> f64 {
     libm::sin(x)
 }

@@ -267,15 +267,7 @@ pub enum AlphaMode {
     Drop,
 }
 
-impl AlphaMode {
-    /// Drawn after the opaque scene, over it, writing no depth.
-    pub fn is_blended(self) -> bool {
-        matches!(
-            self,
-            Self::Blend | Self::Additive | Self::Modulate | Self::Drop
-        )
-    }
-}
+impl AlphaMode {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VertexColor {

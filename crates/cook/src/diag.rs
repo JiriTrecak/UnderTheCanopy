@@ -60,8 +60,4 @@ impl Diagnostics {
             self.list.push(diagnostic);
         }
     }
-
-    pub fn has_errors(&self) -> bool {
-        self.list.iter().any(|d| d.severity == Severity::Error)
-    }
 }

@@ -395,14 +395,6 @@ impl Brains {
         }
     }
 
-    /// The style each AI player plays, by player.
-    pub fn styles(&self) -> Vec<(u8, AiStyle)> {
-        self.brains
-            .iter()
-            .map(|b| (b.player, b.rules.style))
-            .collect()
-    }
-
     pub fn is_empty(&self) -> bool {
         self.brains.is_empty()
     }

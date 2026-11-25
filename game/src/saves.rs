@@ -26,7 +26,7 @@
 use crate::files::write_atomic;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// The header's `format` value.
@@ -425,14 +425,6 @@ pub fn digest(bytes: &[u8]) -> String {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
-}
-
-/// Gzip helper for tests and tools.
-#[allow(dead_code)]
-pub fn gzip(bytes: &[u8]) -> Vec<u8> {
-    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-    gz.write_all(bytes).expect("in memory");
-    gz.finish().expect("in memory")
 }
 
 #[cfg(test)]

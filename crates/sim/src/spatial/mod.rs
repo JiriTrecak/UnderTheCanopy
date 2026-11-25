@@ -61,15 +61,6 @@ impl Spot {
     }
 }
 
-/// Why a movement step cannot be taken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Obstruction {
-    /// Terrain or a static blocker: the route is broken.
-    Terrain,
-    /// A cell claimed by moving traffic.
-    Reservation,
-}
-
 /// Whether a unit ghosts through other bodies (old `GameContext` `ignoresUnits`): archers
 /// in lookouts, and workers on the economy's traffic ([`crate::economy::ghosts`]).
 pub fn ignores_units(state: &State, profiles: &Profiles, e: &Entity) -> bool {
@@ -982,30 +973,6 @@ impl Spatial {
             return true;
         }
         clear_sweep(from, to, self.size, pattern, |a, b| ground.step(a, b))
-    }
-
-    /// Classifies what stops a movement step (old `movementSegmentBlocker`).
-    pub fn movement_blocker(
-        &self,
-        from: Fixed,
-        to: Fixed,
-        blocked: Option<&dyn Reserved>,
-        body: &Body,
-    ) -> Option<Obstruction> {
-        if !self.clear_segment(from, to, None, body) {
-            return Some(Obstruction::Terrain);
-        }
-        if let Some(b) = blocked {
-            let clear = if self.layered() {
-                self.clear_segment(from, to, Some(b), body)
-            } else {
-                clear_ray(from, to, self.size, |_, c| !b.has(c))
-            };
-            if !clear {
-                return Some(Obstruction::Reservation);
-            }
-        }
-        None
     }
 
     /// A local-search edge: live reservations along the centre line, exact terrain sweep

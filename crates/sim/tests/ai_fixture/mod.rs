@@ -2,7 +2,7 @@
 //! archer, a levelling hero and a camp creature; a hall (drop-off, trains workers), a
 //! house and a barracks; amber deposits; the same on a power network (D66). No
 //! shipped content.
-#![allow(dead_code)]
+#![allow(dead_code)] // Shared by several test binaries; each uses part of it.
 
 use canopy_content::{
     Content,

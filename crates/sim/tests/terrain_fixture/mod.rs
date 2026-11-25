@@ -1,7 +1,6 @@
 //! Test-owned content and `.utcmap` documents for the terrain tests: a hall, a worker, a
 //! harvestable tree whose wood the starting workers gather, and scenery with a bridge
 //! deck and a blocker. No shipped content.
-#![allow(dead_code)]
 
 use canopy_content::{
     Content,

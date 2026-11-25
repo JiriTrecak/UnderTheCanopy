@@ -5,7 +5,7 @@
 //! network (D66): a nexus and the well (sources), a pylon (node) and a workshop that
 //! needs power (trains soldiers, researches a wider network); a pump on the spring and
 //! an engine that needs power, both earning by themselves (`income`). No shipped content.
-#![allow(dead_code)]
+#![allow(dead_code)] // Shared by several test binaries; each uses part of it.
 
 use canopy_content::{
     Content,
