@@ -580,6 +580,41 @@ mod tests {
     }
 
     #[test]
+    fn bolts_columns_sways_pulls_tiled_strips_and_limited_streams_compile() {
+        // A fork of a lightning bolt, redrawn 20 times a second, its texture every 2 m.
+        compiles(
+            r#"{"nodes": [
+              {"id": "s", "kind": "spawner", "inputs": {"count": 7}},
+              {"id": "bolt", "kind": "beam", "inputs": {"hops": 20, "bends": 0.4, "jitter": 0.14, "fork": 2}},
+              {"id": "r", "kind": "ribbon", "inputs": {"tile": 2, "scroll": 3}}],
+             "wires": [{"from": "s.out", "to": "bolt.in"}, {"from": "bolt.out", "to": "r.in"}]}"#,
+        );
+        // Motes swaying off their path and drawn in to the axis as they orbit it, under
+        // an open cone.
+        compiles(
+            r#"{"nodes": [
+              {"id": "s", "kind": "spawner", "inputs": {"mode": "stream", "rate": 90, "limit": 22}},
+              {"id": "sway", "kind": "turbulence", "inputs": {"strength": 0.3, "mode": "offset"}},
+              {"id": "o", "kind": "orbit", "inputs": {"pull": 0.8}},
+              {"id": "b", "kind": "billboard", "inputs": {"facing": "column", "axis": [0, 6, 0], "taper": 0.3}}],
+             "wires": [{"from": "s.out", "to": "sway.in"}, {"from": "sway.out", "to": "o.in"}, {"from": "o.out", "to": "b.in"}]}"#,
+        );
+    }
+
+    #[test]
+    fn a_limited_stream_holds_its_limit_and_no_more() {
+        let graph: Graph = serde_json::from_str(
+            r#"{"nodes": [
+              {"id": "s", "kind": "spawner", "inputs": {"mode": "stream", "rate": 90, "life": [0.75, 0.75], "limit": 22}},
+              {"id": "b", "kind": "billboard"}],
+             "wires": [{"from": "s.out", "to": "b.in"}]}"#,
+        )
+        .unwrap();
+        let layer = compile::compile(&check(&graph).unwrap(), &[]);
+        assert_eq!(layer.capacity(2.0), 22);
+    }
+
+    #[test]
     fn tapering_streams_and_events_ellipsoids_hue_spread_and_emit_at_the_end_compile() {
         let graph: Graph = serde_json::from_str(
             r#"{

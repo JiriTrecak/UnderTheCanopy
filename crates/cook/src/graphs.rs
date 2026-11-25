@@ -135,6 +135,7 @@ pub fn cook_program(
                     Mode::Spheroid => BillboardMode::Spheroid,
                     Mode::Plane => BillboardMode::Plane,
                     Mode::Velocity => BillboardMode::Velocity,
+                    Mode::Column => BillboardMode::Column,
                     Mode::Ribbon => BillboardMode::Ribbon,
                 },
                 additive: r.blend == Blend::Additive,
@@ -146,6 +147,7 @@ pub fn cook_program(
                 ramp: r.ramp.clone(),
                 softness: r.softness,
                 aspect: r.aspect,
+                taper: r.taper,
             }
         })
         .collect();
@@ -244,6 +246,7 @@ fn placement(g: &Layer, id: String) -> GraphPlacement {
         travel: g.travel.as_ref().map(|t| CookedTravel {
             duration: seconds(t.duration_ticks.max(1)),
             arc: t.arc_height.unwrap_or(0.0) as f32,
+            drop: t.drop_height.unwrap_or(0.0) as f32,
         }),
     }
 }

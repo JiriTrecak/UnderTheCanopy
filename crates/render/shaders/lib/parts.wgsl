@@ -16,7 +16,8 @@ struct GraphDraw {
     flip: vec4u,
     // Additivity (1 adds light), soft fade (m), distortion (0/1), white-hot core (0–1).
     look: vec4f,
-    // Erosion softness, ramp keys (0: no ramp), height as a share of width, 0.
+    // Erosion softness, ramp keys (0: no ramp), height as a share of width, a column's top
+    // as a share of its foot.
     shade: vec4f,
     // The ramp's keys: position, then linear rgb.
     ramp: array<vec4f, 8>,
@@ -27,7 +28,10 @@ const MODE_AXIS: u32 = 1u;
 const MODE_SPHEROID: u32 = 2u;
 const MODE_PLANE: u32 = 3u;
 const MODE_RIBBON: u32 = 4u;
+const MODE_COLUMN: u32 = 5u;
 const PART_VEC4S: u32 = 5u;
+// A column's sides (six vertices each); mirrors `COLUMN_SIDES` in graph_fx.rs.
+const COLUMN_SIDES: u32 = 24u;
 
 var<private> CORNERS: array<vec2f, 6> = array<vec2f, 6>(
     vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
@@ -90,7 +94,7 @@ fn part_corner(vertex: u32, instance: u32, camera: PartCamera) -> PartCorner {
         return out;
     }
     out.shade = s.xyz;
-    let corner = CORNERS[vertex];
+    let corner = CORNERS[vertex % 6u];
     if (draw.ints.w == MODE_RIBBON) {
         // A strip segment from this point to the next of its chain.
         let rn = draw.ints.x + (bitcast<u32>(b.x) * draw.ints.z + draw.ints.y) * PART_VEC4S;
@@ -121,6 +125,27 @@ fn part_corner(vertex: u32, instance: u32, camera: PartCamera) -> PartCorner {
     let center = a.xyz;
     let half = a.w * 0.5;
     let axis = b.xyz;
+    if (draw.ints.w == MODE_COLUMN) {
+        // One side of an open column around the axis, as tall as the axis is long and
+        // centred on the part, the texture wrapped once around it.
+        let length_ = length(axis);
+        let along = select(vec3f(0.0, 1.0, 0.0), axis / length_, length_ > 1e-6);
+        let helper = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(along.x) > 0.9);
+        let t = normalize(cross(along, helper));
+        let bt = cross(along, t);
+        let around = (f32(vertex / 6u) + corner.x * 0.5 + 0.5) / f32(COLUMN_SIDES);
+        let up = corner.y * 0.5 + 0.5;
+        let angle = around * 6.28318530718;
+        let radius = mix(1.0, draw.shade.w, up) * half;
+        out.world = center + along * (up - 0.5) * length_ + (t * cos(angle) + bt * sin(angle)) * radius;
+        out.clip = camera.view_proj * vec4f(out.world, 1.0);
+        let uv = vec2f(around, 1.0 - up);
+        out.uv = frame_uv(uv, c.x);
+        out.uv2 = frame_uv(uv, s.w);
+        out.blend = select(0.0, fract(max(c.x, 0.0)), draw.flip.w != 0u);
+        out.color = colour;
+        return out;
+    }
     let rotation = radians(b.w);
     // A sprite taller or shorter than it is wide.
     let shaped = corner * vec2f(1.0, draw.shade.z);

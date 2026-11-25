@@ -1971,6 +1971,24 @@ fn placement_controls(ui: &mut Ui, f: &Fields) -> Vec<Change> {
         }) {
             changes.extend(f.set("travel/arcHeight", json!(arc), &json!(0.0), "Layer arc"));
         }
+        let mut drop = f.number("travel/dropHeight", 0.0);
+        if labelled(
+            ui,
+            "Drop",
+            "Falls onto the target from this high instead of flying from the caster.",
+            |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut drop)
+                        .speed(0.05)
+                        .range(0.0..=f64::MAX)
+                        .max_decimals(2)
+                        .suffix(" m"),
+                )
+                .changed()
+            },
+        ) {
+            changes.extend(f.set("travel/dropHeight", json!(drop), &json!(0.0), "Layer drop"));
+        }
     }
     changes
 }

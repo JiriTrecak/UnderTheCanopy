@@ -42,15 +42,28 @@ pub(super) fn physics(out: &mut Out, node: &Node, _look: &mut Look) {
     }
 }
 
-/// Turbulence: a noise field pushing particles about.
-pub(super) fn turbulence(out: &mut Out, node: &Node, _look: &mut Look) {
+/// Turbulence: a noise field pushing particles about, or setting them off their path.
+pub(super) fn turbulence(out: &mut Out, node: &Node, look: &mut Look) {
     let id = node.id.as_str();
     let (strength, scale, speed) = (
         out.number(node, "strength"),
         out.number(node, "scale"),
         out.number(node, "speed"),
     );
-    let p = out.out(id, "position", &[]);
+    let offset = out.choice(node, "mode") == "offset";
+    let mut p = out.out(id, "position", &[]);
+    if offset {
+        // Each particle reads the field a little apart, so neighbours sway apart.
+        let apart = out.out(
+            id,
+            "random",
+            &[
+                ("min", Val::Lit(vec![0.0; 3])),
+                ("max", Val::Lit(vec![0.35 * scale; 3])),
+            ],
+        );
+        p = out.add(id, p, apart);
+    }
     let n = out.out(
         id,
         "noise",
@@ -60,6 +73,19 @@ pub(super) fn turbulence(out: &mut Out, node: &Node, _look: &mut Look) {
             ("speed", Val::Lit(vec![speed])),
         ],
     );
+    if offset {
+        // Drawn off the path, which itself stays as the other nodes make it.
+        let life = out.out(id, "lifeRatio", &[]);
+        let grow = out.mul(id, life, Val::Lit(vec![4.0]));
+        let grow = out.out(id, "min", &[("a", grow), ("b", Val::Lit(vec![1.0]))]);
+        let reach = out.mul(id, grow, Val::Lit(vec![strength]));
+        let offset = out.mul(id, n, reach);
+        look.sway = Some(match look.sway.take() {
+            Some(before) => out.add(id, before, offset),
+            None => offset,
+        });
+        return;
+    }
     let a = out.mul(id, n, Val::Lit(vec![strength]));
     out.prim(id, "acceleration", &[("acceleration", a)]);
 }
@@ -70,7 +96,15 @@ pub(super) fn orbit(out: &mut Out, node: &Node, _look: &mut Look) {
     let speed = out.range(node, "speed");
     let speed = out.mul(id, speed, Val::Lit(vec![std::f64::consts::PI / 180.0]));
     let axis = out.plain(node, "axis");
-    out.prim(id, "orbit", &[("speed", speed), ("axis", axis)]);
+    out.prim(id, "orbit", &[("speed", speed), ("axis", axis.clone())]);
+    let pull = out.number(node, "pull");
+    if pull != 0.0 {
+        out.prim(
+            id,
+            "pull",
+            &[("strength", Val::Lit(vec![pull])), ("axis", axis)],
+        );
+    }
 }
 
 /// Path: particles carried along a line between anchors.
@@ -123,6 +157,39 @@ pub(super) fn beam(out: &mut Out, node: &Node, look: &mut Look) {
     let a = out.add(id, Val::Out(format!("{t}.source")), a_off);
     let b_off = out.plain(node, "toOffset");
     let b = out.add(id, Val::Out(format!("{t}.position")), b_off);
+    let line = out.out(id, "subtract", &[("a", b.clone()), ("b", a.clone())]);
+    look.reach = Some(out.out(id, "length", &[("x", line)]));
+    let hops = out.number(node, "hops");
+    if hops > 0.0 {
+        let fork = out.number(node, "fork").max(0.0).round();
+        let bolt = out.prim(
+            id,
+            "bolt",
+            &[
+                ("from", a),
+                ("to", b),
+                ("share", share),
+                ("jitter", Val::Lit(vec![out.number(node, "jitter")])),
+                ("bends", Val::Lit(vec![out.number(node, "bends")])),
+                ("hops", Val::Lit(vec![hops])),
+                ("fork", Val::Lit(vec![fork])),
+            ],
+        );
+        if fork > 0.0 {
+            // A fork fades towards its tip.
+            let fade = Val::Out(format!("{bolt}.fade"));
+            look.keep = Some(match look.keep.take() {
+                Some(keep) => out.mul(id, keep, fade),
+                None => fade,
+            });
+        }
+        out.prim(
+            id,
+            "setPosition",
+            &[("position", Val::Out(format!("{bolt}.position")))],
+        );
+        return;
+    }
     let mut at = out.out(
         id,
         "lerp",

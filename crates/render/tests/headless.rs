@@ -745,6 +745,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
             ramp_keys: 0,
             softness: 0.1,
             aspect: 1.0,
+            taper: 1.0,
             render_base: 0,
             renderer: 0,
             renderers: 1,

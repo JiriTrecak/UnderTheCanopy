@@ -417,7 +417,7 @@ impl GraphThumbs {
                         .unwrap_or(&self.white);
                     pass.set_bind_group(1, texture, &[]);
                     pass.set_bind_group(2, &self.draw_group, &[(i as u64 * UNIFORM_STRIDE) as u32]);
-                    pass.draw(0..6, 0..d.particles);
+                    pass.draw(0..d.mode.vertices(), 0..d.particles);
                 }
             }
         }
@@ -442,6 +442,7 @@ impl DrawUniform {
             ramp_keys: 0,
             softness: 0.1,
             aspect: 1.0,
+            taper: 1.0,
             render_base: 0,
             renderer: 0,
             renderers: 1,

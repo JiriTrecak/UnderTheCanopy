@@ -83,14 +83,14 @@ One graph per layer, written only in the authoring nodes (D115; `crates/fx/src/f
 
 | Node | Settings | Job |
 |---|---|---|
-| **Spawner** (one per layer) | `mode` burst (`count`, `time`, again `every` seconds), stream (`rate`, `delay`, `duration`; 0: while the effect plays; `rateCurve` over that span) or event (`layer`, `event`: another layer's Emit; one per event, or with `spray` seconds a stream of `rate` a second from each event along `rateCurve`); `life` range; `ends` life / effect, `fade` | When particles are born and how long each lives. A burst at `time` is a timed burst; a falling `rateCurve` tapers a spray off; `ends: effect` fades them out over `fade` seconds when the effect stops. |
+| **Spawner** (one per layer) | `mode` burst (`count`, `time`, again `every` seconds), stream (`rate`, `delay`, `duration`; 0: while the effect plays; `rateCurve` over that span) or event (`layer`, `event`: another layer's Emit; one per event, or with `spray` seconds a stream of `rate` a second from each event along `rateCurve`); `life` range; `ends` life / effect, `fade`; `limit` | When particles are born and how long each lives. A burst at `time` is a timed burst; a falling `rateCurve` tapers a spray off; `ends: effect` fades them out over `fade` seconds when the effect stops; `limit` keeps no more alive at once (a birth past it takes the oldest's place). |
 | **Shape** | `shape` point / sphere / disc / ring / cylinder / box / ellipsoid (`radius` scaled by `size`); `radius`, `inner`, `height`, `size`, `fill` volume or surface, `offset`; `follow` none / parent / emitter / target | Where they start, at the emitter (a missile's head as it flies) or where the event happened; `follow` keeps them at that offset as it moves (with the parent: they die with it). |
 | **Launch** | `direction` outward / up / axis / cone (`angle`) / cap (`inner` to `angle`, evenly) / random; `axis`; `speed` range; `inherit` (share of the parent's, or the emitter's, velocity) | Start velocity. |
 | **Physics** | `gravity`, `drag`, `wind`, `dragGravity` (off: drag slows only the launch) | Forces every step. |
-| **Turbulence** | `strength`, `scale`, `speed` | Swirling noise push. |
-| **Orbit** | `speed` range (°/s), `axis` | Swirl about the emitter's axis. |
+| **Turbulence** | `strength`, `scale`, `speed`, `mode` push / offset | Swirling noise push, or (`offset`) a sway of up to `strength` metres off the path. |
+| **Orbit** | `speed` range (°/s), `axis`, `pull` | Swirl about the emitter's axis; `pull` draws them in to it over life (that share of the distance gone). |
 | **Path** | `from`, `to` (emitter, caster, target, each with an offset), `progress` curve, `arc` | Travel from one place to another over life: a falling star, a homing mote. |
-| **Beam** | `fromOffset`, `toOffset`, `amplitude`, `waves`, `speed`, `jitter` | Lay the batch along the caster–target line. The ends are the units' feet: raise them to the bodies (about 1–2 m on heroes, 0.8 m on creeps) or the strip lies flat on the ground; leave them at 0 for a furrow or crack. |
+| **Beam** | `fromOffset`, `toOffset`, `amplitude`, `waves`, `speed`, `jitter`, `hops`, `bends`, `fork` | Lay the batch along the caster–target line. The ends are the units' feet: raise them to the bodies (about 1–2 m on heroes, 0.8 m on creeps) or the strip lies flat on the ground; leave them at 0 for a furrow or crack. `hops` makes it a lightning bolt redrawn that many times a second (`jitter` crackle, `bends` broad bends, tapering to the ends); a layer with `fork` 1, 2 … draws that fork of the same bolt (7 points, thinner). |
 | **Bounce** | `restitution`, `friction`, `onHit` bounce / die | The ground under the emitter. |
 | **Size over life** | `size` range, `curve`, `stretch` (s of travel) | Size; stretch makes streaks. |
 | **Colour over life** | `gradient` (RGBA keys, above 1 glows), `brightness` range, `shift` [dh, ds, dv], `hue` (random spread per particle, share of the colour wheel), `team` (`on`: times the owner's player colour, before the shift), `opacity` (alpha alone) | Colour and alpha; the HSV shift pushes value for bloom; `hue` makes a shimmer of neighbouring colours; `team` for banners, auras and glows in the player's colour. |
@@ -98,8 +98,8 @@ One graph per layer, written only in the authoring nodes (D115; `crates/fx/src/f
 | **Flipbook** | `columns`, `rows`, `first`, `last`, `play` life / rate / random, `loops`, `fps`, `start`, `repeat` loop / once / pingpong, `blend` | Atlas frames (`blend`: cross-faded). |
 | **Emit** | `when` death / birth / interval / distance / step / bounce / end (once, as the effect stops), `interval` (s or m), `count` range, `chance`, `rateCurve` (how often over the particle's life) | Fires an event other layers' Spawners listen to; children start where it happened, with its colour. |
 | **Shading** | `ramp` (gradient), `heat`, `erosion`, `softness`, `additive` (curves over life; each only when set) | The texture's brightness × heat picks its colour from the ramp (white core, orange body, red rim); erosion eats sprites from their thin edges; additive 0 → 1 turns covering smoke into glowing fire or back. |
-| **Billboard** | `texture`, `blend` additive / alpha / distort, `facing` camera / ground / axis / velocity, `axis`, `soft`, `core`, `aspect` | Draws sprites (`distort` bends the scene behind: heat haze, ripples); `core` burns the densest part white; `aspect` makes them taller than wide (along their velocity: longer). |
-| **Ribbon** | `texture`, `blend`, `tiling` | A strip through the particles in birth order (each parent's children their own). |
+| **Billboard** | `texture`, `blend` additive / alpha / distort, `facing` camera / ground / axis / velocity / column, `axis`, `soft`, `core`, `aspect`, `taper` | Draws sprites (`distort` bends the scene behind: heat haze, ripples); `core` burns the densest part white; `aspect` makes them taller than wide (along their velocity: longer); `column` is an open cone around `axis` (its height), `taper` its top's share of the foot (`asset.effects.fx.mask-pillar` wraps around it). |
+| **Ribbon** | `texture`, `blend`, `tiling`, `tile`, `scroll` | A strip through the particles in birth order (each parent's children their own); `tile` repeats the texture every so many metres from its head, `scroll` slides it along. |
 | **Light** | `strength` | A point light per particle: Colour over life's colour × alpha × strength, Size over life's reach (metres). |
 | **Mesh** | `model`, `index`, `rotation`, `clip`, `speed`, `loop`, `facing` fixed / travel | A model per particle, scaled by size, tinted by colour (alpha its opacity). |
 | **Sound** | `sound` (a sound event) | Heard as each particle is born, where it is, while it lives. |
@@ -120,6 +120,7 @@ Patterns:
 - **Impact when it ends:** the moving layer has Emit `when: death`; the burst layers' Spawners listen to it.
 - **Trail:** Emit `when: distance` with `interval` = spacing in metres (children spread along each step's motion, so fast movers never bead); smoke `when: interval`.
 - **Attached emitter:** a child layer whose Shape has `follow: parent`.
+- **Draw order:** layers draw in the effect's order (a layer born of events with its parent): a covering layer after a glowing one covers it.
 - **Spray from each hit** (blood, footprints, debris): the child's Spawner listens to the hit with `spray` 0.3–0.6 s, `rate` 60–150 and a falling `rateCurve`.
 
 Missing today (say so rather than faking it): collisions with anything but the ground plane under the emitter.

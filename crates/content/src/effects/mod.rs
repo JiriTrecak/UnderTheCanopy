@@ -103,13 +103,15 @@ fn is_local(space: &Space) -> bool {
 
 /// An emitter travelling from the caster to the target over `duration_ticks` (a
 /// delivery's flight when the binding takes its duration from it), `arc_height` metres
-/// high at the middle; a delivery in flight carries it where the missile is.
+/// high at the middle, or falling onto the target from `drop_height` metres above it; a
+/// delivery in flight carries it where the missile is.
 #[skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Travel {
     pub duration_ticks: u32,
     pub arc_height: Option<f64>,
+    pub drop_height: Option<f64>,
 }
 
 impl Layer {

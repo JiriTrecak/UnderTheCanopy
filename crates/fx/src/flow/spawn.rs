@@ -20,6 +20,7 @@ pub(super) fn spawner(out: &mut Out, node: &Node, look: &mut Look) {
                     ("rate", Val::Lit(vec![rate])),
                     ("start", Val::Lit(vec![delay])),
                     ("duration", Val::Lit(vec![duration])),
+                    ("limit", Val::Lit(vec![out.number(node, "limit")])),
                 ],
             );
             if out.setting(node, "rateCurve").is_some() {
@@ -49,6 +50,7 @@ pub(super) fn spawner(out: &mut Out, node: &Node, look: &mut Look) {
                     ("count", Val::Lit(vec![count])),
                     ("time", Val::Lit(vec![time])),
                     ("every", Val::Lit(vec![every])),
+                    ("limit", Val::Lit(vec![out.number(node, "limit")])),
                 ],
             );
             look.count = Some(count);

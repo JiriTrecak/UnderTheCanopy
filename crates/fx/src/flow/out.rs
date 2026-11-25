@@ -43,12 +43,16 @@ pub(super) struct Look {
     /// Where a particle lies down its strip, 0 to 1 (Beam's share of the batch): Ribbon's
     /// texture coordinate along its length; the particle's age when unset (a trail).
     pub(super) along: Option<Val>,
+    /// The metres `along` spans (Beam's length): Ribbon's `tile` repeats along them.
+    pub(super) reach: Option<Val>,
     /// Bounce's hit this step (Emit "bounce").
     pub(super) hit: Option<Val>,
     /// Born of another layer's events.
     pub(super) event_born: bool,
     /// What is left of the particle while it fades out with the effect (0–1).
     pub(super) keep: Option<Val>,
+    /// How far off its path the particle is drawn (Turbulence's offset).
+    pub(super) sway: Option<Val>,
 }
 
 /// The primitives an expansion has made so far.
@@ -245,7 +249,12 @@ impl<'g> Out<'g> {
             "curveOverTime" => {
                 let c = self.keys(&node, "curve");
                 let period = self.number(&node, "period").max(1e-3);
-                let age = self.out(&node.id, "age", &[]);
+                let clock = if self.choice(&node, "clock") == "effect" {
+                    "effectTime"
+                } else {
+                    "age"
+                };
+                let age = self.out(&node.id, clock, &[]);
                 let cycles = self.mul(&node.id, age, Val::Lit(vec![1.0 / period]));
                 let x = self.out(&node.id, "fract", &[("x", cycles)]);
                 let id = self.prim(&node.id, "curve", &[("x", x)]);

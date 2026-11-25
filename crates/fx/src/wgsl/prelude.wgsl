@@ -36,7 +36,8 @@ struct Layer {
     // An event-born layer's parent instance: its records and their stride (vec4s).
     parent_base: u32,
     parent_stride: u32,
-    pad0: u32,
+    // The cue's seed, the same for each of its layers (the instance's `seed` is its own).
+    cue_seed: u32,
     // The emitter's local-to-world transform.
     emitter: mat4x4f,
     // The effect's parameters, in the compiled layer's order.
@@ -285,6 +286,89 @@ fn noise3(p: vec3f, t: f32) -> vec3f {
     let x01 = mix(hash3(i + vec3i(0, 0, 1)), hash3(i + vec3i(1, 0, 1)), w.x);
     let x11 = mix(hash3(i + vec3i(0, 1, 1)), hash3(i + vec3i(1, 1, 1)), w.x);
     return mix(mix(x00, x10, w.y), mix(x01, x11, w.y), w.z);
+}
+
+// Lightning (Beam's `hops`): the old effect player's bolt. Its randomness is the cue's,
+// so every layer of a cue (a glow, its white core, its forks) draws the same bolt.
+fn bolt_hash(x: u32) -> u32 {
+    let h = (x ^ (x >> 16u)) * 0x7feb352du;
+    let g = (h ^ (h >> 15u)) * 0x846ca68bu;
+    return g ^ (g >> 16u);
+}
+
+fn bolt_unit(h: u32) -> f32 {
+    return f32(h & 0xffffu) / 65535.0 * 2.0 - 1.0;
+}
+
+fn bolt_pair(h: u32) -> vec2f {
+    return vec2f(bolt_unit(h), bolt_unit(h >> 16u));
+}
+
+const BOLT_JOINTS: f32 = 12.0;
+
+// The bolt's sideways offset at `k` (0–1 along it): broad bends between five control
+// points and a crackle at each joint, tapering to the ends.
+fn bolt_offset(key: u32, k: f32, jitter: f32, bends: f32) -> vec2f {
+    let x = clamp(k, 0.0, 1.0) * 4.0;
+    let i = min(u32(floor(x)), 3u);
+    let f = smoothstep(0.0, 1.0, x - f32(i));
+    let bend = mix(
+        bolt_pair(bolt_hash(key ^ 0x12345678u ^ (i * 0xc2b2ae35u))),
+        bolt_pair(bolt_hash(key ^ 0x12345678u ^ ((i + 1u) * 0xc2b2ae35u))),
+        f,
+    );
+    let y = clamp(k, 0.0, 1.0) * BOLT_JOINTS;
+    let j = min(u32(floor(y)), u32(BOLT_JOINTS) - 1u);
+    let crackle = mix(
+        bolt_pair(bolt_hash(key ^ (j * 0x2c1b3c6du))),
+        bolt_pair(bolt_hash(key ^ ((j + 1u) * 0x2c1b3c6du))),
+        y - f32(j),
+    );
+    let taper = sqrt(max(4.0 * k * (1.0 - k), 0.0));
+    return (bend * bends + crackle * jitter) * taper;
+}
+
+// A point `share` of the way along the bolt from `a` to `b` at effect `time` (xyz) and
+// how much of it shows (w: forks fade to their tips).
+fn bolt_point(a: vec3f, b: vec3f, share: f32, jitter: f32, bends: f32, hops: f32, fork: f32, time: f32) -> vec4f {
+    let line = b - a;
+    let length_ = max(length(line), 1e-3);
+    let dir = line / length_;
+    var side = cross(dir, vec3f(0.0, 1.0, 0.0));
+    side = select(vec3f(1.0, 0.0, 0.0), normalize(side), length(side) > 1e-4);
+    let up = cross(side, dir);
+    let hop = u32(max(floor(time * hops), 0.0));
+    let key = (u.cue_seed * 0x9e3779b1u) ^ (hop * 0x85ebca6bu);
+    if (fork < 0.5) {
+        let o = bolt_offset(key, share, jitter, bends);
+        return vec4f(a + line * share + side * o.x + up * o.y, 1.0);
+    }
+    // A fork: from a random joint, angled on along the bolt, reaching 12–30 % of its
+    // length, wobbling more towards its tip.
+    let h = bolt_hash(key ^ ((u32(fork) + 1u) * 0x27d4eb2fu));
+    let j = 1u + h % (u32(BOLT_JOINTS) - 1u);
+    let at = f32(j) / BOLT_JOINTS;
+    let o = bolt_offset(key, at, jitter, bends);
+    let start = a + line * at + side * o.x + up * o.y;
+    let swing = vec2f(bolt_unit(h >> 8u), bolt_unit(bolt_hash(h)) * 0.6);
+    let heading = normalize(dir * 0.75 + side * swing.x + up * swing.y);
+    let reach = length_ * (0.12 + 0.18 * (bolt_unit(bolt_hash(h ^ 0x55u)) * 0.5 + 0.5));
+    let twig = u32(round(clamp(share, 0.0, 1.0) * 6.0));
+    let wobble = bolt_pair(bolt_hash(h ^ ((twig + 7u) * 0x9e3779b1u))) * (bends + jitter) * 0.33 * share;
+    return vec4f(start + heading * reach * share + side * wobble.x + up * wobble.y, 0.85 * (1.0 - 0.8 * share));
+}
+
+// Draws a particle in towards `axis` (through the emitter) over its life, `strength` of
+// its distance gone by its end: its position and velocity across the axis shrink by the
+// share of the squeeze this step adds (Orbit's `pull`).
+fn pull_in(p: ptr<function, Particle>, axis: vec3f, strength: f32, dt: f32) {
+    let k = safe_normalize3(axis);
+    let life = max((*p).life, 1e-6);
+    let before = 1.0 - strength * clamp(((*p).age - dt) / life, 0.0, 1.0);
+    let now = max(1.0 - strength * clamp((*p).age / life, 0.0, 1.0), 0.0);
+    let keep = select(0.0, now / before, before > 1e-6);
+    (*p).position -= ((*p).position - k * dot((*p).position, k)) * (1.0 - keep);
+    (*p).velocity -= ((*p).velocity - k * dot((*p).velocity, k)) * (1.0 - keep);
 }
 
 fn safe_div1(a: f32, b: f32) -> f32 {

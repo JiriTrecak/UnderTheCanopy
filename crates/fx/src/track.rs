@@ -116,20 +116,31 @@ impl From<&Curve> for graph::Curve {
 }
 
 /// A number over a particle's life: fixed, or a curve of its life share, or a curve
-/// repeating every `period` seconds of its age.
+/// repeating every `period` seconds of its age (or of the effect's time, when `effect`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Scalar {
     Fixed(f32),
     OverLife(Curve),
-    OverTime(Curve, f32),
+    OverTime {
+        curve: Curve,
+        period: f32,
+        effect: bool,
+    },
 }
 
 impl Scalar {
-    fn at(&self, life: f32, age: f32) -> f32 {
+    fn at(&self, life: f32, age: f32, time: f32) -> f32 {
         match self {
             Scalar::Fixed(v) => *v,
             Scalar::OverLife(c) => first(c, life),
-            Scalar::OverTime(c, period) => first(c, (age / period.max(1e-3)).fract()),
+            Scalar::OverTime {
+                curve,
+                period,
+                effect,
+            } => {
+                let clock = if *effect { time } else { age };
+                first(curve, (clock / period.max(1e-3)).fract())
+            }
         }
     }
 }
@@ -174,6 +185,8 @@ pub struct Ends {
     pub source: [f32; 3],
     pub target: [f32; 3],
     pub team: [f32; 3],
+    /// Seconds since the effect started.
+    pub time: f32,
 }
 
 /// One particle at one moment.
@@ -229,10 +242,10 @@ impl Track {
             }
             None => (add(base, self.offset), [0.0; 3]),
         };
-        let size = self.size.at(life, age) * first(&self.size_curve, life);
+        let size = self.size.at(life, age, ends.time) * first(&self.size_curve, life);
         let g = self.gradient.sample(f64::from(life));
         let channel = |i: usize| g.get(i).copied().unwrap_or(1.0) as f32;
-        let b = self.brightness.at(life, age);
+        let b = self.brightness.at(life, age, ends.time);
         let mut colour = [
             channel(0) * b,
             channel(1) * b,
@@ -248,7 +261,7 @@ impl Track {
             let [r, g, b] = shifted([colour[0], colour[1], colour[2]], self.shift);
             colour = [r, g, b, colour[3]];
         }
-        colour[3] *= self.opacity.at(life, age) * (1.0 - fading.clamp(0.0, 1.0));
+        colour[3] *= self.opacity.at(life, age, ends.time) * (1.0 - fading.clamp(0.0, 1.0));
         Sample {
             position,
             heading,
@@ -547,9 +560,11 @@ impl Reader<'_> {
         match wired {
             Some(v) => match v.kind.as_str() {
                 "curveOverLife" => Scalar::OverLife(self.curve(v, "curve")),
-                "curveOverTime" => {
-                    Scalar::OverTime(self.curve(v, "curve"), self.number(v, "period") as f32)
-                }
+                "curveOverTime" => Scalar::OverTime {
+                    curve: self.curve(v, "curve"),
+                    period: self.number(v, "period") as f32,
+                    effect: self.text(v, "clock") == "effect",
+                },
                 "randomRange" => {
                     let (a, b) = (self.numbers(v, "min"), self.numbers(v, "max"));
                     let mid = (a.first().copied().unwrap_or(0.0)
@@ -601,6 +616,7 @@ mod tests {
             source: [0.0; 3],
             target: [0.0; 3],
             team: [1.0; 3],
+            time: 1.0,
         };
         let mid = t.sample(1.0, 0.0, &ends);
         assert_eq!(mid.position, [2.0, 1.5, 0.0]);

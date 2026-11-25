@@ -32,6 +32,7 @@ fn drawn(texture: Option<&str>) -> EffectLayer {
             ramp: None,
             softness: 0.1,
             aspect: 1.0,
+            taper: 1.0,
         }],
         capacity: 8,
         track: None,

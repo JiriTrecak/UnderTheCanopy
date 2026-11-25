@@ -425,10 +425,16 @@ impl EffectEvaluator {
         let layer = &table.effects[e].layers[usize::from(cue.layer)];
         let carrier = match (cue.flight, layer.travel) {
             (Some(f), _) => Some(f.position),
-            // A travelling layer without a flight runs its straight path, arcing.
+            // A travelling layer without a flight runs its straight path, arcing, or falls
+            // onto the target.
             (None, Some(travel)) => {
                 let k = time.t;
-                let mut p = cue.origin.lerp(cue.destination, k);
+                let from = if travel.drop > 0.0 {
+                    cue.destination + Vec3::Y * travel.drop
+                } else {
+                    cue.origin
+                };
+                let mut p = from.lerp(cue.destination, k);
                 p.y += 4.0 * travel.arc * k * (1.0 - k);
                 Some(p)
             }
@@ -491,6 +497,7 @@ fn track_parts(
         source: placed.source.to_array(),
         target: placed.target.to_array(),
         team: placed.team,
+        time: age as f32,
     };
     for (_, born) in super::graphs::track_births(&track.spawners, age, span, placed.end) {
         let particle_age = (age - born) as f32;

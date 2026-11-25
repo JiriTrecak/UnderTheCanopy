@@ -51,6 +51,8 @@ pub enum Mode {
     Spheroid,
     Plane,
     Velocity,
+    /// An open column around the axis.
+    Column,
     /// A strip joining the particles in the order they were born.
     Ribbon,
 }
@@ -117,6 +119,8 @@ pub struct Renderer {
     pub softness: f32,
     /// The sprite's height as a share of its width.
     pub aspect: f32,
+    /// A column's top as a share of its foot's width.
+    pub taper: f32,
 }
 
 /// A compiled layer.
@@ -136,6 +140,8 @@ pub struct Layer {
     pub channels: Vec<Channel>,
     /// For a layer born of another's events: which.
     pub parent: Option<EventSource>,
+    /// The most particles alive at once (its Spawner's `limit`; 0: as many as are born).
+    pub limit: u32,
 }
 
 /// The assumed longest life when a layer computes its particles' lives.
@@ -145,8 +151,12 @@ pub const MAX_CAPACITY: u32 = 4096;
 
 impl Layer {
     /// Ring capacity for an instance playing `duration` seconds: everything born within
-    /// one longest life, with a margin.
+    /// one longest life, with a margin, or the Spawner's limit (births past it take the
+    /// oldest particles' slots).
     pub fn capacity(&self, duration: f32) -> u32 {
+        if self.limit > 0 {
+            return self.limit.min(MAX_CAPACITY);
+        }
         let alive: f32 = self
             .spawners
             .iter()
@@ -569,6 +579,16 @@ impl Emitter<'_> {
                     {
                         let _ = writeln!(out, "    let {} = {name};", Self::name(i, o));
                     }
+                }
+                "bolt" => {
+                    let args: Vec<String> = (0..7).map(|k| self.input(i, k)).collect();
+                    let _ = writeln!(
+                        out,
+                        "    let bolt_{i} = bolt_point({}, effect_time);\n    let {} = bolt_{i}.xyz;\n    let {} = bolt_{i}.w;",
+                        args.join(", "),
+                        Self::name(i, 0),
+                        Self::name(i, 1)
+                    );
                 }
                 "target" => {
                     let _ = writeln!(out, "    let {} = u.end_target.xyz;", Self::name(i, 0));
@@ -1146,6 +1166,7 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
                     "spheroid" => Mode::Spheroid,
                     "plane" => Mode::Plane,
                     "velocity" => Mode::Velocity,
+                    "column" => Mode::Column,
                     _ => Mode::Camera,
                 },
                 blend: match n.text("blend") {
@@ -1178,6 +1199,7 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
                 },
                 softness: if ribbon { 0.1 } else { first(n, "softness") },
                 aspect: if ribbon { 1.0 } else { first(n, "aspect") },
+                taper: if ribbon { 1.0 } else { first(n, "taper") },
             }
         })
         .collect();
@@ -1188,6 +1210,12 @@ pub fn compile(program: &Program, overrides: &[Override]) -> Layer {
         renderers,
         parameters: e.parameters,
         max_life: max_life(program),
+        limit: program
+            .of_role(Role::Spawner)
+            .filter(|n| n.def.kind != "onEvent")
+            .map(|n| n.numbers("limit").first().copied().unwrap_or(0.0).max(0.0) as u32)
+            .max()
+            .unwrap_or(0),
         channels,
         parent,
     }

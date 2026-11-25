@@ -27,28 +27,25 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     if let Some(keep) = look.keep.clone() {
         colour = out.mul(owner, colour, keep);
     }
+    let mut inputs = vec![("colour", colour)];
+    if let Some(sway) = look.sway.clone() {
+        let p = out.out(owner, "position", &[]);
+        inputs.push(("position", out.add(owner, p, sway)));
+    }
     if kind == "ribbon" {
         let node = node.expect("ribbon node");
-        let p = out.prim(owner, "ribbon", &[("width", size), ("colour", colour)]);
-        let (texture, blend, tiling) = (
-            out.choice(node, "texture"),
-            out.choice(node, "blend"),
-            out.number(node, "tiling"),
-        );
+        inputs.push(("width", size));
+        let p = out.prim(owner, "ribbon", &inputs);
+        let (texture, blend) = (out.choice(node, "texture"), out.choice(node, "blend"));
         set_texture(out, &p, &texture);
         out.text(&p, "blend", &blend);
-        // The texture runs down the strip `tiling` times: from the caster to the target
-        // along a beam, from the newest point to the oldest along a trail.
-        let along = match look.along.clone() {
-            Some(along) => along,
-            None => out.out(owner, "lifeRatio", &[]),
-        };
-        let along = out.mul(owner, along, Val::Lit(vec![tiling]));
+        let along = along(out, owner, node, look);
         out.feed(&p, "along", along);
         shade(out, owner, &p, look);
         return;
     }
-    let p = out.prim(owner, "billboard", &[("size", size), ("colour", colour)]);
+    inputs.push(("size", size));
+    let p = out.prim(owner, "billboard", &inputs);
     if let Some(r) = look.rotation.clone() {
         out.feed(&p, "rotation", r);
     }
@@ -78,7 +75,7 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     out.text(&p, "blend", &blend);
     let soft = out.number(node, "soft");
     out.feed(&p, "soft", Val::Lit(vec![soft]));
-    for name in ["core", "aspect"] {
+    for name in ["core", "aspect", "taper"] {
         if out.setting(node, name).is_some() {
             let v = out.number(node, name);
             out.feed(&p, name, Val::Lit(vec![v]));
@@ -88,6 +85,7 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     let (mode, axis) = match facing.as_str() {
         "ground" => ("plane", Some(Val::Lit(vec![0.0, 1.0, 0.0]))),
         "axis" => ("axis", Some(out.plain(node, "axis"))),
+        "column" => ("column", Some(out.plain(node, "axis"))),
         "velocity" => {
             let v = out.out(owner, "velocity", &[]);
             let aspect = out.number(node, "aspect");
@@ -113,6 +111,42 @@ pub(super) fn draw(out: &mut Out, owner: &str, look: &Look, node: Option<&Node>)
     if let Some(a) = axis {
         out.feed(&p, "axis", a);
     }
+}
+
+/// A ribbon's texture coordinate down its length: `tiling` times from the caster to the
+/// target along a beam, from the newest point to the oldest along a trail; or with `tile`,
+/// repeating every `tile` metres from its head (the caster, or the emitter a trail leaves
+/// behind); `scroll` repeats a second slide it along.
+fn along(out: &mut Out, owner: &str, node: &Node, look: &Look) -> Val {
+    let (tiling, tile, scroll) = (
+        out.number(node, "tiling"),
+        out.number(node, "tile"),
+        out.number(node, "scroll"),
+    );
+    let mut along = if tile > 0.0 {
+        let metres = match (look.along.clone(), look.reach.clone()) {
+            (Some(share), Some(reach)) => out.mul(owner, share, reach),
+            _ => {
+                let p = out.out(owner, "position", &[]);
+                let head = out.out(owner, "emitter", &[]);
+                let behind = out.out(owner, "subtract", &[("a", p), ("b", head)]);
+                out.out(owner, "length", &[("x", behind)])
+            }
+        };
+        out.mul(owner, metres, Val::Lit(vec![1.0 / tile]))
+    } else {
+        let along = match look.along.clone() {
+            Some(along) => along,
+            None => out.out(owner, "lifeRatio", &[]),
+        };
+        out.mul(owner, along, Val::Lit(vec![tiling]))
+    };
+    if scroll != 0.0 {
+        let time = out.out(owner, "effectTime", &[]);
+        let slide = out.mul(owner, time, Val::Lit(vec![scroll]));
+        along = out.add(owner, along, slide);
+    }
+    along
 }
 
 /// The size the chain hands down (the small white dots' when unset).

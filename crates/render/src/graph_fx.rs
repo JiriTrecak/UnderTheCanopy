@@ -60,7 +60,8 @@ pub struct GraphLayerUniform {
     /// An event-born layer's parent instance: its records and their stride.
     pub parent_base: u32,
     pub parent_stride: u32,
-    pub pad: u32,
+    /// The cue's seed, the same for each of its layers (`seed` is the instance's own).
+    pub cue_seed: u32,
     pub emitter: [[f32; 4]; 4],
     pub params: [[f32; 4]; 2],
     /// The cue's caster and target ends in the emitter's space (w 1 when known).
@@ -93,6 +94,21 @@ pub enum GraphMode {
     Plane = 3,
     /// Each particle joined to the next of its chain (a strip segment).
     Ribbon = 4,
+    /// An open column of [`COLUMN_SIDES`] sides around the axis, both faces.
+    Column = 5,
+}
+
+/// Sides of a column ([`GraphMode::Column`]); mirrors `COLUMN_SIDES` in lib/parts.wgsl.
+pub const COLUMN_SIDES: u32 = 24;
+
+impl GraphMode {
+    /// Vertices of one particle's shape.
+    pub fn vertices(self) -> u32 {
+        match self {
+            GraphMode::Column => COLUMN_SIDES * 6,
+            _ => 6,
+        }
+    }
 }
 
 /// One renderer of one instance: its part records drawn as billboards.
@@ -120,6 +136,8 @@ pub struct GraphDraw {
     pub softness: f32,
     /// The sprite's height as a share of its width.
     pub aspect: f32,
+    /// A column's top as a share of its foot's width.
+    pub taper: f32,
     /// The instance's first part record in vec4s ([`PART_VEC4S`] per record), this renderer's
     /// index among its renderers, renderers per particle, and particles (the instance's
     /// capacity).
@@ -186,7 +204,7 @@ impl DrawUniform {
                 d.softness,
                 d.ramp_keys.min(RAMP_KEYS as u32) as f32,
                 d.aspect,
-                0.0,
+                d.taper,
             ],
             ramp: d.ramp,
         }
@@ -890,7 +908,7 @@ impl GraphFx {
             drawn += 1;
             pass.set_bind_group(1, textures(d.texture), &[]);
             pass.set_bind_group(2, &self.draw_group, &[(i as u64 * UNIFORM_STRIDE) as u32]);
-            pass.draw(0..6, 0..d.particles);
+            pass.draw(0..d.mode.vertices(), 0..d.particles);
         }
         drawn
     }

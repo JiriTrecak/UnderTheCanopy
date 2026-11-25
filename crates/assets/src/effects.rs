@@ -114,6 +114,8 @@ impl EffectLayer {
 pub struct CookedTravel {
     pub duration: f32,
     pub arc: f32,
+    /// Falls onto the target from this many metres above it (0: flies from the caster).
+    pub drop: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -173,6 +175,8 @@ pub enum BillboardMode {
     Spheroid,
     Plane,
     Velocity,
+    /// An open column around the axis.
+    Column,
     /// A strip through the particles in the order they were born.
     Ribbon,
 }
@@ -204,4 +208,6 @@ pub struct CookedRenderer {
     pub softness: f32,
     /// The sprite's height as a share of its width.
     pub aspect: f32,
+    /// A column's top as a share of its foot's width.
+    pub taper: f32,
 }
