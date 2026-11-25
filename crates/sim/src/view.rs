@@ -222,6 +222,9 @@ pub struct View {
     pub objectives: BTreeMap<Owner, u32>,
     pub mission: Option<MissionView>,
     pub outcome: Option<Outcome>,
+    /// Whether the viewer's side won, once the match is decided (its allies win with the
+    /// outcome's winner); `None` while it plays and for observers.
+    pub won: Option<bool>,
     /// The viewer's goods, supply, workers and research; `None` for observers.
     pub colony: Option<Colony>,
     /// Goods delivered to the viewer's drop-offs this tick (all of them for observers).
@@ -404,6 +407,10 @@ impl View {
                 .as_ref()
                 .map(|m| crate::mission::view::view(state, catalog, m, Some(owner))),
             outcome: state.outcome.clone(),
+            won: state
+                .outcome
+                .as_ref()
+                .map(|o| crate::victory::won(o, teams, owner)),
             colony: Some(crate::economy::view::colony(state, catalog, economy, owner)),
             deliveries: economy
                 .deliveries
@@ -481,6 +488,7 @@ impl View {
                 .as_ref()
                 .map(|m| crate::mission::view::view(state, catalog, m, None)),
             outcome: state.outcome.clone(),
+            won: None,
             colony: None,
             deliveries: economy.deliveries.clone(),
             denies: economy.denies.clone(),

@@ -1258,8 +1258,8 @@ impl InMatch {
             .and_then(|m| m.dialogue.as_ref())
             .map(|d| (d.id, d.text.as_str()));
         self.sounds.dialogue(audio, line);
-        if let (Some(outcome), Some(me)) = (&know.view.outcome, self.me) {
-            let won = outcome.winner == Some(canopy_content::placement::Owner::Player(me));
+        // The winner's allies won with it.
+        if let (Some(won), Some(_)) = (know.view.won, self.me) {
             self.sounds.end(audio, &self.content, won);
         }
         let seconds = (self.live.shown * crate::format::SECONDS_PER_TICK) as f32;
