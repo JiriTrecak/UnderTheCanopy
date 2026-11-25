@@ -23,8 +23,8 @@ Cross-reference rules live in `crates/content/src/registry.rs`; their errors nam
 ```json unit
 {
   "id": "unit.example.spearman",
-  "model": "asset.models.units.ants-cleaver-warrior",
-  "icon": "asset.portraits.units.ants-cleaver-warrior",
+  "model": "asset.models.units.ants-soldier",
+  "icon": "asset.portraits.units.ants-raider",
   "selectionClass": "army",
   "body": {"maxHp": 260, "armor": 1, "armorType": "heavy"},
   "vision": 30,
@@ -50,7 +50,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`; their errors nam
 - **`bounty`** (units and buildings): `[{"item": "item.nectar", "amount": 75}]`, currencies its killer's owner gains when an opponent kills it (Warcraft III's bounty; the beetles' Supply Cart spills its amber), rising as "+N" where it fell.
 - **`presentation`** says how *this* unit shows its model:
   - `projectile` and `projectileSocket` (the missile's visual effect and the model node it leaves from);
-  - `launchEffect`: a full effect played as each missile or shell leaves, from the projectile socket to the target and lasting the flight: muzzle flash, steam, a `beam` to the target, and the shot's trail: a `missile` layer on the projectile's arc (a glowing head, or invisible with `intensity: 0`) that particle and ribbon layers `ride` in world space (D77; builders in `tools/content/vfx_layers.py`, shared flights `effect.weapons.*-flight`). A magical shot may drop `projectile` and let the launch effect's glowing head be the shot;
+  - `launchEffect`: a full effect played as each missile or shell leaves, from the projectile socket to the target and lasting the flight: muzzle flash, steam, a beam to the target, and the shot's trail: graph layers that `travel` from the caster to the target on the projectile's arc (`travel {durationTicks, arcHeight}`, D229; shared flights `effect.weapons.*-flight`). A magical shot may drop `projectile` and let the launch effect's glowing head be the shot;
   - `impactEffect` (where its shells and missiles land, and where its melee blows strike);
   - `castContact` (share of the cast animation at which a spell lands);
   - `push`: how hard a body its weapon kills is thrown along the blow (D114), in world units per second at the top of the body (the default is 5: a step or two back);
@@ -78,7 +78,7 @@ Cross-reference rules live in `crates/content/src/registry.rs`; their errors nam
 ```json building
 {
   "id": "building.example.lodge",
-  "model": "asset.models.buildings.ants-leaf-garrison",
+  "model": "asset.models.buildings.ants-mandible-gate",
   "icon": "asset.portraits.buildings.ants-leaf-garrison",
   "body": {"maxHp": 1200, "armor": 5, "armorType": "structure"},
   "vision": 14,
@@ -108,8 +108,8 @@ Cross-reference rules live in `crates/content/src/registry.rs`; their errors nam
 ```json building
 {
   "id": "building.example.well",
-  "model": "asset.models.buildings.ants-rootworks",
-  "icon": "asset.portraits.buildings.ants-rootworks",
+  "model": "asset.models.buildings.ants-chitin-works",
+  "icon": "asset.portraits.buildings.ants-chitin-works",
   "body": {"maxHp": 1000, "armor": 5, "armorType": "structure"},
   "footprint": {"width": 8, "depth": 8},
   "entrance": {"x": 0.5, "y": 4.5},
@@ -128,7 +128,7 @@ A harvested building (a fruit site, a deposit) has a `yield` and a `harvesting` 
 ```json building
 {
   "id": "building.example.deposit",
-  "model": "asset.models.resources.corrupted-root",
+  "model": "asset.models.resources.substance-deposit",
   "icon": "asset.icons.resource-root",
   "footprint": {"width": 8, "depth": 8},
   "entrance": {"x": 0.5, "y": 4.5},
@@ -215,7 +215,7 @@ On the ground an item shows its `model` (the base game's items all lie as the lo
 {
   "id": "item.example.ward",
   "itemTier": 1,
-  "model": "asset.placeholder.missing-model",
+  "model": "asset.models.props.neutral-loot-bundle",
   "icon": "asset.icons.item-barkguard",
   "stackLimit": 1,
   "behaviors": {},

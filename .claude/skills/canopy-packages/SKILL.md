@@ -90,7 +90,7 @@ Every player-facing string is in the package's text library (D96), `text/<langua
 - **Content text is keyed by id**: `<id>.name` and `<id>.description` for units, buildings, items, resources, abilities and research; `race.<id>.…`; commands `command.<action>.…`, categories `<category id>.…`, navigation `navigation.<id>.…`; `armor.<type>.name`, `damage.<type>.name`. Elements carry no `name` or `description` of their own: the loader fills them from the library, an inline one is an error, and a missing name is an error.
 - **Placeholders** `{name}` and ICU plurals `{count, plural, one {…} other {…}}` (`#` is the number, `=0 {…}` an exact match); the interface's markup (`[b]`, `[color=#…]`) works as usual.
 - **Layering**: a later package's key overrides, so a map can rename a unit for itself: `maps/frost-isle.utcm/text/en/units.json` with `{"unit.ants.warrior.name": "Frost Warrior"}`.
-- The content generators (`tools/content/*/gen.py`) write their elements' text through `tools/text/textlib.py`; `tools/text/migrate_content.py` moves inline text of an older package into its library.
+- Scripts that write content write its text through `tools/text/textlib.py`.
 
 ## Rules files
 

@@ -117,11 +117,11 @@ assets/units/ants/amber-adept/
 - **Unit presentation moves to the unit definition**: scale, health-bar height, projectile and its socket, cast timing (today in the model's render entry, beside the unit's own `modelScale`).
 - **Placeable scenery becomes the `scenery/` definition kind** (category, model, blocker, harvesting), moved as it is; the map editor milestone redesigns it.
 - `revision`, `status`, file hashes and `exportSettings` (old studio bookkeeping) go; git keeps history and the cooker computes hashes. The cooker reads asset folders directly and generates every index the game needs. Working files (`.blend`, recipes) are never packaged.
-- Image-generation styles and profiles (`art/styles`, `art/profiles`) are tool inputs and move out of the package.
+- Image-generation styles (`art/styles`) are tool inputs and stay out of the package.
 
 ## Map package (`.utcm`)
 
-Today Echo Isles is one 32 MB JSON file: terrain grids 31.6 MB as base64 text (ground painting 19.5 MB; heights, water heights, water flow, grass and rock 2.4 MB each), 2,052 placed scenery objects 480 KB, 106 units and buildings, 19 camps, 2 starts. After M0:
+The old game's Echo Isles was one 32 MB JSON file: terrain grids 31.6 MB as base64 text (ground painting 19.5 MB; heights, water heights, water flow, grass and rock 2.4 MB each), 2,052 placed scenery objects 480 KB, 106 units and buildings, 19 camps, 2 starts. After M0:
 
 ```
 echo-isles.utcm/
@@ -182,7 +182,7 @@ The worker's folder holds the carried wood, amber and root models: they become t
 
 **Scenery.** The 73 scenery prototypes become `scenery/` definitions with ids `scenery.<name>`: name, category, model, blockers, deck, light, hidden in the editor, and harvesting (which resource it becomes, as the landscape catalogue says today). Map objects and biome forests reference scenery ids. Terrain materials stay assets (textures plus their projection and atlas settings); water profiles move to `landscape/`.
 
-**Maps.** Terrain grid files use the extension `.grid` (`.bin` is stored in Git LFS): a small header (magic, element type, width, height, filters), then the values little-endian, byte-shuffled and deflate-compressed, bit-exact. Echo Isles' terrain shrinks from 31.6 MB of base64 to about 0.6 MB. A map's painted ground is `terrain/paint.grid` (D188); the ground layers, grass and rock are generated from the blocks by the biome at load. `map.json` has no version wrappers, terrain section or retired fields, and every section rejects keys it does not know. Scenery objects keep their order (the simulation numbers resources by it). Map previews move into their packages.
+**Maps.** Terrain grid files use the extension `.grid` (`.bin` is stored in Git LFS): a small header (magic, element type, width, height, filters), then the values little-endian, byte-shuffled and deflate-compressed, bit-exact. Its terrain shrank from 31.6 MB of base64 to about 0.6 MB. A map's painted ground is `terrain/paint.grid` (D188); the ground layers, grass and rock are generated from the blocks by the biome at load. `map.json` has no version wrappers, terrain section or retired fields, and every section rejects keys it does not know. Scenery objects keep their order (the simulation numbers resources by it). Map previews move into their packages.
 
 **Identity.** A package's hash is SHA-256 over its files, sorted by path, each prefixed by its path and length. Match, save and lobby identity use the ordered package hashes (the map's included) instead of today's five files and the map file.
 

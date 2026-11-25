@@ -1,9 +1,3 @@
-# Editable art
+# Art inputs
 
-- `assets/<asset-id>/`: `asset.json`, its published outputs and one master source (`source.blend`, `source.png`, …).
-- `styles/`: approved art direction and image-reference collections.
-- `profiles/`: export and validation settings.
-
-Runtime resources live in `assets/library/` at the repository root. Publish through the asset editor or shared authoring service; see [publication](../docs/asset-pipeline/publication.md) and [Asset Studio](../docs/asset-pipeline/studio.md).
-
-Keep one file that represents each asset's current state; do not retain numbered iterations, provider downloads, references, previews or generation receipts. Put temporary comparisons, screenshots and delivery reports in ignored `tmp/`, not a permanent proof archive.
+`styles/` holds the approved direction pictures (`target-*`, the unit boards, building and prop concepts) and the concepts and painted references that asset folders name as their source (`license`, `generation.json`). They are inputs of the image and Tripo tooling, never cooked or shipped; see [art direction](../docs/art-direction.md) and the `canopy-assets` skill.

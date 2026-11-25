@@ -227,10 +227,10 @@ D107's ranked and unranked 1v1 queues. The Rust client is `crates/net` (`queue.r
   "category": "bug",
   "description": "The menu music stops after a match",
   "meta": { "version": "0.3.7", "os": "macOS 15.4 (aarch64)", "gpu": "Apple M1 (Metal)", "preset": "High",
-            "screen": "match", "map": "echo-isles", "mode": "skirmish", "tick": 2400 },
+            "screen": "match", "map": "silver-lake", "mode": "skirmish", "tick": 2400 },
   "screenshot": { "type": "image/jpeg", "data": "<base64>", "label": "Screenshot of the game" },
-  "replay": { "type": "application/vnd.canopy.replay", "data": "<base64>", "name": "Echo Isles 2026-10-17 14-03 Victory.utcr" },
-  "save": { "type": "application/gzip", "data": "<base64>", "name": "Echo Isles 2026-10-17 14-03.utcsave" }
+  "replay": { "type": "application/vnd.canopy.replay", "data": "<base64>", "name": "Silver Lake 2026-10-17 14-03 Victory.utcr" },
+  "save": { "type": "application/gzip", "data": "<base64>", "name": "Silver Lake 2026-10-17 14-03.utcsave" }
 }
 ```
 

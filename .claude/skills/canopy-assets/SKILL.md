@@ -106,7 +106,7 @@ The cooker also stages the base package's documents into `target/cooked/base` fo
   "name": "Example pine",
   "category": "foliage",
   "type": "prop",
-  "model": "asset.models.environment.woodland-pine-a",
+  "model": "asset.models.environment.canopy-oak",
   "blocker": {"width": 3.3, "depth": 3.3, "shape": "ellipse"}
 }
 ```

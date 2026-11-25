@@ -9,7 +9,9 @@ UnderTheCanopy/
 │  ├─ content/         packages, data model, loading, validation (M1, D53)
 │  ├─ sim/             deterministic simulation; depends only on content (M2)
 │  ├─ assets/          runtime asset format and loader (M3)
+│  ├─ colour/          `#rrggbb` and the sRGB curve, the same bits on every machine (D240)
 │  ├─ cook/            asset folders → the runtime pack, library and CLI (M3)
+│  ├─ fx/              effect graphs: the file form, the authoring nodes, their GPU kernels (D113)
 │  ├─ render/          wgpu renderer; knows nothing about the simulation (M3)
 │  ├─ scene/           simulation snapshots → render world, interpolation (M3)
 │  ├─ ui/              HUD toolkit: taffy layout, cosmic-text (M4)
@@ -21,7 +23,8 @@ UnderTheCanopy/
 │  └─ tls/             the TLS client configuration every HTTPS and WSS client shares
 ├─ game/               the executable: window, input, platform paths, screens, the match (play/, sim/ thread, replays), updater, packaging; developer tools in tools/ (feature dev-tools)
 ├─ base/               the base package: all game content, its art and its maps (see below)
-├─ art/                image-generation styles and profiles (tool inputs)
+├─ art/                image-generation styles (tool inputs)
+├─ explore/            design workbenches opened from disk (explore/units: races and units)
 ├─ config/             engine settings owned here: player colours, UI (D30)
 ├─ labs/               the combat lab's scenarios: development files, never shipped (docs/editor.md)
 ├─ releases/           the release log, gallery media and the release host's identifiers (D43)
@@ -48,7 +51,7 @@ All content is in packages (docs/packages.md, D53); the agent skills `canopy-pac
 |---|---|
 | `base/` | the base package: `package.json`; rules, races, behaviours, research, loot pools; one file per unit, building, item, resource, ability and effect; `scenery/`; `landscape/` (biomes, water profiles); `assets/` (one folder per asset with `asset.json`, runtime files and working sources); `maps/<group>/<id>.utcm` and `campaigns/<id>.utcc` (nested packages) |
 | `config/` | engine settings edited by hand (player colours, UI; D30), read at start and shipped |
-| `art/` | inputs of the image-generation tooling (styles, profiles) |
+| `art/` | inputs of the image-generation tooling (styles) |
 
 Art files (glb, images, `.blend` sources) are in Git LFS; map grids (`.grid`) and every document stay in plain git. `just cook` turns the asset folders and map previews into the runtime pack `target/cooked/canopy.pack` ([D26](decisions.md)) and stages the base package's documents in `target/cooked/base` for packaging; cooked output is never committed. Players' maps live in the user folder (`maps/`, `downloads/`); replays in `Under the Canopy/Replays` in their documents (D60).
 

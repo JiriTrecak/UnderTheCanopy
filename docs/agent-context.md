@@ -48,7 +48,6 @@ its code is not a template to translate.
   insect scale (D61). Detail belongs in the non-playable frame; armies must read
   first. Forest magic is blue-violet; fire is orange. Buildings have clean bases,
   without modelled dirt skirts. See [art direction](art-direction.md) and D65.
-- Autumn Echo Isles and Look-dev: Fall demonstrate the newer environment work.
   `terrain/blocked.grid` makes closed ground impassable and unbuildable (D71).
 - Replays and in-game feedback are built (D59–D60). A feature being built does
   not establish that a remote service has been deployed or configured.

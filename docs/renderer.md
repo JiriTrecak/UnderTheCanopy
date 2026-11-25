@@ -278,7 +278,7 @@ A base M1 has about a seventh of this GPU: Medium's worst view (spectator) lands
 
 ### GPU frame cost on the campaign forests (2026-10-25)
 
-`just bench-render` also covers the campaign's Underleaf forests: `forest-road` (The Glass Road at 200,200 zoom 1), `forest-road-east` (its densest giant scenery, 330,150 zoom 1) and `forest-hollow` (The Hollow Brood at 200,200 zoom 1). They carry about 1,700 static instances, 100 forward draws, the forest's 88 trunks and 34k leaves, water, haze and bloom.
+`just bench-render` also covers the campaign's forests: `forest-road` (The Glass Road at 200,200 zoom 1), `forest-road-east` (its densest giant scenery, 330,150 zoom 1) and `forest-hollow` (The Hollow Brood at 200,200 zoom 1). They carry about 1,700 static instances, 100 forward draws, the forest's 88 trunks and 34k leaves, water, haze and bloom.
 
 M4 Max, 1920×1080, frame ms from recording to idle (`just bench-render`, the fastest of three interleaved runs), before and after the same-picture work of D103:
 
@@ -338,7 +338,7 @@ The one shading model for every surface, as Unreal 4.26 lights a scene, fed the 
 
 Beside `light` an atmosphere holds `bloom` (added before the exposure), the world `fog` and a default `weather` (a weather's id: motes only, never a change of light).
 
-**Lighting** (`lighting.wgsl`, `surface_light`): Lambert over π and GGX (Smith joint, Schlick) for the sun; the sky light's harmonics for diffuse (bent normal and occlusion from baked data where a surface has it) and split-sum reflections scaled by `reflectionAverage`; foliage's subsurface light from the sun and from the sky behind; a surface's baked light from Unreal's high-quality lightmaps (log luminance with its residual, colour, the directional terms on the shading normal) and its stationary shadow (`stationary_shadow`: the live map within the dynamic shadow distance, the baked shadow beyond). Point lights from the light grid (scenery, spells, effects, marks).
+**Lighting** (`lighting.wgsl`, `surface_light`): Lambert over π and GGX (Smith joint, Schlick) for the sun; the sky light's harmonics for diffuse (bent normal and occlusion from baked data where a surface has it) and split-sum reflections scaled by `reflectionAverage`; foliage's subsurface light from the sun and from the sky behind; the ground's baked light (`with_ground_light`, from the light bake), lit as Unreal lights a lightmapped surface: the light by its directionality on the shading normal. Point lights from the light grid (scenery, spells, effects, marks).
 
 **Live shadows** (`shadow.rs cascades`, `lighting.wgsl cascade_shadow`): Unreal's directional cascades by its rules: two cascades, the split at 1 / (1 + exponent) of the distance, each a square map round the sphere of its slice of the view, snapped to whole texels, with a four-texel border; the shadow map is a two-layer array, a render pass a layer, the same casters into both. The read is Unreal's projection pass at shadow quality 3 (a 3 × 3 texel box over 4 × 4 texels; the light takes its square): nine filtered comparisons a texel apart give the same weights. The near cascade gives way to the far by a dither.
 
