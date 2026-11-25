@@ -916,6 +916,52 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
         "Test in game hands the game the open map",
     );
 
+    ui.flow("test in game, a map with game data of its own");
+    ui.check(
+        load_map(ui, "Defense of the Forest", "Defense of the Forest"),
+        "the map with its own units opens",
+    );
+    ui.test = None;
+    ui.click("Test in game");
+    ui.frames(4);
+    let test = ui.test.take();
+    let base = ui.editor.checked_content();
+    ui.check(
+        test.as_ref()
+            .zip(base.as_ref())
+            .is_some_and(|(t, b)| t.content.definitions.len() > b.definitions.len()),
+        "Test in game plays the map's own data layered over the package's (D198)",
+    );
+    if let Some(Test {
+        content,
+        play: Play::Skirmish { map, package, .. },
+    }) = test
+    {
+        let started = ui.rig.game.test_in_game(content, map, package, None, false);
+        ui.check(started.is_ok(), "the game takes the test");
+        let in_match = ui
+            .rig
+            .until("the test match", Duration::from_secs(180), |g| {
+                g.flow.in_match()
+            })
+            .is_ok();
+        ui.check(in_match, "the map's test match starts");
+        ui.rig.game.apply(Intent::LeaveMatch);
+        let left = ui
+            .rig
+            .until("the main menu", Duration::from_secs(30), |g| {
+                matches!(g.flow.screen(), Screen::MainMenu)
+            })
+            .is_ok();
+        ui.check(
+            left && ui.rig.game.test_finished(),
+            "the test ends at the main menu",
+        );
+    }
+    // Later flows check without it.
+    ui.key(Key::W, Modifiers::COMMAND);
+    ui.settle();
+
     ui.flow("try an ability");
     ui.click("Abilities");
     ui.settle();
