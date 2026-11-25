@@ -3371,12 +3371,13 @@ Textures of a model's material from another asset: each slot names an image of `
 
 ### Travel
 
-An emitter travelling from the caster to the target over `duration_ticks` (a delivery's flight when the binding takes its duration from it), `arc_height` metres high at the middle; a delivery in flight carries it where the missile is.
+An emitter travelling from the caster to the target over `duration_ticks` (a delivery's flight when the binding takes its duration from it), `arc_height` metres high at the middle, or falling onto the target from `drop_height` metres above it; a delivery in flight carries it where the missile is.
 
 | Field | Type | |
 |---|---|---|
 | **`durationTicks`** | integer |  |
 | `arcHeight` | number? |  |
+| `dropHeight` | number? |  |
 
 ### Trigger
 
