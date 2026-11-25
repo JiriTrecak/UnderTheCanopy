@@ -1417,8 +1417,8 @@ mod tests {
             seed % n
         };
         let kinds = BlockKind::ALL;
-        let mut blocks = Blocks::flat(128);
-        let mut whole = terrain(128);
+        let mut blocks = Blocks::flat(64);
+        let mut whole = terrain(64);
         blocks.apply(&mut whole);
         let mut changed = whole.clone();
         let side = blocks.side;

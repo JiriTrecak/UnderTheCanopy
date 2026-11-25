@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn large_frames_are_scaled_and_encoded_with_a_thumbnail() {
-        let frame = image::RgbImage::from_fn(3200, 1800, |x, y| {
+        let frame = image::RgbImage::from_fn(2000, 1125, |x, y| {
             image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
         });
         let shot = shot_from(frame).unwrap();
