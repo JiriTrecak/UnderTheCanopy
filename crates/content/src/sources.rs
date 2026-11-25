@@ -1,14 +1,15 @@
 //! Where the headless tools and `canopy check` find what they play and check: the data
-//! folder's base package (its maps and campaigns) and the packages named on the command
-//! line (`--package`): a campaign, a map, or a folder of maps such as the user folder's
-//! `maps/`. Maps are found by id or by path, and play on the packages a match layers
-//! ([`crate::kinds::match_packages`]). Not the game's menus: those read the user folder
-//! through the game's own paths.
+//! folder's base package (its maps and campaigns), the player's campaigns (the user
+//! folder's `campaigns/`, which the game's tools name) and the packages named on the
+//! command line (`--package`): a campaign, a map, or a folder of maps such as the user
+//! folder's `maps/`. Maps are found by id or by path, and play on the packages a match
+//! layers ([`crate::kinds::match_packages`]). Campaigns are listed by
+//! [`campaign::installed`], for the game's menus too (its `Paths::sources`).
 
 use crate::{
     Content, Error, Errors,
     assets::Files,
-    campaign::{self, CampaignPackage},
+    campaign::{self, Installed, Origin},
     map::{self, MAP_GROUPS, MapFile},
     package::{CAMPAIGN_EXTENSION, FORMAT, MAP_EXTENSION, Package},
 };
@@ -26,6 +27,8 @@ pub struct Sources {
     pub data: PathBuf,
     /// Campaign packages, map packages and folders of map packages, in the order named.
     pub packages: Vec<PathBuf>,
+    /// The folder of the player's installed campaigns (the user folder's `campaigns/`).
+    pub player_campaigns: Option<PathBuf>,
 }
 
 impl Sources {
@@ -33,23 +36,24 @@ impl Sources {
         Self {
             data: data.into(),
             packages: Vec::new(),
+            player_campaigns: None,
         }
     }
 
-    /// The named packages that are campaigns.
-    fn named_campaigns(&self) -> impl Iterator<Item = &PathBuf> {
-        self.packages
+    /// The campaigns as the game lists them, with the named ones among the player's ahead
+    /// of the installed ones: a named working copy wins over an installed campaign of its
+    /// id.
+    pub fn campaigns(&self) -> Result<Installed, Errors> {
+        let mut player: Vec<PathBuf> = self
+            .packages
             .iter()
             .filter(|p| has_extension(p, CAMPAIGN_EXTENSION))
-    }
-
-    /// The base package's campaigns, then the named ones.
-    pub fn campaigns(&self) -> Result<Vec<CampaignPackage>, Errors> {
-        let mut found = campaign::library(&self.data)?;
-        for path in self.named_campaigns() {
-            found.push(campaign::open(path)?);
+            .cloned()
+            .collect();
+        if let Some(folder) = &self.player_campaigns {
+            player.extend(campaign::package_folders(folder)?);
         }
-        Ok(found)
+        campaign::installed(&self.data, &player)
     }
 
     /// Every map: the base package's, then each named package's (a campaign's missions, a
@@ -59,7 +63,7 @@ impl Sources {
         let mut maps = map::library(&self.data)?;
         for path in &self.packages {
             let found = if has_extension(path, CAMPAIGN_EXTENSION) {
-                campaign::open(path)?.missions
+                campaign::open(path, Origin::Player)?.missions
             } else if has_extension(path, MAP_EXTENSION) {
                 vec![named_map(path)?]
             } else if path.is_dir() {
@@ -155,7 +159,7 @@ impl Sources {
             maps: Vec::new(),
         };
         let maps = if has_extension(path, CAMPAIGN_EXTENSION) {
-            match campaign::open(path) {
+            match campaign::open(path, Origin::Player) {
                 Ok(c) => {
                     target
                         .problems

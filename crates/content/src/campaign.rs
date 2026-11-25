@@ -3,8 +3,12 @@
 //! `missions/`.
 //!
 //! Steps may be drafts (D110): outlined in `outlines/<step id>.json` ([`crate::outline`])
-//! but never played or shipped. One step in all the campaigns is the early access line;
-//! a release leaves out what follows it ([`release`]).
+//! but never played or shipped. One step in all the shipped campaigns is the early access
+//! line; a release leaves out what follows it ([`release`]).
+//!
+//! The campaigns a game offers are the shipped ones and the player's, installed in the user
+//! folder's `campaigns/` ([`installed`], docs/campaign.md "Player campaigns"): listed after
+//! the shipped ones, never cut by the line.
 //!
 //! The order of missions lives here and nowhere else. A mission step names its map, its
 //! presentation (loading art, chapter line, title, story), the hero level cap and the tech
@@ -317,6 +321,17 @@ pub fn race_tech(content: &Content, race: &str) -> BTreeSet<Id> {
     tech
 }
 
+/// Where a campaign comes from; the shipped campaigns play before the player's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Origin {
+    /// The game's own, in the base package's `campaigns/`: the early access line is theirs
+    /// (D110).
+    Shipped,
+    /// The player's: installed in the user folder's `campaigns/`, or named to a tool.
+    /// Always played in full.
+    Player,
+}
+
 /// A campaign package: its manifest, its campaign and its mission maps.
 #[derive(Debug, Clone)]
 pub struct CampaignPackage {
@@ -324,6 +339,7 @@ pub struct CampaignPackage {
     pub campaign: Campaign,
     /// The maps in `missions/`, sorted by id.
     pub missions: Vec<MapFile>,
+    pub origin: Origin,
 }
 
 impl CampaignPackage {
@@ -375,7 +391,7 @@ impl CampaignPackage {
 
 /// Opens the campaign package at `dir`: its manifest, `campaign.json` and its maps. The
 /// campaign is checked against content with [`validate`].
-pub fn open(dir: &Path) -> Result<CampaignPackage, Errors> {
+pub fn open(dir: &Path, origin: Origin) -> Result<CampaignPackage, Errors> {
     let one = |e: Error| Errors(vec![e]);
     let package = Package::open(dir).map_err(one)?;
     if package.manifest.kind != PackageKind::Campaign {
@@ -397,36 +413,45 @@ pub fn open(dir: &Path) -> Result<CampaignPackage, Errors> {
         package,
         campaign,
         missions,
+        origin,
     })
 }
 
-/// The campaign packages below `dir` (`<id>.utcc` folders), sorted by id.
+/// The campaign package folders (`<id>.utcc`) in `dir`, sorted; a missing folder has none.
+pub fn package_folders(dir: &Path) -> Result<Vec<PathBuf>, Errors> {
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| {
+            Errors(vec![Error::new(
+                &dir.display().to_string(),
+                "",
+                e.to_string(),
+            )])
+        })?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_dir()
+                && p.extension()
+                    .is_some_and(|e| e == crate::package::CAMPAIGN_EXTENSION)
+        })
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
+/// The shipped campaign packages in `dir` (`base/campaigns/`, or a staged copy of it),
+/// sorted by id. Fails on any package that does not open, two that share an id, and a
+/// second early access line.
 pub fn folder(dir: &Path) -> Result<Vec<CampaignPackage>, Errors> {
     let mut found = Vec::new();
     let mut errors = Vec::new();
-    if dir.is_dir() {
-        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
-            .map_err(|e| {
-                Errors(vec![Error::new(
-                    &dir.display().to_string(),
-                    "",
-                    e.to_string(),
-                )])
-            })?
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.is_dir()
-                    && p.extension()
-                        .is_some_and(|e| e == crate::package::CAMPAIGN_EXTENSION)
-            })
-            .collect();
-        paths.sort();
-        for path in paths {
-            match open(&path) {
-                Ok(campaign) => found.push(campaign),
-                Err(e) => errors.extend(e.0),
-            }
+    for path in package_folders(dir)? {
+        match open(&path, Origin::Shipped) {
+            Ok(campaign) => found.push(campaign),
+            Err(e) => errors.extend(e.0),
         }
     }
     found.sort_by(|a: &CampaignPackage, b| a.id().cmp(b.id()));
@@ -460,12 +485,13 @@ pub fn folder(dir: &Path) -> Result<Vec<CampaignPackage>, Errors> {
     }
 }
 
-/// The campaigns in the order they play: by `order`, then by id.
+/// The campaigns in the order they play: the shipped ones, then the player's; each by
+/// `order`, then by id.
 pub fn in_play_order<T: std::borrow::Borrow<CampaignPackage>>(campaigns: &mut [T]) {
+    let key = |c: &CampaignPackage| (c.origin, c.campaign.order.unwrap_or(u32::MAX));
     campaigns.sort_by(|a, b| {
         let (a, b) = (a.borrow(), b.borrow());
-        (a.campaign.order.unwrap_or(u32::MAX), a.id())
-            .cmp(&(b.campaign.order.unwrap_or(u32::MAX), b.id()))
+        (key(a), a.id()).cmp(&(key(b), b.id()))
     });
 }
 
@@ -476,6 +502,58 @@ pub fn library(data: &Path) -> Result<Vec<CampaignPackage>, Errors> {
             .join(crate::BASE_DIR)
             .join(crate::collections::CAMPAIGNS.dir),
     )
+}
+
+/// The campaigns a game offers, in play order ([`in_play_order`]).
+pub struct Installed {
+    pub campaigns: Vec<CampaignPackage>,
+    /// Why a player's campaign was left out, or plays without its early access line.
+    pub notes: Vec<Error>,
+}
+
+/// The campaigns a game offers: the shipped ones (`base/campaigns/` in `data`, all or
+/// nothing, [`library`]) and the player's campaign packages at `player`, in play order.
+///
+/// A player's campaign that does not open, or whose id a campaign before it already has
+/// (a shipped one, or an earlier path), is left out: its progress, kept by id, would be
+/// the other's. One that holds an early access line plays without it: the line is the
+/// shipped campaigns' (D110), and the player's always play in full. Both are in
+/// [`Installed::notes`].
+pub fn installed(data: &Path, player: &[PathBuf]) -> Result<Installed, Errors> {
+    let mut campaigns = library(data)?;
+    let mut notes = Vec::new();
+    for path in player {
+        let mut found = match open(path, Origin::Player) {
+            Ok(found) => found,
+            Err(errors) => {
+                notes.extend(errors.0);
+                continue;
+            }
+        };
+        if let Some(earlier) = campaigns.iter().find(|c| c.id() == found.id()) {
+            notes.push(Error::new(
+                &path.display().to_string(),
+                "id",
+                format!(
+                    "campaign {} is already installed at {}; this one is left out",
+                    found.id(),
+                    earlier.package.root.display()
+                ),
+            ));
+            continue;
+        }
+        if let Some(line) = found.campaign.early_access() {
+            found.campaign.steps.remove(line);
+            notes.push(Error::new(
+                &found.package.label(CAMPAIGN_FILE),
+                "steps",
+                "the early access line is the shipped campaigns'; this campaign plays without it",
+            ));
+        }
+        campaigns.push(found);
+    }
+    in_play_order(&mut campaigns);
+    Ok(Installed { campaigns, notes })
 }
 
 /// Checks a campaign against `content` (the base, or the base with the campaign layered):

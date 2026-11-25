@@ -4,7 +4,7 @@
 fn main() -> std::process::ExitCode {
     canopy_headless::watch::run(
         std::env::args().skip(1).collect(),
-        ".".into(),
+        canopy_content::sources::Sources::new("."),
         canopy_content::assets::Files::Check,
     )
 }

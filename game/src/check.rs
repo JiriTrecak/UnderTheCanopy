@@ -6,7 +6,7 @@
 
 use crate::paths::Paths;
 use anyhow::{Result, bail};
-use canopy_content::{assets::Files, sources::Sources};
+use canopy_content::assets::Files;
 use std::{path::PathBuf, sync::Arc};
 
 pub const HELP: &str = "\
@@ -19,7 +19,7 @@ regions on closed ground, routes, every scene's dry run) and the text keys the o
 and the script name. Prints each problem and exits 1 when there is one.
 
 <package> is a package's folder, or the id of a map or campaign the game finds (the base
-game's, or the user folder's maps/ and downloads/).
+game's, or the user folder's maps/, downloads/ and campaigns/).
 
   --routes         also print each mission's routes and their narrowest width
   --data <folder>  the game data to check against (the installed game's by default)
@@ -76,7 +76,7 @@ pub fn run(arguments: impl Iterator<Item = String>) -> Result<()> {
     } else {
         Files::Check
     };
-    let sources = Sources::new(&paths.data);
+    let sources = paths.sources();
     let base = Arc::new(sources.base_content(files).map_err(anyhow::Error::msg)?);
     let target = sources.target(&path, &base, files);
     println!("checking {}", target.label);
@@ -137,8 +137,11 @@ fn package_path(paths: &Paths, name: &str) -> Result<PathBuf> {
     {
         return Ok(map.path);
     }
-    if let Some(campaign) = canopy_content::campaign::library(&paths.data)
+    if let Some(campaign) = paths
+        .sources()
+        .campaigns()
         .map_err(|e| anyhow::anyhow!("campaigns: {e}"))?
+        .campaigns
         .into_iter()
         .find(|c| c.id() == name)
     {
