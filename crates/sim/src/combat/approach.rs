@@ -6,7 +6,8 @@
 //! preferring a straight clear approach, else one of the first eight valid cells). Range
 //! is measured between body edges, a building's from its footprint (as StarCraft II,
 //! Warcraft III and Dota measure it), so a melee attacker walks in from the cell beside a
-//! wall to stand against it ([`stand`]).
+//! wall to stand against it ([`stand`]). Whether a target can be got at at all over the
+//! terrain is [`reachable`].
 
 use super::senses::{Senses, half_extents};
 use crate::{
@@ -588,6 +589,48 @@ fn stand(
     senses
         .attack_clear(state, eye, t, weapon.ranged())
         .then_some(point)
+}
+
+/// Whether `actor` can get to where its weapon reaches `target`: whether a cell it might
+/// strike from (as the spot search takes them, other bodies aside) lies in the region it
+/// walks to over the terrain. Flying attackers get everywhere; one whose routes cannot
+/// start where it stands is not judged.
+pub fn reachable(
+    senses: &Senses,
+    spatial: &mut Spatial,
+    state: &State,
+    actor: EntityId,
+    target: EntityId,
+) -> bool {
+    let _span = tracing::trace_span!("attack reachable").entered();
+    let (e, t) = (
+        state.entities.get(actor).expect("actor"),
+        state.entities.get(target).expect("target"),
+    );
+    let Some(weapon) = senses.weapon(e) else {
+        return false;
+    };
+    let body = spatial.body_of(e);
+    if body.air {
+        return true;
+    }
+    let Some(start) = spatial.route_start(
+        Fixed::on(e.position.x, e.position.y, spatial.deck_of(e)),
+        &body,
+    ) else {
+        return true;
+    };
+    spatial.explore(start, &body);
+    let mut found = false;
+    Window::new(senses, spatial, e, t, &weapon).spots(spatial, |spot| {
+        found = spatial
+            .node(spot)
+            .is_some_and(|node| spatial.reached(start, node, &body))
+            && spatial.unit_walkable(spot, &body)
+            && stand(senses, spatial, state, e, t, &weapon, spot).is_some();
+        !found
+    });
+    found
 }
 
 /// Routes `actor` to a free cell from which it can hit `target` (old `routeToAttack`),

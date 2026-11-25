@@ -467,6 +467,13 @@ fn plan_unit(
             let stale = goal.is_some_and(|g| {
                 approach::stale_goal(senses, spatial, state, id, t, spatial.spot(g))
             });
+            // An attacker without a way on asks first whether the target can be got at
+            // at all over the terrain.
+            if u.route.is_empty() && !approach::reachable(senses, spatial, state, id, t) {
+                give_up(spatial, state, id, t);
+                spatial.update_body(state.entities.get(id).expect("unit"));
+                return;
+            }
             if u.route.is_empty() || stale {
                 approach::route_to_attack(senses, spatial, state, id, t);
                 unit_mut(state, id).retry_at = tick + APPROACH_RETRY_TICKS;
@@ -538,6 +545,54 @@ fn taunted(
     spatial.update_body(state.entities.get(id).expect("unit"));
 }
 
+/// Gives up a target `id` cannot get at over the terrain (StarCraft II's and Warcraft III's):
+/// an explicit attack walks as near to it as the attacker gets and ends there; a target it
+/// picked up itself is dropped (an alarmed camp member forgets its alarm), and an
+/// attack-move or patrol goes on.
+fn give_up(spatial: &mut Spatial, state: &mut State, id: EntityId, target: EntityId) {
+    let tick = state.tick;
+    let explicit = matches!(unit(state, id).order, Some(Order::Attack { .. }));
+    let nearest = explicit
+        .then(|| nearest_reached(spatial, state, id, target))
+        .flatten();
+    let u = unit_mut(state, id);
+    finish_combat(u, tick);
+    if let Some(c) = u.camp.as_mut().filter(|c| c.alarm == Some(target)) {
+        c.alarm = None;
+    }
+    if let Some(destination) = nearest {
+        u.order = Some(Order::Move {
+            destination,
+            attack_move: false,
+        });
+    }
+}
+
+/// The cell nearest `target` that `id` walks to over the terrain and fits on.
+fn nearest_reached(
+    spatial: &mut Spatial,
+    state: &State,
+    id: EntityId,
+    target: EntityId,
+) -> Option<Place> {
+    let (e, t) = (state.entities.get(id)?, state.entities.get(target)?);
+    let body = spatial.body_of(e);
+    let start = spatial.route_start(
+        crate::spatial::Fixed::on(e.position.x, e.position.y, spatial.deck_of(e)),
+        &body,
+    )?;
+    spatial.explore(start, &body);
+    let (x, y) = t.position.cell();
+    let spot = spatial.nearest_reached(start, Spot::new(x, y, spatial.deck_of(t)), &body, |p| {
+        spatial.unit_walkable(p, &body)
+    })?;
+    Some(Place {
+        x: spot.x,
+        y: spot.y,
+        surface: spot.deck.map(|d| spatial.deck_name(d)),
+    })
+}
+
 /// Whether `t` lies past `range` of `e`, between body edges (a building's from its
 /// footprint), as StarCraft II, Warcraft III and Dota measure attack range.
 fn out_of_reach(spatial: &Spatial, range: f64, e: &Entity, t: &Entity) -> bool {
@@ -568,13 +623,15 @@ fn too_close(senses: &Senses, spatial: &Spatial, e: &Entity, t: &Entity) -> bool
         .is_some_and(|w| w.min_range > 0.0 && spatial.body_range(e, t) < w.min_range * w.min_range)
 }
 
-/// The nearest hostile body the unit's weapon can hit and that it perceives, by distance
-/// then id (old `closestTarget`). With `weapon_reach` distances are between body edges
-/// (within the weapon's range), else from the unit's centre.
+/// The nearest hostile body the unit's weapon can hit, that it perceives and can get at
+/// (in reach now, or [`approach::reachable`]: what stands where it cannot go is never
+/// picked up, as in StarCraft II and Warcraft III), by distance then id (old
+/// `closestTarget`). With `weapon_reach` distances are between body edges (within the
+/// weapon's range), else from the unit's centre.
 #[allow(clippy::too_many_arguments)]
 fn closest(
     senses: &Senses,
-    spatial: &Spatial,
+    spatial: &mut Spatial,
     state: &State,
     targets: &mut TargetIndex,
     candidates: &mut Vec<EntityId>,
@@ -594,31 +651,44 @@ fn closest(
         f64::from(actor.position.x) / 1000.0,
         f64::from(actor.position.y) / 1000.0,
     );
-    let mut best: Option<(f64, EntityId)> = None;
-    for &candidate in candidates.iter() {
-        let t = state.entities.get(candidate).expect("indexed");
-        if !senses.hostile(actor, t) {
-            continue;
+    // Candidates it cannot get at, passed over on the next look (rarely any).
+    let mut unreachable: Vec<EntityId> = Vec::new();
+    loop {
+        let mut best: Option<(f64, EntityId)> = None;
+        for &candidate in candidates.iter() {
+            let t = state.entities.get(candidate).expect("indexed");
+            if !senses.hostile(actor, t) {
+                continue;
+            }
+            let distance = if weapon_reach {
+                spatial.body_range(actor, t)
+            } else {
+                spatial.point_range(x, y, t)
+            };
+            if distance > range * range
+                || best.is_some_and(|(d, b)| distance > d || (distance == d && candidate >= b))
+                || unreachable.contains(&candidate)
+            {
+                continue;
+            }
+            if !senses.weapon_eligible(actor, t)
+                || too_close(senses, spatial, actor, t)
+                || !senses.perceives(state, actor, t)
+            {
+                continue;
+            }
+            best = Some((distance, candidate));
         }
-        let distance = if weapon_reach {
-            spatial.body_range(actor, t)
-        } else {
-            spatial.point_range(x, y, t)
-        };
-        if distance > range * range
-            || best.is_some_and(|(d, b)| distance > d || (distance == d && candidate >= b))
-        {
-            continue;
+        let (_, found) = best?;
+        let t = state.entities.get(found).expect("indexed");
+        let in_reach = senses.weapon(actor).is_some_and(|w| {
+            !out_of_reach(spatial, w.range, actor, t) && senses.terrain_clear(state, actor, t)
+        });
+        if in_reach || approach::reachable(senses, spatial, state, id, found) {
+            return Some(found);
         }
-        if !senses.weapon_eligible(actor, t)
-            || too_close(senses, spatial, actor, t)
-            || !senses.perceives(state, actor, t)
-        {
-            continue;
-        }
-        best = Some((distance, candidate));
+        unreachable.push(found);
     }
-    best.map(|(_, id)| id)
 }
 
 /// Walks to where a lost target was last seen, then gives up (old `searchLastSeen`).
