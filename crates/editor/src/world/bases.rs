@@ -489,7 +489,7 @@ pub fn panel(
         .iter()
         .map(|d| (d.id.to_string(), name_of(d.id.as_str()), None))
         .collect();
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     let fruit = base.fruit.to_string();
     if let Some(chosen) =
         super::gallery::picture_dropdown(ui, "Fruit", &fruit, &items, |ui, r, id| {
@@ -541,7 +541,7 @@ pub fn panel(
         let hover = shown(&Some(d.clone()));
         (Some(d), name, Some(hover))
     }));
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     if let Some(chosen) =
         super::gallery::picture_dropdown(ui, "Decal", &base.decal, &items, |ui, r, d| {
             let piece = d.as_ref().and_then(|d| {

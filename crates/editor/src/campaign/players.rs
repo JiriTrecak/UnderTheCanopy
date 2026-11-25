@@ -597,7 +597,7 @@ fn waves(
                         let id = entry["unit"].as_str().unwrap_or_default().to_string();
                         let count = entry["count"].as_u64().unwrap_or(1);
                         let unit = units.iter().find(|u| u.id == id);
-                        let response = portrait(ui, &mut session.blocks.palette, unit, &id, count);
+                        let response = portrait(ui, &mut session.blocks.caches.palette, unit, &id, count);
                         if response.clicked() {
                             entry["count"] = json!(count + 1);
                         }
@@ -621,7 +621,7 @@ fn waves(
                             ui.horizontal_wrapped(|ui| {
                                 ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
                                 for unit in &units {
-                                    if portrait(ui, &mut session.blocks.palette, Some(unit), &unit.id, 1)
+                                    if portrait(ui, &mut session.blocks.caches.palette, Some(unit), &unit.id, 1)
                                         .clicked()
                                     {
                                         match list.iter_mut().find(|e| e["unit"] == unit.id.as_str()) {

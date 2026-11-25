@@ -738,8 +738,8 @@ impl Shell {
         let content = self.content()?;
         let data = self.data.clone();
         let session = self.maps.get(root).ok_or("The map has no session")?;
-        if !session.blocks.grounds.is_empty() {
-            return Ok(session.blocks.grounds.clone());
+        if !session.blocks.pickers.grounds.is_empty() {
+            return Ok(session.blocks.pickers.grounds.clone());
         }
         let map = session.map.as_ref().ok_or("The map does not load")?;
         let data = data.ok_or("No data folder")?;

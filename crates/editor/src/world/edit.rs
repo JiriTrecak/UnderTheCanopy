@@ -20,14 +20,14 @@ pub fn blocks_of(session: &Session) -> Option<Blocks> {
 /// The map's blocks as the view shows them, decoded once a load of the map (what the
 /// tools draw and hover over; an edit takes [`blocks_of`]).
 pub fn blocks_seen(session: &mut Session) -> Option<std::sync::Arc<Blocks>> {
-    if let Some((loaded, blocks)) = &session.blocks.decoded
+    if let Some((loaded, blocks)) = &session.blocks.caches.decoded
         && *loaded == session.loaded_at
         && loaded.is_some()
     {
         return Some(blocks.clone());
     }
     let blocks = std::sync::Arc::new(blocks_of(session)?);
-    session.blocks.decoded = Some((session.loaded_at, blocks.clone()));
+    session.blocks.caches.decoded = Some((session.loaded_at, blocks.clone()));
     Some(blocks)
 }
 
@@ -65,7 +65,7 @@ pub(super) fn commit(
     change: impl FnOnce(&mut Blocks),
 ) -> Option<crate::tabs::Edit> {
     let _span = tracing::info_span!("block_commit").entered();
-    let shown = session.blocks.shown.take();
+    let shown = session.blocks.caches.shown.take();
     let root = session.root.clone();
     let map = session.map.as_mut()?;
     let terrain = &mut map.authoring.terrain;
@@ -141,7 +141,7 @@ pub fn remove_ramp(session: &mut Session, index: usize) -> Option<crate::tabs::E
         return None;
     }
     ramps.remove(index);
-    session.blocks.ramp_selected = None;
+    session.blocks.selection.ramp = None;
     set_ramps(session, "Remove a ramp", ramps)
 }
 
@@ -779,6 +779,7 @@ pub(super) fn live_preview(session: &mut Session, op: &BlockOp) {
     );
     if session
         .blocks
+        .caches
         .preview
         .as_ref()
         .is_some_and(|p| p.key == key)
@@ -787,7 +788,7 @@ pub(super) fn live_preview(session: &mut Session, op: &BlockOp) {
     }
     let _span = tracing::info_span!("block_preview").entered();
     let symmetry = session.blocks.symmetry;
-    let shown = session.blocks.preview.take();
+    let shown = session.blocks.caches.preview.take();
     let Some(map) = session.map.as_mut() else {
         return;
     };
@@ -815,7 +816,7 @@ pub(super) fn live_preview(session: &mut Session, op: &BlockOp) {
         Some(shown) => blocks.apply_changed(shown, terrain),
         None => blocks.apply(terrain),
     }
-    session.blocks.preview = Some(Preview {
+    session.blocks.caches.preview = Some(Preview {
         original,
         key,
         applied: blocks,
@@ -828,7 +829,7 @@ pub(super) fn live_preview(session: &mut Session, op: &BlockOp) {
 pub(super) fn restore_keeping(
     session: &mut Session,
 ) -> Option<(Box<canopy_content::map::TerrainData>, Blocks)> {
-    let preview = session.blocks.preview.take()?;
+    let preview = session.blocks.caches.preview.take()?;
     let map = session.map.as_mut()?;
     let shown = std::mem::replace(&mut map.authoring.terrain, *preview.original);
     session.stale = true;
@@ -837,7 +838,7 @@ pub(super) fn restore_keeping(
 
 /// Puts back the terrain a preview stood in for.
 pub(super) fn restore(session: &mut Session) {
-    if let Some(Preview { original, .. }) = session.blocks.preview.take()
+    if let Some(Preview { original, .. }) = session.blocks.caches.preview.take()
         && let Some(map) = session.map.as_mut()
     {
         map.authoring.terrain = *original;

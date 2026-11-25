@@ -18,14 +18,14 @@ pub(super) fn op(state: &State, shift: bool, radius: f32, point: Option<[f32; 2]
         tool,
         reverse: shift,
         kind: if tool == BlockTool::Cells {
-            state.cell_kind
+            state.tools.cell_kind
         } else {
-            state.kind
+            state.tools.kind
         },
         ground: match tool {
-            BlockTool::Walls => state.wall,
-            BlockTool::Grass => state.grass,
-            _ => state.ground,
+            BlockTool::Walls => state.tools.wall,
+            BlockTool::Grass => state.tools.grass,
+            _ => state.tools.ground,
         },
         point,
         brush: state.brush || state.lasso,
@@ -39,16 +39,16 @@ pub(super) fn op(state: &State, shift: bool, radius: f32, point: Option<[f32; 2]
                     | BlockTool::Shape
             ),
         radius,
-        slope: state.slope,
+        slope: state.tools.slope,
         sculpt: match tool {
             BlockTool::Shape => {
-                let mut s = state.sculpt.clone();
+                let mut s = state.tools.sculpt.clone();
                 if shift && s.brush == sculpt::Brush::Raise {
                     s.brush = sculpt::Brush::Lower;
                 }
                 Some(s)
             }
-            BlockTool::Ground => Some(state.ground_brush.sculpt()),
+            BlockTool::Ground => Some(state.tools.ground_brush.sculpt()),
             _ => None,
         },
         ..BlockOp::new(tool, (0, 0), (0, 0))
@@ -206,11 +206,11 @@ impl Tool for Shape {
     }
 
     fn pointed(&self, session: &mut Session, f: &Frame, _pass: &mut Pass) {
-        if session.blocks.contours
+        if session.blocks.tools.contours
             && let Some((_, p)) = f.column
             && let Some(map) = session.map.as_ref()
         {
-            contours(f, map, p, session.blocks.shape_radius);
+            contours(f, map, p, session.blocks.tools.shape_radius);
         }
     }
 
@@ -256,7 +256,7 @@ impl Tool for Slope {
     }
 
     fn pointed(&self, session: &mut Session, f: &Frame, pass: &mut Pass) {
-        session.blocks.slope_note = pass.shown.as_ref().and_then(|o| {
+        session.blocks.tools.slope_note = pass.shown.as_ref().and_then(|o| {
             let mut trial = f.blocks.clone();
             slope::stroke(&mut trial, o).note
         });

@@ -511,7 +511,7 @@ pub fn show(session: &mut Session, path: &[[f32; 2]], pointer: [f32; 2], erase: 
         ],
         erase,
     };
-    let brush = &mut session.blocks.detail;
+    let brush = &mut session.blocks.tools.detail;
     // A scattered stroke changes only when it grows; an eraser and a single piece
     // follow the pointer.
     let follows = erase || brush.pick == Pick::Eraser || brush.radius < SCATTER_FROM;
@@ -530,7 +530,7 @@ pub fn show(session: &mut Session, path: &[[f32; 2]], pointer: [f32; 2], erase: 
     stroke.shown = Some(shown);
     let symmetry = session.blocks.symmetry;
     let mirror = |p: [f32; 2]| (symmetry != super::Symmetry::None).then(|| symmetry.point(p, size));
-    let brush = &session.blocks.detail;
+    let brush = &session.blocks.tools.detail;
     let Some(stroke) = &brush.stroke else {
         return;
     };
@@ -559,12 +559,12 @@ pub fn finish(
     erase: bool,
 ) -> Option<Edit> {
     // The last of the stroke, whatever the view last showed of it.
-    if let Some(stroke) = &mut session.blocks.detail.stroke {
+    if let Some(stroke) = &mut session.blocks.tools.detail.stroke {
         stroke.shown = None;
     }
     show(session, path, pointer, erase);
-    let stroke = session.blocks.detail.stroke.take()?;
-    session.blocks.detail.seed = session.blocks.detail.seed.wrapping_add(1);
+    let stroke = session.blocks.tools.detail.stroke.take()?;
+    session.blocks.tools.detail.seed = session.blocks.tools.detail.seed.wrapping_add(1);
     let details = &session.map.as_ref()?.authoring.details;
     if *details == stroke.before {
         return None;
@@ -581,7 +581,7 @@ pub fn finish(
 
 /// Gives up the stroke under way: the map as it was before it.
 pub fn abandon(session: &mut Session) {
-    if let Some(stroke) = session.blocks.detail.stroke.take()
+    if let Some(stroke) = session.blocks.tools.detail.stroke.take()
         && let Some(map) = &mut session.map
         && map.authoring.details != stroke.before
     {

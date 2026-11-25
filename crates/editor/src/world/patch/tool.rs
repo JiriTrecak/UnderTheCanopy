@@ -95,7 +95,7 @@ pub fn recipes(content: &Content) -> Vec<(String, String)> {
 
 /// The patch held, from the map.
 pub(super) fn held(session: &Session) -> Option<&Patch> {
-    held_on(session.map.as_ref()?, &session.blocks.patch)
+    held_on(session.map.as_ref()?, &session.blocks.tools.patch)
 }
 
 /// The patch `tool` holds on `map`.
@@ -237,7 +237,7 @@ pub fn show(
 
 /// The session's map's biome: as its look reads it, else the scene's.
 pub(super) fn biome_of(session: &Session) -> Option<BiomeConfig> {
-    match &session.blocks.patch.biome {
+    match &session.blocks.tools.patch.biome {
         Some(biome) => Some(BiomeConfig::clone(biome)),
         None => session.scene.as_ref().map(|s| s.light.biome.clone()),
     }
@@ -252,17 +252,22 @@ pub fn finish(
     path: &[[f32; 2]],
     cut: bool,
 ) -> Option<Edit> {
-    session.blocks.patch.preview = None;
-    let moving = std::mem::take(&mut session.blocks.patch.moving);
+    session.blocks.tools.patch.preview = None;
+    let moving = std::mem::take(&mut session.blocks.tools.patch.moving);
     if path.len() < 2 && !moving {
         let at = path.first()?;
         let picked = under(session.map.as_ref()?, at[0], at[1]);
         select(session, picked);
         return None;
     }
-    session.blocks.patch.moving = moving;
-    let rings = stroked(session.map.as_ref()?, &session.blocks.patch, path, cut);
-    session.blocks.patch.moving = false;
+    session.blocks.tools.patch.moving = moving;
+    let rings = stroked(
+        session.map.as_ref()?,
+        &session.blocks.tools.patch,
+        path,
+        cut,
+    );
+    session.blocks.tools.patch.moving = false;
     let rings = rings?;
     let mut after = session.map.as_ref()?.authoring.patches.clone();
     let before = held(session).cloned();
@@ -272,7 +277,7 @@ pub fn finish(
             ("Delete patch", p.id.clone())
         }
         (Some(p), false) => {
-            let changed = stroke_patch(session.map.as_ref()?, &session.blocks.patch, &rings)?;
+            let changed = stroke_patch(session.map.as_ref()?, &session.blocks.tools.patch, &rings)?;
             if changed == *p {
                 return None;
             }
@@ -291,10 +296,10 @@ pub fn finish(
         }
         (None, true) => return None,
         (None, false) => {
-            let patch = stroke_patch(session.map.as_ref()?, &session.blocks.patch, &rings)?;
+            let patch = stroke_patch(session.map.as_ref()?, &session.blocks.tools.patch, &rings)?;
             let id = patch.id.clone();
             after.push(patch);
-            session.blocks.patch.seed = session.blocks.patch.seed.wrapping_add(1);
+            session.blocks.tools.patch.seed = session.blocks.tools.patch.seed.wrapping_add(1);
             ("New patch", id)
         }
     };
@@ -310,13 +315,13 @@ pub fn finish(
         label,
     ) {
         Ok((edit, report)) => {
-            session.blocks.patch.took = report.ms;
-            session.blocks.patch.note = Some(report.said());
-            session.blocks.patch.selected = (!deleted).then_some(id);
+            session.blocks.tools.patch.took = report.ms;
+            session.blocks.tools.patch.note = Some(report.said());
+            session.blocks.tools.patch.selected = (!deleted).then_some(id);
             Some(edit)
         }
         Err(why) => {
-            session.blocks.patch.note = Some(why);
+            session.blocks.tools.patch.note = Some(why);
             None
         }
     }
@@ -324,12 +329,12 @@ pub fn finish(
 
 /// Holds `id` (none: lets go), the panel's density following it.
 pub fn select(session: &mut Session, id: Option<String>) {
-    let tool = &mut session.blocks.patch;
+    let tool = &mut session.blocks.tools.patch;
     tool.selected = id;
     tool.note = None;
     if let Some(p) = held(session) {
         let (density, recipe) = (p.density as f32, p.recipe.clone());
-        let tool = &mut session.blocks.patch;
+        let tool = &mut session.blocks.tools.patch;
         tool.density = density;
         tool.recipe = recipe;
     }
@@ -351,8 +356,8 @@ pub fn delete(session: &mut Session, content: &Content, docs: &Docs) -> Option<E
         "Delete patch",
     )
     .ok()?;
-    session.blocks.patch.selected = None;
-    session.blocks.patch.note = None;
+    session.blocks.tools.patch.selected = None;
+    session.blocks.tools.patch.note = None;
     Some(edit)
 }
 
@@ -378,12 +383,12 @@ pub(super) fn change(
     let biome = biome_of(session);
     match step(session, content, docs, biome.as_ref(), after, &[id], label) {
         Ok((edit, report)) => {
-            session.blocks.patch.took = report.ms;
-            session.blocks.patch.note = Some(report.said());
+            session.blocks.tools.patch.took = report.ms;
+            session.blocks.tools.patch.note = Some(report.said());
             Some(edit)
         }
         Err(why) => {
-            session.blocks.patch.note = Some(why);
+            session.blocks.tools.patch.note = Some(why);
             None
         }
     }
@@ -427,7 +432,7 @@ pub fn draw(
     let Some(map) = session.map.as_ref() else {
         return;
     };
-    let held_id = session.blocks.patch.selected.as_deref();
+    let held_id = session.blocks.tools.patch.selected.as_deref();
     let outline = |rings: &Rings, color: Color32, width: f32| {
         for ring in rings {
             // Each edge followed over the ground a metre at a time.
@@ -495,13 +500,13 @@ pub fn panel(
     edits: &mut Vec<Edit>,
 ) {
     crate::world::strip::heading(ui, "Foliage", "Patch");
-    if session.blocks.patch.recipes.is_empty() {
+    if session.blocks.tools.patch.recipes.is_empty() {
         note(ui, "No patch recipes: add one in landscape/patches.");
         return;
     }
     section(ui, "Brush   [ ]");
     crate::world::PATCH.slider(ui, &mut session.blocks);
-    let tool = &mut session.blocks.patch;
+    let tool = &mut session.blocks.tools.patch;
     let density = ui
         .add(
             egui::Slider::new(&mut tool.density, 0.1..=3.0)
@@ -513,7 +518,7 @@ pub fn panel(
     section(ui, "Recipe");
     let current = chosen_recipe(tool).unwrap_or_default();
     let recipes = tool.recipes.clone();
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     let picked = crate::world::gallery::grid(ui, "patch-recipes", &recipes, |ui, (id, name), w| {
         crate::world::gallery::tile(ui, w, name, None, None, *id == current, true, |ui, r| {
             let key = crate::previews::patch(id);
@@ -561,7 +566,7 @@ pub fn panel(
             let_go = segment(ui, false, "New patch");
         });
     }
-    if let Some(said) = &session.blocks.patch.note {
+    if let Some(said) = &session.blocks.tools.patch.note {
         note(ui, said);
     }
     note(
@@ -580,7 +585,7 @@ pub fn panel(
     }
     note(ui, "Shift U");
     if let Some(id) = &picked {
-        session.blocks.patch.recipe = id.clone();
+        session.blocks.tools.patch.recipe = id.clone();
     }
     if let_go {
         select(session, None);
@@ -588,7 +593,7 @@ pub fn panel(
     let (Some(content), Some(docs), Some(_)) = (content, docs, held) else {
         return;
     };
-    let density = session.blocks.patch.density;
+    let density = session.blocks.tools.patch.density;
     let edit = if remove {
         delete(session, content, docs)
     } else if reroll {
@@ -643,12 +648,12 @@ impl crate::world::Tool for Hooks {
         let Some(map) = session.map.as_ref() else {
             return;
         };
-        if !session.blocks.patch.moving {
+        if !session.blocks.tools.patch.moving {
             f.ring(map, p, f.radius, Color32::from_white_alpha(200));
         }
         pass.patch = Some(show(
             map,
-            &mut session.blocks.patch,
+            &mut session.blocks.tools.patch,
             f.content,
             &op.path,
             f.shift,
@@ -663,7 +668,7 @@ impl crate::world::Tool for Hooks {
         _origin: Option<Pos2>,
         p: Vec3,
     ) -> Option<f32> {
-        session.blocks.patch.moving = on_handle(session, [p.x, p.z]);
+        session.blocks.tools.patch.moving = on_handle(session, [p.x, p.z]);
         None
     }
 

@@ -1075,6 +1075,7 @@ pub fn panel(
         [one] => {
             let name = session
                 .blocks
+                .pickers
                 .catalog
                 .find(&super::Placing::Scenery(one.asset.clone()))
                 .map_or(one.scenery.clone(), |e| e.name.clone());
