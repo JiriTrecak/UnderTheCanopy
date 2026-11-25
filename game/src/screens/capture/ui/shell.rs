@@ -917,10 +917,8 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
     );
 
     ui.flow("test in game, a map with game data of its own");
-    ui.check(
-        load_map(ui, "Defense of the Forest", "Defense of the Forest"),
-        "the map with its own units opens",
-    );
+    let opened = load_map(ui, "Defense of the Forest", "Defense of the Forest");
+    ui.check(opened, "the map with its own units opens");
     ui.test = None;
     ui.click("Test in game");
     ui.frames(4);
@@ -953,10 +951,8 @@ pub(super) fn leaving_flows(ui: &mut Ui, scratch: &Path) {
                 matches!(g.flow.screen(), Screen::MainMenu)
             })
             .is_ok();
-        ui.check(
-            left && ui.rig.game.test_finished(),
-            "the test ends at the main menu",
-        );
+        let finished = left && ui.rig.game.test_finished();
+        ui.check(finished, "the test ends at the main menu");
     }
     // Later flows check without it.
     ui.key(Key::W, Modifiers::COMMAND);
