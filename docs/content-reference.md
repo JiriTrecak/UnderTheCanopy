@@ -1368,7 +1368,7 @@ One of:
 
 ### Display
 
-How a model is shown: scale, whether it is an animated character, health bar height, a glow of its own and, when the automatic framing misses its face, what its close dialogue portrait shows. A definition may override the health bar height and the character for its own use (the placeholder model stands in for many).
+How a model is shown: scale, whether it is an animated character, health bar height, a glow of its own and, when the automatic framing misses its face, what its close dialogue portrait shows. A definition may override the health bar height and the character for its own use.
 
 | Field | Type | |
 |---|---|---|
