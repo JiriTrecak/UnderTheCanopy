@@ -61,12 +61,14 @@ pub(super) fn campaigns(rig: &mut Rig, paths: &Paths) -> Result<()> {
     rig.game.apply(Intent::Open(Screen::Campaigns));
     rig.settle(0.4);
     rig.shoot("campaign")?;
-    let Some(campaign) = rig
-        .game
-        .data
-        .as_ref()
-        .and_then(|d| d.campaigns.first().cloned())
-    else {
+    // A player's campaign when one is installed (`CANOPY_CAPTURE_CAMPAIGNS`), else the first.
+    let Some(campaign) = rig.game.data.as_ref().and_then(|d| {
+        d.campaigns
+            .iter()
+            .find(|c| c.origin == canopy_content::campaign::Origin::Player)
+            .or(d.campaigns.first())
+            .cloned()
+    }) else {
         rig.game.apply(Intent::Back);
         return Ok(());
     };

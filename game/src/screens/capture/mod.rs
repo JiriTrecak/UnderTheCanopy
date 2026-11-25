@@ -523,6 +523,16 @@ pub fn run(
         cache: user.join("cache"),
         replays: user.join("replays"),
     };
+    // `CANOPY_CAPTURE_CAMPAIGNS=<folder>` installs that folder's campaign packages as the
+    // player's, which the campaign group then plays.
+    if let Some(folder) = std::env::var_os("CANOPY_CAPTURE_CAMPAIGNS") {
+        let folders = canopy_content::campaign::package_folders(Path::new(&folder))
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        for package in folders {
+            let name = package.file_name().context("a package folder")?;
+            ui::copy_tree(&package, &paths.user_campaigns().join(name))?;
+        }
+    }
     let look = canopy_scene::Look::load(&paths.data, None)?;
     let environment = canopy_render::Environment::new(&look.biome);
     let renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
