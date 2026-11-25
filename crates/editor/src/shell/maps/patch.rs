@@ -165,7 +165,7 @@ impl Shell {
         }
         // The biome (its detail sets and soils): as the map's look read it, else read as
         // a scene would read it.
-        let biome = match &session.blocks.patch.biome {
+        let biome = match &session.blocks.tools.patch.biome {
             Some(biome) => canopy_render::environment::BiomeConfig::clone(biome),
             None => {
                 let data = data.ok_or("No data folder")?;

@@ -999,7 +999,7 @@ pub fn show(
     }
     // Every node: its picture, name and state; hatched where what it needs is missing,
     // red where it is allowed anyway.
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     for (index, n) in graph.nodes.iter().enumerate() {
         let r = to_screen(n.rect);
         if !r.intersects(canvas) {

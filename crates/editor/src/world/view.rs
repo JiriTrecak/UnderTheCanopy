@@ -40,10 +40,10 @@ pub fn show(
     textures: Ground<'_>,
 ) -> Out {
     let mut out = Out::default();
-    let held = session.blocks.selection.clone();
+    let held = session.blocks.selection.items.clone();
     // A click that closes an open picker does nothing else on the map.
     if ui.input(|i| i.pointer.any_pressed()) {
-        session.blocks.dismissing = egui::Popup::is_any_open(ui.ctx());
+        session.blocks.requests.dismissing = egui::Popup::is_any_open(ui.ctx());
     }
     // The toolbar's category follows the tool, however it was picked; the view follows
     // the mode.
@@ -52,7 +52,7 @@ pub fn show(
         session.stale = true;
     }
     panel(ui, session, content, docs, package, &mut out);
-    out.preview = std::mem::take(&mut session.blocks.write_picture);
+    out.preview = std::mem::take(&mut session.blocks.requests.write_picture);
     session.overlay = Default::default();
     let spec = session.blocks.tool.spec();
     let terrain = match content {
@@ -97,7 +97,8 @@ pub fn show(
     }
     let input = ui.input(|i| i.clone());
     // With a selection, the arrows nudge it (below) instead of moving the camera.
-    let nudging = session.blocks.tool == BlockTool::Select && !session.blocks.selection.is_empty();
+    let nudging =
+        session.blocks.tool == BlockTool::Select && !session.blocks.selection.items.is_empty();
     // Layout's map sheet, under everything the tools draw; Space and a left drag pan it,
     // and the tools leave that drag alone.
     if layout_mode {
@@ -173,9 +174,9 @@ pub fn show(
         tool_keys(session, &input, &mut pass);
     }
     // Details and scenery lie on the dressed world, which their mode (Detail) shows.
-    session.blocks.detail.entered =
+    session.blocks.tools.detail.entered =
         matches!(session.blocks.tool, BlockTool::Detail | BlockTool::Scatter);
-    session.blocks.patch.entered = session.blocks.tool == BlockTool::Patch;
+    session.blocks.tools.patch.entered = session.blocks.tool == BlockTool::Patch;
     let dressed = matches!(session.blocks.view, View::Generated | View::Split);
     let Some(blocks) = blocks_of(session) else {
         painter.text(
@@ -244,17 +245,15 @@ pub fn show(
             (left, session.blocks.layout.plan.matrices(left).1)
         }
     });
-    session.blocks.last_view = Some((view_projection, rect));
+    session.blocks.caches.last_view = Some((view_projection, rect));
 
     let hooks = spec.hooks;
-    let mut op = blocks_tool::op(
-        &session.blocks,
-        f.shift,
-        radius,
-        f.column.map(|(_, p)| [p.x, p.z]),
-    );
-    session.blocks.ramp_note = None;
-    (session.blocks.hovered, session.blocks.hovered_count) = (None, 0);
+    let mut area = blocks_tool::area(&session.blocks, radius);
+    session.blocks.tools.ramp_note = None;
+    (
+        session.blocks.selection.hovered,
+        session.blocks.selection.hovered_count,
+    ) = (None, 0);
     match (session.blocks.drag.clone(), f.column) {
         (Some(mut drag), Some((c, p))) => {
             drag.to = c;
@@ -267,13 +266,18 @@ pub fn show(
             if glam::Vec2::from_array(last).distance(at) > 0.75 {
                 drag.path.push(at.to_array());
             }
-            op.from = drag.from;
-            op.to = drag.to;
-            op.path = drag.path.clone();
-            hooks.drag(session, &f, &mut pass, &op, &drag, p);
+            area.from = drag.from;
+            area.to = drag.to;
+            area.path = drag.path.clone();
+            hooks.drag(session, &f, &mut pass, &area, &drag, p);
             session.blocks.drag = Some(drag);
         }
-        (None, Some((c, p))) => hooks.hover(session, &f, &mut pass, &mut op, c, p),
+        (None, Some((c, p))) => {
+            area.from = c;
+            area.to = c;
+            area.path = vec![[p.x, p.z]];
+            hooks.hover(session, &f, &mut pass, &area, c, p);
+        }
         _ => {}
     }
     hooks.pointed(session, &f, &mut pass);
@@ -292,7 +296,7 @@ pub fn show(
         hovered,
         f.shift,
     );
-    strokes(session, &f, &mut pass, op);
+    strokes(session, &f, &mut pass, area);
     if spec.clicks == Clicks::Own {
         hooks.clicks(session, &f, &mut pass);
     }
@@ -324,7 +328,7 @@ pub fn show(
             view_projection,
             rect,
             map,
-            &session.blocks.selection,
+            &session.blocks.selection.items,
         );
     }
     // The light layer: every placed light with its reach, the budget.
@@ -398,7 +402,7 @@ pub fn show(
         out.edits.extend(script::window(ui.ctx(), session, docs));
     }
     // The Ground textures window (D172): over the generated world, which it changes.
-    if std::mem::take(&mut session.blocks.open_ground) {
+    if std::mem::take(&mut session.blocks.requests.open_ground) {
         textures.lab.open = true;
         toolbar::enter_mode(&mut session.blocks, toolbar::Mode::Detail);
     }
@@ -420,8 +424,8 @@ pub fn show(
         ));
     }
     // Something selected while Map or Debug shows: Select's panel shows it.
-    if session.blocks.selection != held
-        && !session.blocks.selection.is_empty()
+    if session.blocks.selection.items != held
+        && !session.blocks.selection.items.is_empty()
         && matches!(
             session.blocks.category,
             toolbar::Category::Map | toolbar::Category::Debug
@@ -433,7 +437,7 @@ pub fn show(
         minimap::show(ui.ctx(), session, full, rect, view_projection, eye);
     }
     // A mode that showed another view places the scene again.
-    if std::mem::take(&mut session.blocks.restage) {
+    if std::mem::take(&mut session.blocks.requests.restage) {
         session.stale = true;
     }
     if let Some(op) = live
@@ -609,7 +613,7 @@ fn view_keys(
         session.blocks.layout.fit |= layout_mode;
     }
     let next = if input.key_pressed(egui::Key::X) {
-        session.blocks.free = !session.blocks.free;
+        session.blocks.tools.free = !session.blocks.tools.free;
         None
     } else if layout_mode {
         None
@@ -718,28 +722,28 @@ fn mirrored_preview(session: &Session, f: &Frame, pass: &Pass) {
     }
     let twin = f.symmetry.op(o, f.map_size, f.blocks.side as i32);
     let faint = Color32::from_rgba_unmultiplied(255, 214, 120, 110);
-    if twin.tool.cellwise() {
-        for q in &twin.path {
+    if twin.tool().cellwise() {
+        for q in &twin.area.path {
             let y = crate::map::tools::ground_at(map, q[0], q[1]);
             f.ring(map, Vec3::new(q[0], y, q[1]), f.radius.max(0.5), faint);
         }
     } else if f.strokes {
         f.preview(map, &twin, faint);
     } else {
-        f.outline(twin.from, twin.to, faint);
+        f.outline(twin.area.from, twin.area.to, faint);
     }
 }
 
 /// The pointer's presses: a drag begins where the button went down (unless the tool
 /// stamps or takes its own clicks), and a drag or click that ends is finished by the tool.
-fn strokes(session: &mut Session, f: &Frame, pass: &mut Pass, mut op: BlockOp) {
+fn strokes(session: &mut Session, f: &Frame, pass: &mut Pass, mut area: Area) {
     let spec = session.blocks.tool.spec();
     let response = f.response;
     let stamping = spec.clicks == Clicks::Stamp;
     let dragging = spec.clicks == Clicks::Drag;
     if response.drag_started_by(egui::PointerButton::Primary)
         && dragging
-        && !session.blocks.dismissing
+        && !session.blocks.requests.dismissing
         && let Some((c, p)) = f.column
     {
         // A drag begins where the button went down, not where it has moved to by the
@@ -766,7 +770,7 @@ fn strokes(session: &mut Session, f: &Frame, pass: &mut Pass, mut op: BlockOp) {
     } else if (response.clicked_by(egui::PointerButton::Primary)
         || (stamping && response.drag_stopped_by(egui::PointerButton::Primary)))
         && spec.clicks != Clicks::Own
-        && !session.blocks.dismissing
+        && !session.blocks.requests.dismissing
         && let Some((c, p)) = f.column
     {
         finished = Some(Drag {
@@ -779,15 +783,16 @@ fn strokes(session: &mut Session, f: &Frame, pass: &mut Pass, mut op: BlockOp) {
     if session.blocks.drag.is_none() && finished.is_none() {
         restore(session);
         detail::abandon(session);
-        session.blocks.scatter.preview = None;
+        session.blocks.tools.scatter.preview = None;
     }
     if let Some(drag) = finished {
-        session.blocks.shown = restore_keeping(session);
-        op.from = drag.from;
-        op.to = drag.to;
-        op.path = drag.path;
-        spec.hooks.finish(session, f, pass, op, drag.grab.is_some());
-        session.blocks.shown = None;
+        session.blocks.caches.shown = restore_keeping(session);
+        area.from = drag.from;
+        area.to = drag.to;
+        area.path = drag.path;
+        spec.hooks
+            .finish(session, f, pass, area, drag.grab.is_some());
+        session.blocks.caches.shown = None;
     }
 }
 
@@ -800,7 +805,7 @@ fn place_twin(
     pass: &mut Pass,
     quiet: bool,
 ) {
-    let Some(twin) = session.blocks.twin.clone() else {
+    let Some(twin) = session.blocks.requests.twin.clone() else {
         return;
     };
     let (Some(content), Some(docs)) = (content, docs) else {
@@ -809,8 +814,8 @@ fn place_twin(
     if session.loaded_at == twin.after || !quiet || !pass.edits.is_empty() {
         return;
     }
-    session.blocks.twin = None;
-    let land = landing(content, &twin.placing, twin.at, session.blocks.free);
+    session.blocks.requests.twin = None;
+    let land = landing(content, &twin.placing, twin.at, session.blocks.tools.free);
     let terrain = sim_terrain(session, content);
     let fits = match (session.map.as_ref(), terrain.as_deref()) {
         (Some(map), Some(t)) => problem(map, content, t, &twin.placing, &land, &[]).is_none(),
@@ -834,12 +839,12 @@ fn lock_menu(session: &mut Session, f: &Frame, pass: &mut Pass) {
     let response = f.response;
     if response.secondary_clicked() && session.blocks.drag.is_none() {
         let at = f.input.pointer.interact_pos().or(f.pointer);
-        session.blocks.context = at.and_then(|o| {
+        session.blocks.selection.context = at.and_then(|o| {
             let ray = f.ray_at(o);
             picking::under_any(session, &ray, f.pick_at(session, o))
         });
     }
-    let Some((kind, id)) = session.blocks.context.clone() else {
+    let Some((kind, id)) = session.blocks.selection.context.clone() else {
         return;
     };
     let locked = session
@@ -864,11 +869,12 @@ fn lock_menu(session: &mut Session, f: &Frame, pass: &mut Pass) {
             session
                 .blocks
                 .selection
+                .items
                 .retain(|s| *s != (kind, id.clone()));
         }
     }
     if shown.is_none() || chosen.is_some() {
-        session.blocks.context = None;
+        session.blocks.selection.context = None;
     }
 }
 

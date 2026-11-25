@@ -334,12 +334,12 @@ pub fn panel(
         match super::change_ramp(session, index, stamp) {
             Ok(edit) => {
                 edits.extend(edit);
-                session.blocks.ramp_refused = None;
+                session.blocks.selection.ramp_refused = None;
             }
-            Err(why) => session.blocks.ramp_refused = Some(why),
+            Err(why) => session.blocks.selection.ramp_refused = Some(why),
         }
     }
-    if let Some(why) = &session.blocks.ramp_refused {
+    if let Some(why) = &session.blocks.selection.ramp_refused {
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(why)
@@ -360,7 +360,7 @@ pub fn panel(
 /// Ramp's key again: straight or natural edges.
 pub(super) fn switch_edges(state: &mut super::State) {
     use canopy_content::map::ramp::Edges;
-    state.ramp.edges = match state.ramp.edges {
+    state.tools.ramp.edges = match state.tools.ramp.edges {
         Edges::Straight => Edges::Natural,
         Edges::Natural => Edges::Straight,
     };
@@ -369,11 +369,11 @@ pub(super) fn switch_edges(state: &mut super::State) {
 /// A held ramp (Select's or Ramp's): its outline on its ground; Delete takes it away, the
 /// cliff standing as before; Escape lets it go.
 pub(super) fn held(session: &mut crate::map::Session, f: &Frame, pass: &mut Pass) {
-    let Some(i) = session.blocks.ramp_selected else {
+    let Some(i) = session.blocks.selection.ramp else {
         return;
     };
     if i >= f.blocks.ramps.len() {
-        session.blocks.ramp_selected = None;
+        session.blocks.selection.ramp = None;
         return;
     }
     if let Some(map) = session.map.as_ref() {
@@ -384,9 +384,9 @@ pub(super) fn held(session: &mut crate::map::Session, f: &Frame, pass: &mut Pass
         && (f.input.key_pressed(egui::Key::Delete) || f.input.key_pressed(egui::Key::Backspace))
     {
         pass.edits.extend(super::remove_ramp(session, i));
-        session.blocks.ramp_selected = None;
+        session.blocks.selection.ramp = None;
     } else if f.keys() && f.input.key_pressed(egui::Key::Escape) {
-        session.blocks.ramp_selected = None;
+        session.blocks.selection.ramp = None;
     }
 }
 
@@ -396,8 +396,8 @@ pub(super) struct Hooks;
 impl super::Tool for Hooks {
     fn grow(&self, state: &mut super::State, by: i32) -> bool {
         use canopy_content::map::ramp::{LEAST, MOST};
-        state.ramp.width =
-            (state.ramp.width as i32 + 2 * by).clamp(LEAST as i32, MOST as i32) as u8;
+        state.tools.ramp.width =
+            (state.tools.ramp.width as i32 + 2 * by).clamp(LEAST as i32, MOST as i32) as u8;
         true
     }
 
@@ -409,7 +409,7 @@ impl super::Tool for Hooks {
         session: &mut crate::map::Session,
         f: &Frame,
         _pass: &mut Pass,
-        _op: &mut super::BlockOp,
+        _area: &super::Area,
         _c: (i32, i32),
         p: Vec3,
     ) {
@@ -475,12 +475,12 @@ impl super::Tool for Hooks {
         } else {
             let key = (
                 ((p.x * 2.0).floor() as i32, (p.z * 2.0).floor() as i32),
-                state.ramp,
+                state.tools.ramp,
                 session.loaded_at,
             );
-            let found = match &state.ramp_hover {
+            let found = match &state.caches.ramp_hover {
                 Some(hover) if hover.key == key => hover.found.clone(),
-                _ => locate(blocks, [p.x, p.z], state.ramp),
+                _ => locate(blocks, [p.x, p.z], state.tools.ramp),
             };
             let note = match &found {
                 Some((r, fits)) => {
@@ -508,8 +508,8 @@ impl super::Tool for Hooks {
             if let (Some(why), Some(at)) = (&note, f.response.hover_pos()) {
                 f.reason(at, why);
             }
-            session.blocks.ramp_note = note;
-            session.blocks.ramp_hover = Some(super::RampHover { key, found });
+            session.blocks.tools.ramp_note = note;
+            session.blocks.caches.ramp_hover = Some(super::RampHover { key, found });
         }
     }
 
@@ -521,10 +521,10 @@ impl super::Tool for Hooks {
         session: &mut crate::map::Session,
         f: &Frame,
         pass: &mut Pass,
-        mut op: super::BlockOp,
+        area: super::Area,
         _grabbed: bool,
     ) {
-        let Some(&at) = op.path.first() else {
+        let Some(&at) = area.path.first() else {
             return;
         };
         let blocks = f.blocks;
@@ -532,18 +532,24 @@ impl super::Tool for Hooks {
             match blocks.ramp_under(at[0], at[1]) {
                 Some(i) => pass.edits.extend(super::remove_ramp(session, i)),
                 None => {
-                    op.reverse = true;
-                    op.point = Some(at);
+                    let op = super::BlockOp {
+                        area,
+                        action: super::Action::Ramp {
+                            point: Some(at),
+                            stamp: super::ramp::Stamp::default(),
+                            remove: true,
+                        },
+                    };
                     pass.edits.extend(super::apply(session, &op));
                 }
             }
         } else if let Some(i) = blocks.ramp_under(at[0], at[1]) {
-            session.blocks.ramp_selected = Some(i);
-            session.blocks.ramp_refused = None;
+            session.blocks.selection.ramp = Some(i);
+            session.blocks.selection.ramp_refused = None;
         } else if let Some((id, k)) = super::outlines::ramp_under(blocks, at) {
             super::outlines::hold_ramp(session, &id, k);
-        } else if let Some((r, Ok(_))) = locate(blocks, at, session.blocks.ramp) {
-            session.blocks.ramp_selected = None;
+        } else if let Some((r, Ok(_))) = locate(blocks, at, session.blocks.tools.ramp) {
+            session.blocks.selection.ramp = None;
             pass.edits.extend(super::place_ramp(session, r));
         }
     }

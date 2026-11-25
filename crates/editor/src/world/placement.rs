@@ -154,7 +154,7 @@ pub(super) fn place(
     at: [f32; 2],
 ) -> Option<crate::tabs::Edit> {
     use serde_json::json;
-    let land = landing(content, placing, at, session.blocks.free);
+    let land = landing(content, placing, at, session.blocks.tools.free);
     let (x, z) = (land.x, land.z);
     session.map.as_ref()?;
     let map_doc = session.path(canopy_content::map::package::MAP_FILE);
@@ -207,6 +207,7 @@ pub(super) fn place(
             let definition = content.definition(id)?;
             let neutral = session
                 .blocks
+                .pickers
                 .catalog
                 .find(placing)
                 .is_none_or(|e| e.neutral);
@@ -272,7 +273,7 @@ impl Tool for Hooks {
     fn keys(&self, session: &mut Session, input: &egui::InputState, _pass: &mut Pass) {
         // Q and E turn a base being placed by an eighth (D167).
         if !matches!(
-            session.blocks.placing,
+            session.blocks.tools.placing,
             Placing::MainBase(_) | Placing::Expansion
         ) {
             return;
@@ -294,7 +295,7 @@ impl Tool for Hooks {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        _op: &mut BlockOp,
+        _area: &Area,
         _c: (i32, i32),
         p: Vec3,
     ) {
@@ -308,11 +309,11 @@ impl Tool for Hooks {
             return;
         };
         let state = &session.blocks;
-        let land = landing(content, &state.placing, [p.x, p.z], state.free);
+        let land = landing(content, &state.tools.placing, [p.x, p.z], state.tools.free);
         // A base shows whole (D167): hall spot, fruit, gnaw spots, decal.
-        let base_ghost = match &state.placing {
+        let base_ghost = match &state.tools.placing {
             Placing::MainBase(_) | Placing::Expansion => {
-                base_of_placing(session, content, &state.placing, land.x, land.z).ok()
+                base_of_placing(session, content, &state.tools.placing, land.x, land.z).ok()
             }
             _ => None,
         };
@@ -322,7 +323,7 @@ impl Tool for Hooks {
                 .and_then(|t| bases::problem(map, content, t, base)),
             None => f
                 .terrain
-                .and_then(|t| problem(map, content, t, &state.placing, &land, &[])),
+                .and_then(|t| problem(map, content, t, &state.tools.placing, &land, &[])),
         };
         let color = if why.is_some() { red } else { gold };
         let (x, z) = (land.x as f32, land.z as f32);
@@ -339,20 +340,21 @@ impl Tool for Hooks {
                 f.ring(map, Vec3::new(x, y, z), 1.2, color);
             }
         }
-        let owner = match &state.placing {
+        let owner = match &state.tools.placing {
             Placing::MainBase(n) => Some(usize::from(n.saturating_sub(1))),
             Placing::Definition(_)
-                if state.owner > 0
+                if state.tools.owner > 0
                     && state
+                        .pickers
                         .catalog
-                        .find(&state.placing)
+                        .find(&state.tools.placing)
                         .is_some_and(|e| !e.neutral) =>
             {
-                Some(usize::from(state.owner - 1))
+                Some(usize::from(state.tools.owner - 1))
             }
             _ => None,
         };
-        let degrees = match &state.placing {
+        let degrees = match &state.tools.placing {
             Placing::MainBase(_) => base_ghost
                 .as_ref()
                 .map_or(0.0, |b| b.turn.hall_rotation() as f32),
@@ -378,26 +380,35 @@ impl Tool for Hooks {
 
     fn drag(
         &self,
-        session: &mut Session,
+        _session: &mut Session,
         f: &Frame,
-        pass: &mut Pass,
-        op: &BlockOp,
+        _pass: &mut Pass,
+        _area: &Area,
         drag: &Drag,
         _p: Vec3,
     ) {
-        blocks_tool::drag_preview(session, f, pass, op, drag);
+        // The box dragged over, and its twin in the mirror.
+        f.outline(drag.from, drag.to, crate::theme::SOFT);
+        if f.symmetry != Symmetry::None {
+            let side = f.blocks.side as i32;
+            f.outline(
+                f.symmetry.column(drag.from, side),
+                f.symmetry.column(drag.to, side),
+                Color32::from_rgba_unmultiplied(255, 214, 120, 110),
+            );
+        }
     }
 
     /// A click puts the placing down where it lands, unless it may not stand there (the
     /// ghost says why); with a mirror, its twin follows once the map has taken it.
-    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, op: BlockOp, _: bool) {
-        let (Some(content), Some(docs), Some(&at)) = (f.content, f.docs, op.path.first()) else {
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, area: Area, _: bool) {
+        let (Some(content), Some(docs), Some(&at)) = (f.content, f.docs, area.path.first()) else {
             return;
         };
-        let placing = session.blocks.placing.clone();
-        let owner = session.blocks.owner;
+        let placing = session.blocks.tools.placing.clone();
+        let owner = session.blocks.tools.owner;
         let loaded = session.loaded_at;
-        let land = landing(content, &placing, at, session.blocks.free);
+        let land = landing(content, &placing, at, session.blocks.tools.free);
         let fits = match (session.map.as_ref(), f.terrain) {
             (Some(map), Some(t)) => problem(map, content, t, &placing, &land, &[]).is_none(),
             _ => true,
@@ -410,7 +421,7 @@ impl Tool for Hooks {
             // The mirror's twin: the next player's start, or the next player's unit or
             // building.
             let next = |n: u8| n % 8 + 1;
-            session.blocks.twin = Some(Twin {
+            session.blocks.requests.twin = Some(Twin {
                 placing: match placing {
                     Placing::MainBase(n) => Placing::MainBase(next(n)),
                     other => other,

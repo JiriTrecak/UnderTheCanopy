@@ -347,8 +347,8 @@ pub fn remove(session: &mut Session, id: &str) -> Result<Option<Edit>, String> {
     let (_, twin) = with_twin(session, &outlines, id)?;
     let twin_id = twin.map(|j| outlines[j].id.clone());
     outlines.retain(|o| o.id != id && Some(&o.id) != twin_id.as_ref());
-    if session.blocks.outline.selected.as_deref() == Some(id) {
-        session.blocks.outline.select(None);
+    if session.blocks.tools.outline.selected.as_deref() == Some(id) {
+        session.blocks.tools.outline.select(None);
     }
     set(session, "Remove an outline", outlines)
 }
@@ -433,12 +433,12 @@ pub fn ramp_under(blocks: &Blocks, at: [f32; 2]) -> Option<(String, usize)> {
 /// Delete), which it takes up.
 pub fn hold_ramp(session: &mut Session, id: &str, k: usize) {
     super::toolbar::enter_sub(&mut session.blocks, super::toolbar::Sub::Outlines);
-    let state = &mut session.blocks.outline;
+    let state = &mut session.blocks.tools.outline;
     state.drawing.clear();
     state.armed = false;
     state.select(Some(id.to_string()));
     state.ramp = Some(k);
-    session.blocks.ramp_selected = None;
+    session.blocks.selection.ramp = None;
 }
 
 /// Whether ramp `r` stands on `blocks` beside the other ramps (all but ramp `skip` among
@@ -482,7 +482,7 @@ pub fn add_ramp(session: &mut Session, id: &str, along: f32) -> Result<Option<Ed
     let outlines = outlines_of(session);
     let (_, twin) = with_twin(session, &outlines, id)?;
     let twin_id = twin.map(|j| outlines[j].id.clone());
-    let stamp = session.blocks.outline.stamp;
+    let stamp = session.blocks.tools.outline.stamp;
     super::commit_curves(session, "Lay a ramp on an outline", |blocks| {
         let r = stamped(id, along, stamp);
         ramp_fits(blocks, &r, None)?;
@@ -557,8 +557,8 @@ pub fn change_ramp(
 pub fn remove_ramp(session: &mut Session, id: &str, k: usize) -> Result<Option<Edit>, String> {
     let blocks = super::blocks_of(session).ok_or("The map has no blocks")?;
     let (g, other) = ramp_and_twin(session, &blocks, id, k)?;
-    if session.blocks.outline.ramp == Some(k) {
-        session.blocks.outline.ramp = None;
+    if session.blocks.tools.outline.ramp == Some(k) {
+        session.blocks.tools.outline.ramp = None;
     }
     super::commit_curves(session, "Remove a ramp on an outline", |blocks| {
         let mut gone = vec![g];
@@ -690,9 +690,9 @@ fn done(session: &mut Session, result: Result<Option<Edit>, String>, edits: &mut
     match result {
         Ok(edit) => {
             edits.extend(edit);
-            session.blocks.outline.refused = None;
+            session.blocks.tools.outline.refused = None;
         }
-        Err(why) => session.blocks.outline.refused = Some(why),
+        Err(why) => session.blocks.tools.outline.refused = Some(why),
     }
 }
 
@@ -706,14 +706,14 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
     let outlines = blocks
         .as_ref()
         .map_or_else(Vec::new, |b| b.outlines.clone());
-    let tool = session.blocks.outline.clone();
+    let tool = session.blocks.tools.outline.clone();
     let held = tool
         .selected
         .as_ref()
         .and_then(|id| outlines.iter().find(|o| &o.id == id))
         .cloned();
     if held.is_none() && tool.selected.is_some() {
-        session.blocks.outline.select(None);
+        session.blocks.tools.outline.select(None);
     }
     if !tool.drawing.is_empty() {
         note(
@@ -724,7 +724,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
         ui.add_space(6.0);
         let new = ui.selectable_label(tool.armed, "New outline");
         if new.clicked() {
-            session.blocks.outline.armed = !tool.armed;
+            session.blocks.tools.outline.armed = !tool.armed;
         }
         note(
             ui,
@@ -735,7 +735,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
         .as_ref()
         .map_or((tool.level, tool.kind), |o| (o.level, o.kind));
     section(ui, "Kind");
-    if let Some(chosen) = kind_tiles(ui, &mut session.blocks.palette, kind) {
+    if let Some(chosen) = kind_tiles(ui, &mut session.blocks.caches.palette, kind) {
         match &held {
             // Water makes the outline a lake at its level's water.
             Some(o) if chosen == OutlineKind::Water && o.kind != OutlineKind::Water => {
@@ -747,7 +747,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
                 done(session, result, edits);
             }
             // A new lake keeps the tool's surface (level 1's water at first).
-            None => session.blocks.outline.kind = chosen,
+            None => session.blocks.tools.outline.kind = chosen,
         }
     }
     if kind == OutlineKind::Water {
@@ -771,7 +771,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
                     done(session, result, edits);
                 }
                 None => {
-                    let state = &mut session.blocks.outline;
+                    let state = &mut session.blocks.tools.outline;
                     state.surface = s;
                     state.depth = d.clamp(0.0, MAX_DEPTH);
                 }
@@ -797,7 +797,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
                     let result = change(session, &o.id, Change::Level(chosen));
                     done(session, result, edits);
                 }
-                None => session.blocks.outline.level = chosen,
+                None => session.blocks.tools.outline.level = chosen,
             }
         }
     }
@@ -862,7 +862,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
             "Drag points · Alt-click the curve adds one · Delete removes the point or the outline.",
         );
     }
-    if let Some(why) = &session.blocks.outline.refused {
+    if let Some(why) = &session.blocks.tools.outline.refused {
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(why)
@@ -883,12 +883,12 @@ fn ramps_panel(
 ) {
     use super::strip::{edges_choice, note, section, segments};
     let mine = ramps_of(blocks, &o.id);
-    let tool = session.blocks.outline.clone();
+    let tool = session.blocks.tools.outline.clone();
     let held = tool.ramp.filter(|&k| k < mine.len());
     section(ui, "Ramps");
     ui.horizontal(|ui| {
         if ui.selectable_label(tool.ramping, "Add ramp").clicked() {
-            let state = &mut session.blocks.outline;
+            let state = &mut session.blocks.tools.outline;
             state.ramping = !tool.ramping;
             state.ramp = None;
         }
@@ -905,7 +905,7 @@ fn ramps_panel(
             if tool.ramping {
                 note(ui, "Click the curve where the ramp goes.");
             }
-            let stamp = &mut session.blocks.outline.stamp;
+            let stamp = &mut session.blocks.tools.outline.stamp;
             let (least, most) = (LEAST, MOST);
             ui.add(
                 egui::Slider::new(&mut stamp.width, least..=most)
@@ -1032,7 +1032,7 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
         .response
         .hover_pos()
         .or(view.response.interact_pointer_pos());
-    let tool = session.blocks.outline.clone();
+    let tool = session.blocks.tools.outline.clone();
     let held = tool
         .selected
         .as_ref()
@@ -1127,7 +1127,7 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
     {
         if let Some((h, i)) = any_handle_at(origin) {
             let id = outlines[h].id.clone();
-            let state = &mut session.blocks.outline;
+            let state = &mut session.blocks.tools.outline;
             if held != Some(h) {
                 state.select(Some(id.clone()));
             }
@@ -1139,37 +1139,37 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
             && held.is_some()
             && let Some(k) = ramp_at(at)
         {
-            let state = &mut session.blocks.outline;
+            let state = &mut session.blocks.tools.outline;
             state.ramp_drag = Some((k, blocks.curves.ramps[mine[k]].along));
             state.ramp = Some(k);
             state.point = None;
             state.segment = None;
         }
     }
-    if let Some((id, i, _)) = session.blocks.outline.dragging.clone() {
+    if let Some((id, i, _)) = session.blocks.tools.outline.dragging.clone() {
         if let Some(at) = view.at {
-            session.blocks.outline.dragging = Some((id.clone(), i, snap(at)));
+            session.blocks.tools.outline.dragging = Some((id.clone(), i, snap(at)));
         }
         if view.response.drag_stopped_by(egui::PointerButton::Primary)
             || !view.input.pointer.primary_down()
         {
-            let to = session.blocks.outline.dragging.take().map(|d| d.2);
+            let to = session.blocks.tools.outline.dragging.take().map(|d| d.2);
             if let Some(to) = to {
                 let result = change(session, &id, Change::Move(i, to));
                 done(session, result, &mut edits);
             }
         }
-    } else if let Some((k, _)) = session.blocks.outline.ramp_drag {
+    } else if let Some((k, _)) = session.blocks.tools.outline.ramp_drag {
         if let (Some(at), Some(h)) = (view.at, held)
             && let Some((along, _)) =
                 outline::nearest(&outlines[h].curve(), [f64::from(at[0]), f64::from(at[1])])
         {
-            session.blocks.outline.ramp_drag = Some((k, along as f32));
+            session.blocks.tools.outline.ramp_drag = Some((k, along as f32));
         }
         if view.response.drag_stopped_by(egui::PointerButton::Primary)
             || !view.input.pointer.primary_down()
         {
-            let to = session.blocks.outline.ramp_drag.take().map(|d| d.1);
+            let to = session.blocks.tools.outline.ramp_drag.take().map(|d| d.1);
             if let (Some(to), Some(h)) = (to, held) {
                 let id = outlines[h].id.clone();
                 let along = (to * 1000.0).round() / 1000.0;
@@ -1191,7 +1191,7 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
             let ok = matches!(result, Ok(Some(_)));
             done(session, result, &mut edits);
             if ok {
-                let state = &mut session.blocks.outline;
+                let state = &mut session.blocks.tools.outline;
                 state.ramping = false;
                 state.ramp = Some(before);
             }
@@ -1199,7 +1199,7 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
             && !view.input.modifiers.alt
             && handle_at(q).is_none()
         {
-            let state = &mut session.blocks.outline;
+            let state = &mut session.blocks.tools.outline;
             state.ramp = Some(k);
             state.point = None;
             state.segment = None;
@@ -1219,7 +1219,7 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
         }
     }
     // What a press where the pointer is would take, shown before it is pressed.
-    let state = &session.blocks.outline;
+    let state = &session.blocks.tools.outline;
     let hover = match (pointer, view.at) {
         (Some(q), Some(_)) if state.dragging.is_none() && state.drawing.is_empty() => {
             any_handle_at(q)
@@ -1229,11 +1229,11 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
         }
         _ => None,
     };
-    session.blocks.outline.hover = hover.map(|(k, i)| (outlines[k].id.clone(), i));
+    session.blocks.tools.outline.hover = hover.map(|(k, i)| (outlines[k].id.clone(), i));
 
     // Keys.
     if view.keys {
-        let state = &mut session.blocks.outline;
+        let state = &mut session.blocks.tools.outline;
         if view.input.key_pressed(egui::Key::Enter) && state.drawing.len() >= 3 {
             let points = std::mem::take(&mut state.drawing);
             finish(session, &points, &mut edits);
@@ -1269,7 +1269,7 @@ pub fn show(session: &mut Session, view: &View) -> Vec<Edit> {
 
     // Drawn: every outline, the held one in gold with its handles, a stretch held in
     // blue; the one being drawn up to the pointer.
-    let tool = session.blocks.outline.clone();
+    let tool = session.blocks.tools.outline.clone();
     for o in &outlines {
         let mut o = o.clone();
         let selected = tool.selected.as_ref() == Some(&o.id);
@@ -1424,11 +1424,11 @@ fn click(
     let halo = canopy_content::map::MAP_HALO as f32;
     let at = snap(at.map(|v| v.clamp(-halo, size + halo)));
     // Drawing: the first point closes, any other click adds one.
-    let drawing = &session.blocks.outline.drawing;
+    let drawing = &session.blocks.tools.outline.drawing;
     if let Some(&first) = drawing.first() {
         let near = ((first[0] - at[0]).powi(2) + (first[1] - at[1]).powi(2)).sqrt() < 0.75;
         let closes = drawing.len() >= 3 && (near || handle_near_first(session, q));
-        let state = &mut session.blocks.outline;
+        let state = &mut session.blocks.tools.outline;
         if closes {
             let points = std::mem::take(&mut state.drawing);
             finish(session, &points, edits);
@@ -1437,7 +1437,7 @@ fn click(
         }
         return;
     }
-    let state = &mut session.blocks.outline;
+    let state = &mut session.blocks.tools.outline;
     if state.armed || modifiers.shift {
         state.armed = false;
         state.select(None);
@@ -1457,8 +1457,8 @@ fn click(
             let ok = result.is_ok();
             done(session, result, edits);
             if ok {
-                session.blocks.outline.point = Some(i + 1);
-                session.blocks.outline.segment = None;
+                session.blocks.tools.outline.point = Some(i + 1);
+                session.blocks.tools.outline.segment = None;
             }
             return;
         }
@@ -1498,8 +1498,8 @@ fn click(
 /// Whether screen point `q` is on the first point of the outline being drawn.
 fn handle_near_first(session: &Session, q: Pos2) -> bool {
     let (Some(first), Some((projection, rect))) = (
-        session.blocks.outline.drawing.first(),
-        session.blocks.last_view,
+        session.blocks.tools.outline.drawing.first(),
+        session.blocks.caches.last_view,
     ) else {
         return false;
     };
@@ -1514,16 +1514,16 @@ fn handle_near_first(session: &Session, q: Pos2) -> bool {
 /// The outline drawn through `points` made, held (a water outline a lake with the tool's
 /// surface and depth): one undo step.
 fn finish(session: &mut Session, points: &[[f32; 2]], edits: &mut Vec<Edit>) {
-    let state = &session.blocks.outline;
+    let state = &session.blocks.tools.outline;
     let (level, kind) = (state.level, state.kind);
     let lake = (kind == OutlineKind::Water).then_some((state.surface, state.depth));
     match create_with(session, points, level, kind, &[], lake) {
         Ok((edit, id)) => {
             edits.extend(edit);
-            session.blocks.outline.select(Some(id));
-            session.blocks.outline.refused = None;
+            session.blocks.tools.outline.select(Some(id));
+            session.blocks.tools.outline.refused = None;
         }
-        Err(why) => session.blocks.outline.refused = Some(why),
+        Err(why) => session.blocks.tools.outline.refused = Some(why),
     }
 }
 
@@ -1546,7 +1546,7 @@ pub(super) fn in_view(
         input: f.input,
         at: f.column.map(|(_, p)| [p.x, p.z]),
         keys: f.keys(),
-        dismissing: session.blocks.dismissing,
+        dismissing: session.blocks.requests.dismissing,
     };
     show(session, &view)
 }

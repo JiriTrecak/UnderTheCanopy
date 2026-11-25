@@ -20,9 +20,9 @@ pub(super) fn selection_rings(
     rect: Rect,
 ) -> Vec<(Picked, String)> {
     let gold = Color32::from_rgb(255, 214, 120);
-    let single = session.blocks.selection.len() == 1;
+    let single = session.blocks.selection.items.len() == 1;
     let mut kept = Vec::new();
-    for (kind, id) in &session.blocks.selection {
+    for (kind, id) in &session.blocks.selection.items {
         let Some((x, z)) = selection_at(map, *kind, id) else {
             continue;
         };
@@ -95,9 +95,10 @@ pub(super) fn click_pick(
     }
     let again = session
         .blocks
+        .selection
         .last_click
         .is_some_and(|c| c.distance(screen.pointer) <= picking::AGAIN);
-    let picked = picking::cycled(&list, &session.blocks.selection, again);
+    let picked = picking::cycled(&list, &session.blocks.selection.items, again);
     (picked, list)
 }
 
@@ -358,7 +359,7 @@ pub(super) fn snapped_delta(
 ) -> (f64, f64) {
     let step = if lattice(session, content) {
         2.0
-    } else if !session.blocks.free || on_cells(session) {
+    } else if !session.blocks.tools.free || on_cells(session) {
         1.0
     } else {
         return delta;
@@ -375,6 +376,7 @@ pub(super) fn lattice(session: &Session, content: Option<&canopy_content::Conten
     session
         .blocks
         .selection
+        .items
         .iter()
         .any(|(kind, id)| match kind {
             Picked::Start | Picked::Base => true,
@@ -394,6 +396,7 @@ pub(super) fn on_cells(session: &Session) -> bool {
     session
         .blocks
         .selection
+        .items
         .iter()
         .any(|(kind, _)| *kind == Picked::Entity)
 }
@@ -404,7 +407,7 @@ pub(super) fn carried(session: &Session) -> Vec<(Picked, String, f64, f64)> {
     let Some(map) = session.map.as_ref() else {
         return Vec::new();
     };
-    let selected = &session.blocks.selection;
+    let selected = &session.blocks.selection.items;
     let mut ids: std::collections::BTreeSet<String> = selected
         .iter()
         .filter(|(k, _)| *k == Picked::Entity)
@@ -617,7 +620,7 @@ pub(super) fn move_all(
     };
     let mut seen = std::collections::BTreeSet::new();
     let mut out = Vec::new();
-    for (kind, id) in &session.blocks.selection {
+    for (kind, id) in &session.blocks.selection.items {
         let key = match kind {
             Picked::Entity => format!("e {}", group(id)),
             Picked::Start => format!("s {id}"),
@@ -683,7 +686,7 @@ fn nudge(f: &Frame, session: &mut Session, edits: &mut Vec<crate::tabs::Edit>) {
             let mut edit = step(session, "Raise", commands);
             edit.merge = Some(format!(
                 "lift {} {:?}",
-                session.root, session.blocks.selection
+                session.root, session.blocks.selection.items
             ));
             edits.push(edit);
         }
@@ -709,18 +712,18 @@ fn nudge(f: &Frame, session: &mut Session, edits: &mut Vec<crate::tabs::Edit>) {
     };
     match fits {
         Ok(()) => {
-            session.blocks.refused = None;
+            session.blocks.selection.refused = None;
             let commands = move_all(session, content, docs, delta);
             if !commands.is_empty() {
                 let mut edit = step(session, "Nudge", commands);
                 edit.merge = Some(format!(
                     "nudge {} {:?}",
-                    session.root, session.blocks.selection
+                    session.root, session.blocks.selection.items
                 ));
                 edits.push(edit);
             }
         }
-        Err(why) => session.blocks.refused = Some((why, input.time)),
+        Err(why) => session.blocks.selection.refused = Some((why, input.time)),
     }
 }
 
@@ -742,6 +745,7 @@ pub(super) fn lift_selection(
             session
                 .blocks
                 .selection
+                .items
                 .iter()
                 .any(|(kind, id)| *kind == Picked::Object && o["id"].as_str() == Some(id))
         })
@@ -786,7 +790,7 @@ pub(super) fn turn_selection(
     // A base turns its fruit round its hall spot by eighths (Shift: a quarter turn).
     let eighths = (if by.abs() >= 90.0 { 2 } else { 1 }) * if by < 0.0 { -1 } else { 1 };
     let mut turned_bases = Vec::new();
-    for (kind, id) in session.blocks.selection.clone() {
+    for (kind, id) in session.blocks.selection.items.clone() {
         match kind {
             Picked::Base => {
                 let Some(base) = bases::turned(&map, &id, eighths) else {
@@ -878,7 +882,7 @@ pub(super) fn turn_selection(
             }
         }
     }
-    session.blocks.refused = refused.map(|why| (why, time));
+    session.blocks.selection.refused = refused.map(|why| (why, time));
     for base in &turned_bases {
         commands.extend(bases::put(session, docs, base, "Turn").commands);
     }
@@ -888,7 +892,7 @@ pub(super) fn turn_selection(
     let mut edit = step(session, "Turn", commands);
     edit.merge = Some(format!(
         "turn {} {:?}",
-        session.root, session.blocks.selection
+        session.root, session.blocks.selection.items
     ));
     Some(edit)
 }
@@ -973,7 +977,7 @@ pub(super) struct Hooks;
 impl Tool for Hooks {
     fn keys(&self, session: &mut Session, input: &egui::InputState, pass: &mut Pass) {
         // Q and E turn what Select holds, 15° a press (Shift: a quarter turn).
-        if session.blocks.selection.is_empty() {
+        if session.blocks.selection.items.is_empty() {
             return;
         }
         for (key, sign) in [(egui::Key::Q, -1.0), (egui::Key::E, 1.0)] {
@@ -996,7 +1000,7 @@ impl Tool for Hooks {
         session: &mut Session,
         f: &Frame,
         _pass: &mut Pass,
-        _op: &mut BlockOp,
+        _area: &Area,
         _c: (i32, i32),
         p: Vec3,
     ) {
@@ -1057,8 +1061,8 @@ impl Tool for Hooks {
                 );
             }
         }
-        session.blocks.hovered = picked;
-        session.blocks.hovered_count = count;
+        session.blocks.selection.hovered = picked;
+        session.blocks.selection.hovered_count = count;
     }
 
     /// A drag that took hold of the selection: it follows the pointer, snapped as it will
@@ -1068,7 +1072,7 @@ impl Tool for Hooks {
         session: &mut Session,
         f: &Frame,
         _pass: &mut Pass,
-        _op: &BlockOp,
+        _area: &Area,
         drag: &Drag,
         p: Vec3,
     ) {
@@ -1143,23 +1147,16 @@ impl Tool for Hooks {
         let ray = f.ray_at(o);
         let item = picking::candidates(session, &ray, Some(p), Some(f.screen(o)))
             .into_iter()
-            .find(|c| session.blocks.selection.contains(c))?;
+            .find(|c| session.blocks.selection.items.contains(c))?;
         let held = picking::of(picking::boxes(session), item.0, &item.1)
             .and_then(|b| b.hit(&ray))
             .map(|t| ray.at(t).y);
         Some(held.unwrap_or(p.y))
     }
 
-    fn finish(
-        &self,
-        session: &mut Session,
-        f: &Frame,
-        pass: &mut Pass,
-        op: BlockOp,
-        grabbed: bool,
-    ) {
-        let moved = match (op.path.first(), op.path.last()) {
-            (Some(a), Some(b)) if op.path.len() > 1 => {
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, area: Area, grabbed: bool) {
+        let moved = match (area.path.first(), area.path.last()) {
+            (Some(a), Some(b)) if area.path.len() > 1 => {
                 Some((f64::from(b[0] - a[0]), f64::from(b[1] - a[1])))
             }
             _ => None,
@@ -1180,8 +1177,8 @@ impl Tool for Hooks {
                     }
                 }
             }
-            (Some(_), _) => select_in_box(session, f, &op.path),
-            _ => click(session, f, &op.path),
+            (Some(_), _) => select_in_box(session, f, &area.path),
+            _ => click(session, f, &area.path),
         }
     }
 
@@ -1209,7 +1206,7 @@ impl Tool for Hooks {
         ramps::held(session, f, pass);
         // The selection: a ring round each, the name of one alone; Delete takes it away (a
         // camp member its camp).
-        if !session.blocks.selection.is_empty() {
+        if !session.blocks.selection.items.is_empty() {
             let mut kept = Vec::new();
             if let Some(map) = session.map.as_ref() {
                 kept = selection_rings(&f.painter, session, map, f.view_projection, f.rect);
@@ -1219,33 +1216,33 @@ impl Tool for Hooks {
                     selection_rings(&painter, session, map, projection, other);
                 }
             }
-            session.blocks.selection = kept;
+            session.blocks.selection.items = kept;
             if f.keys()
                 && (f.input.key_pressed(egui::Key::Delete)
                     || f.input.key_pressed(egui::Key::Backspace))
                 && let Some(docs) = f.docs
             {
                 let commands =
-                    crate::map::view::delete_all(session, docs, &session.blocks.selection);
+                    crate::map::view::delete_all(session, docs, &session.blocks.selection.items);
                 if !commands.is_empty() {
                     pass.edits.push(step(session, "Delete", commands));
-                    session.blocks.selection.clear();
+                    session.blocks.selection.items.clear();
                 }
             } else if f.keys() && f.input.key_pressed(egui::Key::Escape) {
                 // Escape lets the selection go, as every tool lets go what it holds.
-                session.blocks.selection.clear();
+                session.blocks.selection.items.clear();
             }
             nudge(f, session, &mut pass.edits);
         }
         // A refused nudge says why for a moment.
-        if let Some((why, at)) = session.blocks.refused.clone() {
+        if let Some((why, at)) = session.blocks.selection.refused.clone() {
             if f.input.time - at < 2.5 {
                 f.reason(f.pointer.unwrap_or(f.rect.center()), &why);
                 f.painter
                     .ctx()
                     .request_repaint_after(std::time::Duration::from_millis(250));
             } else {
-                session.blocks.refused = None;
+                session.blocks.selection.refused = None;
             }
         }
     }
@@ -1284,11 +1281,11 @@ fn select_in_box(session: &mut Session, f: &Frame, path: &[[f32; 2]]) {
         .map(|(kind, id, _, _)| (kind, id))
         .collect();
     if !f.shift {
-        session.blocks.selection.clear();
+        session.blocks.selection.items.clear();
     }
     for item in inside {
-        if !session.blocks.selection.contains(&item) {
-            session.blocks.selection.push(item);
+        if !session.blocks.selection.items.contains(&item) {
+            session.blocks.selection.items.push(item);
         }
     }
 }
@@ -1306,7 +1303,7 @@ fn click(session: &mut Session, f: &Frame, path: &[[f32; 2]]) {
         Some(o) => {
             let (picked, list) =
                 click_pick(session, &f.ray_at(o), f.pick_at(session, o), f.screen(o));
-            session.blocks.last_click = Some(o);
+            session.blocks.selection.last_click = Some(o);
             if adding {
                 list.first().cloned()
             } else {
@@ -1332,10 +1329,10 @@ fn click(session: &mut Session, f: &Frame, path: &[[f32; 2]]) {
         .then(|| outlines::ramp_under(f.blocks, *at))
         .flatten();
     if !adding || ramp.is_some() {
-        session.blocks.ramp_selected = ramp;
-        session.blocks.ramp_refused = None;
+        session.blocks.selection.ramp = ramp;
+        session.blocks.selection.ramp_refused = None;
     }
-    let selection = &mut session.blocks.selection;
+    let selection = &mut session.blocks.selection.items;
     if ramp.is_some() {
         selection.clear();
     }
@@ -1351,7 +1348,7 @@ fn click(session: &mut Session, f: &Frame, path: &[[f32; 2]]) {
         None => {}
     }
     if let Some((id, k)) = edge_ramp {
-        session.blocks.selection.clear();
+        session.blocks.selection.items.clear();
         outlines::hold_ramp(session, &id, k);
     }
 }

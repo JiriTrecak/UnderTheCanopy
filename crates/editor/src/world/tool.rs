@@ -6,7 +6,7 @@
 use super::frame::{Frame, Pass};
 use super::toolbar::Sub;
 use super::{
-    BlockOp, Drag, State, blocks_tool, curve, detail, lights, outlines, patch, placement, ramps,
+    Area, Drag, State, blocks_tool, curve, detail, lights, outlines, patch, placement, ramps,
     scatter, select,
 };
 use crate::map::Session;
@@ -197,7 +197,7 @@ pub const BLOCKS: Size = Size {
     whole: true,
     unit: " m",
     hint: "The brush's radius; 0 takes the blocks the stroke crosses   [ ]",
-    of: |s| &mut s.blocks_radius,
+    of: |s| &mut s.tools.blocks_radius,
 };
 /// Cells, Walls and Grass: whole cells.
 pub const CELLS: Size = Size {
@@ -208,7 +208,7 @@ pub const CELLS: Size = Size {
     whole: true,
     unit: " cells",
     hint: RADIUS,
-    of: |s| &mut s.cells_radius,
+    of: |s| &mut s.tools.cells_radius,
 };
 pub const GROUND: Size = Size {
     least: 0.5,
@@ -218,7 +218,7 @@ pub const GROUND: Size = Size {
     whole: false,
     unit: " m",
     hint: RADIUS,
-    of: |s| &mut s.ground_brush.radius,
+    of: |s| &mut s.tools.ground_brush.radius,
 };
 pub const SHAPE: Size = Size {
     least: 2.0,
@@ -228,7 +228,7 @@ pub const SHAPE: Size = Size {
     whole: false,
     unit: " m",
     hint: RADIUS,
-    of: |s| &mut s.shape_radius,
+    of: |s| &mut s.tools.shape_radius,
 };
 pub const DETAIL: Size = Size {
     least: 0.0,
@@ -238,7 +238,7 @@ pub const DETAIL: Size = Size {
     whole: false,
     unit: " m",
     hint: RADIUS,
-    of: |s| &mut s.detail.radius,
+    of: |s| &mut s.tools.detail.radius,
 };
 pub const SCATTER: Size = Size {
     least: 1.0,
@@ -248,7 +248,7 @@ pub const SCATTER: Size = Size {
     whole: false,
     unit: " m",
     hint: RADIUS,
-    of: |s| &mut s.scatter.radius,
+    of: |s| &mut s.tools.scatter.radius,
 };
 pub const PATCH: Size = Size {
     least: 1.0,
@@ -258,7 +258,7 @@ pub const PATCH: Size = Size {
     whole: false,
     unit: " m",
     hint: RADIUS,
-    of: |s| &mut s.patch.radius,
+    of: |s| &mut s.tools.patch.radius,
 };
 
 /// A tool's row of [`TOOLS`].
@@ -608,25 +608,25 @@ pub trait Tool: Sync {
     }
 
     /// What the pointer over column `c` at ground point `p` shows while no drag is under
-    /// way; `op` is the block operation a click there would do.
+    /// way; `area` is what a click there covers.
     fn hover(
         &self,
         _session: &mut Session,
         _f: &Frame,
         _pass: &mut Pass,
-        _op: &mut BlockOp,
+        _area: &Area,
         _c: (i32, i32),
         _p: Vec3,
     ) {
     }
 
-    /// A drag under way, `op` following it, the pointer at ground point `p`.
+    /// A drag under way, `area` what it covers so far, the pointer at ground point `p`.
     fn drag(
         &self,
         _session: &mut Session,
         _f: &Frame,
         _pass: &mut Pass,
-        _op: &BlockOp,
+        _area: &Area,
         _drag: &Drag,
         _p: Vec3,
     ) {
@@ -647,14 +647,13 @@ pub trait Tool: Sync {
         None
     }
 
-    /// A drag or a click done: `op` over what it covered, `grabbed` when the drag held
-    /// what it moves.
+    /// A drag or a click done over `area`, `grabbed` when the drag held what it moves.
     fn finish(
         &self,
         _session: &mut Session,
         _f: &Frame,
         _pass: &mut Pass,
-        _op: BlockOp,
+        _area: Area,
         _grabbed: bool,
     ) {
     }

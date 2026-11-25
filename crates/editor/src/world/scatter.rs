@@ -838,21 +838,21 @@ pub fn finish(
     path: &[[f32; 2]],
     erase: bool,
 ) -> Option<Edit> {
-    session.blocks.scatter.preview = None;
+    session.blocks.tools.scatter.preview = None;
     let map = session.map.as_ref()?;
-    let brush = &session.blocks.scatter;
+    let brush = &session.blocks.tools.scatter;
     let set = brush.set(&content.scatter)?;
     let lay = match Lay::of(brush, set, content) {
         Ok(lay) => lay,
         Err(why) => {
-            session.blocks.scatter.note = Some(why);
+            session.blocks.tools.scatter.note = Some(why);
             return None;
         }
     };
     let ground = match Ground::of(map, content) {
         Ok(ground) => ground,
         Err(why) => {
-            session.blocks.scatter.note = Some(why);
+            session.blocks.tools.scatter.note = Some(why);
             return None;
         }
     };
@@ -864,17 +864,17 @@ pub fn finish(
         .cloned()
         .unwrap_or_default();
     let stroke = stroke(&ground, &objects, content, &lay, path, erase, mirror);
-    session.blocks.scatter.seed = session.blocks.scatter.seed.wrapping_add(1);
+    session.blocks.tools.scatter.seed = session.blocks.tools.scatter.seed.wrapping_add(1);
     let (laid, gone) = (stroke.laid.len(), stroke.erased.len());
     if laid == 0 && gone == 0 {
-        session.blocks.scatter.note = Some(if erase {
+        session.blocks.tools.scatter.note = Some(if erase {
             "Nothing of the set under the brush.".into()
         } else {
             "Nothing fits there.".into()
         });
         return None;
     }
-    session.blocks.scatter.note = Some(if erase {
+    session.blocks.tools.scatter.note = Some(if erase {
         format!("Took away {gone}.")
     } else {
         format!("Laid {laid}.")
@@ -954,7 +954,7 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         _pass: &mut super::frame::Pass,
-        _op: &mut super::BlockOp,
+        _area: &super::Area,
         _c: (i32, i32),
         p: glam::Vec3,
     ) {
@@ -968,7 +968,7 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         _pass: &mut super::frame::Pass,
-        op: &super::BlockOp,
+        area: &super::Area,
         _drag: &super::Drag,
         p: glam::Vec3,
     ) {
@@ -987,10 +987,10 @@ impl super::Tool for Hooks {
         let symmetry = session.blocks.symmetry;
         let shown = preview(
             map,
-            &mut session.blocks.scatter,
+            &mut session.blocks.tools.scatter,
             symmetry,
             content,
-            &op.path,
+            &area.path,
             f.shift,
         );
         for [x, z, r] in shown {
@@ -1016,12 +1016,12 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         pass: &mut super::frame::Pass,
-        op: super::BlockOp,
+        area: super::Area,
         _grabbed: bool,
     ) {
         if let (Some(content), Some(docs)) = (f.content, f.docs) {
             pass.edits
-                .extend(finish(session, content, docs, &op.path, f.shift));
+                .extend(finish(session, content, docs, &area.path, f.shift));
         }
     }
 }

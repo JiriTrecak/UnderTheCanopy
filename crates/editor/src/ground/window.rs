@@ -163,7 +163,7 @@ fn contents(
         ui.label(RichText::new("This biome takes its ground from another.").color(MUTED));
         return;
     }
-    let pack = session.blocks.palette.pack().cloned();
+    let pack = session.blocks.caches.palette.pack().cloned();
     let library = content.map(super::library).unwrap_or_default();
     // The window stands below the header (`window`'s constraint): the rest of it is
     // its header rows and the outside texture's section (Keep's above them when open).
@@ -216,7 +216,7 @@ fn row(
     ui.horizontal(|ui| {
         let thumb = match &outside {
             Some((_, _, thumb, _)) => *thumb,
-            None => session.blocks.palette.ground(ui.ctx(), &albedo),
+            None => session.blocks.caches.palette.ground(ui.ctx(), &albedo),
         };
         let size = vec2(52.0, 52.0);
         match thumb {
@@ -388,7 +388,7 @@ fn row(
             egui::ScrollArea::vertical().show(ui, |ui| {
                 for (a, n, name) in library {
                     let current = *a == albedo && outside.is_none();
-                    let thumb = session.blocks.palette.ground(ui.ctx(), a);
+                    let thumb = session.blocks.caches.palette.ground(ui.ctx(), a);
                     let button = match thumb {
                         Some(id) => {
                             egui::Button::image_and_text((id, vec2(28.0, 28.0)), name.as_str())

@@ -3,7 +3,7 @@
 //! ([`Pass`]), with the drawing every tool shares: rings and boxes on the ground, model
 //! boxes, a block operation's preview.
 
-use super::{BlockOp, BlockTool, Symmetry, area, footprint, layout, mesh, picking, slope};
+use super::{Action, BlockOp, Symmetry, area, footprint, layout, mesh, picking, slope};
 use crate::map::Session;
 use crate::map::view::{Docs, pick, project};
 use crate::tabs::Edit;
@@ -184,18 +184,19 @@ impl Frame<'_> {
     /// What block operation `op` covers: the brush on the surface for Shape and Ground,
     /// a box's outline, or a brush's or lasso's blocks by the edges round them.
     pub fn preview(&self, map: &UtcMap, op: &BlockOp, color: Color32) {
-        if matches!(op.tool, BlockTool::Shape | BlockTool::Ground) && !op.fill {
+        let area = &op.area;
+        let brush = match &op.action {
+            Action::Shape { sculpt } => Some((sculpt, area.radius.max(1.0))),
+            Action::Ground { brush, .. } => Some((brush, area.radius.max(0.25))),
+            _ => None,
+        };
+        if let Some((brush, reach)) = brush.filter(|_| !area.fill) {
             // The brush on the surface, in gold: its reach, and where it starts to fade.
             let color = Color32::from_rgba_unmultiplied(255, 214, 120, color.a());
-            if let Some(q) = op.path.last() {
+            if let Some(q) = area.path.last() {
                 let at = Vec3::new(q[0], 0.0, q[1]);
-                let reach = if op.tool == BlockTool::Ground {
-                    op.radius.max(0.25)
-                } else {
-                    op.radius.max(1.0)
-                };
                 self.ring(map, at, reach, color);
-                let falloff = op.sculpt.as_ref().map_or(0.0, |s| s.falloff);
+                let falloff = brush.falloff;
                 if falloff > 0.05 && falloff < 0.95 {
                     self.ring(map, at, reach * (1.0 - falloff), color.gamma_multiply(0.55));
                 }
@@ -209,10 +210,10 @@ impl Frame<'_> {
             }
             return;
         }
-        if op.tool.cellwise() {
+        if op.tool().cellwise() {
             return;
         }
-        if op.tool == BlockTool::Slope && op.reverse {
+        if let Action::Slope { clear: true, .. } = op.action {
             slope::highlight(
                 &self.painter,
                 &|q| self.project(q),
@@ -222,8 +223,8 @@ impl Frame<'_> {
             );
             return;
         }
-        if !op.tool.strokes(op.brush) || op.path.is_empty() {
-            self.outline(op.from, op.to, color);
+        if !op.tool().strokes(area.brush) || area.path.is_empty() {
+            self.outline(area.from, area.to, color);
             return;
         }
         let cells: std::collections::BTreeSet<(i32, i32)> =

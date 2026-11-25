@@ -203,7 +203,7 @@ pub(super) fn show(
         return;
     };
     let key = (session.loaded_at, session.version, session.stale);
-    if let Some(cache) = &mut session.blocks.minimap
+    if let Some(cache) = &mut session.blocks.caches.minimap
         && cache.key != key
     {
         let terrain = &map.authoring.terrain;
@@ -212,14 +212,19 @@ pub(super) fn show(
             cache.key = key;
         }
     }
-    if session.blocks.minimap.as_ref().is_none_or(|c| c.key != key)
+    if session
+        .blocks
+        .caches
+        .minimap
+        .as_ref()
+        .is_none_or(|c| c.key != key)
         && let Some(Ok(blocks)) = Blocks::of(&map.authoring.terrain)
     {
         let _span = tracing::info_span!("minimap picture").entered();
         let (size, area) = (map.size, map.playable_area());
         let n = RESOLUTION.min(size).max(1) as usize;
         // The same map shape: the picture as it was, drawn again where the blocks differ.
-        let kept = session.blocks.minimap.as_ref().filter(|c| {
+        let kept = session.blocks.caches.minimap.as_ref().filter(|c| {
             let (_, was_size, was_area) = &*c.source;
             *was_size == size
                 && *was_area == area
@@ -248,7 +253,7 @@ pub(super) fn show(
         };
         let terrain = &map.authoring.terrain;
         let source = std::sync::Arc::new((terrain.blocks.clone(), map.size, map.playable_area()));
-        session.blocks.minimap = Some(Cache {
+        session.blocks.caches.minimap = Some(Cache {
             key,
             source,
             blocks: std::sync::Arc::new(blocks),
@@ -256,7 +261,7 @@ pub(super) fn show(
             texture,
         });
     }
-    let Some(cache) = session.blocks.minimap.clone() else {
+    let Some(cache) = session.blocks.caches.minimap.clone() else {
         return;
     };
     let size = map.size as f32;

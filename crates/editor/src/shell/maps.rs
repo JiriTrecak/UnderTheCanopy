@@ -292,7 +292,7 @@ impl Shell {
     }
 
     pub(crate) fn map_blocks(&mut self, args: args::MapBlocksArgs) -> Result<Value, String> {
-        use crate::world::{BlockOp, BlockTool};
+        use crate::world::{Action, Area, BlockOp, BlockTool};
         use canopy_content::map::blocks::{BlockKind, Blocks};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
@@ -346,10 +346,12 @@ impl Shell {
             crate::world::apply(
                 session,
                 &BlockOp {
-                    reverse,
-                    point: Some(at),
-                    ramp: stamp,
-                    ..BlockOp::new(BlockTool::Ramp, column, column)
+                    area: Area::boxed(column, column),
+                    action: Action::Ramp {
+                        point: Some(at),
+                        stamp,
+                        remove: reverse,
+                    },
                 },
             )
         } else {
@@ -388,30 +390,38 @@ impl Shell {
                     ));
                 }
             };
-            let (tool, reverse) = match op.as_str() {
-                "raise" => (BlockTool::Raise, false),
-                "lower" => (BlockTool::Raise, true),
-                "level" => (BlockTool::Level, false),
-                "paint" => (BlockTool::Paint, false),
-                "cut" => (BlockTool::Cut, false),
-                "uncut" => (BlockTool::Cut, true),
-                "cells" | "fill" => (BlockTool::Cells, clear),
-                "uncells" => (BlockTool::Cells, true),
-                "round" => (BlockTool::Round, false),
-                "unround" => (BlockTool::Round, true),
-                "slope" => (BlockTool::Slope, false),
-                "unslope" => (BlockTool::Slope, true),
+            let mode = match args.mode.as_deref() {
+                None => crate::world::slope::SlopeMode::default(),
+                Some(name) => crate::world::slope::SlopeMode::named(name)
+                    .ok_or_else(|| format!("No slope mode {name}: rise, sink or meet"))?,
+            };
+            let point = args.corner;
+            let action = match op.as_str() {
+                "raise" => Action::Raise { lower: false },
+                "lower" => Action::Raise { lower: true },
+                "level" => Action::Level { level: args.level },
+                "paint" => Action::Paint { kind },
+                "cut" => Action::Cut {
+                    point,
+                    remove: false,
+                },
+                "uncut" => Action::Cut {
+                    point,
+                    remove: true,
+                },
+                "cells" | "fill" => Action::Cells { kind, clear },
+                "uncells" => Action::Cells { kind, clear: true },
+                "round" => Action::Round { uncut: false },
+                "unround" => Action::Round { uncut: true },
+                "slope" => Action::Slope { mode, clear: false },
+                "unslope" => Action::Slope { mode, clear: true },
                 other => {
                     return Err(format!(
                         "No op {other}: flat, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope"
                     ));
                 }
             };
-            let mode = match args.mode.as_deref() {
-                None => crate::world::slope::SlopeMode::default(),
-                Some(name) => crate::world::slope::SlopeMode::named(name)
-                    .ok_or_else(|| format!("No slope mode {name}: rise, sink or meet"))?,
-            };
+            let tool = action.tool();
             if tool == BlockTool::Slope && points.is_empty() {
                 return Err("slope needs points (a stroke across an edge, or with fill an outline); unslope points or at (a point on the hill)".into());
             }
@@ -420,21 +430,19 @@ impl Shell {
                 return Err("cells and fill need points".into());
             }
             let block_op = BlockOp {
-                reverse,
-                kind,
-                level: args.level,
-                point: args.corner,
-                brush: !points.is_empty(),
-                path,
-                // unslope levels the hills its points touch, whole; cells brush finely.
-                radius: args.radius.unwrap_or(match tool {
-                    _ if op == "unslope" => 0.0,
-                    BlockTool::Cells => 1.0,
-                    _ => 6.0,
-                }),
-                fill: op == "fill" || args.fill.unwrap_or(false),
-                slope: mode,
-                ..BlockOp::new(tool, column(from), column(to))
+                area: Area {
+                    brush: !points.is_empty(),
+                    path,
+                    // unslope levels the hills its points touch, whole; cells brush finely.
+                    radius: args.radius.unwrap_or(match tool {
+                        _ if op == "unslope" => 0.0,
+                        BlockTool::Cells => 1.0,
+                        _ => 6.0,
+                    }),
+                    fill: op == "fill" || args.fill.unwrap_or(false),
+                    ..Area::boxed(column(from), column(to))
+                },
+                action,
             };
             // What a slope stroke says: why it widened, or why it did nothing.
             if tool == BlockTool::Slope {
@@ -681,7 +689,7 @@ impl Shell {
 
     pub(crate) fn map_shape(&mut self, args: args::MapShapeArgs) -> Result<Value, String> {
         use crate::world::sculpt::{Brush, Sculpt};
-        use crate::world::{BlockOp, BlockTool, Symmetry};
+        use crate::world::{Action, Area, BlockOp, Symmetry};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
@@ -718,11 +726,12 @@ impl Shell {
             crate::world::apply(
                 session,
                 &BlockOp {
-                    path: points,
-                    brush: true,
-                    radius: args.radius.unwrap_or(12.0),
-                    sculpt: Some(sculpt),
-                    ..BlockOp::new(BlockTool::Shape, column, column)
+                    area: Area {
+                        from: column,
+                        to: column,
+                        ..Area::stroke(points, args.radius.unwrap_or(12.0))
+                    },
+                    action: Action::Shape { sculpt },
                 },
             )
         };
@@ -738,8 +747,8 @@ impl Shell {
         let content = self.content()?;
         let data = self.data.clone();
         let session = self.maps.get(root).ok_or("The map has no session")?;
-        if !session.blocks.grounds.is_empty() {
-            return Ok(session.blocks.grounds.clone());
+        if !session.blocks.pickers.grounds.is_empty() {
+            return Ok(session.blocks.pickers.grounds.clone());
         }
         let map = session.map.as_ref().ok_or("The map does not load")?;
         let data = data.ok_or("No data folder")?;
@@ -753,7 +762,7 @@ impl Shell {
     /// one undo step.
     pub(crate) fn map_paint(&mut self, args: args::MapPaintArgs) -> Result<Value, String> {
         use crate::world::sculpt::Sculpt;
-        use crate::world::{BlockOp, BlockTool, Symmetry};
+        use crate::world::{Action, Area, BlockOp, Symmetry};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let layers = self.ground_layers(&root)?;
@@ -811,19 +820,23 @@ impl Shell {
             session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let op = BlockOp {
-            path,
-            brush: !fill,
-            fill,
-            radius: args.radius.unwrap_or(3.0).clamp(0.25, 64.0),
-            reverse: erase,
-            ground: layer,
-            sculpt: Some(Sculpt {
-                strength: args.strength.unwrap_or(0.5).clamp(0.0, 1.0),
-                falloff: args.falloff.unwrap_or(0.6).clamp(0.0, 1.0),
-                noise: args.noise.unwrap_or(0.0).clamp(0.0, 1.0),
-                ..Sculpt::default()
-            }),
-            ..BlockOp::new(BlockTool::Ground, (0, 0), (0, 0))
+            area: Area {
+                path,
+                brush: !fill,
+                fill,
+                radius: args.radius.unwrap_or(3.0).clamp(0.25, 64.0),
+                ..Area::boxed((0, 0), (0, 0))
+            },
+            action: Action::Ground {
+                layer,
+                brush: Sculpt {
+                    strength: args.strength.unwrap_or(0.5).clamp(0.0, 1.0),
+                    falloff: args.falloff.unwrap_or(0.6).clamp(0.0, 1.0),
+                    noise: args.noise.unwrap_or(0.0).clamp(0.0, 1.0),
+                    ..Sculpt::default()
+                },
+                erase,
+            },
         };
         match crate::world::apply(session, &op) {
             Some(edit) => self.run_map_edit(&root, edit, true),

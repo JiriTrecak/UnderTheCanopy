@@ -518,7 +518,7 @@ impl Shell {
                 &mut session.blocks,
                 crate::world::toolbar::Mode::Detail,
             );
-            if std::mem::take(&mut session.blocks.restage) {
+            if std::mem::take(&mut session.blocks.requests.restage) {
                 session.stale = true;
             }
             self.prepare_map(root);
@@ -990,7 +990,7 @@ impl Shell {
             .as_ref()
             .and_then(|c| c.content().cloned())
             .filter(|_| session.blocks.tool == crate::world::BlockTool::Place)
-            .and_then(|content| crate::world::ghost_look(&content, &session.blocks.placing));
+            .and_then(|content| crate::world::ghost_look(&content, &session.blocks.tools.placing));
         if ghost != session.scene_ghost {
             session.stale = true;
         }
@@ -1113,35 +1113,36 @@ impl Shell {
         }
         let started = Instant::now();
         // The Patch tool's biome (D169): its soils and detail sets, whatever the view shows.
-        session.blocks.patch.biome = Some(Arc::new(resources.looks[&key].biome.clone()));
+        session.blocks.tools.patch.biome = Some(Arc::new(resources.looks[&key].biome.clone()));
         // The soils, wall faces and grass kinds the panels paint (D125, D127).
         let layers = crate::previews::Layers::of(&resources.looks[&key].biome);
-        session.blocks.grounds = layers.grounds;
-        session.blocks.walls = layers.walls;
-        session.blocks.grasses = layers.grasses;
+        session.blocks.pickers.grounds = layers.grounds;
+        session.blocks.pickers.walls = layers.walls;
+        session.blocks.pickers.grasses = layers.grasses;
         if !session
             .blocks
+            .pickers
             .grasses
             .iter()
-            .any(|(v, _)| *v == session.blocks.grass)
+            .any(|(v, _)| *v == session.blocks.tools.grass)
         {
-            session.blocks.grass = 1;
+            session.blocks.tools.grass = 1;
         }
-        if session.blocks.palette.biome != biome {
-            session.blocks.palette = crate::world::palette::Palette::new(
+        if session.blocks.caches.palette.biome != biome {
+            session.blocks.caches.palette = crate::world::palette::Palette::new(
                 &biome,
                 &resources.pack,
                 &resources.looks[&key],
             );
         }
-        session.blocks.palette.set_previews(
+        session.blocks.caches.palette.set_previews(
             self.package
                 .as_ref()
                 .ok()
                 .map(|p| p.root.join(crate::previews::DIR)),
         );
         // The biomes the map panel's picker offers: the base game's (D194).
-        if session.blocks.biomes.is_empty()
+        if session.blocks.pickers.biomes.is_empty()
             && let Some(data) = &self.data
         {
             for id in content
@@ -1157,6 +1158,7 @@ impl Shell {
                 if let Some(look) = resources.looks.get(id) {
                     session
                         .blocks
+                        .pickers
                         .biomes
                         .push(crate::world::settings::BiomeInfo {
                             id: id.to_string(),
@@ -1173,30 +1175,30 @@ impl Shell {
         }
         // The atmospheres the map panel's picker offers.
         let source = Arc::as_ptr(&content) as usize;
-        if session.blocks.atmospheres_source != source {
-            session.blocks.atmospheres = crate::atmosphere::infos(&content);
-            session.blocks.waters = content
+        if session.blocks.pickers.atmospheres_source != source {
+            session.blocks.pickers.atmospheres = crate::atmosphere::infos(&content);
+            session.blocks.pickers.waters = content
                 .landscape
                 .iter()
                 .filter(|a| a.water.is_some())
                 .map(|a| (a.id.to_string(), a.name.clone()))
                 .collect();
-            session.blocks.atmospheres_source = source;
+            session.blocks.pickers.atmospheres_source = source;
         }
         // The Scatter brush's sets (D164).
-        if session.blocks.scatter.sets_source != source {
-            session.blocks.scatter.sets = crate::world::scatter::infos(&content);
-            session.blocks.scatter.sets_source = source;
+        if session.blocks.tools.scatter.sets_source != source {
+            session.blocks.tools.scatter.sets = crate::world::scatter::infos(&content);
+            session.blocks.tools.scatter.sets_source = source;
         }
         // The Patch tool's recipes (D169).
-        if session.blocks.patch.recipes_source != source {
-            session.blocks.patch.recipes = crate::world::patch::recipes(&content);
-            session.blocks.patch.recipes_source = source;
+        if session.blocks.tools.patch.recipes_source != source {
+            session.blocks.tools.patch.recipes = crate::world::patch::recipes(&content);
+            session.blocks.tools.patch.recipes_source = source;
         }
         // What Place can put down, from the content of the last passing check.
-        if session.blocks.catalog.source != source {
-            session.blocks.catalog = crate::world::catalog::Catalog::new(&content);
-            session.blocks.catalog.source = source;
+        if session.blocks.pickers.catalog.source != source {
+            session.blocks.pickers.catalog = crate::world::catalog::Catalog::new(&content);
+            session.blocks.pickers.catalog.source = source;
         }
         // The package's documents outside the map, when this content came: a change there
         // (a biome, scenery, an atmosphere) makes the worlds again, an edit of the map's
@@ -1248,7 +1250,7 @@ impl Shell {
                         &resources.pack,
                         look,
                         key,
-                        &mut session.blocks.mesh,
+                        &mut session.blocks.caches.mesh,
                     ) {
                         Ok(mut built) => {
                             session.worlds += 1;
@@ -2674,7 +2676,7 @@ impl Shell {
                     use crate::world::toolbar;
                     if let Some(mode) = toolbar::Mode::named(tool) {
                         toolbar::enter_mode(&mut session.blocks, mode);
-                        if std::mem::take(&mut session.blocks.restage) {
+                        if std::mem::take(&mut session.blocks.requests.restage) {
                             session.stale = true;
                         }
                     } else if let Some(category) = toolbar::Category::named(tool) {
@@ -2687,10 +2689,10 @@ impl Shell {
                 session.blocks.lights.set_options(parts.clone());
             }
             if let Some(brush) = parts.next().and_then(crate::world::sculpt::Brush::named) {
-                session.blocks.sculpt.brush = brush;
+                session.blocks.tools.sculpt.brush = brush;
             }
             if let Some(amount) = parts.next().and_then(|a| a.parse().ok()) {
-                session.blocks.sculpt.amount = amount;
+                session.blocks.tools.sculpt.amount = amount;
             }
         }
     }
@@ -2707,15 +2709,15 @@ impl Shell {
             match kind {
                 "outline" => {
                     state.tool = BlockTool::Outline;
-                    state.outline.select(id);
+                    state.tools.outline.select(id);
                 }
                 "river" => {
                     state.tool = BlockTool::River;
-                    state.river.curve.select(id);
+                    state.tools.river.curve.select(id);
                 }
                 "hill" => {
                     state.tool = BlockTool::Hill;
-                    state.hill.curve.select(id);
+                    state.tools.hill.curve.select(id);
                 }
                 _ => {}
             }
@@ -2779,7 +2781,7 @@ impl Shell {
         if let Some(root) = self.active_map_root()
             && let Some(session) = self.maps.get_mut(&root)
         {
-            session.blocks.open_picker = true;
+            session.blocks.requests.open_picker = true;
         }
     }
 
@@ -2810,8 +2812,12 @@ impl Shell {
             .and_then(|root| self.maps.get(&root))
             .map(|s| {
                 (
-                    s.blocks.hovered.as_ref().map(|(_, id)| id.clone()),
-                    s.blocks.hovered_count,
+                    s.blocks
+                        .selection
+                        .hovered
+                        .as_ref()
+                        .map(|(_, id)| id.clone()),
+                    s.blocks.selection.hovered_count,
                 )
             })
             .unwrap_or_default()
@@ -2823,9 +2829,9 @@ impl Shell {
         let root = self.active_map_root()?;
         let state = &self.maps.get(&root)?.blocks;
         match kind {
-            "outline" => state.outline.hover.clone(),
-            "river" => state.river.curve.hover.clone(),
-            "hill" => state.hill.curve.hover.clone(),
+            "outline" => state.tools.outline.hover.clone(),
+            "river" => state.tools.river.curve.hover.clone(),
+            "hill" => state.tools.hill.curve.hover.clone(),
             _ => None,
         }
     }
@@ -2835,9 +2841,18 @@ impl Shell {
         let root = self.active_map_root()?;
         let state = &self.maps.get(&root)?.blocks;
         match kind {
-            "outline" => Some((state.outline.selected.clone()?, state.outline.point)),
-            "river" => Some((state.river.curve.selected.clone()?, state.river.curve.point)),
-            "hill" => Some((state.hill.curve.selected.clone()?, state.hill.curve.point)),
+            "outline" => Some((
+                state.tools.outline.selected.clone()?,
+                state.tools.outline.point,
+            )),
+            "river" => Some((
+                state.tools.river.curve.selected.clone()?,
+                state.tools.river.curve.point,
+            )),
+            "hill" => Some((
+                state.tools.hill.curve.selected.clone()?,
+                state.tools.hill.curve.point,
+            )),
             _ => None,
         }
     }
@@ -2848,6 +2863,7 @@ impl Shell {
             .map(|s| {
                 s.blocks
                     .selection
+                    .items
                     .iter()
                     .map(|(_, id)| id.clone())
                     .collect()
@@ -2880,7 +2896,7 @@ impl Shell {
     /// Where world point `point` showed in the open map's view last frame (captures).
     pub fn map_screen_point(&mut self, point: [f32; 3]) -> Option<egui::Pos2> {
         let root = self.active_map_root()?;
-        let (view_projection, rect) = self.maps.get(&root)?.blocks.last_view?;
+        let (view_projection, rect) = self.maps.get(&root)?.blocks.caches.last_view?;
         crate::map::view::project(view_projection, rect, glam::Vec3::from(point))
     }
 

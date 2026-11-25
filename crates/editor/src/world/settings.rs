@@ -106,6 +106,7 @@ pub fn show(
                 session
                     .blocks
                     .selection
+                    .items
                     .retain(|(kind, id)| super::selection_at(map, *kind, id).is_some());
             }
             use super::toolbar::{Category, Sub};
@@ -134,9 +135,9 @@ pub fn show(
                     // The Ramp tool holding a ramp (a click on one): its panel.
                     Some(Sub::Ramps | Sub::Edges)
                         if session.blocks.tool == super::BlockTool::Ramp
-                            && session.blocks.ramp_selected.is_some() =>
+                            && session.blocks.selection.ramp.is_some() =>
                     {
-                        if let Some(index) = session.blocks.ramp_selected {
+                        if let Some(index) = session.blocks.selection.ramp {
                             super::ramps::panel(ui, session, index, &mut edits);
                         }
                     }
@@ -203,7 +204,7 @@ fn map_settings(
             .on_hover_text("Draws the map's picture from its ground, starts, amber and camps")
             .clicked()
         {
-            session.blocks.write_picture = true;
+            session.blocks.requests.write_picture = true;
         }
         if ui
             .button("Upload…")
@@ -411,7 +412,7 @@ fn map_settings(
         .on_hover_text("The biome's layers: their textures, scale and tint")
         .clicked()
     {
-        session.blocks.open_ground = true;
+        session.blocks.requests.open_ground = true;
     }
 
     field_label(ui, "Water");
@@ -524,9 +525,9 @@ fn select(
     docs: Option<&Docs>,
     edits: &mut Vec<Edit>,
 ) {
-    let items = session.blocks.selection.clone();
+    let items = session.blocks.selection.items.clone();
     if items.is_empty()
-        && let Some(index) = session.blocks.ramp_selected
+        && let Some(index) = session.blocks.selection.ramp
     {
         super::ramps::panel(ui, session, index, edits);
         return;
@@ -596,7 +597,7 @@ fn select(
             let commands = crate::map::view::delete_all(session, docs, &items);
             if !commands.is_empty() {
                 edits.push(step(session, "Delete", commands));
-                session.blocks.selection.clear();
+                session.blocks.selection.items.clear();
             }
         }
     });
@@ -755,11 +756,12 @@ fn water_picker(
     items.extend(
         session
             .blocks
+            .pickers
             .waters
             .iter()
             .map(|(id, name)| (Some(id.clone()), name.clone(), Some(id.clone()))),
     );
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     let current = current.map(str::to_string);
     super::gallery::picture_dropdown(ui, "Water", &current, &items, |ui, r, id| {
         let key = crate::previews::water(id.as_deref().unwrap_or(&format!("biome.{biome}")));
@@ -776,7 +778,7 @@ fn atmosphere_picker(
     session: &mut Session,
     current: Option<&str>,
 ) -> Option<Option<String>> {
-    let atmospheres = session.blocks.atmospheres.clone();
+    let atmospheres = session.blocks.pickers.atmospheres.clone();
     let shown = current.and_then(|c| atmospheres.iter().find(|a| a.id == c));
     // The biome's own: the atmosphere named for it.
     let biome = session
@@ -953,7 +955,7 @@ fn picture(ui: &mut Ui, session: &mut Session, package: Option<&Path>) {
         .on_hover_text("Click to draw the picture again")
         .clicked()
     {
-        session.blocks.write_picture = true;
+        session.blocks.requests.write_picture = true;
     }
 }
 
@@ -984,8 +986,8 @@ fn upload(file: &Path, dir: &Path) -> Result<(), String> {
 /// The biome picker: the current biome's picture and name, opening every biome with its
 /// picture and what it is about. Returns the biome chosen.
 fn biome_picker(ui: &mut Ui, session: &mut Session, current: &str) -> Option<String> {
-    let biomes = session.blocks.biomes.clone();
-    let palette = &mut session.blocks.palette;
+    let biomes = session.blocks.pickers.biomes.clone();
+    let palette = &mut session.blocks.caches.palette;
     let shown = biomes.iter().find(|b| b.id == current);
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(vec2(width, 56.0), Sense::click());
@@ -1080,7 +1082,7 @@ fn selection(
     let Some(map) = session.map.clone() else {
         return;
     };
-    let items = session.blocks.selection.clone();
+    let items = session.blocks.selection.items.clone();
     if items.len() > 1 {
         ui.label(
             RichText::new(format!("{} selected", items.len()))
@@ -1245,6 +1247,7 @@ fn selection(
             };
             let name = session
                 .blocks
+                .pickers
                 .catalog
                 .find(&super::Placing::Scenery(object.asset.clone()))
                 .map_or(object.asset.clone(), |e| e.name.clone());
@@ -1366,7 +1369,7 @@ fn header(
     ui.horizontal(|ui| {
         if let Some(texture) = icon
             .as_deref()
-            .and_then(|i| session.blocks.palette.icon(ui.ctx(), i))
+            .and_then(|i| session.blocks.caches.palette.icon(ui.ctx(), i))
         {
             ui.add(egui::Image::from_texture((texture, vec2(40.0, 40.0))).corner_radius(6));
         }

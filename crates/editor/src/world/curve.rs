@@ -81,13 +81,13 @@ impl Course for River {
         &mut curves.rivers
     }
     fn tool(state: &super::State) -> &Tool {
-        &state.river.curve
+        &state.tools.river.curve
     }
     fn tool_mut(state: &mut super::State) -> &mut Tool {
-        &mut state.river.curve
+        &mut state.tools.river.curve
     }
     fn made(id: String, points: Vec<[f32; 2]>, state: &super::State) -> Self {
-        let t = &state.river;
+        let t = &state.tools.river;
         River {
             id,
             points,
@@ -148,18 +148,18 @@ impl Course for Hill {
         &mut curves.hills
     }
     fn tool(state: &super::State) -> &Tool {
-        &state.hill.curve
+        &state.tools.hill.curve
     }
     fn tool_mut(state: &mut super::State) -> &mut Tool {
-        &mut state.hill.curve
+        &mut state.tools.hill.curve
     }
     fn made(id: String, points: Vec<[f32; 2]>, state: &super::State) -> Self {
         Hill {
             id,
             points,
             sharp: Vec::new(),
-            height: state.hill.height,
-            falloff: state.hill.falloff,
+            height: state.tools.hill.height,
+            falloff: state.tools.hill.falloff,
         }
     }
     fn id(&self) -> &str {

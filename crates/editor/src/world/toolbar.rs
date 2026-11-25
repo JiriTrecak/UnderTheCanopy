@@ -443,12 +443,13 @@ impl Sub {
     /// water, Water what is; Place's subtools each hold their catalog section.
     fn admits(self, state: &State) -> bool {
         let kind = match state.tool {
-            BlockTool::Cells => state.cell_kind,
-            _ => state.kind,
+            BlockTool::Cells => state.tools.cell_kind,
+            _ => state.tools.kind,
         };
         let section = state
+            .pickers
             .catalog
-            .section_of(&state.placing)
+            .section_of(&state.tools.placing)
             .unwrap_or(Section::Gameplay);
         match self {
             Sub::Kinds => !watery(kind),
@@ -579,27 +580,27 @@ pub fn reconcile(state: &mut State) {
     }
     match sub {
         Some(Sub::Kinds) => {
-            if !watery(state.kind) {
-                memory.land.0 = state.kind;
+            if !watery(state.tools.kind) {
+                memory.land.0 = state.tools.kind;
             }
-            if !watery(state.cell_kind) {
-                memory.land.1 = state.cell_kind;
+            if !watery(state.tools.cell_kind) {
+                memory.land.1 = state.tools.cell_kind;
             }
         }
         Some(Sub::Water) => {
-            if watery(state.kind) {
-                memory.water.0 = state.kind;
+            if watery(state.tools.kind) {
+                memory.water.0 = state.tools.kind;
             }
-            if watery(state.cell_kind) {
-                memory.water.1 = state.cell_kind;
+            if watery(state.tools.cell_kind) {
+                memory.water.1 = state.tools.cell_kind;
             }
         }
         _ => {}
     }
     if state.tool == BlockTool::Place
-        && let Some(section) = state.catalog.section_of(&state.placing)
+        && let Some(section) = state.pickers.catalog.section_of(&state.tools.placing)
     {
-        let placing = state.placing.clone();
+        let placing = state.tools.placing.clone();
         match memory.placing.iter_mut().find(|(s, _)| *s == section) {
             Some(slot) => slot.1 = placing,
             None => memory.placing.push((section, placing)),
@@ -618,7 +619,7 @@ pub fn enter_mode(state: &mut State, mode: Mode) {
     let category = state.memory.modes[mode.index()];
     enter(state, category);
     if state.settle_view() {
-        state.restage = true;
+        state.requests.restage = true;
     }
 }
 
@@ -662,7 +663,7 @@ pub fn enter_sub(state: &mut State, sub: Sub) {
             } else {
                 BlockTool::Paint
             };
-            (state.kind, state.cell_kind) = memory.land;
+            (state.tools.kind, state.tools.cell_kind) = memory.land;
         }
         Sub::Water => {
             state.tool = if memory.water_cells {
@@ -670,19 +671,19 @@ pub fn enter_sub(state: &mut State, sub: Sub) {
             } else {
                 BlockTool::Paint
             };
-            (state.kind, state.cell_kind) = memory.water;
+            (state.tools.kind, state.tools.cell_kind) = memory.water;
         }
         Sub::Plants | Sub::Gameplay | Sub::Places | Sub::Scenery | Sub::Cameras => {
             state.tool = BlockTool::Place;
             let section = sub.section().unwrap_or(Section::Gameplay);
-            if state.catalog.section_of(&state.placing) != Some(section) {
+            if state.pickers.catalog.section_of(&state.tools.placing) != Some(section) {
                 let kept = memory
                     .placing
                     .iter()
                     .find(|(s, _)| *s == section)
                     .map(|(_, p)| p.clone());
-                if let Some(placing) = kept.or_else(|| state.catalog.first(section)) {
-                    state.placing = placing;
+                if let Some(placing) = kept.or_else(|| state.pickers.catalog.first(section)) {
+                    state.tools.placing = placing;
                 }
             }
         }
