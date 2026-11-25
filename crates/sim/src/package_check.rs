@@ -5,8 +5,7 @@
 //! - follow the content's rules ([`canopy_content::map::validate`]);
 //! - start a match: its placements stand and its script compiles;
 //! - give every start room, dry and gentle ground, and open ground between the starts
-//!   ([`crate::mapcheck`]; only warnings in a map with a script, whose bases may be its
-//!   computer players' to keep and whose ways the mission check judges);
+//!   ([`crate::mapcheck`]);
 //! - pass the mission check when it has a script ([`crate::mission::check`]: stranded
 //!   units, routes, the scenes' dry run);
 //! - name only text keys its text library holds: in its objectives
@@ -50,11 +49,7 @@ pub fn map(content: &Arc<Content>, map: &UtcMap, name: &str) -> Checked {
                 mapcheck::connected(map, world.terrain()),
             ] {
                 if let Err(problem) = result {
-                    if map.mission.is_some() {
-                        checked.warnings.push(problem);
-                    } else {
-                        checked.problems.push(problem);
-                    }
+                    checked.problems.push(problem);
                 }
             }
         }
