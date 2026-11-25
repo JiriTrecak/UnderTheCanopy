@@ -1,8 +1,10 @@
 //! Watches a map play itself headless: a computer player in every start, on the start's
 //! team when the map locks one (D198), with the map's own game data layered over the
 //! base. Every `--every` seconds it prints each player's living units, heroes (with
-//! experience), buildings and goods, and the script's error if it has one; at the end the
-//! outcome. `MAP_WATCH_PRESS=<node path>` has player 1 press a node of the map's interface
+//! experience), buildings and goods, and the script's lines as they are said; at the end
+//! the outcome, after the script heard it (`MatchEnded`). Players are numbered as scripts
+//! number them. The first script error stops the watch and exits 1; `--json` prints one
+//! record of the whole watch instead of text. `MAP_WATCH_PRESS=<node path>` has player 1 press a node of the map's interface
 //! every minute (from 0:30) and prints the interface's lists after each press.
 //! `MAP_WATCH_CASTS=1` counts every ability released in the match and prints the tally at
 //! the end, by ability (to see which spells the heroes actually cast).
@@ -14,19 +16,40 @@
 //! `MAP_WATCH_REASONS=1` samples every computer seat's latest order reason every five
 //! seconds and prints the tally at the end (where its time goes).
 //!
-//! ```text
-//! cargo run --profile tools -p canopy-sim --example map_watch -- --data . --map <id> \
-//!     [--minutes 20] [--every 60] [--seed 1] [--races ants,beetles] [--seats 6]
-//! ```
+//! `--help` lists the options.
 #![allow(clippy::disallowed_methods)]
 
-use canopy_content::{Content, map, placement::Owner};
+mod support;
+
+use canopy_content::{Content, assets::Files, placement::Owner, sources::Sources};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use support::{clock, player};
+
+const USAGE: &str = "\
+map_watch --map <id|path> [options]   watch a map play itself headless, a computer in every seat
+
+Options:
+  --map <id|path>     the map: an id the data or a --package holds, or a .utcm folder
+  --minutes <n>       how long to watch (20)
+  --every <n>         seconds between reports (60)
+  --seed <n>          the match's seed (1)
+  --races <a,b,…>     the seats' races in turn
+  --seats <n>         computer players in the first n starts only
+  --option <k=v>      a map option (`--option heroes=random`); repeatable
+  --json              one JSON record of the watch instead of text
+";
+
+const EXAMPLE: &str = "
+Example:
+  map_watch --map my-map.utcm --minutes 10 --seats 2
+";
 
 struct Args {
-    data: PathBuf,
+    sources: Sources,
     map: String,
+    json: bool,
     minutes: u32,
     every: u32,
     seed: u32,
@@ -37,9 +60,11 @@ struct Args {
 }
 
 fn args() -> Result<Args, String> {
+    support::help(&format!("{USAGE}{}{EXAMPLE}", support::PACKAGE_OPTIONS));
     let mut a = Args {
-        data: PathBuf::from("."),
+        sources: Sources::new("."),
         map: String::new(),
+        json: false,
         minutes: 20,
         every: 60,
         seed: 1,
@@ -51,8 +76,10 @@ fn args() -> Result<Args, String> {
     while let Some(flag) = it.next() {
         let mut value = || it.next().ok_or(format!("{flag} needs a value"));
         match flag.as_str() {
-            "--data" => a.data = PathBuf::from(value()?),
+            "--data" => a.sources.data = value()?.into(),
+            "--package" => a.sources.packages.push(value()?.into()),
             "--map" => a.map = value()?,
+            "--json" => a.json = true,
             "--minutes" => a.minutes = value()?.parse().map_err(|e| format!("{e}"))?,
             "--every" => a.every = value()?.parse().map_err(|e| format!("{e}"))?,
             "--seed" => a.seed = value()?.parse().map_err(|e| format!("{e}"))?,
@@ -63,27 +90,27 @@ fn args() -> Result<Args, String> {
                 let (key, choice) = v.split_once('=').ok_or("--option takes key=choice")?;
                 a.options.insert(key.into(), choice.into());
             }
-            other => return Err(format!("unknown option {other}")),
+            other => return Err(format!("unknown option {other} (see --help)")),
         }
     }
     if a.map.is_empty() {
-        return Err("--map <id> is required".into());
+        return Err("--map <id or path> is required (see --help)".into());
     }
     Ok(a)
 }
 
-fn main() -> Result<(), String> {
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("map_watch: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), String> {
     let args = args()?;
-    let library = map::library(&args.data).map_err(|e| format!("maps: {e}"))?;
-    let file = library
-        .iter()
-        .find(|m| m.id == args.map)
-        .ok_or(format!("no map {}", args.map))?;
+    let file = args.sources.map(&args.map)?;
     let map = file.load().map_err(|e| format!("{}: {e}", file.file))?;
-    let packages = canopy_content::kinds::match_packages(&args.data, &file.path)
-        .map_err(|e| format!("{}: {e}", file.file))?;
-    let content = Content::from_packages(&packages, canopy_content::assets::Files::Check)
-        .map_err(|e| format!("content: {e}"))?;
+    let content = args.sources.content_of(&file.path, Files::Check)?;
     let slots = map
         .player_starts
         .iter()
@@ -105,7 +132,8 @@ fn main() -> Result<(), String> {
         options: args.options.clone(),
         ..Default::default()
     };
-    let mut world = World::new(Arc::new(content), &map, setup).map_err(|e| e.0)?;
+    let mut world = World::new(content.clone(), &map, setup).map_err(|e| e.0)?;
+    let mut record = json!({"map": file.id, "seed": args.seed, "reports": [], "lines": []});
     // MAP_WATCH_PATH=x0,z0,x1,z1 prints the walkable cells in that box (`.` open, `#` not).
     if let Ok(b) = std::env::var("MAP_WATCH_PATH") {
         let v: Vec<i64> = b.split(',').filter_map(|n| n.trim().parse().ok()).collect();
@@ -125,7 +153,6 @@ fn main() -> Result<(), String> {
     }
     let ticks_per_second = 40;
     let end = args.minutes * 60 * ticks_per_second;
-    let mut last_error = None;
     let mut last_line = 0;
     let press = std::env::var("MAP_WATCH_PRESS").ok();
     let tally_casts = std::env::var("MAP_WATCH_CASTS").is_ok();
@@ -216,9 +243,9 @@ fn main() -> Result<(), String> {
                         .map(|t| t.reason)
                         .collect();
                     println!(
-                        "  death [{}] {:?} by {cause} at {x},{y}: {}",
+                        "  death [{}] {} by {cause} at {x},{y}: {}",
                         clock(world.tick()),
-                        d.owner,
+                        player(d.owner),
                         why.join(" / ")
                     );
                 }
@@ -246,15 +273,6 @@ fn main() -> Result<(), String> {
                 }
             }
         }
-        let error = world.state().mission.as_ref().and_then(|m| m.error.clone());
-        if error.is_some() && error != last_error {
-            println!(
-                "[{}] script error: {}",
-                clock(tick),
-                error.as_deref().unwrap_or("")
-            );
-            last_error = error;
-        }
         if let Some(d) = world
             .state()
             .mission
@@ -263,19 +281,35 @@ fn main() -> Result<(), String> {
             && d.id != last_line
         {
             last_line = d.id;
-            println!(
-                "[{}] {} ({}): {}",
-                clock(tick),
-                d.speaker,
-                d.portrait.as_str(),
-                d.text
+            let (speaker, text) = (
+                support::say(&content, &d.speaker),
+                support::say(&content, &d.text),
             );
+            if args.json {
+                record["lines"]
+                    .as_array_mut()
+                    .expect("lines")
+                    .push(json!({"time": clock(tick), "speaker": speaker, "portrait": d.portrait.as_str(), "text": text}));
+            } else {
+                println!(
+                    "[{}] {speaker} ({}): {text}",
+                    clock(tick),
+                    d.portrait.as_str()
+                );
+            }
+        }
+        if let Some(error) = support::script_error(&world) {
+            return stopped(&args, record, tick, error);
         }
         if tick % (args.every * ticks_per_second) == 0 {
-            report(&world);
+            report(&world, &content, &args, &mut record);
         }
     }
-    report(&world);
+    let persistent = support::end_match(&mut world);
+    if let Some(error) = support::script_error(&world) {
+        return stopped(&args, record, world.tick(), error);
+    }
+    report(&world, &content, &args, &mut record);
     if tally_casts {
         println!("casts:");
         for (ability, n) in &casts {
@@ -294,19 +328,45 @@ fn main() -> Result<(), String> {
         scoreboard(&world, &bounties);
         println!("hero deaths by cause:");
         for ((owner, cause), n) in &causes {
-            println!("  {owner:?} {cause}: {n}");
+            println!("  {} {cause}: {n}", player(*owner));
         }
     }
-    match &world.state().outcome {
+    let winners = support::winners(&world);
+    let outcome = world.state().outcome.as_ref();
+    if args.json {
+        record["outcome"] = outcome.map_or(Value::Null, |o| {
+            json!({
+                "time": clock(world.tick()),
+                "winners": winners.iter().map(|&w| player(w)).collect::<Vec<_>>(),
+                "defeated": o.defeated.iter().map(|&d| player(d)).collect::<Vec<_>>(),
+            })
+        });
+        record["persistent"] = json!(persistent);
+        println!("{record}");
+        return Ok(());
+    }
+    for (seat, store) in &persistent {
+        println!("persistent store of {seat}: {store}");
+    }
+    match outcome {
         Some(o) => println!(
-            "outcome at {}: winner {:?}, defeated {:?}",
+            "outcome at {}: won by {}; defeated {}",
             clock(world.tick()),
-            o.winner,
-            o.defeated
+            support::players(&winners),
+            support::players(&o.defeated)
         ),
         None => println!("no outcome after {}", clock(world.tick())),
     }
     Ok(())
+}
+
+/// The watch stopped at a script error: says so and fails.
+fn stopped(args: &Args, mut record: Value, tick: u32, error: &str) -> Result<(), String> {
+    if args.json {
+        record["error"] = json!({"time": clock(tick), "text": error});
+        println!("{record}");
+    }
+    Err(format!("script error at {}: {error}", clock(tick)))
 }
 
 /// Each seat's hero kills, deaths and bounties; each owner's structures standing.
@@ -322,7 +382,8 @@ fn scoreboard(world: &World, bounties: &BTreeMap<Owner, u32>) {
         if let Owner::Player(p) = owner {
             let farm = world.state().farm.get(owner).copied().unwrap_or_default();
             println!(
-                "  {owner:?}: kills {} deaths {} bounties {n} last hits {} denies {}",
+                "  {}: kills {} deaths {} bounties {n} last hits {} denies {}",
+                player(*owner),
                 stored(format!("kills.p{}", p + 1)),
                 stored(format!("deaths.p{}", p + 1)),
                 farm.last_hits,
@@ -339,23 +400,20 @@ fn scoreboard(world: &World, bounties: &BTreeMap<Owner, u32>) {
         }
     }
     for ((owner, kind), n) in standing {
-        println!("  {owner:?} {kind}: {n}");
+        println!("  {} {kind}: {n}", player(owner));
     }
-}
-
-fn clock(tick: u32) -> String {
-    let s = tick / 40;
-    format!("{}:{:02}", s / 60, s % 60)
 }
 
 #[derive(Default)]
 struct Tally {
     units: u32,
     buildings: u32,
-    heroes: Vec<String>,
+    heroes: Vec<Value>,
 }
 
-fn report(world: &World) {
+/// Each owner's living units, buildings, goods and heroes: printed, or kept in the
+/// `--json` record.
+fn report(world: &World, content: &Content, args: &Args, record: &mut Value) {
     let state = world.state();
     let catalog = world.catalog();
     let mut by: BTreeMap<Owner, Tally> = BTreeMap::new();
@@ -366,7 +424,6 @@ fn report(world: &World) {
         let t = by.entry(e.owner).or_default();
         let id = catalog.id(e.definition).as_str();
         if let Some(p) = &e.progression {
-            let name = id.rsplit('.').next().unwrap_or(id);
             let items: Vec<&str> = e
                 .equipment
                 .as_ref()
@@ -381,25 +438,27 @@ fn report(world: &World) {
                         .collect()
                 })
                 .unwrap_or_default();
-            t.heroes.push(format!(
-                "{name}{} xp {} ranks {:?} at {:.0},{:.0} [{}]",
-                if e.fallen { " (fallen)" } else { "" },
-                p.experience,
-                e.caster
-                    .as_ref()
-                    .map(|c| c.ranks.clone())
-                    .unwrap_or_default(),
-                f64::from(e.position.x) / f64::from(canopy_sim::entity::Milli::CELL),
-                f64::from(e.position.y) / f64::from(canopy_sim::entity::Milli::CELL),
-                items.join(", "),
-            ));
+            t.heroes.push(json!({
+                "hero": id,
+                "name": support::say(content, &format!("{id}.name")),
+                "fallen": e.fallen,
+                "experience": p.experience,
+                "ranks": e.caster.as_ref().map(|c| c.ranks.clone()).unwrap_or_default(),
+                "at": [
+                    (f64::from(e.position.x) / f64::from(canopy_sim::entity::Milli::CELL)).round(),
+                    (f64::from(e.position.y) / f64::from(canopy_sim::entity::Milli::CELL)).round(),
+                ],
+                "items": items,
+            }));
         } else if e.unit.is_some() {
             t.units += 1;
         } else if e.construction.is_some() || e.production.is_some() || e.shop.is_some() {
             t.buildings += 1;
         }
     }
-    println!("— {} —", clock(state.tick));
+    if !args.json {
+        println!("— {} —", clock(state.tick));
+    }
     if let Some(m) = &state.mission {
         let flags: Vec<&str> = m
             .store
@@ -407,11 +466,8 @@ fn report(world: &World) {
             .filter(|k| k.starts_with("elite.") || k.starts_with("mega."))
             .map(String::as_str)
             .collect();
-        if !flags.is_empty() {
+        if !flags.is_empty() && !args.json {
             println!("  script: {}", flags.join(", "));
-        }
-        if let Some(e) = &m.error {
-            println!("  SCRIPT ERROR: {e}");
         }
     }
     if std::env::var_os("MAP_WATCH_AI").is_some() {
@@ -441,13 +497,13 @@ fn report(world: &World) {
             }
         }
         for ((o, x, y), n) in cells {
-            println!("    {o:?} {n} near {x},{y}");
+            println!("    {} {n} near {x},{y}", player(o));
         }
         for e in world.state().entities.iter() {
             if e.unit.is_some() && matches!(e.owner, Owner::Player(p) if p < 6) {
                 println!(
-                    "    {:?} {} at {:.1},{:.1} order {:?}",
-                    e.owner,
+                    "    {} {} at {:.1},{:.1} order {:?}",
+                    player(e.owner),
                     world.catalog().id(e.definition).as_str(),
                     f64::from(e.position.x) / f64::from(canopy_sim::entity::Milli::CELL),
                     f64::from(e.position.y) / f64::from(canopy_sim::entity::Milli::CELL),
@@ -459,38 +515,87 @@ fn report(world: &World) {
             }
         }
     }
+    let mut seats = Vec::new();
     for (owner, t) in by {
-        let goods = state
+        let goods: BTreeMap<String, Value> = state
             .wallets
             .get(&owner)
             .map(|w| {
                 w.iter()
-                    .map(|(k, v)| format!("{} {v}", k.as_str().rsplit('.').next().unwrap_or("")))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                    .map(|(k, v)| {
+                        let id = k.as_str();
+                        (id.rsplit('.').next().unwrap_or(id).to_string(), json!(v))
+                    })
+                    .collect()
             })
             .unwrap_or_default();
         let farm = state
             .farm
             .get(&owner)
-            .filter(|f| f.last_hits + f.denies > 0)
-            .map_or(String::new(), |f| {
-                format!(", last hits {} denies {}", f.last_hits, f.denies)
-            });
+            .filter(|f| f.last_hits + f.denies > 0);
+        if args.json {
+            seats.push(json!({
+                "player": player(owner),
+                "units": t.units,
+                "buildings": t.buildings,
+                "goods": goods,
+                "lastHits": farm.map_or(0, |f| f.last_hits),
+                "denies": farm.map_or(0, |f| f.denies),
+                "heroes": t.heroes,
+            }));
+            continue;
+        }
+        let goods: Vec<String> = goods.iter().map(|(k, v)| format!("{k} {v}")).collect();
+        let heroes: Vec<String> = t
+            .heroes
+            .iter()
+            .map(|h| {
+                let items: Vec<&str> = h["items"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect();
+                format!(
+                    "{}{} xp {} ranks {} at {},{} [{}]",
+                    h["name"].as_str().unwrap_or_default(),
+                    if h["fallen"] == json!(true) {
+                        " (fallen)"
+                    } else {
+                        ""
+                    },
+                    h["experience"],
+                    h["ranks"],
+                    h["at"][0],
+                    h["at"][1],
+                    items.join(", "),
+                )
+            })
+            .collect();
         println!(
-            "  {owner:?}: {} units, {} buildings{}{farm}{}",
+            "  {}: {} units, {} buildings{}{}{}",
+            player(owner),
             t.units,
             t.buildings,
             if goods.is_empty() {
                 String::new()
             } else {
-                format!(", {goods}")
+                format!(", {}", goods.join(", "))
             },
-            if t.heroes.is_empty() {
+            farm.map_or(String::new(), |f| {
+                format!(", last hits {} denies {}", f.last_hits, f.denies)
+            }),
+            if heroes.is_empty() {
                 String::new()
             } else {
-                format!("\n      heroes: {}", t.heroes.join("; "))
+                format!("\n      heroes: {}", heroes.join("; "))
             }
         );
+    }
+    if args.json {
+        record["reports"]
+            .as_array_mut()
+            .expect("reports")
+            .push(json!({"time": clock(state.tick), "seats": seats}));
     }
 }

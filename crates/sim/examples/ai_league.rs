@@ -27,6 +27,8 @@
 use canopy_content::{Content, game::Definition, map, map::UtcMap, placement::Owner};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, ai::AiStyle, catalog::Catalog};
 use serde::Serialize;
+mod support;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::PathBuf,
@@ -36,6 +38,17 @@ use std::{
     },
     time::Instant,
 };
+
+const USAGE: &str = "\
+ai_league [--matches 100] [--races a,b] [--styles standard,rush,expand,tech] [--maps a,b]
+          [--minutes 40] [--threads N] [--json out.json] [--data <folder>]
+
+One-on-one matches between computer players of every race and style on the shipped
+skirmish maps, in parallel; then who wins and why. `--json` writes every match's record.
+
+Example:
+  ai_league --matches 20 --minutes 30
+";
 
 struct Args {
     data: PathBuf,
@@ -49,6 +62,7 @@ struct Args {
 }
 
 fn args() -> Result<Args, String> {
+    support::help(USAGE);
     let mut out = Args {
         data: ".".into(),
         matches: 100,
@@ -77,7 +91,7 @@ fn args() -> Result<Args, String> {
             "--minutes" => out.minutes = value()?.parse().map_err(|e| format!("--minutes: {e}"))?,
             "--threads" => out.threads = value()?.parse().map_err(|e| format!("--threads: {e}"))?,
             "--json" => out.json = Some(value()?.into()),
-            other => return Err(format!("unknown option {other}")),
+            other => return Err(format!("unknown option {other} (see --help)")),
         }
     }
     Ok(out)

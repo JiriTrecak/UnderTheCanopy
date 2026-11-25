@@ -30,9 +30,22 @@
 //! those stood unpowered.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the runs
 
+mod support;
+
 use canopy_content::{Content, map, map::UtcMap};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Instant};
+
+const USAGE: &str = "\
+ai_duels [--seeds 4] [--minutes 60] [--races a,b] [--heroes a,b] [--styles a,b] [--maps a,b]
+         [--swap] [--mirror-camps 1|2] [--log] [--data <folder>]
+
+AI duels on every shipped map with two starts, several seeds each, in parallel: who wins,
+when, and what each AI trained. Takes ten minutes and more.
+
+Example:
+  ai_duels --maps my-map --seeds 2 --minutes 30
+";
 
 struct Args {
     data: PathBuf,
@@ -48,6 +61,7 @@ struct Args {
 }
 
 fn args() -> Result<Args, String> {
+    support::help(USAGE);
     let mut out = Args {
         data: ".".into(),
         seeds: 4,
@@ -96,7 +110,7 @@ fn args() -> Result<Args, String> {
                         .map_err(|e| format!("--mirror-camps: {e}"))?,
                 )
             }
-            other => return Err(format!("unknown option {other}")),
+            other => return Err(format!("unknown option {other} (see --help)")),
         }
     }
     Ok(out)

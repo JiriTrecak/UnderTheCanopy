@@ -4,11 +4,7 @@
 //! A pacing check for mission authors, not a test: a skirmish AI is no human, but if it can
 //! build up, hold the waves and win, the mission is winnable and its waves are fair.
 //!
-//! ```text
-//! cargo run --profile tools -p canopy-sim --example mission_playtest -- --data . \
-//!     --map base/campaigns/<campaign>.utcc/missions/<map>.utcm [--minutes 30] \
-//!     [--seed 1] [--tech id,id,…] [--style standard|rush|expand|tech] [--every 60]
-//! ```
+//! `--help` lists the options.
 //!
 //! `--push 12:322,86;20:88,92` sends player 1's army (every unit that fights, heroes too)
 //! attack-moving to a cell from a minute on, the next push replacing it: the skirmish AI
@@ -33,15 +29,31 @@
 //! `PLAYTEST_DBG=<id suffix>` the movement state of the units it names.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the run
 
-use canopy_content::{Content, Id, map};
+mod support;
+
+use canopy_content::{Id, map, sources::Sources};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World, campaign::CampaignStart};
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Instant};
+use std::{collections::BTreeMap, time::Instant};
 
 const TICKS_PER_SECOND: u32 = 40;
 
+const USAGE: &str = "\
+mission_playtest --map <id|path> [--minutes 30] [--seed 1] [--tech id,id,…]
+    [--style standard|rush|expand|tech] [--every 60] [--push <minute>:<x>,<y>;…] [--mass <n>]
+    [--click <id>:<times>@<minute>] [--skip <m:ss>] [--reach <name>:<x>,<y>;…] [--human]
+
+Plays a mission map with player 1 as the skirmish computer player, held to the mission's
+tech, and reports its lines, objectives, both sides' strength and the outcome.
+";
+
+const EXAMPLE: &str = "
+Example:
+  mission_playtest --package my-campaign.utcc --map first-mission --push 12:322,86
+";
+
 struct Args {
-    data: PathBuf,
-    map: PathBuf,
+    sources: Sources,
+    map: String,
     minutes: u32,
     seed: u32,
     tech: Option<Vec<String>>,
@@ -56,9 +68,10 @@ struct Args {
 }
 
 fn args() -> Result<Args, String> {
+    support::help(&format!("{USAGE}{}{EXAMPLE}", support::PACKAGE_OPTIONS));
     let mut out = Args {
-        data: ".".into(),
-        map: PathBuf::new(),
+        sources: Sources::new("."),
+        map: String::new(),
         minutes: 30,
         seed: 1,
         tech: None,
@@ -75,8 +88,9 @@ fn args() -> Result<Args, String> {
     while let Some(flag) = it.next() {
         let mut value = || it.next().ok_or(format!("{flag} needs a value"));
         match flag.as_str() {
-            "--data" => out.data = value()?.into(),
-            "--map" => out.map = value()?.into(),
+            "--data" => out.sources.data = value()?.into(),
+            "--package" => out.sources.packages.push(value()?.into()),
+            "--map" => out.map = value()?,
             "--minutes" => out.minutes = value()?.parse().map_err(|e| format!("--minutes: {e}"))?,
             "--seed" => out.seed = value()?.parse().map_err(|e| format!("--seed: {e}"))?,
             "--every" => out.every = value()?.parse().map_err(|e| format!("--every: {e}"))?,
@@ -139,11 +153,11 @@ fn args() -> Result<Args, String> {
                 }
                 out.pushes.sort();
             }
-            other => return Err(format!("unknown flag {other}")),
+            other => return Err(format!("unknown option {other} (see --help)")),
         }
     }
-    if out.map.as_os_str().is_empty() {
-        return Err("--map <package path> is required".into());
+    if out.map.is_empty() {
+        return Err("--map <id or path> is required (see --help)".into());
     }
     Ok(out)
 }
@@ -153,13 +167,16 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(2);
     });
-    let packages = canopy_content::kinds::match_packages(&args.data, &args.map)
-        .unwrap_or_else(|e| panic!("{e}"));
-    let content = Arc::new(
-        Content::from_packages(&packages, canopy_content::assets::Files::Check)
-            .unwrap_or_else(|e| panic!("content: {e}")),
-    );
-    let map = map::package::load(&args.map).unwrap_or_else(|e| panic!("{e}"));
+    let fail = |e: String| -> ! {
+        eprintln!("mission_playtest: {e}");
+        std::process::exit(2);
+    };
+    let file = args.sources.map(&args.map).unwrap_or_else(|e| fail(e));
+    let content = args
+        .sources
+        .content_of(&file.path, canopy_content::assets::Files::Check)
+        .unwrap_or_else(|e| fail(e));
+    let map = map::package::load(&file.path).unwrap_or_else(|e| fail(e.to_string()));
     let race = content.rules.default_race.clone();
     let locked: std::collections::BTreeSet<Id> = match &args.tech {
         Some(allowed) => canopy_content::campaign::race_tech(&content, &race)

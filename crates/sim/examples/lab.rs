@@ -1,17 +1,25 @@
 //! Runs combat lab scenarios headless and prints what they measured (`just lab`;
 //! docs/editor.md, "The Combat Lab"): every scenario in `labs/`, or those named.
 //!
-//! ```text
-//! cargo run --profile tools -p canopy-sim --example lab -- --data . [scenario …] [--json]
-//!     [--approach spots|direct|ring] [--lead] [--facts]
-//!
-//! `--facts` prints the game's messages as they happen and where each group ends.
-//! ```
+//! `--help` lists the options.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the run itself
+
+mod support;
 
 use canopy_content::{Content, lab};
 use canopy_sim::lab::Run;
 use std::{path::PathBuf, sync::Arc, time::Instant};
+
+const USAGE: &str = "\
+lab [scenario …] [--json] [--approach spots|direct|ring] [--lead] [--facts] [--data <folder>]
+
+Runs the combat lab's scenarios (labs/ in the data folder) headless and prints what they
+measured: every scenario, or those named. `--json` prints one JSON object a scenario;
+`--facts` prints the game's messages as they happen and where each group ends.
+
+Example:
+  lab choke-100 --json
+";
 
 fn main() {
     if let Err(e) = run() {
@@ -21,6 +29,7 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
+    support::help(USAGE);
     let mut data = PathBuf::from(".");
     let mut names = Vec::new();
     let mut json = false;
@@ -41,6 +50,9 @@ fn run() -> Result<(), String> {
                     Some("ring") => Approach::Ring,
                     other => return Err(format!("--approach {other:?}: spots, direct or ring")),
                 };
+            }
+            other if other.starts_with("--") => {
+                return Err(format!("unknown option {other} (see --help)"));
             }
             other => names.push(other.to_string()),
         }

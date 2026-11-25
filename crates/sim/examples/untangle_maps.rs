@@ -4,16 +4,28 @@
 //!
 //! `cargo run --release -p canopy-sim --example untangle_maps -- --data .`
 
+mod support;
+
 use canopy_content::{Content, map};
 use std::path::PathBuf;
 
+const USAGE: &str = "\
+untangle_maps [--data <folder>]   move overlapping start units apart on every shipped map
+
+Writes each map's map.json in place (camps laid out before their creeps' bodies grew).
+
+Example:
+  untangle_maps --data .
+";
+
 fn main() -> Result<(), String> {
+    support::help(USAGE);
     let mut args = std::env::args().skip(1);
     let mut data = PathBuf::from(".");
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--data" => data = PathBuf::from(args.next().ok_or("--data needs a folder")?),
-            other => return Err(format!("unknown option {other}")),
+            other => return Err(format!("unknown option {other} (see --help)")),
         }
     }
     for file in map::library(&data).map_err(|e| e.to_string())? {

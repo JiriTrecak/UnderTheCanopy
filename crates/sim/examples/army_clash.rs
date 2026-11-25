@@ -12,6 +12,8 @@
 //! `--hero-xp` starts every hero with that much experience. Costs are the units' bills.
 #![allow(clippy::disallowed_methods)] // wall-clock timing
 
+mod support;
+
 use canopy_content::{Content, Id, map::UtcMap, placement::Owner};
 use canopy_sim::{Action, MatchSetup, Queued, Slot, SlotKind, World};
 use serde_json::{Value, json};
@@ -60,6 +62,17 @@ fn field(entities: Vec<Value>) -> UtcMap {
     UtcMap::from_value(document, "clash.utcmap").unwrap_or_else(|e| panic!("{e}"))
 }
 
+const USAGE: &str = "\
+army_clash --a <unit>:<n>,… --b <unit>:<n>,… [--seeds 4] [--research-a id,…] [--research-b id,…]
+           [--ai] [--hero-xp <n>] [--data <folder>]
+
+Two armies meet on an open field and fight it out; prints who is left and what it cost.
+`--ai` lets the abilities' AI cast; `--hero-xp` starts every hero with that experience.
+
+Example:
+  army_clash --a unit.red.soldier:6 --b unit.blue.archer:8 --seeds 2
+";
+
 fn army(spec: &str) -> Vec<(String, u32)> {
     spec.split(',')
         .filter(|s| !s.is_empty())
@@ -81,6 +94,7 @@ struct Args {
 }
 
 fn args() -> Args {
+    support::help(USAGE);
     let mut out = Args {
         data: ".".into(),
         a: Vec::new(),
@@ -102,7 +116,7 @@ fn args() -> Args {
             "--research-b" => out.research[1] = value().split(',').map(str::to_string).collect(),
             "--ai" => out.ai = true,
             "--hero-xp" => out.hero_xp = value().parse().expect("experience"),
-            other => panic!("unknown option {other}"),
+            other => panic!("unknown option {other} (see --help)"),
         }
     }
     out

@@ -1,10 +1,7 @@
 //! Simulation cost of a real match, per tick and per tick step (`just bench-sim`).
 //!
-//! ```text
-//! cargo run --release -p canopy-sim --example match_bench -- --data . --map test-match \
-//!     [--crowd 50 | --ai 2] [--ticks 1600] [--warmup 0] [--repeat 1] [--no-spans] [--top 16] \
-//!     [--worst 1] [--races ants,beetles] [--save <file>]
-//! ```
+//! `--help` lists the options.
+//!
 //!
 //! `--crowd N` is the measured battle of `canopy shot --crowd N` (eight players with N
 //! soldiers each, `canopy_sim::crowd`); `--ai N` puts computer players on the first N
@@ -20,7 +17,9 @@
 //! filters out the noise of a machine busy with other work; every run must digest equal.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
 
-use canopy_content::{Content, map};
+mod support;
+
+use canopy_content::{Content, map, sources::Sources};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
 use std::{
     collections::BTreeMap,
@@ -83,8 +82,30 @@ impl Subscriber for &'static Spans {
     }
 }
 
+const USAGE: &str = "\
+match_bench --map <id|path> [--crowd <n> | --ai <n>] [options]   a real match's simulation cost
+
+Options:
+  --map <id|path>     the map: an id the data or a --package holds, or a .utcm folder
+  --crowd <n>         a measured battle: eight players with n soldiers each
+  --ai <n>            computer players on the first n starts
+  --races <a,b,…>     the computer players' races in turn (--ai)
+  --ticks <n>         ticks measured (1600)
+  --warmup <n>        ticks played first, unmeasured (0)
+  --repeat <n>        play the match n times; each tick keeps its cheapest run (1)
+  --no-spans          time whole ticks only, without the span subscriber
+  --top <n>           inner spans listed (16)
+  --worst <n>         costliest ticks listed with their spans (1)
+  --save <file>       write the final state as JSON
+";
+
+const EXAMPLE: &str = "
+Example:
+  match_bench --map my-map.utcm --ai 2 --ticks 4000
+";
+
 struct Args {
-    data: PathBuf,
+    sources: Sources,
     map: String,
     crowd: Option<u32>,
     ai: Option<usize>,
@@ -104,8 +125,9 @@ struct Args {
 }
 
 fn args() -> Result<Args, String> {
+    support::help(&format!("{USAGE}{}{EXAMPLE}", support::PACKAGE_OPTIONS));
     let mut out = Args {
-        data: PathBuf::from("."),
+        sources: Sources::new("."),
         map: String::new(),
         crowd: None,
         ai: None,
@@ -123,7 +145,8 @@ fn args() -> Result<Args, String> {
         let mut value = || it.next().ok_or(format!("{flag} needs a value"));
         let number = |v: String| v.parse::<u32>().map_err(|e| format!("{flag}: {e}"));
         match flag.as_str() {
-            "--data" => out.data = value()?.into(),
+            "--data" => out.sources.data = value()?.into(),
+            "--package" => out.sources.packages.push(value()?.into()),
             "--map" => out.map = value()?,
             "--crowd" => out.crowd = Some(number(value()?)?),
             "--ai" => out.ai = Some(number(value()?)? as usize),
@@ -135,11 +158,11 @@ fn args() -> Result<Args, String> {
             "--repeat" => out.repeat = number(value()?)?.max(1),
             "--worst" => out.worst = number(value()?)? as usize,
             "--races" => out.races = value()?.split(',').map(str::to_string).collect(),
-            other => return Err(format!("unknown option {other}")),
+            other => return Err(format!("unknown option {other} (see --help)")),
         }
     }
     if out.map.is_empty() {
-        return Err("--map <id> is required".into());
+        return Err("--map <id or path> is required (see --help)".into());
     }
     Ok(out)
 }
@@ -254,17 +277,10 @@ fn play(
 
 fn main() -> Result<(), String> {
     let args = args()?;
-    let library = map::library(&args.data).map_err(|e| format!("maps: {e}"))?;
-    let file = library
-        .iter()
-        .find(|m| m.id == args.map)
-        .ok_or(format!("no map {}", args.map))?;
-    let packages = canopy_content::kinds::match_packages(&args.data, &file.path)
-        .map_err(|e| format!("{}: {e}", file.file))?;
-    let content = Arc::new(
-        Content::from_packages(&packages, canopy_content::assets::Files::Check)
-            .map_err(|e| format!("content: {e}"))?,
-    );
+    let file = args.sources.map(&args.map)?;
+    let content = args
+        .sources
+        .content_of(&file.path, canopy_content::assets::Files::Check)?;
     let mut map = file.load().map_err(|e| format!("{}: {e}", file.file))?;
     let setup = match (args.crowd, args.ai) {
         (Some(n), _) => canopy_sim::crowd::crowd(&mut map, &content, n)?,

@@ -4,28 +4,41 @@
 //! for mission authors (is it winnable, does the script run to its end, where does it
 //! stall); not a test.
 //!
-//! ```text
-//! cargo run --profile tools -p canopy-sim --example mission_walk -- \
-//!     --data . --map base/maps/test/<id>.utcm --cap 3 \
-//!     --route "go:84,318; attack:cache.salve; go:134,298; wait:200; …"
-//! ```
+//! `--help` lists the options.
 //!
 //! Steps: `go:x,z` attack-moves the army and waits until the hero (`--hero`, `queen` by
 //! default) is within 8 cells or the army stops; `attack:<placement>` sends every unit at
 //! it until it is gone; `wait:<ticks>`. `--watch` (no scene skipping) lets scenes play.
 #![allow(clippy::disallowed_methods)] // wall-clock timing
 
-use canopy_content::{Content, placement::Owner};
+mod support;
+
+use canopy_content::{placement::Owner, sources::Sources};
 use canopy_sim::{
     Action, MatchSetup, Queued, Slot, SlotKind, World,
     action::{CastTarget, CellPoint},
     campaign::CampaignStart,
 };
-use std::{path::PathBuf, sync::Arc};
+
+const USAGE: &str = "\
+mission_walk --map <id|path> --route \"go:<x>,<z>; attack:<placement>; wait:<ticks>; …\"
+    [--cap <level>] [--hero <placement>] [--watch] [--limit <ticks>] [--track a,b]
+    [--learn a,b] [--heal <ability>] [--shield <ability>]
+
+Plays a mission map as a plain player would, without casting a spell: player 1's army walks
+the route, every scene is skipped as it starts (unless --watch), and each step's outcome is
+reported. `go:x,z` attack-moves until the hero (`--hero`, queen by default) is within 8 cells
+or the army stops; `attack:<placement>` sends every unit at it until it is gone.
+";
+
+const EXAMPLE: &str = "
+Example:
+  mission_walk --map my-mission.utcm --cap 3 --route \"go:84,318; attack:cache; wait:200\"
+";
 
 struct Args {
-    data: PathBuf,
-    map: PathBuf,
+    sources: Sources,
+    map: String,
     cap: Option<u32>,
     route: String,
     hero: String,
@@ -42,9 +55,10 @@ struct Args {
 }
 
 fn args() -> Args {
+    support::help(&format!("{USAGE}{}{EXAMPLE}", support::PACKAGE_OPTIONS));
     let mut args = Args {
-        data: PathBuf::from("."),
-        map: PathBuf::new(),
+        sources: Sources::new("."),
+        map: String::new(),
         cap: None,
         route: String::new(),
         hero: "queen".into(),
@@ -59,8 +73,9 @@ fn args() -> Args {
     while let Some(flag) = it.next() {
         let mut value = || it.next().unwrap_or_else(|| panic!("{flag} needs a value"));
         match flag.as_str() {
-            "--data" => args.data = PathBuf::from(value()),
-            "--map" => args.map = PathBuf::from(value()),
+            "--data" => args.sources.data = value().into(),
+            "--package" => args.sources.packages.push(value().into()),
+            "--map" => args.map = value(),
             "--cap" => args.cap = Some(value().parse().expect("--cap")),
             "--route" => args.route = value(),
             "--hero" => args.hero = value(),
@@ -73,7 +88,7 @@ fn args() -> Args {
             "--heal" => args.heal = Some(value()),
             "--shield" => args.shield = Some(value()),
             "--track" => args.track = value().split(',').map(String::from).collect(),
-            other => panic!("unknown option {other}"),
+            other => panic!("unknown option {other} (see --help)"),
         }
     }
     args
@@ -269,13 +284,15 @@ impl Run {
 
 fn main() {
     let args = args();
-    let packages = canopy_content::kinds::match_packages(&args.data, &args.map)
+    let file = args
+        .sources
+        .map(&args.map)
         .unwrap_or_else(|e| panic!("{e}"));
-    let content = Arc::new(
-        Content::from_packages(&packages, canopy_content::assets::Files::Check)
-            .unwrap_or_else(|e| panic!("{e}")),
-    );
-    let map = canopy_content::map::package::load(&args.map).unwrap_or_else(|e| panic!("{e}"));
+    let content = args
+        .sources
+        .content_of(&file.path, canopy_content::assets::Files::Check)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let map = canopy_content::map::package::load(&file.path).unwrap_or_else(|e| panic!("{e}"));
     let setup = MatchSetup {
         seed: 7,
         slots: vec![Slot {
