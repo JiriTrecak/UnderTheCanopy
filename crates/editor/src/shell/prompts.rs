@@ -139,13 +139,13 @@ impl Shell {
     /// Plays the checked content, on the open map (its unsaved edits included) when the
     /// Maps editor shows one.
     pub(super) fn start_test(&mut self, autoplay: bool) {
-        let Some(content) = self.testable() else {
-            return;
-        };
         let open = (self.current == Kind::Maps)
             .then(|| self.active_document())
             .flatten()
             .and_then(|d| self.workspaces.get(&Kind::Maps).map(|w| w.element(&d)));
+        let Some(content) = self.testable(open.as_ref().map(|e| e.path.as_str())) else {
+            return;
+        };
         let map_package = match &open {
             Some(element) => match self.unsaved_map(&element.path) {
                 Ok(path) => path,

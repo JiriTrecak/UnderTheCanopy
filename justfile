@@ -51,7 +51,7 @@ lab *args:
 bench-sim *args="--map test-match --crowd 50 --ticks 1600":
     cargo run -q --release -p canopy-sim --example match_bench -- --data "{{justfile_directory()}}" {{args}}
 
-# Play a mission headless with its autoplay plan (docs/campaign.md, Autoplay): `just autoplay <mission id or .utcm path> [--seed n] [--talk] [--verify] [--json]`, a whole campaign with `--campaign <id or .utcc>`, packages outside base/ with `--package <path>`; `--help`
+# Play a mission headless with its autoplay plan (docs/campaign.md, Autoplay; the shipped game's `canopy autoplay`): `just autoplay <mission id or .utcm path> [--seed n] [--talk] [--verify] [--json]`, a whole campaign with `--campaign <id or .utcc>`, packages outside base/ with `--package <path>`; `--help`
 autoplay *args:
     cargo run -q --profile tools -p canopy-sim --example autoplay -- --data "{{justfile_directory()}}" {{args}}
 
@@ -59,7 +59,7 @@ autoplay *args:
 campaign-test *args:
     cargo run -q --profile tools -p canopy-sim --example autoplay -- --data "{{justfile_directory()}}" --all --verify {{args}}
 
-# Watch a map play itself headless, a computer in every seat: `just map-watch --map <id or .utcm path> [--minutes 20] [--seats 8] [--seed 2] [--json]` (docs/campaign.md, Watching one headless); `--help`
+# Watch a map play itself headless, a computer in every seat (the shipped game's `canopy watch`): `just map-watch --map <id or .utcm path> [--minutes 20] [--seats 8] [--seed 2] [--json]` (docs/campaign.md, Watching one headless); `--help`
 map-watch *args:
     cargo run -q --profile tools -p canopy-sim --example map_watch -- --data "{{justfile_directory()}}" {{args}}
 

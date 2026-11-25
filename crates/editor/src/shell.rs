@@ -813,7 +813,7 @@ impl Shell {
             self.open_id(&id);
         }
         if let Some(unit) = try_with {
-            match self.testable() {
+            match self.testable(None) {
                 Some(content) => {
                     self.test = Some(crate::Test {
                         content,
@@ -2037,10 +2037,17 @@ impl Shell {
             .is_some_and(|c| c.busy() || c.report().is_none_or(|r| Some(r.generation) != latest))
     }
 
-    /// The data of a check that passed for the latest edits (what Test in game plays).
-    fn testable(&self) -> Option<Arc<canopy_content::Content>> {
+    /// The data of a check that passed for the latest edits (what Test in game plays): with
+    /// `map`, the data that map's match plays, its own layered over the package's as the
+    /// game's lobby layers it (D198).
+    fn testable(&self, map: Option<&str>) -> Option<Arc<canopy_content::Content>> {
+        let checker = self.checker.as_ref()?;
+        let content = match map {
+            Some(root) => checker.content_for(root),
+            None => checker.content(),
+        };
         (self.problem_count() == Some(0) && !self.checking())
-            .then(|| self.checker.as_ref().and_then(|c| c.content().cloned()))
+            .then(|| content.cloned())
             .flatten()
     }
 
@@ -2541,7 +2548,7 @@ impl Shell {
         let mut travel = None;
         let (can_back, can_forward) = (!self.back.is_empty(), !self.forward.is_empty());
         // The data of a check that passed for the latest edits.
-        let testable = self.testable();
+        let testable = self.testable(None);
         // The open map has an autoplay plan (docs/campaign.md "Autoplay"): Test with AI.
         let planned = (self.current == Kind::Maps)
             .then(|| self.active_document())

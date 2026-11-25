@@ -33,6 +33,8 @@ tracing.workspace = true
 [dev-dependencies]
 canopy-content = { path = "../content", features = ["testing"] }
 canopy-sim = { path = ".", features = ["check"] }
+# The headless tools' library: autoplay and map_watch, and what every example shares.
+canopy-headless = { path = "../headless" }
 
 [[test]]
 name = "sim"

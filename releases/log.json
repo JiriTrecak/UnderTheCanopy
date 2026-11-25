@@ -86,7 +86,8 @@
       "Water drops that bend the forest seen through them.",
       "Map scripts can show objectives and lines to some players only.",
       "Alt+Z hides the interface.",
-      "Map makers: canopy check tests a map or campaign without playing it, and canopy --help lists every command."
+      "Map makers: canopy check tests a map or campaign without playing it, and canopy --help lists every command.",
+      "Map makers: canopy autoplay and canopy watch play campaigns and maps headless."
     ],
     "improved": [
       "Big battles run steadier: the simulation and falling bodies get priority, and settled bodies cost nothing",
@@ -252,7 +253,8 @@
       "Orders work again after an online match reconnects on its own, including one given right after.",
       "Defense of the Forest: computer heroes judge enemy respawns by Turbo's timings.",
       "Allies of the winning player now see Victory and hear the victory music.",
-      "Melee units attack buildings again instead of standing still in front of them."
+      "Melee units attack buildings again instead of standing still in front of them.",
+      "Test in game from the editor starts on maps that bring their own units and abilities."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
