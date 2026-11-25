@@ -192,7 +192,8 @@
       "Map scripts run about twice as cheaply, and may build long strings as they work.",
       "Defense of the Forest: computer heroes think twice as often in big games.",
       "Defense of the Forest's computer heroes live in the map: edit it to change how they play.",
-      "Map editor: reopens your last map, asks before testing or closing with unsaved changes, Back to editor from a test match, and Lock from the right-click menu."
+      "Map editor: reopens your last map, asks before testing or closing with unsaved changes, Back to editor from a test match, and Lock from the right-click menu.",
+      "Map scripting: Debug.Log and pcall, warnings for missing text keys and interface nodes, and clearer errors for misplaced buildings and inherited fields."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -248,7 +249,9 @@
       "Every bindable key now works: arrows, Page Up/Down, End, Delete, =, − and the whole numpad.",
       "The observer panel's income counts every delivery at any frame rate or speed.",
       "Orders work again after an online match reconnects on its own, including one given right after.",
-      "Defense of the Forest: computer heroes judge enemy respawns by Turbo's timings."
+      "Defense of the Forest: computer heroes judge enemy respawns by Turbo's timings.",
+      "Allies of the winning player now see Victory and hear the victory music.",
+      "Melee units attack buildings again instead of standing still in front of them."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",

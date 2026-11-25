@@ -66,7 +66,7 @@ Units, buildings and items lying on the ground: reading, changing and ordering t
 | Function | Returns | |
 |---|---|---|
 | `Unit.Get(name: string)` | Unit | A map placement or a unit the script made, by name; nil when there is none. *(reads)* |
-| `Unit.Create(definition: id, owner: Player, x: cell, y: cell, options?: {facing?: number(-360..360), camp?: string})` | Unit | A unit or complete building, from the next tick; a unit of nobody's may join a camp of the map's. |
+| `Unit.Create(definition: id, owner: Player, x: cell, y: cell, options?: {facing?: number(-360..360), camp?: string})` | Unit | A unit or complete building, standing from the next tick; its handle takes orders at once, carried out when it stands. A building stands on the building grid (footprint edges at -0.5 + 2k, facing in 90-degree steps), on the map, over no building or resource, or is refused. A unit of nobody's may join a camp of the map's. Its name is created.<n>, n counting every creation of the match in order (keep the handle; never write the number). |
 | `Unit.Activate(unit: Unit)` | — | Brings in a placement the map holds for the script. |
 | `Unit.Remove(unit: Unit)` | — | Takes the unit out of the match without a death. |
 | `Unit.Find(filter?: UnitFilter)` | {Unit} | Living units and buildings that match, in the order they came into the match, at most 1,000. *(reads)* |
@@ -253,7 +253,7 @@ The map's objectives.
 
 | Function | Returns | |
 |---|---|---|
-| `Objective.Begin(id: string, players?: Audience)` | — | Starts an objective of the map, shown to an audience (everyone when absent). |
+| `Objective.Begin(id: string, players?: Audience)` | — | Starts an objective of the map, shown to an audience (everyone when absent). One primary objective is active for a player at a time: complete or fail it before beginning the next; optional ones (`optional: true` in map.json) run beside it. |
 | `Objective.Complete(id: string)` | — | Completes an active objective. |
 | `Objective.Fail(id: string)` | — | Fails an active objective. |
 | `Objective.GetState(id: string)` | Enum.Objective | Active, Completed, Failed, or nil before it begins. *(reads)* |
@@ -265,7 +265,7 @@ Lines with portraits.
 
 | Function | Returns | |
 |---|---|---|
-| `Talk.Show(speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit, players?: Audience})` | — | A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing. |
+| `Talk.Show(speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit, players?: Audience})` | — | A line with a portrait to an audience (everyone when absent): the portrait is a definition's (a unit's or hero's id), the actor, when given, a living unit of that definition who speaks it. A cinematic line holds the game until it ends, so only one person may be playing. |
 | `Talk.IsBusy(players?: Audience)` | boolean | Whether a line still shows (to anyone of those players). *(reads)* |
 
 ## Scene
@@ -369,6 +369,14 @@ Campaign variables and the campaign player's tech.
 | `Campaign.Set(name: string, value: any)` | — | Sets a campaign variable (a number, text or boolean). |
 | `Campaign.Allow(id: id)` | — | Unlocks tech for the rest of the mission. |
 | `Campaign.Forbid(id: id)` | — | Locks tech for the rest of the mission. |
+
+## Debug
+
+The script's log, for the map's maker; players never see it.
+
+| Function | Returns | |
+|---|---|---|
+| `Debug.Log(value: any)` | — | Writes a value to the script's log (map-watch, autoplay and the game's log print it): text as it is, anything else as a literal. Players never see it, and it changes nothing: it costs none of the run's calls, and a run that fails keeps its lines. *(reads)* |
 
 ## Tables
 

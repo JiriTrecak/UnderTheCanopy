@@ -79,6 +79,14 @@ impl CellBounds {
     }
 
     /// Whether every cell lies on a `size`-cell map.
+    /// Whether the two share a cell.
+    pub fn overlaps(&self, other: &CellBounds) -> bool {
+        self.min_x <= other.max_x
+            && other.min_x <= self.max_x
+            && self.min_y <= other.max_y
+            && other.min_y <= self.max_y
+    }
+
     pub fn inside(&self, size: u32) -> bool {
         let size = i64::from(size);
         self.min_x >= 0 && self.min_y >= 0 && self.max_x < size && self.max_y < size

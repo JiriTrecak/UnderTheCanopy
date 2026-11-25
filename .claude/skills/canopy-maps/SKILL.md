@@ -9,7 +9,7 @@ A map is a package (skill **canopy-packages**): a folder named `<id>.utcm`.
 - **Shipped maps:** `base/maps/<group>/` (groups: `skirmish`, `campaign`, `test`; a test map is named for the test that uses it, `test-<what>`, and the game's menus never list it). A campaign's missions live in its package instead: `base/campaigns/<id>.utcc/missions/<map>.utcm` (docs/campaign.md).
 - **Player maps:** the user folder's `maps/` (own) and `downloads/` (received).
 
-Authority:
+Reference: `map.json`'s fields and types are in the generated [docs/content-reference.md](../../../docs/content-reference.md) (`<map>.utcm/map.json`), the script API in [docs/scripting-reference.md](../../../docs/scripting-reference.md). The code behind them, for the engine's side:
 - `crates/content/src/map/package.rs` (the container);
 - `map/mod.rs` (the in-memory `UtcMap`);
 - `map/authoring.rs` (terrain);
@@ -34,7 +34,7 @@ test-match.utcm/
 The main fields:
 - `size`: cells per side, any multiple of 32 from 128 to 2048 (`MAX_MAP_SIZE`, D117).
 - `playable` (optional): `{x, z, width, height}` in cells, the part play happens in. Around it is a border of scenery nobody enters (unwalkable, unbuildable); the camera, minimap and preview frame it. Starts stand at least 4 cells inside it. The block editor outlines it and sets its border.
-- `biome` (any biome of the map's packages, `landscape/biomes/<id>.json`; the rules' `defaultBiome` when absent). The base game offers one biome, `enchanted-forest` (D194), and every shipped map names its biome; `sandbox`, `initialExploration`.
+- `biome` (any biome of the map's packages, `landscape/biomes/<id>.json`; the rules' `defaultBiome` when absent). The base game offers one biome, `enchanted-forest` (D194): every shipped skirmish map and mission names it, and the test maps keep `wood-grave`, the biome it is based on; `sandbox`, `initialExploration`.
 - `bases` (D167, `crates/content/src/map/bases.rs`): `[{id, kind, player?, x, z, turn, fruit, nectar?, decal?}]`. A base is a hall spot (the main hall's 20 × 20 footprint, its middle `x`, `z` on the building lattice: 4k + 1.5) and its fruit site (`fruit`: a fruit kind, a definition with `harvesting.spots`), `BASE_GAP` (12) cells of open ground between their edges (fixed by design: the closest any Nectar drop-off may stand to a fruit, a mission's hall included), on the side `turn` names (`n ne e se s sw w nw`, north z = 0), turned so its gnaw spots face the hall. `kind` `main` (`player` 1–32 (D218): the game puts that player's starting hall and workers there; a map's players are its main bases, P1…Pn without gaps) or `expansion` (nobody's). `nectar` overrides the kind's yield; `decal` `{set, piece}` is a ground detail drawn under the hall spot (a set marked `"bases": true`). Loading adds each main base's start to `playerStarts` and each fruit to `entities` (its placement id the base's); writing leaves them out. Place and convert them with the editor (MCP `map_place`, `map_convert_bases`).
 - `playerStarts` (older maps, tests, and starts without a base: a hero map's seats): `[{player, x, z, setup?, mainFort?, team?}]`, where `setup` is a race starting setup id such as `setup.ants`; `team` (1–4) locks the seat's lobby team (D198), as a main base's `team` does.
 - `entities`: pre-placed units, buildings and items: `{id, definition, position: {x, y}, rotation, owner: "none" | "player.N", initialState?, appearance?: {asset, scale}}`.
@@ -95,11 +95,20 @@ The terrain covers the playable square plus a 16-cell halo on every side:
 | `walls.grid` (optional) | u8 per cell | the walls painted cell by cell (D125): 0 the biome's wall (its `cliff` texture and `kit`), n its `blocks.walls[n - 1]` (a texture and optionally a cliff kit); a wall takes the cell at its top |
 | `grass-cover.grid` (optional) | u8 per cell | grass painted cell by cell (D127): 0 none, n the biome's `grass[n - 1]`; render only, drawn as blades |
 
-A `.grid` file is:
-- a 16-byte header: `UTCG`, format 1, sample type (1 f32, 2 u8, 3 four u8, 4 i16), codec, filter, width, height;
-- then the samples, little-endian, byte-shuffled, zlib-compressed.
+A `.grid` file is a 16-byte header, then the samples:
 
-Samples come back bit-exact (`crates/content/src/map/grid.rs`).
+| bytes | field |
+|---|---|
+| 4 | magic `UTCG` |
+| 1 | format, 1 |
+| 1 | sample type: 1 `f32`, 2 `u8`, 3 four `u8` (water flow), 4 `i16` (the shape) |
+| 1 | codec: 1 zlib |
+| 1 | filter: 1 byte-shuffled (multi-byte samples), 0 for `u8` |
+| 4 | width in samples, little-endian `u32` |
+| 4 | height, the same |
+| … | the samples, little-endian, shuffled, zlib-compressed |
+
+(Python: `struct.unpack("<4sBBBBII", data[:16])`.) **Shuffling** stores the samples' first bytes, then all their second bytes, and so on (a sample of n bytes makes n planes): with `b` the raw little-endian bytes and `n` the sample size, the file holds `b[0::n] + b[1::n] + … + b[n-1::n]`, compressed. Samples come back bit-exact (`crates/content/src/map/grid.rs`). Heights and the grids beside them are made from the blocks (`Blocks::apply`, by the editor or MCP `map_blocks`): write `blocks.grid` and let them be made, never the heights alone.
 
 ## Scenery
 

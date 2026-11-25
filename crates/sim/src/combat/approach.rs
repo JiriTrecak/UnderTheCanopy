@@ -123,7 +123,10 @@ pub fn stale_goal(
         return off || fought;
     }
     !spatial.free(goal, Some(actor), Some(&body), None)
-        || body_range_from(spatial, e, t, x, y) > weapon.range * weapon.range
+        || {
+            let reach = super::reach(spatial, weapon.range, e, t);
+            body_range_from(spatial, e, t, x, y) > reach * reach
+        }
         || !senses.attack_clear(state, senses.eye_at(e, x, y, goal.deck), t, weapon.ranged())
 }
 
@@ -472,7 +475,7 @@ fn route_to_spot(
     );
     let weapon = senses.weapon(e).expect("weapon");
     let body = spatial.body_of(e);
-    let range = weapon.range
+    let range = super::reach(spatial, weapon.range, e, t)
         + body.radius
         + if t.unit.is_some() {
             spatial.body_of(t).radius

@@ -160,6 +160,55 @@ fn attack_move_engages_on_the_way_and_carries_on() {
 }
 
 #[test]
+fn melee_units_of_every_body_strike_a_building_they_are_sent_at() {
+    // Bodies stop on cell centres, half a cell and whole cells past a footprint's edge: a
+    // grub's (radius 0.75) nearest leaves three quarters of a cell, its blade spans 0.4.
+    for unit in ["unit.grub", "unit.swordsman", "unit.knight", "unit.giant"] {
+        let map = map(vec![
+            placed("b", "building.barracks", 101.5, 101.5, 1),
+            placed("a", unit, 114.0, 112.0, 2),
+        ]);
+        let mut world = world(&map);
+        let (a, b) = (id(&world, "a"), id(&world, "b"));
+        command(
+            &mut world,
+            2,
+            json!({"type": "attack", "actors": [a], "target": b}),
+        );
+        run(&mut world, 400);
+        assert!(hp(&world, "b") < 500, "{unit} strikes the barracks");
+    }
+}
+
+#[test]
+fn attack_movers_take_down_a_building_on_their_way_and_carry_on() {
+    // Grubs walking a road past a barracks six cells off it pull up, raze it, walk on.
+    let mut entities = vec![placed("b", "building.barracks", 101.5, 101.5, 1)];
+    for i in 0..6 {
+        let (x, y) = (
+            108.0 + f64::from(i % 3) * 2.0,
+            60.0 + f64::from(i / 3) * 2.0,
+        );
+        entities.push(placed(&format!("g{i}"), "unit.grub", x, y, 2));
+    }
+    let map = map(entities);
+    let mut world = world(&map);
+    let grubs: Vec<u32> = (0..6).map(|i| id(&world, &format!("g{i}"))).collect();
+    command(
+        &mut world,
+        2,
+        json!({"type": "move", "actors": grubs, "destination": {"x": 110, "y": 160}, "attackMove": true}),
+    );
+    run_until(&mut world, 4000, |w| !alive(w, "b"));
+    run_until(&mut world, 1200, |w| {
+        (0..6).all(|i| order(w, &format!("g{i}")).is_none())
+    });
+    for i in 0..6 {
+        assert!(entity(&world, &format!("g{i}")).position.y > 150_000);
+    }
+}
+
+#[test]
 fn a_plain_move_ignores_enemies() {
     let map = map(vec![
         placed("a", "unit.knight", 100.0, 100.0, 1),

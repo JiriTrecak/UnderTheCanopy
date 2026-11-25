@@ -6,6 +6,12 @@
 use super::{Audience, sandbox::Scalar};
 use serde::{Deserialize, Serialize};
 
+/// The layouts the base game offers every map (`config/ui/layouts`): shown and filled by
+/// a script like a map's own.
+pub const BUILT_IN: [&str; 5] = ["boss-bar", "banner", "countdown", "scoreboard", "hero-pick"];
+/// The layout of the game's own HUD, which scripts address by path too.
+pub const STOCK: &str = "hud";
+
 /// Settings kept at once; the oldest go first.
 pub const MAX_SETTINGS: usize = 512;
 /// Characters of a node path.

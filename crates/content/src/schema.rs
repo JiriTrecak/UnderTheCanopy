@@ -207,6 +207,209 @@ pub fn of_document(path: &str) -> Option<Value> {
     (kind.schema)(rest)
 }
 
+/// The field reference of every document a package may hold (`docs/content-reference.md`,
+/// written by `just script-docs`): each kind's file with its fields, then every type the
+/// fields name, all from these schemas (the content types' own doc comments), so the
+/// reference and what the loader accepts cannot disagree.
+pub fn reference() -> String {
+    // Kinds of one schema (units, buildings, items, resources) share a section.
+    let mut documents: Vec<(Vec<String>, Value)> = Vec::new();
+    let mut add = |shown: String, schema: Value| match documents.last_mut() {
+        Some((names, last)) if *last == schema => names.push(shown),
+        _ => documents.push((vec![shown], schema)),
+    };
+    for kind in &crate::kinds::KINDS {
+        let dir = kind.collection.dir;
+        let files: Vec<(String, String)> = match kind.collection.form {
+            crate::package::Form::Files | crate::package::Form::Named => {
+                vec![(format!("{dir}/<id>.json"), "<id>.json".into())]
+            }
+            crate::package::Form::Folders(file) => {
+                vec![(format!("{dir}/<folder>/{file}"), format!("folder/{file}"))]
+            }
+            crate::package::Form::Singletons(names) => names
+                .iter()
+                .map(|n| (format!("{dir}/{n}.json"), format!("{n}.json")))
+                .collect(),
+            crate::package::Form::Packages(_) => Vec::new(),
+        };
+        for (shown, rest) in files {
+            if let Some(schema) = (kind.schema)(&rest) {
+                add(shown, schema);
+            }
+        }
+    }
+    for (shown, path) in [
+        ("<map>.utcm/map.json", "m.utcm/map.json"),
+        ("<campaign>.utcc/campaign.json", "c.utcc/campaign.json"),
+        (
+            "<campaign>.utcc/outlines/<id>.json",
+            "c.utcc/outlines/o.json",
+        ),
+    ] {
+        if let Some(schema) = of_document(path) {
+            add(shown.to_string(), schema);
+        }
+    }
+    let mut out = String::from(
+        "# Content reference\n\nGenerated from the content types' schemas by `just script-docs`; do not edit. Every document a package may hold, with its fields (**bold** ones are required), then every type they name. How packages layer and override is in [packages.md](packages.md); the map script API is in [scripting-reference.md](scripting-reference.md).\n",
+    );
+    let mut types: std::collections::BTreeMap<String, Value> = std::collections::BTreeMap::new();
+    for (shown, schema) in &documents {
+        let shown: Vec<String> = shown.iter().map(|s| format!("`{s}`")).collect();
+        out.push_str(&format!("\n## {}\n\n", shown.join(", ")));
+        out.push_str(&described(schema));
+        for (name, def) in schema
+            .get("$defs")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+        {
+            types.entry(name.clone()).or_insert_with(|| def.clone());
+        }
+    }
+    out.push_str("\n## Types\n");
+    for (name, def) in &types {
+        out.push_str(&format!("\n### {name}\n\n"));
+        out.push_str(&described(def));
+    }
+    out
+}
+
+/// A schema as the reference shows it: its description, then its fields as a table, or
+/// its variants, or what it is.
+fn described(schema: &Value) -> String {
+    let mut out = String::new();
+    if let Some(doc) = schema.get("description").and_then(Value::as_str) {
+        out.push_str(&format!("{}\n\n", one_line(doc)));
+    }
+    if let Some(properties) = schema.get("properties").and_then(Value::as_object) {
+        let required: Vec<&str> = schema
+            .get("required")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        out.push_str("| Field | Type | |\n|---|---|---|\n");
+        for (name, field) in properties {
+            let name = if required.contains(&name.as_str()) {
+                format!("**`{name}`**")
+            } else {
+                format!("`{name}`")
+            };
+            let doc = field
+                .get("description")
+                .and_then(Value::as_str)
+                .map(one_line)
+                .unwrap_or_default();
+            out.push_str(&format!(
+                "| {name} | {} | {} |\n",
+                cell(&type_of(field)),
+                cell(&doc)
+            ));
+        }
+        return out;
+    }
+    let variants = schema
+        .get("oneOf")
+        .or_else(|| schema.get("anyOf"))
+        .and_then(Value::as_array);
+    match variants {
+        Some(variants) if variants.iter().any(|v| v.get("description").is_some()) => {
+            out.push_str("One of:\n\n");
+            for v in variants {
+                let doc = v
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .map(|d| format!(": {}", one_line(d)))
+                    .unwrap_or_default();
+                out.push_str(&format!("- {}{doc}\n", type_of(v)));
+            }
+        }
+        _ => out.push_str(&format!("{}\n", type_of(schema))),
+    }
+    out
+}
+
+/// A field's type, as short as it reads: a linked type name, `integer`, `[T]`, `{name: T}`,
+/// `"a" | "b"`, `T?` for one that may be null.
+fn type_of(schema: &Value) -> String {
+    if let Some(name) = schema
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|r| r.strip_prefix("#/$defs/"))
+    {
+        return format!("[{name}](#{})", name.to_lowercase());
+    }
+    if let Some(value) = schema.get("const") {
+        return format!("`{value}`");
+    }
+    if let Some(values) = schema.get("enum").and_then(Value::as_array) {
+        let values: Vec<String> = values.iter().map(|v| format!("`{v}`")).collect();
+        return values.join(" | ");
+    }
+    if let Some(options) = schema
+        .get("anyOf")
+        .or_else(|| schema.get("oneOf"))
+        .and_then(Value::as_array)
+    {
+        let null = options
+            .iter()
+            .any(|o| o.get("type").and_then(Value::as_str) == Some("null"));
+        let shown: Vec<String> = options
+            .iter()
+            .filter(|o| o.get("type").and_then(Value::as_str) != Some("null"))
+            .map(type_of)
+            .collect();
+        let joined = shown.join(" | ");
+        return if null { format!("{joined}?") } else { joined };
+    }
+    let one = |ty: &str| match ty {
+        "array" => format!("[{}]", schema.get("items").map_or("any".into(), type_of)),
+        "object" => match schema.get("additionalProperties") {
+            Some(Value::Object(_)) => {
+                format!("{{name: {}}}", type_of(&schema["additionalProperties"]))
+            }
+            _ if schema.get("properties").is_some() => {
+                let names: Vec<&str> = schema["properties"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, _)| k.as_str())
+                    .collect();
+                format!("{{{}}}", names.join(", "))
+            }
+            _ => "object".into(),
+        },
+        other => other.to_string(),
+    };
+    match schema.get("type") {
+        Some(Value::String(ty)) => one(ty),
+        Some(Value::Array(types)) => {
+            let null = types.iter().any(|t| t == "null");
+            let shown: Vec<String> = types
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|t| *t != "null")
+                .map(one)
+                .collect();
+            let joined = shown.join(" | ");
+            if null { format!("{joined}?") } else { joined }
+        }
+        _ => "any".into(),
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Text that sits in a table cell.
+fn cell(text: &str) -> String {
+    text.replace('|', "\\|")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

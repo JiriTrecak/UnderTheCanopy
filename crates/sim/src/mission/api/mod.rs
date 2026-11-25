@@ -12,6 +12,7 @@ mod args;
 pub(super) mod campaign;
 pub(super) mod casts;
 pub(super) mod commands;
+pub(super) mod debug;
 mod events;
 pub(super) mod game;
 pub(super) mod gear;
@@ -28,6 +29,7 @@ pub(crate) use args::{Arg, Args};
 use super::{
     Audience, Script, alive,
     effect::MissionEffect,
+    log::Note,
     sandbox::{Handle, Host, Kind, SUSPEND, Scalar},
     spec::{self, Function, Step},
     state::{MAX_FACING, MAX_VARIABLE_TEXT, MissionState},
@@ -82,6 +84,8 @@ pub(crate) struct Api<'a> {
     /// Entities by placement id, the first of each in id order, indexed at the first
     /// lookup of the run.
     placements: OnceCell<BTreeMap<&'a str, EntityId>>,
+    /// What the run wrote for the map's maker ([`super::log`]): never part of the match.
+    notes: Vec<Note>,
 }
 
 /// What a unit handle names, as the map placed it (D198): a placement of the map's, one
@@ -119,7 +123,13 @@ impl<'a> Api<'a> {
             watched: Vec::new(),
             due,
             placements: OnceCell::new(),
+            notes: Vec::new(),
         }
+    }
+
+    /// What the run wrote for the map's maker, its failure or success aside.
+    pub(super) fn take_notes(&mut self) -> Vec<Note> {
+        std::mem::take(&mut self.notes)
     }
 
     /// The draft and effects of a run whose script finished, once the draft is valid.
@@ -155,6 +165,13 @@ impl<'a> Api<'a> {
     fn call(&mut self, name: &str, values: Vec<Scalar>) -> Reply {
         let entry = spec::entry(name).ok_or_else(|| format!("No function {name}"))?;
         let args = args::decode(&entry.params, values, self.script.size)?;
+        self.notes.extend(super::names::problems(
+            name,
+            &entry.params,
+            args.values(),
+            &self.catalog.content.text,
+            self.script.layouts(),
+        ));
         let function = entry.function;
         if function.query() || self.cursor.is_none() {
             if function.step == Step::Wait {
@@ -165,8 +182,12 @@ impl<'a> Api<'a> {
         self.statement(function, &args)
     }
 
-    /// The implementation, counted against the run's call budget.
+    /// The implementation, counted against the run's call budget (all but `Debug`'s, which
+    /// must not change what a run may do).
     fn counted(&mut self, function: &Function, args: &Args) -> Reply {
+        if function.name.starts_with("Debug.") {
+            return (function.call)(self, args);
+        }
         self.calls += 1;
         if self.calls > CALL_LIMIT {
             return Err(format!(

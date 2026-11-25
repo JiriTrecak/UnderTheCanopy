@@ -80,6 +80,7 @@ pub struct Accounting {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
+    /// One player of the winning side; its allies won with it ([`crate::victory::won`]).
     pub winner: Option<Owner>,
     pub defeated: Vec<Owner>,
 }

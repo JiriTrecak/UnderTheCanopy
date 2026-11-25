@@ -16,7 +16,7 @@ The id inside `asset.json` is the asset's only id. Everything references assets 
 - maps: placement `appearance.asset`;
 - biomes, rules icons.
 
-Authority: `crates/content/src/assets/package.rs` (formats and the registries built from them) and `assets/models.rs` (capabilities).
+Reference: `asset.json`'s and every landscape document's fields are in the generated [docs/content-reference.md](../../../docs/content-reference.md). The code behind them: `crates/content/src/assets/package.rs` (formats and the registries built from them) and `assets/models.rs` (capabilities).
 
 ## asset.json
 

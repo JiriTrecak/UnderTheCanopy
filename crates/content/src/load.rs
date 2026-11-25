@@ -33,6 +33,16 @@ pub(crate) struct Element {
     pub id: String,
     pub file: String,
     pub value: Value,
+    /// The element it is based on (`"base"`) and the fields its own documents author.
+    pub base: Option<Base>,
+}
+
+/// What an element based on another authors itself: the rest it inherits.
+#[derive(Debug, Clone)]
+pub(crate) struct Base {
+    pub id: String,
+    /// Its packages' documents merged, without `base`.
+    pub own: Value,
 }
 
 impl Element {
@@ -92,6 +102,8 @@ pub struct Content {
     /// Script libraries (D205): `scripts/<folders>/<name>.lua` of every package by module
     /// name (`lanes.waves`), the latest package's file winning; map scripts `require` them.
     pub scripts: BTreeMap<String, String>,
+    /// Definitions based on another (`"base"`), by id: what each authors itself.
+    bases: BTreeMap<String, Base>,
     definition_index: BTreeMap<String, usize>,
     /// Render asset index by id.
     asset_index: BTreeMap<String, usize>,
@@ -181,10 +193,21 @@ pub(crate) fn elements(
             let top = layered.top();
             let file = packages[top.package].label(&top.path);
             files.insert(layered.id.clone(), file.clone());
+            let base = layered.base.map(|id| {
+                let mut own = Value::Null;
+                for c in &layered.contributions {
+                    crate::package::layer::merge(&mut own, &c.value);
+                }
+                if let Some(object) = own.as_object_mut() {
+                    object.remove("base");
+                }
+                Base { id, own }
+            });
             Element {
                 id: layered.id,
                 file,
                 value: layered.value,
+                base,
             }
         })
         .collect()
@@ -590,6 +613,11 @@ impl Content {
             .map_err(|e| errors.push(e))
             .ok();
         let resolve = tracing::info_span!("content_resolve").entered();
+        let bases = source
+            .definitions
+            .iter()
+            .filter_map(|e| Some((e.id.clone(), e.base.clone()?)))
+            .collect();
         let definitions =
             registry::resolve_definitions(&source.behavior_sets, source.definitions, errors);
         let abilities = abilities::read(source.abilities, &files, errors);
@@ -674,6 +702,7 @@ impl Content {
             scatter,
             patches,
             scripts,
+            bases,
             definition_index,
             asset_index,
             scenery_index,
@@ -690,6 +719,24 @@ impl Content {
 
     pub fn definition(&self, id: &str) -> Option<&Definition> {
         self.definition_index.get(id).map(|&i| &self.definitions[i])
+    }
+
+    /// The definition of `id`'s `base` chain that authored the field at `pointer` (a JSON
+    /// pointer into the file, `/behaviors/progression`), when `id` inherits it rather than
+    /// authoring it itself.
+    pub fn inherited_from(&self, id: &str, pointer: &str) -> Option<&str> {
+        let mut current = self.bases.get(id)?;
+        if current.own.pointer(pointer).is_some() {
+            return None;
+        }
+        // A chain is short; a cycle (already an error) ends the walk.
+        for _ in 0..32 {
+            match self.bases.get(&current.id) {
+                Some(next) if next.own.pointer(pointer).is_none() => current = next,
+                _ => break,
+            }
+        }
+        Some(&current.id)
     }
 
     /// How asset or piece of scenery `id` is drawn.
