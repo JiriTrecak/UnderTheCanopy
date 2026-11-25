@@ -1,7 +1,7 @@
 //! The ability encounter (the editor's ability stage): fixtures for every aim, a cast that
 //! lands, seeking by replay and the presets. Test-owned content only.
 
-mod abilities_fixture;
+use crate::abilities_fixture;
 
 use abilities_fixture::*;
 use canopy_content::{Content, placement::Owner};

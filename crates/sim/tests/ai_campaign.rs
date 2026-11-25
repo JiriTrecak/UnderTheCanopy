@@ -2,10 +2,7 @@
 //! `mission.players`, each behaviour, waves, allies, dormant players, the script API,
 //! saves and determinism. Test-owned content (the AI fixture with an altar).
 
-#[path = "ai_fixture/mod.rs"]
-mod ai_fixture;
-
-use ai_fixture::*;
+use crate::ai_fixture::*;
 use canopy_content::{map::UtcMap, placement::Owner};
 use canopy_sim::{
     MatchSetup, Slot, SlotKind, World,

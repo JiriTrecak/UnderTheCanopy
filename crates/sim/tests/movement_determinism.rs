@@ -1,11 +1,9 @@
 //! Repeatability, save/restore mid-move, and derived spatial data: occupancy maintained
 //! incrementally answers exactly like a cold rebuild.
 
-mod movement_fixture;
-
+use crate::movement_fixture::*;
 use canopy_content::placement::Placement;
 use canopy_sim::{World, catalog::Catalog, entity::EntityId, spatial::Spot, spawn};
-use movement_fixture::*;
 use serde_json::json;
 
 fn crowd() -> canopy_content::map::UtcMap {

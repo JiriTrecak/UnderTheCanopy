@@ -2,9 +2,7 @@
 //! share of its health; its death then pays its foes near it a share of its experience,
 //! nobody its bounty, and counts as the denier's deny. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use serde_json::json;
 
 fn attack(actor: u32, target: u32) -> serde_json::Value {

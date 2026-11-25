@@ -2,8 +2,7 @@
 //! hills, stationary entities appearing, changing and vanishing, temporary sight, allies.
 //! The incrementally maintained coverage must equal a rebuild from scratch throughout.
 
-mod vision_fixture;
-
+use crate::vision_fixture::*;
 use canopy_content::placement::{Owner, Placement, Point};
 use canopy_sim::{
     World,
@@ -13,7 +12,6 @@ use canopy_sim::{
     vision::{self, SpellVision},
 };
 use serde_json::Value;
-use vision_fixture::*;
 
 const UNITS: usize = 24;
 const TEAMS: [Option<u8>; 3] = [Some(1), Some(1), None];

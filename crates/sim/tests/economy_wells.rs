@@ -3,10 +3,8 @@
 //! finished, loads go into the well, the deposit never runs out, and it is left intact
 //! when the well falls.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::{World, economy::JobKind, entity::EntityId};
-use economy_fixture::*;
 use serde_json::{Value, json};
 
 fn build(worker: u32, definition: &str, x: f64, y: f64) -> Value {

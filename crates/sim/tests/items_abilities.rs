@@ -2,9 +2,7 @@
 //! cools down on the hero, its passives work while it is carried, and an ability consumable
 //! spends its charges. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::abilities::EventKind;
 use serde_json::{Value, json};
 

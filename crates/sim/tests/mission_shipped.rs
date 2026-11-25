@@ -4,17 +4,14 @@
 //! corridor, and every scene playing skipped without a script error and ending with
 //! cinematic mode off. No test here names a shipped map.
 //!
-//! `cargo test -p canopy-sim --test mission_shipped -- --nocapture` prints each mission's
+//! `cargo test -p canopy-sim --test sim mission_shipped:: -- --nocapture` prints each mission's
 //! routes with their narrowest width, and what is flagged.
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the check, printed only
 
+use crate::shipped::{self, data};
 use canopy_content::{Content, assets::Files, campaign, map};
 use canopy_sim::mission::check::{self, Report};
-use std::{fmt::Write, path::Path, sync::Arc, time::Instant};
-
-fn data() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
+use std::{fmt::Write, sync::Arc, time::Instant};
 
 /// What a mission's check prints.
 fn summary(name: &str, report: &Report, seconds: f64) -> String {
@@ -54,7 +51,7 @@ fn summary(name: &str, report: &Report, seconds: f64) -> String {
 
 #[test]
 fn shipped_missions_pass_the_mission_check() {
-    let base = Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}")));
+    let base = shipped::base();
     let mut missions = Vec::new();
     for package in campaign::library(data()).unwrap_or_else(|errors| panic!("{errors}")) {
         for file in &package.missions {

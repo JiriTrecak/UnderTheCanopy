@@ -1,12 +1,10 @@
 //! Fog on maps with bridge decks: deck nodes have their own fog after the ground cells,
 //! and units on a deck are seen through their deck node.
 
-mod vision_fixture;
-
+use crate::vision_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{World, entity::Milli};
 use serde_json::{Value, json};
-use vision_fixture::*;
 
 const P0: Owner = Owner::Player(0);
 

@@ -1,9 +1,7 @@
 //! Movement and path-finding cost. Measurements, not behaviour tests; run them in release:
 //!
-//! `cargo test --release -p canopy-sim --test movement_perf -- --ignored --nocapture`
+//! `cargo test --release -p canopy-sim --test sim movement_perf:: -- --ignored --nocapture`
 #![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmark itself
-
-mod movement_fixture;
 
 use canopy_content::{
     Content,
@@ -288,7 +286,7 @@ fn four_hundred_units_cross_the_largest_shipped_map() {
 #[test]
 #[ignore = "benchmark; run in release with --ignored --nocapture"]
 fn a_hundred_units_through_a_chokepoint() {
-    use movement_fixture::*;
+    use crate::movement_fixture::*;
     // A cliff wall at x = 128 with an eight-cell gap; troopers are 3 cells wide.
     let wall = |x: i32, y: i32| (127..=129).contains(&x) && !(124..=131).contains(&y);
     let units: Vec<_> = (0..100)

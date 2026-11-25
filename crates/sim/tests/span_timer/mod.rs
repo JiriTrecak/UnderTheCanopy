@@ -1,5 +1,6 @@
 //! A tracing subscriber for the ignored benchmarks: how long each closed span took, by
 //! name. Spans may close in any order.
+#![allow(clippy::disallowed_methods)] // wall-clock timing of the benchmarks
 
 use std::{
     collections::BTreeMap,

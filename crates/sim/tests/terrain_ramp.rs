@@ -3,12 +3,10 @@
 //! every time; widened by a block it still does; taken away, the cliff is exactly as it
 //! was and stops them.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_content::map::blocks::{Block, Blocks};
 use canopy_content::map::ramp::{self, Edges, Fall, Ramp};
 use canopy_sim::World;
-use combat_fixture::*;
 use serde_json::{Value, json};
 
 /// The plateau's edge: block rows above it are level 2, the bank below level 1 (the edge

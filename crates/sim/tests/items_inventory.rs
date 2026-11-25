@@ -1,9 +1,7 @@
 //! Hero inventories: picking up, dropping, using, validation, and what equipment and
 //! consumables do to stats. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::stats::Stats;
 use serde_json::{Value, json};
 

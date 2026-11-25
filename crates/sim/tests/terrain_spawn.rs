@@ -1,7 +1,7 @@
 //! Starting a match on compiled terrain: projected resources, starting formations and the
 //! placement checks, on test-owned content and maps.
 
-mod terrain_fixture;
+use crate::terrain_fixture;
 
 use canopy_sim::{World, entity::Milli};
 use serde_json::{Value, json};

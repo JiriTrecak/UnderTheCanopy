@@ -1,39 +1,33 @@
 //! Every shipped map that plays its computer seats itself (`mission.computers: script`)
-//! plays them: three minutes with a computer in every start pass without a script error,
+//! plays them: two minutes with a computer in every start pass without a script error,
 //! within the script's limits, and its computer heroes leave where they began and land last
 //! hits. No test here names a shipped map.
 
-use canopy_content::{
-    Content,
-    assets::Files,
-    map::{self, Computers},
-    placement::Owner,
-};
+use crate::shipped::{self, Shipped};
+use canopy_content::{map::Computers, placement::Owner};
 use canopy_sim::{MatchSetup, Slot, SlotKind, World};
-use std::{path::Path, sync::Arc};
 
-fn data() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
-
-const MINUTES: u32 = 3;
+/// Long enough for the first creeps to meet the heroes (the first last hits come under a
+/// minute in).
+const MINUTES: u32 = 2;
 
 #[test]
 fn maps_that_play_their_computer_seats_play_them() {
-    let mut played = 0;
-    for file in map::library(data()).unwrap_or_else(|e| panic!("{e}")) {
-        let map = file.load().unwrap_or_else(|e| panic!("{}: {e}", file.file));
-        let scripted = map
+    let scripted = |s: &&Shipped| {
+        s.map
             .mission
             .as_ref()
-            .is_some_and(|m| m.computers == Some(Computers::Script));
-        if !scripted {
-            continue;
+            .is_some_and(|m| m.computers == Some(Computers::Script))
+    };
+    assert!(
+        shipped::maps().iter().any(|s| scripted(&s)),
+        "no shipped map plays its computer seats"
+    );
+    shipped::each(|shipped| {
+        if !scripted(&shipped) {
+            return;
         }
-        let packages = canopy_content::kinds::match_packages(data(), &file.path)
-            .unwrap_or_else(|e| panic!("{}: {e}", file.file));
-        let content = Content::from_packages(&packages, Files::Skip)
-            .unwrap_or_else(|e| panic!("{}: {e}", file.file));
+        let (file, map) = (&shipped.file, &shipped.map);
         let slots = map
             .player_starts
             .iter()
@@ -53,7 +47,7 @@ fn maps_that_play_their_computer_seats_play_them() {
             slots,
             ..Default::default()
         };
-        let mut world = World::new(Arc::new(content), &map, setup)
+        let mut world = World::new(shipped.content.clone(), map, setup)
             .unwrap_or_else(|e| panic!("{}: {}", file.file, e.0));
         let heroes = |world: &World| -> Vec<(u32, (i32, i32))> {
             world
@@ -100,7 +94,5 @@ fn maps_that_play_their_computer_seats_play_them() {
             .map(|f| f.last_hits)
             .sum();
         assert!(last_hits > 0, "{}: no last hit", file.file);
-        played += 1;
-    }
-    assert!(played > 0, "no shipped map plays its computer seats");
+    });
 }

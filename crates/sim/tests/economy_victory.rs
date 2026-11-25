@@ -1,10 +1,8 @@
 //! Defeat and victory in skirmish: a colony without buildings is out and its units leave;
 //! the match ends when one team remains.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::{MatchSetup, World, entity::EntityId, state::FactKind};
-use economy_fixture::*;
 use serde_json::json;
 
 fn halls(world: &World, owner: canopy_content::placement::Owner) -> Vec<u32> {

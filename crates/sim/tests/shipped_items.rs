@@ -2,38 +2,29 @@
 //! the side it is for, and a use that restores its carrier's health heals it. Generic over
 //! the content: no item is named.
 
+use crate::shipped;
 use canopy_content::{
     Content,
     abilities::{Activation, Effect, Operation, TargetingKind},
     conditions::Relation,
     game::{Definition, Kind},
     items::ItemEffect,
-    map,
     placement::Placement,
 };
 use canopy_sim::{Action, MatchSetup, Queued, Slot, SlotKind, World, entity::EntityId};
 use serde_json::json;
-use std::{path::Path, sync::Arc};
-
-fn data() -> &'static Path {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-}
+use std::sync::Arc;
 
 /// The base content and every map package's layered content.
-fn packages() -> Vec<(String, Arc<Content>)> {
-    let mut out = vec![(
-        "base".to_string(),
-        Arc::new(Content::load(data()).unwrap_or_else(|errors| panic!("{errors}"))),
-    )];
-    for file in map::library(data()).unwrap_or_else(|errors| panic!("{errors}")) {
-        let packages = canopy_content::kinds::match_packages(data(), &file.path)
-            .unwrap_or_else(|e| panic!("{}: {e}", file.file));
-        if let Some(loaded) = Content::layered(&packages, canopy_content::assets::Files::Check) {
-            let content = loaded.unwrap_or_else(|errors| panic!("{}: {errors}", file.file));
-            out.push((file.id.clone(), Arc::new(content)));
-        }
-    }
-    out
+fn packages() -> Vec<(&'static str, &'static Arc<Content>)> {
+    std::iter::once(("base", shipped::base()))
+        .chain(
+            shipped::maps()
+                .iter()
+                .filter(|s| s.layered)
+                .map(|s| (s.file.id.as_str(), &s.content)),
+        )
+        .collect()
 }
 
 /// The first hero (by id) that carries items and casts, and the first plain unit.
@@ -153,11 +144,11 @@ fn shipped_auras_reach_their_side() {
             .iter()
             .filter(|d| d.item_effect.is_some())
         {
-            for aura in abilities(&content, item)
+            for aura in abilities(content, item)
                 .into_iter()
                 .filter(|a| a.activation == Activation::Passive && a.aura.is_some())
             {
-                let mut world = holding(&content, item);
+                let mut world = holding(content, item);
                 for _ in 0..4 {
                     world.step();
                 }
@@ -202,7 +193,7 @@ fn shipped_restoring_uses_heal_their_carrier() {
             .iter()
             .filter(|d| d.item_effect.is_some())
         {
-            let Some(heal) = abilities(&content, item).into_iter().find_map(|a| {
+            let Some(heal) = abilities(content, item).into_iter().find_map(|a| {
                 if a.activation == Activation::Passive
                     || a.targeting.kind != TargetingKind::Caster
                     || a.cast.prepare_ticks > 0
@@ -218,7 +209,7 @@ fn shipped_restoring_uses_heal_their_carrier() {
             }) else {
                 continue;
             };
-            let mut world = holding(&content, item);
+            let mut world = holding(content, item);
             let hero = by_placement(&world, "hero");
             let e = world.state_mut().entities.get_mut(hero).expect("hero");
             e.hp = Some(1);

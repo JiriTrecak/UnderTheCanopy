@@ -2,9 +2,7 @@
 //! revive, split, teleport, vision, convert, contain, releaseContained and sacrifice, plus
 //! branches, area queries, records and scales. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::abilities::EventKind;
 use serde_json::json;

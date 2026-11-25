@@ -2,12 +2,10 @@
 //! just under the plain's ground, so units wade across it; the same river deeper stops
 //! them at its bank.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_content::map::blocks::Blocks;
 use canopy_content::map::curves::River;
 use canopy_sim::World;
-use combat_fixture::*;
 use serde_json::json;
 
 /// The plain with a river across the whole map along z ≈ 128, `depth` deep.

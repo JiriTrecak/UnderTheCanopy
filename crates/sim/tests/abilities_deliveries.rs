@@ -1,9 +1,7 @@
 //! Deliveries and lasting effects: projectiles, chains, lines, charges, swarms, persistent
 //! zones and toggles, auras and weapon casts. Test-owned content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::abilities::EventKind;
 use serde_json::json;
 

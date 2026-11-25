@@ -1,13 +1,10 @@
 //! Mission effects that belong to units: orders, facing interruptions, damage, recovery.
 
-#[path = "mission_fixture/mod.rs"]
-mod mission_fixture;
-
+use crate::mission_fixture::*;
 use canopy_sim::{
     entity::{EntityId, Place},
     orders::Order,
 };
-use mission_fixture::*;
 
 fn order(world: &canopy_sim::World, placement: &str) -> Option<Order> {
     entity(world, placement)?.unit.as_ref()?.order.clone()

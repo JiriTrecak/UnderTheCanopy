@@ -1,9 +1,7 @@
 //! Neutral camps: aggression, leash and return, loot rolled on the state's generator.
 
-mod combat_fixture;
-
+use crate::combat_fixture::*;
 use canopy_sim::World;
-use combat_fixture::*;
 use serde_json::json;
 
 fn items(world: &World) -> Vec<(String, i32, i32)> {

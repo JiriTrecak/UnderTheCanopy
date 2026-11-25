@@ -2,8 +2,8 @@
 //! player owns its own base, sight and alliances hold for player 32, and the match plays
 //! the same twice and across a save. A 33rd seat is refused. Test-owned content and map.
 
-mod ai_fixture;
-mod terrain_fixture;
+use crate::ai_fixture;
+use crate::terrain_fixture;
 
 use ai_fixture::{HALL, content};
 use canopy_content::{

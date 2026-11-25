@@ -1,8 +1,6 @@
 //! AI heroes learn and cast abilities on test-owned content.
 
-mod ai_fixture;
-
-use ai_fixture::*;
+use crate::ai_fixture::*;
 use canopy_sim::{Action, World, action::CastTarget, entity::EntityId};
 
 const SMITE_BINDING: usize = 0;

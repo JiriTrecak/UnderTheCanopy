@@ -1,8 +1,7 @@
 //! Map script lifecycle: run timing, transactions, limits, the cinematic pause, saves and
 //! determinism.
 
-mod mission_fixture;
-
+use crate::mission_fixture::*;
 use canopy_content::placement::Owner;
 use canopy_sim::{
     Action, Queued, World,
@@ -14,7 +13,6 @@ use canopy_sim::{
     },
     state::FactKind,
 };
-use mission_fixture::*;
 
 const COUNTER: &str = r#"
 Event.On(Enum.Event.MatchStart, function() Store.Set("start", Match.GetTick()) end)
@@ -196,8 +194,12 @@ fn limits_stop_the_script() {
     let at = "[string \"mission.lua\"]:1: ";
     for (script, expected) in [
         (
-            start("local s = 'x' for i = 1, 17 do s = s .. s end"),
-            "A string of the script is longer than 64 KiB".to_string(),
+            start("local s = 'x' for i = 1, 40 do s = s .. s end"),
+            "The script used more than 64 MiB".to_string(),
+        ),
+        (
+            start("Store.Set('s', string.rep('x', 65537))"),
+            format!("{at}Strings the API takes hold at most 64 KiB"),
         ),
         (
             "Match.Win(Player.Get(1))".to_string(),
@@ -274,16 +276,16 @@ impl sandbox::Host for Echo {
 
 #[test]
 fn instruction_counts_are_fixed() {
-    // Pinned: every platform must count the same instructions.
+    // Pinned: every platform must count the same instructions (in whole batches).
     let script = "local function f(x) return x * 2 end
-Event.On(Enum.Event.Tick, function() local s = 0 for i = 1, 10 do s = s + f(i) end Store.Set('s', s) end)";
+Event.On(Enum.Event.Tick, function() local s = 0 for i = 1, 1000 do s = s + f(i) end Store.Set('s', s) end)";
     let mut host = Echo(Vec::new());
     let ran = sandbox::execute(script, &Default::default(), &mission::shape(), &mut host).unwrap();
     assert_eq!(
         host.0,
-        [vec![Scalar::String("s".into()), Scalar::Integer(110)]]
+        [vec![Scalar::String("s".into()), Scalar::Integer(1_001_000)]]
     );
-    assert_eq!(ran.instructions, 90);
+    assert_eq!(ran.instructions, 7000);
 }
 
 fn ping(world: &mut World) {

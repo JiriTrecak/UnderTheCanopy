@@ -2,10 +2,8 @@
 //! and brings the fallen hero back beside the doorway. Fallen heroes are set up directly,
 //! except one that falls in combat.
 
-mod economy_fixture;
-
+use crate::economy_fixture::*;
 use canopy_sim::{economy::Status, entity::EntityId, state::FactKind};
-use economy_fixture::*;
 use serde_json::{Value, json};
 
 fn revive(building: u32, hero: u32) -> Value {

@@ -2,9 +2,7 @@
 //! items that stack, and charges filled by enemies' spells and spent all at once. Test-owned
 //! content only.
 
-mod abilities_fixture;
-
-use abilities_fixture::*;
+use crate::abilities_fixture::*;
 use canopy_sim::abilities::EventKind;
 use serde_json::{Value, json};
 

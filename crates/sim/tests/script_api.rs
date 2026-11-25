@@ -3,7 +3,7 @@
 //! function by function (what each call reads, the effects it queues and the reasons it
 //! refuses), every function of the spec answering through the real API.
 
-mod mission_fixture;
+use crate::mission_fixture;
 
 use canopy_content::{Id, placement::Owner};
 use canopy_sim::{
