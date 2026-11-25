@@ -545,11 +545,9 @@ pub fn sections(
                 if response.changed() {
                     let commands = if value {
                         set_commands(document, raw, pointer, default())
-                    } else if derived
-                        && resolved.pointer(pointer).is_some()
-                        && raw.pointer(pointer).is_none()
-                    {
-                        // Inherited: switched off over the base.
+                    } else if derived {
+                        // Switched off over the base: removing its own override would
+                        // only bring the base's back.
                         set_commands(document, raw, pointer, Value::Null)
                     } else {
                         vec![Command::Remove {

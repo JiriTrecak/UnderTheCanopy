@@ -7,6 +7,7 @@
 //! that makes its ground again.
 
 use super::Symmetry;
+use super::frame::{Frame, Pass};
 use canopy_content::map::blocks::Blocks;
 use canopy_content::map::ramp::{self, Fall, Laid, MIDDLE, Ramp, Refusal, Stamp};
 use egui::{Color32, Pos2, Shape, Stroke};
@@ -333,12 +334,12 @@ pub fn panel(
         match super::change_ramp(session, index, stamp) {
             Ok(edit) => {
                 edits.extend(edit);
-                session.blocks.ramp_refused = None;
+                session.blocks.selection.ramp_refused = None;
             }
-            Err(why) => session.blocks.ramp_refused = Some(why),
+            Err(why) => session.blocks.selection.ramp_refused = Some(why),
         }
     }
-    if let Some(why) = &session.blocks.ramp_refused {
+    if let Some(why) = &session.blocks.selection.ramp_refused {
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(why)
@@ -353,6 +354,208 @@ pub fn panel(
         .clicked()
     {
         edits.extend(super::remove_ramp(session, index));
+    }
+}
+
+/// Ramp's key again: straight or natural edges.
+pub(super) fn switch_edges(state: &mut super::State) {
+    use canopy_content::map::ramp::Edges;
+    state.tools.ramp.edges = match state.tools.ramp.edges {
+        Edges::Straight => Edges::Natural,
+        Edges::Natural => Edges::Straight,
+    };
+}
+
+/// A held ramp (Select's or Ramp's): its outline on its ground; Delete takes it away, the
+/// cliff standing as before; Escape lets it go.
+pub(super) fn held(session: &mut crate::map::Session, f: &Frame, pass: &mut Pass) {
+    let Some(i) = session.blocks.selection.ramp else {
+        return;
+    };
+    if i >= f.blocks.ramps.len() {
+        session.blocks.selection.ramp = None;
+        return;
+    }
+    if let Some(map) = session.map.as_ref() {
+        let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+        outline(&f.painter, &|q| f.project(q), &ground, f.blocks, i);
+    }
+    if f.keys()
+        && (f.input.key_pressed(egui::Key::Delete) || f.input.key_pressed(egui::Key::Backspace))
+    {
+        pass.edits.extend(super::remove_ramp(session, i));
+        session.blocks.selection.ramp = None;
+    } else if f.keys() && f.input.key_pressed(egui::Key::Escape) {
+        session.blocks.selection.ramp = None;
+    }
+}
+
+/// The Ramp tool's hooks: a stamp laid where it shows, `[` `]` its width.
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn grow(&self, state: &mut super::State, by: i32) -> bool {
+        use canopy_content::map::ramp::{LEAST, MOST};
+        state.tools.ramp.width =
+            (state.tools.ramp.width as i32 + 2 * by).clamp(LEAST as i32, MOST as i32) as u8;
+        true
+    }
+
+    /// Locks onto the nearest spot on a cliff's edge where its ramp fits and shows the
+    /// ground it would make; red with the reason where none fits. Over a ramp, the ramp a
+    /// click holds; Shift shows the ramp a click takes away.
+    fn hover(
+        &self,
+        session: &mut crate::map::Session,
+        f: &Frame,
+        _pass: &mut Pass,
+        _area: &super::Area,
+        _c: (i32, i32),
+        p: Vec3,
+    ) {
+        let Some(map) = session.map.as_ref() else {
+            return;
+        };
+        let blocks = f.blocks;
+        let to_screen = |q: Vec3| f.project(q);
+        let ground = |x: f32, z: f32| crate::map::tools::ground_at(map, x, z);
+        let state = &session.blocks;
+        if f.shift {
+            match blocks.ramp_under(p.x, p.z) {
+                Some(i) => draw(
+                    &f.painter,
+                    &to_screen,
+                    &ground,
+                    blocks,
+                    &blocks.ramps[i],
+                    Mode::Refused,
+                ),
+                // An old ramp of blocks (D140).
+                None => {
+                    super::ramp::preview(
+                        &f.painter,
+                        &to_screen,
+                        blocks,
+                        super::ramp::Stamp::default(),
+                        [p.x, p.z],
+                        true,
+                        f.symmetry,
+                        f.map_size,
+                    );
+                }
+            }
+        } else if let Some(i) = blocks.ramp_under(p.x, p.z) {
+            // Over a ramp: a click holds it.
+            draw(
+                &f.painter,
+                &to_screen,
+                &ground,
+                blocks,
+                &blocks.ramps[i],
+                Mode::Selected,
+            );
+        } else if let Some((id, k)) = super::outlines::ramp_under(blocks, [p.x, p.z])
+            && let Some(o) = blocks.outlines.iter().find(|o| o.id == id)
+            && let Some(r) = blocks
+                .curves
+                .ramps
+                .iter()
+                .filter(|r| r.outline == id)
+                .nth(k)
+        {
+            let on_ground =
+                |q: [f32; 2]| to_screen(Vec3::new(q[0], ground(q[0], q[1]) + 0.15, q[1]));
+            super::layout::band(
+                &f.painter,
+                &on_ground,
+                &r.frame(o),
+                Color32::from_rgba_unmultiplied(255, 214, 120, 40),
+                Stroke::new(2.0, Color32::from_rgb(255, 214, 120)),
+            );
+        } else {
+            let key = (
+                ((p.x * 2.0).floor() as i32, (p.z * 2.0).floor() as i32),
+                state.tools.ramp,
+                session.loaded_at,
+            );
+            let found = match &state.caches.ramp_hover {
+                Some(hover) if hover.key == key => hover.found.clone(),
+                _ => locate(blocks, [p.x, p.z], state.tools.ramp),
+            };
+            let note = match &found {
+                Some((r, fits)) => {
+                    let mode = if fits.is_ok() {
+                        Mode::Fits
+                    } else {
+                        Mode::Refused
+                    };
+                    draw(&f.painter, &to_screen, &ground, blocks, r, mode);
+                    if fits.is_ok() && f.symmetry != Symmetry::None {
+                        let twin = mirrored(r, f.symmetry, f.map_size);
+                        draw(
+                            &f.painter,
+                            &to_screen,
+                            &ground,
+                            blocks,
+                            &twin,
+                            Mode::Selected,
+                        );
+                    }
+                    fits.clone().err()
+                }
+                None => Some("No cliff edge near".into()),
+            };
+            if let (Some(why), Some(at)) = (&note, f.response.hover_pos()) {
+                f.reason(at, why);
+            }
+            session.blocks.tools.ramp_note = note;
+            session.blocks.caches.ramp_hover = Some(super::RampHover { key, found });
+        }
+    }
+
+    /// A click lays the ramp where it shows, or holds the ramp under it; Shift takes the
+    /// ramp under the pointer away (an old ramp of blocks, D140, when no ramp object is
+    /// there).
+    fn finish(
+        &self,
+        session: &mut crate::map::Session,
+        f: &Frame,
+        pass: &mut Pass,
+        area: super::Area,
+        _grabbed: bool,
+    ) {
+        let Some(&at) = area.path.first() else {
+            return;
+        };
+        let blocks = f.blocks;
+        if f.shift {
+            match blocks.ramp_under(at[0], at[1]) {
+                Some(i) => pass.edits.extend(super::remove_ramp(session, i)),
+                None => {
+                    let op = super::BlockOp {
+                        area,
+                        action: super::Action::Ramp {
+                            point: Some(at),
+                            stamp: super::ramp::Stamp::default(),
+                            remove: true,
+                        },
+                    };
+                    pass.edits.extend(super::apply(session, &op));
+                }
+            }
+        } else if let Some(i) = blocks.ramp_under(at[0], at[1]) {
+            session.blocks.selection.ramp = Some(i);
+            session.blocks.selection.ramp_refused = None;
+        } else if let Some((id, k)) = super::outlines::ramp_under(blocks, at) {
+            super::outlines::hold_ramp(session, &id, k);
+        } else if let Some((r, Ok(_))) = locate(blocks, at, session.blocks.tools.ramp) {
+            session.blocks.selection.ramp = None;
+            pass.edits.extend(super::place_ramp(session, r));
+        }
+    }
+
+    fn overlay(&self, session: &mut crate::map::Session, f: &Frame, pass: &mut Pass) {
+        held(session, f, pass);
     }
 }
 

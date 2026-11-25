@@ -209,7 +209,7 @@ pub fn show(ui: &mut Ui, dock: &mut DockState<Doc>, inspect: Inspect) -> Option<
                 ground(ui, picture);
             }
             ui.label(RichText::new("Properties").size(13.0).color(TEXT).strong());
-            let value = inspect.store.get(&doc.document).ok().flatten().cloned();
+            let value = inspect.store.value(&doc.document);
             let field_of = |name: &str| {
                 value
                     .as_ref()
@@ -324,7 +324,7 @@ fn text_fields(
     key: &str,
     file: &str,
 ) {
-    let text = store.get(file).ok().flatten().cloned();
+    let text = store.value(file);
     for (field, multiline) in [("name", false), ("description", true)] {
         let entry = format!("{key}.{field}");
         let current = text

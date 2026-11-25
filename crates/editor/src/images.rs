@@ -66,12 +66,6 @@ pub struct ViewImage {
     pub asset: Option<String>,
 }
 
-#[derive(Debug, Clone)]
-pub enum Call {
-    Generate(GenerateImage),
-    View(ViewImage),
-}
-
 /// One request to the API, ready to send.
 #[derive(Debug, Clone)]
 pub struct Request {

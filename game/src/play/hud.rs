@@ -789,8 +789,9 @@ impl Hud {
             .outcome
             .as_ref()
             .map(|o| match (k.owner(), o.winner) {
-                (Some(me), w) if mission => {
-                    if w == Some(me) {
+                // The winner's allies won with it.
+                (Some(_), _) if mission => {
+                    if k.view.won == Some(true) {
                         tr!("hud.mission-complete")
                     } else {
                         tr!("hud.mission-failed")
@@ -799,7 +800,7 @@ impl Hud {
                 (_, None) => tr!("hud.outcome-draw"),
                 (None, Some(Owner::Player(p))) => tr!("hud.outcome-player-wins", player = p + 1),
                 (None, Some(_)) => tr!("hud.outcome-over"),
-                (Some(me), Some(w)) if w == me => tr!("hud.outcome-victory"),
+                (Some(_), Some(_)) if k.view.won == Some(true) => tr!("hud.outcome-victory"),
                 _ => tr!("hud.outcome-defeat"),
             });
         match outcome {

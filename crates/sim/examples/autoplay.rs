@@ -345,6 +345,14 @@ fn play_out(
         for line in autoplay.drain_lines() {
             log.line(line);
         }
+        for line in world.take_script_log() {
+            let kind = if line.warning { "warning" } else { "log" };
+            log.line(format!(
+                "{}  script {kind}: {}",
+                clock(line.tick),
+                line.text
+            ));
+        }
         let state = world.state();
         if let Ok(watch) = std::env::var("AUTOPLAY_WATCH")
             && state.tick.is_multiple_of(10 * SECOND)

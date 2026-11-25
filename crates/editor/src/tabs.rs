@@ -5,7 +5,7 @@
 
 use crate::document::{Command, Context, Store};
 use crate::forms::Form;
-use crate::library::{Element, Kind};
+use crate::library::{DocKind, Element, Kind};
 use crate::theme::{self, *};
 use crate::widgets::*;
 use egui::{
@@ -48,11 +48,11 @@ fn views(document: &str) -> &'static [(View, &'static str)] {
         &[(View::Campaign, "Campaign")]
     } else if crate::lab::is_lab(document) {
         &[(View::Lab, "Lab")]
-    } else if is_atmosphere(document) {
+    } else if DocKind::of(document) == DocKind::Atmosphere {
         &[(View::Atmosphere, "Workbench")]
-    } else if is_ability(document) {
+    } else if DocKind::of(document) == DocKind::Ability {
         &[(View::Overview, "Overview"), (View::Stage, "Stage")]
-    } else if is_effect(document) {
+    } else if DocKind::of(document) == DocKind::Effect {
         &[
             (View::Stage, "Stage"),
             (View::Graph, "Graph"),
@@ -122,33 +122,20 @@ impl Doc {
 
     /// Shows the ability stage (abilities only).
     pub fn show_stage(&mut self) {
-        if is_ability(&self.document) || is_effect(&self.document) {
+        if matches!(
+            DocKind::of(&self.document),
+            DocKind::Ability | DocKind::Effect
+        ) {
             self.view = View::Stage;
         }
     }
 
     /// Shows an effect's graph view (captures).
     pub fn show_graph(&mut self) {
-        if is_effect(&self.document) {
+        if DocKind::of(&self.document) == DocKind::Effect {
             self.view = View::Graph;
         }
     }
-}
-
-/// Whether `document` is an ability (it has a stage).
-pub fn is_ability(document: &str) -> bool {
-    document.starts_with("abilities/") && document.ends_with(".json")
-}
-
-/// Whether `document` is an atmosphere (it has a workbench).
-pub fn is_atmosphere(document: &str) -> bool {
-    canopy_content::kinds::of_path(document)
-        .is_some_and(|(kind, _)| kind.collection == canopy_content::collections::ATMOSPHERES)
-        && document.ends_with(".json")
-}
-
-pub fn is_effect(document: &str) -> bool {
-    document.starts_with("effects/") && document.ends_with(".json")
 }
 
 /// Whether `document`'s element has unsaved changes: for a map, any file of its package
@@ -302,25 +289,7 @@ impl TabViewer for Viewer<'_> {
                 let Some(root) = crate::map::root_of(&tab.document).map(str::to_string) else {
                     return;
                 };
-                // The map's documents as the view reads them, cloned again only when one
-                // changed: scenery holds tens of thousands of objects on a large map, and a
-                // clone a frame cost milliseconds.
-                let files = [
-                    "map.json",
-                    "scenery.json",
-                    "package.json",
-                    canopy_content::map::package::DETAILS_FILE,
-                    canopy_content::map::package::PATCHES_FILE,
-                    canopy_content::map::package::MISSION_SCRIPT,
-                ];
-                for file in files {
-                    let _ = self.store.get(&format!("{root}/{file}"));
-                }
-                let key: Vec<u64> = files
-                    .iter()
-                    .map(|file| self.store.revision(&format!("{root}/{file}")))
-                    .chain([self.store.structure()])
-                    .collect();
+                let key = crate::map::view::Docs::key(self.store, &root);
                 let cached = self
                     .maps
                     .get(&root)
@@ -330,86 +299,12 @@ impl TabViewer for Viewer<'_> {
                 let docs = match cached {
                     Some(docs) => docs,
                     None => {
-                        let made = match (
-                            self.store
-                                .get(&format!("{root}/map.json"))
-                                .ok()
-                                .flatten()
-                                .cloned(),
-                            self.store
-                                .get(&format!("{root}/scenery.json"))
-                                .ok()
-                                .flatten()
-                                .cloned(),
-                        ) {
-                            (Some(map), Some(scenery)) => Some(crate::map::view::Docs {
-                                map,
-                                scenery,
-                                package: self
-                                    .store
-                                    .get(&format!("{root}/package.json"))
-                                    .ok()
-                                    .flatten()
-                                    .cloned()
-                                    .unwrap_or_default(),
-                                details: self
-                                    .store
-                                    .get(&format!(
-                                        "{root}/{}",
-                                        canopy_content::map::package::DETAILS_FILE
-                                    ))
-                                    .ok()
-                                    .flatten()
-                                    .is_some(),
-                                patches: self
-                                    .store
-                                    .get(&format!(
-                                        "{root}/{}",
-                                        canopy_content::map::package::PATCHES_FILE
-                                    ))
-                                    .ok()
-                                    .flatten()
-                                    .is_some(),
-                                script: self
-                                    .store
-                                    .get(&format!(
-                                        "{root}/{}",
-                                        canopy_content::map::package::MISSION_SCRIPT
-                                    ))
-                                    .ok()
-                                    .flatten()
-                                    .and_then(Value::as_str)
-                                    .map(str::to_string),
-                            }),
-                            _ => None,
-                        };
-                        made.map(std::sync::Arc::new)
+                        crate::map::view::Docs::read(self.store, &root).map(std::sync::Arc::new)
                     }
                 };
                 // A campaign's mission: its campaign and step, for the Tech view and the
                 // Players section.
-                let mission = crate::campaign::mission_of(&root).and_then(|(campaign, map)| {
-                    let value = self
-                        .store
-                        .get(&crate::campaign::document(campaign))
-                        .ok()
-                        .flatten()?
-                        .clone();
-                    let library = self
-                        .store
-                        .get(&crate::campaign::text_file(campaign))
-                        .ok()
-                        .flatten()
-                        .cloned()
-                        .unwrap_or_default();
-                    Some(crate::campaign::MissionLink {
-                        campaign: campaign.to_string(),
-                        step: crate::campaign::step_of_map(&value, map),
-                        map: map.to_string(),
-                        value,
-                        library,
-                    })
-                });
+                let mission = crate::campaign::MissionLink::of(self.store, &root);
                 let session = self
                     .maps
                     .entry(root.clone())
@@ -425,7 +320,7 @@ impl TabViewer for Viewer<'_> {
                     .as_ref()
                     .and_then(|m| m.biome.as_deref())
                     .map(crate::ground::biome_document)
-                    .and_then(|path| self.store.get(&path).ok().flatten().cloned());
+                    .and_then(|path| self.store.value(&path));
                 let out = crate::world::show(
                     ui,
                     session,
@@ -450,7 +345,7 @@ impl TabViewer for Viewer<'_> {
                     *self.map_size = Some((root, size));
                 }
             }
-            View::Stage if is_effect(&tab.document) => {
+            View::Stage if DocKind::of(&tab.document) == DocKind::Effect => {
                 let doc = self.graphs.entry(tab.document.clone()).or_default();
                 let (Some(content), Some(pack)) = (&self.content, self.pack) else {
                     return;
@@ -540,21 +435,11 @@ impl TabViewer for Viewer<'_> {
                 }
                 // The previews play.
                 ui.ctx().request_repaint();
-                for change in out.changes {
-                    let merge = change
-                        .merge
-                        .then(|| format!("{}{}", tab.document, change.pointer));
-                    self.edits.push(Edit {
-                        label: change.label,
-                        context: Context {
-                            editor: self.kind,
-                            document: tab.document.clone(),
-                            pointer: Some(change.pointer),
-                        },
-                        commands: change.commands,
-                        merge,
-                    });
-                }
+                self.edits.extend(
+                    out.changes
+                        .into_iter()
+                        .map(|change| change.into_edit(self.kind, &tab.document)),
+                );
             }
             View::Atmosphere => {
                 let session = self
@@ -617,6 +502,7 @@ impl TabViewer for Viewer<'_> {
                     .map_or(&[][..], |(_, uses)| uses);
                 let mut overview = crate::overview::Overview::new(&tab.document, self.index, uses);
                 overview.root = self.root.as_deref();
+                overview.content = self.content.as_deref();
                 ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| overview.show(ui, &value));
@@ -635,21 +521,12 @@ impl TabViewer for Viewer<'_> {
                         .set_caster(&unit);
                     tab.view = View::Stage;
                 }
-                for change in overview.changes {
-                    let merge = change
-                        .merge
-                        .then(|| format!("{}{}", tab.document, change.pointer));
-                    self.edits.push(Edit {
-                        label: change.label,
-                        context: Context {
-                            editor: self.kind,
-                            document: tab.document.clone(),
-                            pointer: Some(change.pointer),
-                        },
-                        commands: change.commands,
-                        merge,
-                    });
-                }
+                self.edits.extend(
+                    overview
+                        .changes
+                        .into_iter()
+                        .map(|change| change.into_edit(self.kind, &tab.document)),
+                );
             }
             View::Campaign => {
                 let maps = crate::campaign::root_of(&tab.document)
@@ -769,21 +646,11 @@ impl Viewer<'_> {
                 form.show(ui, value);
             });
         self.opens.extend(std::mem::take(&mut form.opens));
-        for change in form.changes {
-            let merge = change
-                .merge
-                .then(|| format!("{}{}", tab.document, change.pointer));
-            self.edits.push(Edit {
-                label: change.label,
-                context: Context {
-                    editor: self.kind,
-                    document: tab.document.clone(),
-                    pointer: Some(change.pointer),
-                },
-                commands: change.commands,
-                merge,
-            });
-        }
+        self.edits.extend(
+            form.changes
+                .into_iter()
+                .map(|change| change.into_edit(self.kind, &tab.document)),
+        );
     }
 
     /// The form or JSON modal over the document's view; Esc, the backdrop or the close

@@ -6,9 +6,6 @@
 
 use super::*;
 
-/// The editor's own state in the user folder (never in the repository).
-const STATE: &str = "editor/state.json";
-
 /// A Save, Don't save, Cancel prompt's answer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Answer {
@@ -17,42 +14,16 @@ enum Answer {
     Cancel,
 }
 
-/// The editor's state file in the user folder, or an empty object.
-fn read_state(user: &std::path::Path) -> Value {
-    std::fs::read_to_string(user.join(STATE))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| serde_json::json!({}))
-}
-
 /// The map document the Maps editor had open last (`maps/<group>/<id>.utcm/map.json`).
 pub(super) fn last_map(user: Option<&std::path::Path>) -> Option<String> {
-    read_state(user?)["lastMap"].as_str().map(str::to_string)
+    crate::settings::read(user?).last_map
 }
 
 /// The editor (rail entry) shown last, Maps when none is remembered.
 pub(super) fn last_editor(user: Option<&std::path::Path>) -> Kind {
-    user.map(read_state)
-        .and_then(|state| {
-            let label = state["lastEditor"].as_str()?.to_string();
-            crate::library::KINDS
-                .into_iter()
-                .find(|k| k.label() == label)
-        })
+    user.and_then(|user| crate::settings::read(user).last_editor)
+        .and_then(|label| KINDS.into_iter().find(|k| k.label() == label))
         .unwrap_or(Kind::Maps)
-}
-
-/// Writes `key` into the editor's state file in the user folder.
-fn write_state(user: &std::path::Path, key: &str, value: Value) {
-    let mut state = read_state(user);
-    state[key] = value;
-    let file = user.join(STATE);
-    if let Some(folder) = file.parent()
-        && std::fs::create_dir_all(folder).is_ok()
-    {
-        let _ = std::fs::write(file, crate::document::format(&state));
-    }
 }
 
 /// Whether `path` is one of `document`'s own files: a map's or a campaign's whole
@@ -115,10 +86,7 @@ impl Shell {
         if !std::mem::replace(&mut self.map_restored, true)
             && !open
             && let Some(document) = self.last_map.clone()
-            && self
-                .store
-                .as_mut()
-                .is_some_and(|s| matches!(s.get(&document), Ok(Some(_))))
+            && self.store.as_mut().is_some_and(|s| s.exists(&document))
         {
             self.reveal_document(&document);
             return;
@@ -134,7 +102,7 @@ impl Shell {
         }
         self.last_map = Some(document.clone());
         let Some(user) = &self.user else { return };
-        write_state(user, "lastMap", Value::String(document));
+        crate::settings::update(user, |s| s.last_map = Some(document));
     }
 
     /// Remembers the editor shown, so the next start opens it again. Each frame.
@@ -144,11 +112,8 @@ impl Shell {
         }
         self.last_editor = self.current;
         let Some(user) = &self.user else { return };
-        write_state(
-            user,
-            "lastEditor",
-            Value::String(self.current.label().to_string()),
-        );
+        let label = self.current.label().to_string();
+        crate::settings::update(user, |s| s.last_editor = Some(label));
     }
 
     /// The map the Maps editor shows, when it has unsaved edits.
@@ -182,7 +147,7 @@ impl Shell {
             .flatten()
             .and_then(|d| self.workspaces.get(&Kind::Maps).map(|w| w.element(&d)));
         let map_package = match &open {
-            Some(element) => match self.unsaved_map(&element.path, &element.id) {
+            Some(element) => match self.unsaved_map(&element.path) {
                 Ok(path) => path,
                 Err(error) => {
                     self.say(
@@ -196,11 +161,11 @@ impl Shell {
         };
         self.test = Some(crate::Test {
             content,
-            map: open.map(|e| e.id),
-            map_package,
-            encounter: None,
-            campaign: None,
-            autoplay,
+            play: crate::Play::Skirmish {
+                map: open.map(|e| e.id),
+                package: map_package,
+                autoplay,
+            },
         });
     }
 

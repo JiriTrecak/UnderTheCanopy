@@ -7,7 +7,7 @@ use canopy_content::map::Patch;
 use canopy_content::map::patch::DENSITY;
 
 impl Shell {
-    pub(super) fn map_patch(&mut self, args: crate::mcp::MapPatchArgs) -> Result<Value, String> {
+    pub(crate) fn map_patch(&mut self, args: super::args::MapPatchArgs) -> Result<Value, String> {
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
@@ -165,7 +165,7 @@ impl Shell {
         }
         // The biome (its detail sets and soils): as the map's look read it, else read as
         // a scene would read it.
-        let biome = match &session.blocks.patch.biome {
+        let biome = match &session.blocks.tools.patch.biome {
             Some(biome) => canopy_render::environment::BiomeConfig::clone(biome),
             None => {
                 let data = data.ok_or("No data folder")?;

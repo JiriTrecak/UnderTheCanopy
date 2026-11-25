@@ -4,9 +4,9 @@
 //! cells again and makes the map's grids, as the block editor's commits do, and writes
 //! `terrain/curves.json` and `water-flow.grid` besides.
 
+use super::args::Along;
 use super::*;
 use crate::document::Sample;
-use crate::mcp::Along;
 use canopy_content::map::blocks::Blocks;
 use canopy_content::map::curves::{self, Direction, EdgeRamp, Hill, Lake, River};
 use canopy_content::map::outline::{self, Outline, OutlineKind};
@@ -254,7 +254,7 @@ impl Shell {
     pub(super) fn map_outline_curves(
         &mut self,
         root: &str,
-        args: &crate::mcp::MapOutlinesArgs,
+        args: &super::args::MapOutlinesArgs,
     ) -> Result<Option<Done>, String> {
         let op = args.op.to_lowercase();
         let lake_fields = args.surface.is_some() || args.depth.is_some();
@@ -447,7 +447,7 @@ impl Shell {
     }
 
     /// `map_rivers`: list, create, change, remove.
-    pub(super) fn map_rivers(&mut self, args: crate::mcp::MapRiversArgs) -> Result<Value, String> {
+    pub(crate) fn map_rivers(&mut self, args: super::args::MapRiversArgs) -> Result<Value, String> {
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
@@ -622,7 +622,7 @@ impl Shell {
     }
 
     /// `map_hills`: list, create, change, remove.
-    pub(super) fn map_hills(&mut self, args: crate::mcp::MapHillsArgs) -> Result<Value, String> {
+    pub(crate) fn map_hills(&mut self, args: super::args::MapHillsArgs) -> Result<Value, String> {
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");

@@ -34,7 +34,7 @@ The content formats are in the other skills. Read the matching one before changi
 | Campaigns | `campaigns/<id>.utcc` | The steps list (chapters, stories, missions, cinematics) and its panel |
 | Units | `units/**` (heroes under `heroes/`) | Overview: stat card, a hero's levels, bound abilities with hotkeys, trained by |
 | Abilities | `abilities/**` | Overview (ranks, the cast to scale, targeting, bound by) and **Stage** (the real simulation casting it) |
-| Effects | `effects/**` | Overview: layers on a timeline; **Stage**: the effect playing by itself, again after each end (where it plays, the units, their player colour, the ground) |
+| Effects | `effects/**` | **Stage**: the effect playing by itself, again after each end (where it plays, the units, their player colour, the ground); **Graph**: every layer a row of nodes into the Effect node, each node's settings in its inspector, a layer's placement (Enabled, Starts after, Plays at, Offset, Follows, Space, Sustains, Travels) under its name, the effect's name, description, length and loop on the Effect node; Overview: layers on a timeline |
 | Buildings | `buildings/**`, `items/**`, `loot-pools/**` | Overview: trains, researches, cost, footprint; an item's stats |
 | Races | `races/`, `research/`, `resources/`, `behaviors/`, `rules/` | A race's roster and starting setup |
 | Assets | `assets/**/asset.json`, `sounds/`, `scenery/`, `landscape/biomes/`, `landscape/water/` | An asset's files, clips and users; Import…, Cook, unused assets |
@@ -42,6 +42,20 @@ The content formats are in the other skills. Read the matching one before changi
 | Lab | `labs/*.lab.json` beside the package (documents under `@labs/`) | The Combat Lab: a grid, units, orders, the run, tuning, measures and debug layers |
 
 Every document also has **Form** (from its schema) and **JSON** (its text) in the tab bar.
+
+## The tools
+
+Every tool, by area (the editor's one table, `crates/editor/src/tools.rs`; the server's instructions list them the same way). † waits for the check of the latest edits; ‡ runs on a thread and answers when it finishes (callers wait up to 15 minutes, for the others 90 seconds); * the assistant asks the user first.
+
+- **Documents:** `status`, `list_elements`, `read_document`, `document_schema`, `edit`, `undo`, `redo`, `save`†*, `problems`†, `find_uses`, `rename_id`, `delete_element`, `open`.
+- **Maps:** `create_map`, `map_info`, `map_picture`, `map_blocks`, `map_ramps`, `map_outlines`, `map_rivers`, `map_hills`, `map_shape`, `map_paint`, `map_details`, `map_scatter`, `map_patch`, `map_lights`, `map_place`, `map_convert_bases`, `map_remove`, `map_atmosphere`, `atmosphere_info`, `map_preview`*, `map_resize`.
+- **Campaigns, outlines and their pictures:** `create_campaign`, `campaign_steps`, `add_campaign_step`, `move_campaign_step`, `remove_campaign_step`, `set_campaign_step`, `set_mission_tech`, `mission_tech_tree`, `set_mission_players`, `campaign_outline`, `set_campaign_outline`, `campaign_read_through`, `generate_image`‡*, `view_image`.
+- **Sounds:** `sound_events`, `generate_sound`‡*, `pick_sound`‡*, `keep_voice`‡*.
+- **Assets:** `unused_assets`, `import_asset`*, `cook`‡*, `import_starcraft`*.
+- **Trying things:** `encounter`†, `lab_run`‡.
+- **The repository:** `read_skill`, `read_doc`.
+
+- **`status`** gives the editor's state: the package, the open editor and document, unsaved documents, what undo and redo would do, the last check's problem count and whether a check is running.
 
 ## Documents and commands
 
@@ -55,10 +69,11 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
 - **Pointers** are JSON pointers: `~1` stands for `/` and `~0` for `~`. A text key such as `unit.ants.warrior.name` needs no escaping.
 - **`problems`** waits for the loader's check of the latest edits, which loads the whole package in about 50–90 ms. Call it after every change, and fix what you broke. Every other call made before the package's first check has finished (a headless server just started) waits for that check too.
 - **`save`** writes every changed document in the file format: 2-space JSON, key order kept, a trailing newline.
-  - It is refused while the check finds problems, unless `force` is set.
+  - It waits for the check of the latest edits (those of calls sent just before it too), and is refused while that check finds problems, unless `force` is set. Cmd+S waits the same way.
   - Never save unless the user asked.
 - **`undo` and `redo`** take back or repeat the last step, whoever made it.
 - **`find_uses`** answers before you remove an id. **`rename_id`** rewrites every use, text library keys included, in one step. It refuses an id that already exists.
+- **`delete_element`** `{document}` deletes an element as the rail's Delete does: its document and its own name and description in the text library, in one step. It is refused while anything else uses it (the answer names the first use). A raw `edit` `delete` does neither, so prefer this.
 - **`read_document`** includes unsaved edits. **`document_schema`** gives a document's shape: fields with `format: canopy-id` name another element, and `null` means the kind has no schema, such as text files.
 - **`open`** shows a document to the user in its editor.
 
@@ -76,6 +91,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
 
 - **Modes** (D191): the map editor has three, along the top of its view, each with its own toolbar: **Layout** (F1: the map from above as a map sheet drawn from the cells; Select, **Measure** (Shift S: Select with the walk between what is selected, or from one alone to every start, each labelled with its length and "Walk time" at the content's middle hero speed), Outlines, Ramps, Rivers, Hills, Place; the bar's Narrow gaps, **Keep detail** (V, a checkbox: the sheet beside the generated world, each pane worked in where the pointer is, the selection shown in both), Mirror and Fit; pan with the middle or right button or Space-drag, wheel zooms, 0 fits; a base's panel gives its hall spot's distance to the playable area's nearer side across and down; with Ramps a click on a ramp holds it instead of laying another, a ramp on an outline passing to the Outlines tool; Select picks ramps by their ground), **Terrain** (F2: the blocks; Levels, Edges, Sculpt, Kinds, Water; Keep detail (V) shows the generated world beside them) and **Detail** (F3: the generated world; Ground, Foliage, Doodads). The mode alone picks the view (no Blocks/Generated switch, no G); Pathing (H) shows over it; captures' `set_block_view("blocks" | "generated" | "split")` pick Terrain, Detail or Terrain with Keep detail. The number keys pick the mode's toolbar in order; a tool's own key takes its mode with it. Captures can pick a mode by name with `set_block_tool("layout")` and place Layout's view with `set_layout_view(centre, points a metre)`; `map_screen_point` works in Layout too.
 - **Selecting** (D192): Select's click takes units, buildings, cameras and starts before scenery, scenery before a base's area; the ray's hits first, then what stands within reach on the ground, then anything within 8 points on screen. The hover outlines what a click takes and says "1 of 3" where several lie; a click again on the same spot takes the next; Escape lets go. In the curve tools a press on any curve's point drags it without a click first (the hover rings that point), and a click on a curve's line holds it before the area round it. Captures: `map_hovered()`, `curve_hover(kind)`, `curve_held(kind)`, `hold_curve(kind, id)`.
+- **`map_resize`** `{map, playable?: [w, h], border?}` gives the map a new playable area (multiples of 4 cells) and border, as the Map panel's Size does: the map grows or shrinks round its playable area and everything on it keeps its place (blocks, paint, curves, ramps, scenery, details, patches, bases, starts, camps; a mission's regions and cameras keep to the map's edge). One undo step; it answers the map's new `size`.
 - **`create_map`** takes `{id, name, size, biome, folder}`. A map is a multiple of 32 cells from 128 to 2048. Leave `biome` out: the base game has one, `wood-grave` (D170), the default. The new map is flat, with players 1 and 2's main bases (D167) in opposite corners: move them with `map_place`, or clear `/bases` with `edit` for a map without players.
 - **`map_blocks`** edits the blocks over a box (`from` and `to`), along a line (`points` with `radius`), or inside an outline (`points` with `fill`). Coordinates are **world cells `[x, z]`**, and a block is one cell (D190), so a box or a stroke changes every cell it covers; `radius` is in metres (default 6; for `cells` and `fill`, default 1).
   - **Shaping:** `raise`, `lower`, `level` (with `level`, 0–15: sixteen levels of 3 m, flat ground at 1), `paint` (`kind`).
@@ -142,7 +158,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
 
 - **`create_campaign`** takes `{id, name, race}`. **`campaign_steps`** lists the steps, each mission's map and tech, its problems, and the `missionMaps`.
 - **Editing steps:**
-  - `add_campaign_step`: `{campaign, kind, title, id?, at?, map?}`. A new mission gets its own flat map in `missions/`.
+  - `add_campaign_step`: `{campaign, kind, title, id?, at?, map?}`. As the Steps view's Add does: the title goes into the campaign's text library and the step holds its key; a new mission gets its own flat map in `missions/`.
   - `move_campaign_step`: `{campaign, step, to}`.
   - `remove_campaign_step`: `{campaign, step}`.
   - `set_campaign_step`: `{campaign, step, fields: {…}}`, where `null` removes a field.
@@ -151,7 +167,7 @@ Every document also has **Form** (from its schema) and **JSON** (its text) in th
   - `set_mission_tech`: `{campaign, step, set: {"unit.x": "new" | "blocked" | "locked" | "available"}}`.
   - `mission_tech_tree`: `{campaign, step}` gives the Tech view as data.
 - **Drafts and outlines (D110):** `add_campaign_step` takes `draft: true` (a draft mission gets no map) and the kind `earlyAccess` (one line in the whole game). `campaign_outline {campaign, step}` reads a step's outline; `set_campaign_outline {campaign, step, fields}` merges fields into it (null removes): purpose, cast, threads, tension, kinds, pitch, pillars, objectives, minutes, beats, sketch, location, madeAs, shots. The user's views: Steps, Outline (one-pager, tabletop, beats, pages, shots) and Read-through.
-- **Players:** `set_mission_players` takes `{map, players}` (the mission map's id or package path) or `{campaign, step, players}`. It replaces the mission's computer players.
+- **Players:** `set_mission_players` takes `{map, players}` (any map's id or package path, D198) or `{campaign, step, players}`. It replaces the map's computer players as the map's Players panel does; a map without a mission section gets one (a campaign's mission from its step, any other map playing by skirmish rules).
 - **Outlines** (D110, D111; skill canopy-outlines has the format and how to ideate):
   - `campaign_outline {campaign, step}` gives one step's outline with its title, mission number and the steps before and after it.
   - `campaign_read_through {campaign?, from?, to?, sketches?}` gives the whole story in play order: every campaign (or one, or a stretch of one), each step's kind, title, draft and outline, the steps after the early access line marked. Sketches come counted unless `sketches: true`.
@@ -231,10 +247,13 @@ The sidebar on the right of every editor: Claude (Anthropic, the default) or Ope
 
 ## Changing the editor itself
 
-- **After a change to the editor, run** `just capture-screens --only editor-ui`. It uses every workbench by hand (clicks, typing, keys, drags), on a copy of the base package, and fails with a picture and the widget list of each failed check.
-- **Run** `--only editor`, `blocks`, `lab`, `editor-campaigns` and `cameras` for the pictures.
+- **After a change to the editor, run** `just capture-screens --out <folder> --only editor-ui`. It uses every workbench by hand (clicks, typing, keys, drags), on a copy of the base package, and fails with a picture and the widget list of each failed check. Its flows are `game/src/screens/capture/ui/`.
+- **Run** `--only editor`, `blocks`, `lab`, `editor-campaigns` and `effect-graph` for the pictures.
+- **A new tool** (MCP and the assistant) is one row of `crate::tools::TOOLS` (`crates/editor/src/tools.rs`): its name, group, timing (`Now`; `AfterCheck` for answers that depend on the check; `Later` for work on a thread, waited for 15 minutes), whether the assistant asks first, its description, its arguments' type (beside the feature that answers it) and its answer, a method of the shell. The server's list and instructions, the assistant's tools and prompt, and the dispatch all read the table. Add the tool to this skill.
+- **An operation users and agents both perform** (rename, delete, add a campaign step, a mission's map, a map's players) lives once in `ops.rs` or `campaign/ops.rs`; the dialog or panel and the tool both call it.
+- **A new map tool** (a block-editor tool) is a row of `world::tool::TOOLS` and its hooks in its own module (docs/editor.md, Adding a map tool).
 - **Label new hand-drawn widgets** (`response.widget_info(...)`), so screen readers and the test can find them.
-- **Tabs and unsaved edits** (D175): closing a tab (its × or Cmd+W) with unsaved edits asks Save, Don't save or Cancel (`shell/prompts.rs`); Don't save gives that document's edits up (`Store::discard_where`). The Maps editor reopens the last map from the user folder's `editor/state.json`. A flow that leaves that file behind changes later captures: `editor-ui` removes it at the end of its last-map check.
+- **Tabs and unsaved edits** (D175): closing a tab (its × or Cmd+W) with unsaved edits asks Save, Don't save or Cancel (`shell/prompts.rs`); Don't save gives that document's edits up (`Store::discard_where`). The Maps editor reopens the last map from the user folder's `editor/settings.json`. A flow that leaves that file behind changes later captures: `editor-ui` removes it at the end of its last-map check.
 
 ## Previews (D176)
 

@@ -153,11 +153,13 @@ pub fn highlight(
     }
 }
 
-/// Does `op` (a Slope stroke, its mode in `op.slope`) to `blocks`. Removing (`reverse`)
-/// levels every hill the stroke touches, whole: flat at the lower of the levels it
-/// joined, its sculpted shape cleared.
+/// Does `op` (a Slope stroke) to `blocks`. Clearing levels every hill the stroke
+/// touches, whole: flat at the lower of the levels it joined, its sculpted shape cleared.
 pub fn stroke(blocks: &mut Blocks, op: &BlockOp) -> Outcome {
-    if op.reverse {
+    let super::Action::Slope { mode, clear } = op.action else {
+        return Outcome::default();
+    };
+    if clear {
         let mut changed = 0;
         let mut floors = std::collections::BTreeSet::new();
         for (x, z) in footprint(blocks, op) {
@@ -180,24 +182,23 @@ pub fn stroke(blocks: &mut Blocks, op: &BlockOp) -> Outcome {
             ..Outcome::default()
         };
     }
-    let mode = op.slope;
     let mut op = op.clone();
     let mut widened = None;
     // Wide enough for the climb the stroke crosses (wider can find a higher level: again).
     let mut levels_found = None;
     for _ in 0..3 {
-        let Some((low, high)) = levels(blocks, &footprint(blocks, &op), op.fill) else {
+        let Some((low, high)) = levels(blocks, &footprint(blocks, &op), op.area.fill) else {
             break;
         };
         levels_found = Some((low, high));
-        if high <= low || op.fill {
+        if high <= low || op.area.fill {
             break;
         }
         let need = mode.radius_for(high - low);
-        if op.radius >= need {
+        if op.area.radius >= need {
             break;
         }
-        op.radius = need;
+        op.area.radius = need;
         widened = Some(need);
     }
     let Some((low, high)) = levels_found.filter(|(low, high)| high > low) else {
@@ -283,7 +284,7 @@ fn region_holds(blocks: &Blocks, first: (i32, i32), at: (i32, i32), side: i32) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::BlockTool;
+    use crate::world::{Action, Area};
     use canopy_content::map::MAP_HALO;
     use canopy_content::map::blocks::Block;
 
@@ -302,11 +303,8 @@ mod tests {
     fn along(edge: i32, a: f32, b: f32, radius: f32, mode: SlopeMode) -> BlockOp {
         let z = edge as f32 - MAP_HALO as f32;
         BlockOp {
-            path: vec![[a, z], [b, z]],
-            brush: true,
-            radius,
-            slope: mode,
-            ..BlockOp::new(BlockTool::Slope, (0, 0), (0, 0))
+            area: Area::stroke(vec![[a, z], [b, z]], radius),
+            action: Action::Slope { mode, clear: false },
         }
     }
 
@@ -350,7 +348,10 @@ mod tests {
         let out = stroke(
             &mut back,
             &BlockOp {
-                reverse: true,
+                action: Action::Slope {
+                    mode: SlopeMode::Rise,
+                    clear: true,
+                },
                 ..along(120, 0.0, 400.0, 12.0, SlopeMode::Rise)
             },
         );
@@ -371,11 +372,11 @@ mod tests {
         // One click on one block of its upper side.
         let h = MAP_HALO as f32;
         let click = BlockOp {
-            reverse: true,
-            path: vec![[101.5 - h, 117.5 - h]],
-            brush: true,
-            radius: 0.0,
-            ..BlockOp::new(BlockTool::Slope, (0, 0), (0, 0))
+            area: Area::stroke(vec![[101.5 - h, 117.5 - h]], 0.0),
+            action: Action::Slope {
+                mode: SlopeMode::default(),
+                clear: true,
+            },
         };
         assert!(hills_under(&hill, &click).len() > 8, "the whole hill shows");
         let out = stroke(&mut hill, &click);
@@ -404,16 +405,22 @@ mod tests {
         let z = 120.0 - MAP_HALO as f32;
         // Three bank rows under the edge.
         let op = BlockOp {
-            path: vec![
-                [60.0, z + 0.2],
-                [120.0, z + 0.2],
-                [120.0, z + 2.8],
-                [60.0, z + 2.8],
-            ],
-            brush: true,
-            fill: true,
-            slope: SlopeMode::Rise,
-            ..BlockOp::new(BlockTool::Slope, (0, 0), (0, 0))
+            area: Area {
+                fill: true,
+                ..Area::stroke(
+                    vec![
+                        [60.0, z + 0.2],
+                        [120.0, z + 0.2],
+                        [120.0, z + 2.8],
+                        [60.0, z + 2.8],
+                    ],
+                    1.0,
+                )
+            },
+            action: Action::Slope {
+                mode: SlopeMode::Rise,
+                clear: false,
+            },
         };
         let before = blocks.clone();
         let out = stroke(&mut blocks, &op);

@@ -289,3 +289,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[derive(Debug, Clone, serde::Deserialize, schemars::JsonSchema)]
+pub struct ImportArgs {
+    /// The file to copy in: a glTF binary (.glb) for a model, a PNG for an icon or texture.
+    pub source: String,
+    /// The new asset's id, starting with `asset.` (`asset.models.units.example`).
+    pub id: String,
+    pub name: Option<String>,
+    /// .glb: unit, creature, building, tree, foliage, prop or bridge. .png: icon,
+    /// interface or texture.
+    pub kind: String,
+    /// The new folder below assets/ (`units/example`).
+    pub folder: String,
+}
+
+/// The file names an asset lists (`<role>.<format>`, `<role>_<n>.<format>`).
+pub fn asset_files(asset: &Value) -> Vec<String> {
+    asset
+        .get("resources")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            let role = r.get("role")?.as_str()?;
+            let format = r.get("format")?.as_str()?;
+            let index = r.get("index").and_then(Value::as_u64).unwrap_or(1);
+            Some(if index <= 1 {
+                format!("{role}.{format}")
+            } else {
+                format!("{role}_{index}.{format}")
+            })
+        })
+        .filter(|name| !name.contains(['/', '\\']) && !name.starts_with('.'))
+        .collect()
+}

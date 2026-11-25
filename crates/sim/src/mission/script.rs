@@ -1,6 +1,9 @@
 //! A map's mission compiled for the simulation: the script and everything it names.
 
-use super::sandbox::{self, Libraries, Program};
+use super::{
+    names::Layouts,
+    sandbox::{self, Libraries, Program},
+};
 use crate::setup::MatchSetup;
 use canopy_content::{
     map::{Mission, Objective, Region, UtcMap},
@@ -31,6 +34,8 @@ pub struct Script {
     regions: std::collections::BTreeMap<String, usize>,
     /// The script compiled with the libraries it may require, at its first run.
     program: std::sync::OnceLock<Result<Program, String>>,
+    /// The node paths of the map's layouts, read at the first call that names one.
+    layouts: std::sync::OnceLock<Layouts>,
 }
 
 /// A scenery object as scripts see it.
@@ -91,6 +96,7 @@ impl Script {
                 .map(|(i, r)| (r.id.clone(), i))
                 .collect(),
             program: Default::default(),
+            layouts: Default::default(),
         }))
     }
 
@@ -143,6 +149,12 @@ impl Script {
             .get_or_init(|| Program::compile(&self.mission.script, libraries))
             .as_ref()
             .map_err(Clone::clone)
+    }
+
+    /// The node paths of the map's own layouts.
+    pub fn layouts(&self) -> &Layouts {
+        self.layouts
+            .get_or_init(|| Layouts::new(&self.mission.interface))
     }
 
     pub fn objectives(&self) -> &[Objective] {

@@ -354,6 +354,93 @@ fn cues_reach_only_their_audience() {
 }
 
 #[test]
+fn the_log_changes_nothing_and_outlives_a_failed_run() {
+    let body = |log: &str| {
+        format!(
+            r#"
+        Event.On(Enum.Event.MatchStart, function()
+          {log}
+          Store.Set("n", Rng.Integer(1, 100))
+          Unit.Get("guard"):Kill()
+        end)
+        Event.On(Enum.Event.UnitDied, function(e)
+          {log}
+          error("stop")
+        end)
+    "#
+        )
+    };
+    let mut quiet = world(&body(""));
+    let mut logged = world(&body(r#"Debug.Log({wave = 2, who = Unit.Get("hero")})"#));
+    steps(&mut quiet, 12);
+    steps(&mut logged, 12);
+    assert_eq!(quiet.state(), logged.state(), "logging changes nothing");
+    let lines: Vec<String> = logged
+        .take_script_log()
+        .into_iter()
+        .map(|l| l.text)
+        .collect();
+    // The failed run's line is kept: it explains the failure.
+    assert_eq!(lines, ["{wave = 2, who = Unit(hero)}"; 2]);
+    assert!(logged.take_script_log().is_empty());
+    assert!(error(&logged).unwrap().ends_with("stop"));
+}
+
+#[test]
+fn names_the_match_lacks_are_warned_about_once() {
+    let mut world = world(
+        r#"
+        Event.On(Enum.Event.Tick, function()
+          FloatingText.Show(60, 60, "line.test.nowhere")
+          UI.Show(Enum.Audience.All, "nowhere")
+          UI.SetVisible(Enum.Audience.All, "hud/minimap", true)
+        end)
+    "#,
+    );
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    let warnings: Vec<(bool, String)> = world
+        .take_script_log()
+        .into_iter()
+        .map(|l| (l.warning, l.text))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            (
+                true,
+                "FloatingText.Show: no text has the key line.test.nowhere".to_string()
+            ),
+            (
+                true,
+                "UI.Show: no layout nowhere (the map's: none; built-in: boss-bar, banner, countdown, scoreboard, hero-pick)"
+                    .to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn scripted_buildings_stand_where_the_maps_own_could() {
+    let world = on_start(r#"Store.Set("made", Unit.Create("building.stall", P1, 61.5, 61.5))"#);
+    assert!(variable(&world, "made").is_some());
+    assert_eq!(
+        fails(r#"Unit.Create("building.stall", P1, 62, 61.5)"#),
+        "Unit.Create: building.stall at 62, 61.5: Align the building footprint to the building grid (footprint edges at -0.5 + 2k, facing in 90-degree steps; the nearest place is 61.5, 61.5)"
+    );
+    assert_eq!(
+        fails(r#"Unit.Create("building.stall", P1, 43.5, 41.5)"#),
+        "Unit.Create: building.stall at 43.5, 41.5 overlaps hall"
+    );
+    assert_eq!(
+        fails(
+            r#"Unit.Create("building.stall", P1, 61.5, 61.5) Unit.Create("building.stall", P1, 63.5, 61.5)"#
+        ),
+        "Unit.Create: building.stall at 63.5, 61.5 overlaps created.1"
+    );
+}
+
+#[test]
 fn the_generated_reference_is_current() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (file, wanted) in [
@@ -364,6 +451,10 @@ fn the_generated_reference_is_current() {
         (
             "tools/lua/canopy.lua",
             canopy_sim::mission::spec::annotations(),
+        ),
+        (
+            "docs/content-reference.md",
+            canopy_content::schema::reference(),
         ),
     ] {
         let found = std::fs::read_to_string(root.join(file)).unwrap_or_default();
@@ -1592,7 +1683,13 @@ impl Systems for Equipped {
 
 fn run(world: &World, state: &mut State, systems: &dyn Systems) -> Option<Vec<MissionEffect>> {
     let script = world.mission().unwrap().script.clone();
-    mission::tick(state, world.catalog(), &script, systems)
+    mission::tick(
+        state,
+        world.catalog(),
+        &script,
+        systems,
+        &mut Default::default(),
+    )
 }
 
 fn store(state: &State) -> &BTreeMap<String, Scalar> {
@@ -1710,7 +1807,13 @@ fn every_function_of_the_spec_answers_through_the_api() {
             .expect("the script compiles")
             .expect("a mission");
         let mut state = world.state().clone();
-        mission::tick(&mut state, world.catalog(), &script, &Current);
+        mission::tick(
+            &mut state,
+            world.catalog(),
+            &script,
+            &Current,
+            &mut Default::default(),
+        );
         state.mission.and_then(|m| m.error).unwrap_or_default()
     };
     for function in spec::FUNCTIONS {

@@ -9,6 +9,7 @@ use crate::map::Session;
 use crate::map::view::{Docs, project, step};
 use crate::tabs::Edit;
 use crate::theme::*;
+use crate::widgets::section;
 use canopy_content::Content;
 use canopy_content::assets::{Light, LightChange, LightFalloff, LightFlicker, scenery_look};
 use canopy_content::map::{HeightMode, UtcMap};
@@ -419,7 +420,7 @@ pub fn edit(
     fields: &[Field],
 ) -> Option<Edit> {
     let commands = commands(
-        &session.path("scenery.json"),
+        &session.path(canopy_content::map::package::SCENERY_FILE),
         &docs.scenery["objects"],
         |asset| lookup.light(asset).cloned(),
         ids,
@@ -1002,12 +1003,6 @@ pub fn pick(
 
 // --- The panel -------------------------------------------------------------------------
 
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(14.0);
-    ui.label(crate::widgets::eyebrow(title));
-    ui.add_space(4.0);
-}
-
 /// A row's label, marked when the placements set it themselves.
 fn label(ui: &mut Ui, name: &str, own: bool) {
     ui.label(RichText::new(name).size(11.5).color(SOFT));
@@ -1080,6 +1075,7 @@ pub fn panel(
         [one] => {
             let name = session
                 .blocks
+                .pickers
                 .catalog
                 .find(&super::Placing::Scenery(one.asset.clone()))
                 .map_or(one.scenery.clone(), |e| e.name.clone());
@@ -1321,6 +1317,41 @@ pub fn budget_switch(ui: &mut Ui, session: &mut Session) {
         .clicked()
     {
         state.budget = !state.budget;
+    }
+}
+
+/// The Lights tool in the view: a click picks the nearest light, a drag every light in
+/// its box (the light layer draws the box and the lights, `draw`).
+pub(super) struct Hooks;
+
+impl super::Tool for Hooks {
+    fn finish(
+        &self,
+        session: &mut Session,
+        f: &super::frame::Frame,
+        _pass: &mut super::frame::Pass,
+        area: super::Area,
+        _grabbed: bool,
+    ) {
+        // Where the drag began and ended on the ground, on the screen (as Select's box).
+        let screen = |p: Option<&[f32; 2]>| {
+            let (p, map) = (p?, session.map.as_ref()?);
+            let y = crate::map::tools::ground_at(map, p[0], p[1]);
+            f.project(Vec3::new(p[0], y, p[1]))
+        };
+        let (from, to) = (screen(area.path.first()), screen(area.path.last()));
+        if let (Some(from), Some(to)) = (from, to) {
+            pick(
+                session,
+                f.content,
+                f.view_projection,
+                f.rect,
+                from,
+                to,
+                area.path.len() > 1,
+                f.shift,
+            );
+        }
     }
 }
 

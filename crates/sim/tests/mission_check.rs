@@ -78,6 +78,39 @@ fn an_intended_layout_is_quiet() {
 }
 
 #[test]
+fn text_keys_layouts_and_nodes_the_map_lacks_are_found() {
+    let script = r#"
+local HERO = Unit.Get("hero")
+Event.On(Enum.Event.MatchStart, function()
+  HERO:Say("line.test.missing")
+  Unit.Say(HERO, "Plain words are shown as they are.")
+  UI.Show(Enum.Audience.All, "siege")
+  UI.Show(Enum.Audience.All, "sige")
+  UI.SetText(Enum.Audience.All, "siege/panel/lifes", "line.test.missing-too")
+  UI.SetVisible(Enum.Audience.All, "siege/panel/lives", false)
+end)
+"#;
+    let mut map = Mission::new(script).map();
+    map.mission.as_mut().unwrap().interface.insert(
+        "siege".into(),
+        json!({"root": {"children": [{"id": "panel", "children": [
+            {"id": "lives", "text": "@ui.test.lives"}]}]}})
+        .to_string(),
+    );
+    let report = run(&map);
+    assert_eq!(
+        report.findings,
+        [
+            "test: mission.lua:4: Unit.Say: no text has the key line.test.missing.",
+            "test: mission.lua:7: UI.Show: no layout sige (the map's: siege; built-in: boss-bar, banner, countdown, scoreboard, hero-pick).",
+            "test: mission.lua:8: UI.SetText: layout siege has no node siege/panel/lifes.",
+            "test: mission.lua:8: UI.SetText: no text has the key line.test.missing-too.",
+            "test: layout siege: no text has the key ui.test.lives.",
+        ]
+    );
+}
+
+#[test]
 fn units_that_cannot_walk_out_are_found() {
     let mission = Mission::new(QUIET)
         // Shut in a pocket of 5 × 5 cells.

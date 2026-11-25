@@ -5,12 +5,12 @@ description: The fields of Under the Canopy's game definitions (units, heroes, b
 
 # Definitions and rules
 
-Read the skill **canopy-packages** first for files, ids and layering. The Rust types are the authority:
+Read the skill **canopy-packages** first for files, ids and layering. Every field of every document, with its type, is in the generated [docs/content-reference.md](../../../docs/content-reference.md) (from the content types' schemas, `just script-docs`); unknown fields are errors. The Rust types behind it, for the engine's side:
 - definitions, rules, races, research, loot: `crates/content/src/game.rs`;
 - items: `items.rs`;
 - abilities: `abilities/` (skill **canopy-abilities**).
 
-Cross-reference rules live in `crates/content/src/registry.rs`. When unsure of a field, read the type: unknown fields are errors.
+Cross-reference rules live in `crates/content/src/registry.rs`; their errors name the field (and, for one a definition inherits through `base`, where it came from) and both values.
 
 **Text:** names and descriptions are not in the definitions: they are in the package's text library (D96, skill **canopy-packages**), keyed `<id>.name` and `<id>.description` (`race.<id>.…` for races). Every new unit, building, item, research and race needs its name there. Descriptions follow D112: a unit or building gets its role in a few words ("Basic army production."), an ability, research or item its effect in one terse line with the numbers ("+2 armor."); no explanations, lore or development notes.
 
@@ -242,6 +242,20 @@ Goods the economy counts are items with `"currency": true` and a `harvest` creat
     "units": [{"definition": "unit.example.spearman", "offset": {"x": 0, "y": 14}}]
   },
   "roster": ["unit.example.spearman", "building.example.lodge"]
+}
+```
+
+**Starts without a base.** A map changes a race's start with its own `races/<id>.json` holding only what it changes (skill **canopy-packages**). Objects merge field by field, so an `inventory` there adds to the base game's: give the map's currency and remove each base one with `null`. `fort`, `hero` and `gathering` set to `null` leave the start with only its `units`:
+
+```jsonc
+// maps/grub-siege.utcm/races/ants.json: a hero and 90 gold, no hall, no Nectar
+{
+  "id": "ants",
+  "startingSetup": {
+    "fort": null, "hero": null, "gathering": null,
+    "inventory": {"item.siege.gold": 90, "item.nectar": null},
+    "units": [{"definition": "unit.siege.warden", "offset": {"x": 0, "y": 0}}]
+  }
 }
 ```
 

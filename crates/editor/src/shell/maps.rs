@@ -2,91 +2,103 @@
 //! map view, on the map's session, each as one undo step.
 
 use super::*;
-use crate::map::tools::{Placement, Tier};
+use crate::map::tools::Tier;
 use crate::map::view::{self as map_view, Docs};
-use crate::mcp::{MapCreateArgs, MapPlaceArgs, Tool};
+use args::{
+    MapAtmosphereArgs, MapCreateArgs, MapPictureArgs, MapPlaceArgs, MapRemoveArgs, MapResizeArgs,
+};
 use serde_json::json;
 
+pub(crate) mod args;
 mod curves;
 mod patch;
 
 impl Shell {
-    pub(super) fn answer_map(&mut self, tool: Tool) -> Result<Value, String> {
-        match tool {
-            Tool::MapCreate(args) => self.create_map(args),
-            Tool::MapInfo { map } => self.map_info(&map),
-            Tool::MapPicture { map, scale } => {
-                let root = self.map_root(&map)?;
-                let map = self.loaded_map(&root)?;
-                let scale = scale.unwrap_or((1024 / map.size).max(1)).clamp(1, 4);
-                let png = crate::map::picture::png(map, scale)?;
-                use base64::Engine;
-                Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
-            }
-            Tool::MapBlocks(args) => self.map_blocks(args),
-            Tool::MapRamps(args) => self.map_ramps(args),
-            Tool::MapOutlines(args) => self.map_outlines(args),
-            Tool::MapRivers(args) => self.map_rivers(args),
-            Tool::MapHills(args) => self.map_hills(args),
-            Tool::MapShape(args) => self.map_shape(args),
-            Tool::MapPaint(args) => self.map_paint(args),
-            Tool::MapDetails(args) => self.map_details(args),
-            Tool::MapScatter(args) => self.map_scatter(args),
-            Tool::MapPatch(args) => self.map_patch(args),
-            Tool::MapLights(args) => self.map_lights(args),
-            Tool::MapPreview { map } => {
-                let root = self.map_root(&map)?;
-                let image = self.write_preview(&root)?;
-                let mut png = Vec::new();
-                image
-                    .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-                    .map_err(|e| e.to_string())?;
-                use base64::Engine;
-                Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
-            }
-            Tool::MapPlace(args) => self.map_place(args),
-            Tool::MapConvertBases(args) => self.map_convert_bases(args),
-            Tool::MapRemove(args) => {
-                let root = self.map_root(&args.map)?;
-                self.loaded_map(&root)?;
-                let docs = self.map_docs(&root)?;
-                let what: Vec<&str> = match &args.what {
-                    Some(what) => what.iter().map(String::as_str).collect(),
-                    None => vec!["bases", "starts", "entities", "trees"],
-                };
-                let session = self.maps.get(&root).expect("loaded");
-                match map_view::remove_area(session, &docs, args.x, args.z, args.radius, &what) {
-                    Some(edit) => self.run_map_edit(&root, edit, false),
-                    None => Ok(json!({ "removed": 0 })),
-                }
-            }
-            Tool::MapAtmosphere(args) => {
-                let root = self.map_root(&args.map)?;
-                if let Some(id) = &args.atmosphere {
-                    let content = self.content()?;
-                    if !content.atmospheres.contains_key(id) {
-                        let known: Vec<&String> = content.atmospheres.keys().collect();
-                        return Err(format!("No atmosphere {id}; there are {known:?}"));
-                    }
-                }
-                self.loaded_map(&root)?;
-                let docs = self.map_docs(&root)?;
-                let session = self.maps.get(&root).expect("loaded");
-                let edit = crate::world::settings::environment_edit(
-                    session,
-                    &docs,
-                    "Atmosphere",
-                    &[("atmosphere", args.atmosphere.clone().map(Value::String))],
-                );
-                self.run_map_edit(&root, edit, false)
-            }
-            Tool::AtmosphereInfo { atmosphere } => self.atmosphere_info(&atmosphere),
-            _ => Err("not a map tool".into()),
+    /// What `map_picture` answers: the map from straight above as Layout's map sheet.
+    pub(crate) fn map_picture(&mut self, args: MapPictureArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        let colours = self
+            .data
+            .as_deref()
+            .map(crate::map::preview::player_colours)
+            .unwrap_or_default();
+        let trees = self
+            .content()
+            .map(|c| crate::map::tools::tree_kinds(&c))
+            .unwrap_or_default();
+        let map = self.loaded_map(&root)?;
+        let scale = args.scale.unwrap_or((1024 / map.size).max(1)).clamp(1, 4);
+        let png = crate::map::picture::png(map, scale, &colours, &trees)?;
+        use base64::Engine;
+        Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
+    }
+
+    /// What `map_preview` answers: writes the map picker's picture and shows it.
+    pub(crate) fn map_preview(&mut self, map: &str) -> Result<Value, String> {
+        let root = self.map_root(map)?;
+        let image = self.write_preview(&root)?;
+        let mut png = Vec::new();
+        image
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .map_err(|e| e.to_string())?;
+        use base64::Engine;
+        Ok(json!({ "png": base64::engine::general_purpose::STANDARD.encode(png) }))
+    }
+
+    /// What `map_remove` answers.
+    pub(crate) fn map_remove(&mut self, args: MapRemoveArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        self.loaded_map(&root)?;
+        let docs = self.map_docs(&root)?;
+        let what: Vec<&str> = match &args.what {
+            Some(what) => what.iter().map(String::as_str).collect(),
+            None => vec!["bases", "starts", "entities", "trees"],
+        };
+        let session = self.maps.get(&root).expect("loaded");
+        match map_view::remove_area(session, &docs, args.x, args.z, args.radius, &what) {
+            Some(edit) => self.run_map_edit(&root, edit, false),
+            None => Ok(json!({ "removed": 0 })),
         }
     }
 
+    /// What `map_atmosphere` answers: the atmosphere the map is seen in, alone.
+    pub(crate) fn map_atmosphere(&mut self, args: MapAtmosphereArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        if let Some(id) = &args.atmosphere {
+            let content = self.content()?;
+            if !content.atmospheres.contains_key(id) {
+                let known: Vec<&String> = content.atmospheres.keys().collect();
+                return Err(format!("No atmosphere {id}; there are {known:?}"));
+            }
+        }
+        self.loaded_map(&root)?;
+        let docs = self.map_docs(&root)?;
+        let session = self.maps.get(&root).expect("loaded");
+        let edit = crate::world::settings::environment_edit(
+            session,
+            &docs,
+            "Atmosphere",
+            &[("atmosphere", args.atmosphere.clone().map(Value::String))],
+        );
+        self.run_map_edit(&root, edit, false)
+    }
+
+    /// What `map_resize` answers: the Map panel's Size, as one step.
+    pub(crate) fn map_resize(&mut self, args: MapResizeArgs) -> Result<Value, String> {
+        let root = self.map_root(&args.map)?;
+        let area = self.loaded_map(&root)?.playable_area();
+        let [width, height] = args.playable.unwrap_or([area.width, area.height]);
+        let border = args.border.unwrap_or(area.x.min(area.z));
+        let docs = self.map_docs(&root)?;
+        let session = self.maps.get(&root).expect("loaded");
+        let edit = crate::world::resize::resize(session, &docs, [width, height, border])?;
+        self.run_map_edit(&root, edit, false)?;
+        let size = self.loaded_map(&root)?.size;
+        Ok(json!({ "size": size, "playable": [width, height], "border": border }))
+    }
+
     /// What `atmosphere_info` answers.
-    fn atmosphere_info(&mut self, id: &str) -> Result<Value, String> {
+    pub(crate) fn atmosphere_info(&mut self, id: &str) -> Result<Value, String> {
         let content = self.content()?;
         let document = content
             .atmospheres
@@ -99,36 +111,25 @@ impl Shell {
             .and_then(|f| std::fs::read(f).ok())
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             .and_then(|v| v.get("base").cloned());
-        let package = self.package.as_ref().map_err(Clone::clone)?.root.clone();
-        let mut used_by = Vec::new();
-        for group in std::fs::read_dir(package.join("maps"))
+        // Every map that chose it, unsaved choices and campaigns' missions included.
+        let maps: Vec<(String, String)> = self
+            .workspaces
+            .get(&Kind::Maps)
+            .map(|w| w.library.elements())
+            .unwrap_or_default()
             .into_iter()
-            .flatten()
-            .flatten()
-        {
-            for entry in std::fs::read_dir(group.path())
-                .into_iter()
-                .flatten()
-                .flatten()
-            {
-                let map = entry.path().join("map.json");
-                let Some(value) = std::fs::read(&map)
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                else {
-                    continue;
-                };
-                let chosen = value
-                    .pointer("/landscape/environment/atmosphere")
-                    .and_then(Value::as_str);
-                if chosen == Some(id) {
-                    used_by.push(
-                        entry
-                            .file_name()
-                            .to_string_lossy()
-                            .trim_end_matches(".utcm")
-                            .to_string(),
-                    );
+            .map(|e| (e.id.clone(), e.document.clone()))
+            .collect();
+        let mut used_by = Vec::new();
+        if let Some(store) = &mut self.store {
+            for (map, document) in maps {
+                let chosen = store.value(&document).and_then(|v| {
+                    v.pointer("/landscape/environment/atmosphere")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                });
+                if chosen.as_deref() == Some(id) {
+                    used_by.push(map);
                 }
             }
         }
@@ -160,6 +161,13 @@ impl Shell {
             .map(|c| crate::map::tools::tree_kinds(&c))
             .unwrap_or_default();
         let package = self.package.as_ref().map_err(Clone::clone)?.root.clone();
+        // The picture is written at once into the map's folder: a map not saved yet would
+        // be left a folder without its package.
+        if !package.join(root).join("package.json").is_file() {
+            return Err(format!(
+                "Save {root} first: its picture goes beside its saved files"
+            ));
+        }
         let data = self.data.clone();
         let map = self.loaded_map(root)?.clone();
         // The ground its biome generates from the blocks, as the game shows it.
@@ -170,10 +178,13 @@ impl Shell {
             })
             .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
             .map_or(map, |generated| generated.map);
-        let is_tree = |asset: &str| {
-            trees.iter().any(|t| t == asset) || asset.contains("pine") || asset.contains("tree")
-        };
-        let image = crate::map::preview::render(&map, &is_tree)?;
+        let is_tree = |asset: &str| trees.iter().any(|t| t == asset);
+        let colours = self
+            .data
+            .as_deref()
+            .map(crate::map::preview::player_colours)
+            .unwrap_or_default();
+        let image = crate::map::preview::render(&map, &colours, &is_tree)?;
         let bytes = crate::map::preview::webp(&image)?;
         let dir = package.join(root);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -182,20 +193,9 @@ impl Shell {
     }
 
     /// The package path of the map an agent named by id or path.
-    fn map_root(&self, name: &str) -> Result<String, String> {
-        let name = name.trim_end_matches('/').trim_end_matches("/map.json");
-        let workspace = self.workspaces.get(&Kind::Maps).ok_or("No maps library")?;
-        let mut elements = Vec::new();
-        workspace
-            .library
-            .nodes
-            .iter()
-            .for_each(|n| n.elements(&mut elements));
-        elements
-            .iter()
-            .find(|e| e.id == name || e.path == name)
-            .map(|e| e.path.clone())
-            .ok_or_else(|| format!("No map {name}; list_elements with editor maps lists them"))
+    /// The map an answer names: its id or its package path (`resolve`).
+    pub(super) fn map_root(&self, name: &str) -> Result<String, String> {
+        self.resolve(Kind::Maps, name, canopy_content::map::package::MAP_FILE)
     }
 
     /// The map at `root`, loaded into its session.
@@ -211,27 +211,10 @@ impl Shell {
 
     fn map_docs(&mut self, root: &str) -> Result<Docs, String> {
         let store = self.store.as_mut().ok_or("No package")?;
-        let mut get = |file: &str| {
-            store
-                .get(&format!("{root}/{file}"))
-                .ok()
-                .flatten()
-                .cloned()
-                .ok_or_else(|| format!("{root}/{file} does not read"))
-        };
-        Ok(Docs {
-            map: get("map.json")?,
-            scenery: get("scenery.json")?,
-            package: get("package.json").unwrap_or(Value::Null),
-            details: get(canopy_content::map::package::DETAILS_FILE).is_ok(),
-            patches: get(canopy_content::map::package::PATCHES_FILE).is_ok(),
-            script: get(canopy_content::map::package::MISSION_SCRIPT)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string)),
-        })
+        Docs::read(store, root).ok_or_else(|| format!("{root}: its map or scenery does not read"))
     }
 
-    pub(super) fn content(&self) -> Result<Arc<canopy_content::Content>, String> {
+    pub(crate) fn content(&self) -> Result<Arc<canopy_content::Content>, String> {
         self.checker
             .as_ref()
             .and_then(|c| c.content().cloned())
@@ -274,13 +257,15 @@ impl Shell {
         Ok(json!({ "done": label, "commands": commands }))
     }
 
-    fn create_map(&mut self, args: MapCreateArgs) -> Result<Value, String> {
+    pub(crate) fn create_map(&mut self, args: MapCreateArgs) -> Result<Value, String> {
         let content = self.content()?;
-        let folder = args.folder.unwrap_or_else(|| "skirmish".into());
+        let folder = args
+            .folder
+            .unwrap_or_else(|| crate::map::DEFAULT_MAP_FOLDER.into());
         let folder = folder.trim_matches('/');
         let root = format!("maps/{folder}/{}.utcm", args.id);
         let store = self.store.as_mut().ok_or("No package")?;
-        if matches!(store.get(&format!("{root}/map.json")), Ok(Some(_))) {
+        if store.exists(&format!("{root}/map.json")) {
             return Err(format!("{root} already exists"));
         }
         let version = self
@@ -315,21 +300,15 @@ impl Shell {
         Ok(json!({ "created": root }))
     }
 
-    fn map_blocks(&mut self, args: crate::mcp::MapBlocksArgs) -> Result<Value, String> {
-        use crate::world::{BlockOp, BlockTool};
+    pub(crate) fn map_blocks(&mut self, args: args::MapBlocksArgs) -> Result<Value, String> {
+        use crate::world::{Action, Area, BlockOp, BlockTool};
         use canopy_content::map::blocks::{BlockKind, Blocks};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
             use crate::world::Symmetry;
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let op = args.op.to_lowercase();
         let mut note: Option<String> = None;
@@ -376,10 +355,12 @@ impl Shell {
             crate::world::apply(
                 session,
                 &BlockOp {
-                    reverse,
-                    point: Some(at),
-                    ramp: stamp,
-                    ..BlockOp::new(BlockTool::Ramp, column, column)
+                    area: Area::boxed(column, column),
+                    action: Action::Ramp {
+                        point: Some(at),
+                        stamp,
+                        remove: reverse,
+                    },
                 },
             )
         } else {
@@ -418,30 +399,38 @@ impl Shell {
                     ));
                 }
             };
-            let (tool, reverse) = match op.as_str() {
-                "raise" => (BlockTool::Raise, false),
-                "lower" => (BlockTool::Raise, true),
-                "level" => (BlockTool::Level, false),
-                "paint" => (BlockTool::Paint, false),
-                "cut" => (BlockTool::Cut, false),
-                "uncut" => (BlockTool::Cut, true),
-                "cells" | "fill" => (BlockTool::Cells, clear),
-                "uncells" => (BlockTool::Cells, true),
-                "round" => (BlockTool::Round, false),
-                "unround" => (BlockTool::Round, true),
-                "slope" => (BlockTool::Slope, false),
-                "unslope" => (BlockTool::Slope, true),
+            let mode = match args.mode.as_deref() {
+                None => crate::world::slope::SlopeMode::default(),
+                Some(name) => crate::world::slope::SlopeMode::named(name)
+                    .ok_or_else(|| format!("No slope mode {name}: rise, sink or meet"))?,
+            };
+            let point = args.corner;
+            let action = match op.as_str() {
+                "raise" => Action::Raise { lower: false },
+                "lower" => Action::Raise { lower: true },
+                "level" => Action::Level { level: args.level },
+                "paint" => Action::Paint { kind },
+                "cut" => Action::Cut {
+                    point,
+                    remove: false,
+                },
+                "uncut" => Action::Cut {
+                    point,
+                    remove: true,
+                },
+                "cells" | "fill" => Action::Cells { kind, clear },
+                "uncells" => Action::Cells { kind, clear: true },
+                "round" => Action::Round { uncut: false },
+                "unround" => Action::Round { uncut: true },
+                "slope" => Action::Slope { mode, clear: false },
+                "unslope" => Action::Slope { mode, clear: true },
                 other => {
                     return Err(format!(
                         "No op {other}: flat, raise, lower, level, paint, ramp, unramp, cut, uncut, cells, uncells, fill, round, unround, slope, unslope"
                     ));
                 }
             };
-            let mode = match args.mode.as_deref() {
-                None => crate::world::slope::SlopeMode::default(),
-                Some(name) => crate::world::slope::SlopeMode::named(name)
-                    .ok_or_else(|| format!("No slope mode {name}: rise, sink or meet"))?,
-            };
+            let tool = action.tool();
             if tool == BlockTool::Slope && points.is_empty() {
                 return Err("slope needs points (a stroke across an edge, or with fill an outline); unslope points or at (a point on the hill)".into());
             }
@@ -450,21 +439,19 @@ impl Shell {
                 return Err("cells and fill need points".into());
             }
             let block_op = BlockOp {
-                reverse,
-                kind,
-                level: args.level,
-                point: args.corner,
-                brush: !points.is_empty(),
-                path,
-                // unslope levels the hills its points touch, whole; cells brush finely.
-                radius: args.radius.unwrap_or(match tool {
-                    _ if op == "unslope" => 0.0,
-                    BlockTool::Cells => 1.0,
-                    _ => 6.0,
-                }),
-                fill: op == "fill" || args.fill.unwrap_or(false),
-                slope: mode,
-                ..BlockOp::new(tool, column(from), column(to))
+                area: Area {
+                    brush: !points.is_empty(),
+                    path,
+                    // unslope levels the hills its points touch, whole; cells brush finely.
+                    radius: args.radius.unwrap_or(match tool {
+                        _ if op == "unslope" => 0.0,
+                        BlockTool::Cells => 1.0,
+                        _ => 6.0,
+                    }),
+                    fill: op == "fill" || args.fill.unwrap_or(false),
+                    ..Area::boxed(column(from), column(to))
+                },
+                action,
             };
             // What a slope stroke says: why it widened, or why it did nothing.
             if tool == BlockTool::Slope {
@@ -487,20 +474,14 @@ impl Shell {
     }
 
     /// The map's ramps (D160): list, place, change, remove, each as the editor does.
-    fn map_ramps(&mut self, args: crate::mcp::MapRampsArgs) -> Result<Value, String> {
+    pub(crate) fn map_ramps(&mut self, args: args::MapRampsArgs) -> Result<Value, String> {
         use canopy_content::map::ramp::{Edges, Stamp};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
             use crate::world::Symmetry;
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let blocks = crate::world::blocks_of(session).ok_or("The map has no blocks")?;
         let edges = match args.edges.as_deref() {
@@ -586,7 +567,7 @@ impl Shell {
 
     /// The map's outlines (D191): list, create, change, remove, reorder, reroll, skirt, each as
     /// the editor's Outline tool does.
-    fn map_outlines(&mut self, args: crate::mcp::MapOutlinesArgs) -> Result<Value, String> {
+    pub(crate) fn map_outlines(&mut self, args: args::MapOutlinesArgs) -> Result<Value, String> {
         use crate::world::outlines::{self, Change};
         use canopy_content::map::outline::OutlineKind;
         let root = self.map_root(&args.map)?;
@@ -594,13 +575,7 @@ impl Shell {
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
             use crate::world::Symmetry;
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let kind = match args.kind.as_deref() {
             None => None,
@@ -721,20 +696,14 @@ impl Shell {
         Ok(result)
     }
 
-    fn map_shape(&mut self, args: crate::mcp::MapShapeArgs) -> Result<Value, String> {
+    pub(crate) fn map_shape(&mut self, args: args::MapShapeArgs) -> Result<Value, String> {
         use crate::world::sculpt::{Brush, Sculpt};
-        use crate::world::{BlockOp, BlockTool, Symmetry};
+        use crate::world::{Action, Area, BlockOp, Symmetry};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let op = args.op.to_lowercase();
         let edit = if op == "set" {
@@ -766,11 +735,12 @@ impl Shell {
             crate::world::apply(
                 session,
                 &BlockOp {
-                    path: points,
-                    brush: true,
-                    radius: args.radius.unwrap_or(12.0),
-                    sculpt: Some(sculpt),
-                    ..BlockOp::new(BlockTool::Shape, column, column)
+                    area: Area {
+                        from: column,
+                        to: column,
+                        ..Area::stroke(points, args.radius.unwrap_or(12.0))
+                    },
+                    action: Action::Shape { sculpt },
                 },
             )
         };
@@ -786,8 +756,8 @@ impl Shell {
         let content = self.content()?;
         let data = self.data.clone();
         let session = self.maps.get(root).ok_or("The map has no session")?;
-        if !session.blocks.grounds.is_empty() {
-            return Ok(session.blocks.grounds.clone());
+        if !session.blocks.pickers.grounds.is_empty() {
+            return Ok(session.blocks.pickers.grounds.clone());
         }
         let map = session.map.as_ref().ok_or("The map does not load")?;
         let data = data.ok_or("No data folder")?;
@@ -799,9 +769,9 @@ impl Shell {
     /// The Ground brush's tool (D188): the biome's soils, or a soil painted along a stroke
     /// or inside a polygon (or everything taken back towards the base), as the brush does;
     /// one undo step.
-    fn map_paint(&mut self, args: crate::mcp::MapPaintArgs) -> Result<Value, String> {
+    pub(crate) fn map_paint(&mut self, args: args::MapPaintArgs) -> Result<Value, String> {
         use crate::world::sculpt::Sculpt;
-        use crate::world::{BlockOp, BlockTool, Symmetry};
+        use crate::world::{Action, Area, BlockOp, Symmetry};
         let root = self.map_root(&args.map)?;
         self.loaded_map(&root)?;
         let layers = self.ground_layers(&root)?;
@@ -856,28 +826,26 @@ impl Shell {
         };
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let op = BlockOp {
-            path,
-            brush: !fill,
-            fill,
-            radius: args.radius.unwrap_or(3.0).clamp(0.25, 64.0),
-            reverse: erase,
-            ground: layer,
-            sculpt: Some(Sculpt {
-                strength: args.strength.unwrap_or(0.5).clamp(0.0, 1.0),
-                falloff: args.falloff.unwrap_or(0.6).clamp(0.0, 1.0),
-                noise: args.noise.unwrap_or(0.0).clamp(0.0, 1.0),
-                ..Sculpt::default()
-            }),
-            ..BlockOp::new(BlockTool::Ground, (0, 0), (0, 0))
+            area: Area {
+                path,
+                brush: !fill,
+                fill,
+                radius: args.radius.unwrap_or(3.0).clamp(0.25, 64.0),
+                ..Area::boxed((0, 0), (0, 0))
+            },
+            action: Action::Ground {
+                layer,
+                brush: Sculpt {
+                    strength: args.strength.unwrap_or(0.5).clamp(0.0, 1.0),
+                    falloff: args.falloff.unwrap_or(0.6).clamp(0.0, 1.0),
+                    noise: args.noise.unwrap_or(0.0).clamp(0.0, 1.0),
+                    ..Sculpt::default()
+                },
+                erase,
+            },
         };
         match crate::world::apply(session, &op) {
             Some(edit) => self.run_map_edit(&root, edit, true),
@@ -887,7 +855,7 @@ impl Shell {
 
     /// The Detail brush's tool (D133): the biome's sets, a stroke laid or erased as the
     /// brush does, or details placed exactly; one undo step.
-    fn map_details(&mut self, args: crate::mcp::MapDetailsArgs) -> Result<Value, String> {
+    pub(crate) fn map_details(&mut self, args: args::MapDetailsArgs) -> Result<Value, String> {
         use crate::world::Symmetry;
         use crate::world::detail::{self, Brush, Pick};
         let content = self.content()?;
@@ -897,13 +865,7 @@ impl Shell {
         let data = self.data.clone();
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let map = session.map.as_ref().ok_or("The map does not load")?;
         // The biome's sets: the built scene's, else read as a scene would read them.
@@ -1050,7 +1012,7 @@ impl Shell {
 
     /// The Scatter brush's tool (D164): the sets, or a stroke laid or erased as the brush
     /// does; one undo step.
-    fn map_scatter(&mut self, args: crate::mcp::MapScatterArgs) -> Result<Value, String> {
+    pub(crate) fn map_scatter(&mut self, args: args::MapScatterArgs) -> Result<Value, String> {
         use crate::world::Symmetry;
         use crate::world::scatter::{self, Brush, Ground, Lay, Mode};
         let content = self.content()?;
@@ -1105,13 +1067,7 @@ impl Shell {
         let docs = self.map_docs(&root)?;
         let session = self.maps.get_mut(&root).expect("loaded");
         if let Some(symmetry) = &args.symmetry {
-            session.blocks.symmetry = match symmetry.as_str() {
-                "off" | "none" => Symmetry::None,
-                "point" => Symmetry::Point,
-                "x" => Symmetry::MirrorX,
-                "z" => Symmetry::MirrorZ,
-                other => return Err(format!("No symmetry {other}: off, point, x or z")),
-            };
+            session.blocks.symmetry = Symmetry::named(symmetry)?;
         }
         let map = session.map.as_ref().ok_or("The map does not load")?;
         let brush = Brush {
@@ -1167,7 +1123,7 @@ impl Shell {
 
     /// The light layer's tool (M7): the lights in a box, how many a game view holds;
     /// changes to many lights as one undo step.
-    fn map_lights(&mut self, args: crate::mcp::MapLightsArgs) -> Result<Value, String> {
+    pub(crate) fn map_lights(&mut self, args: args::MapLightsArgs) -> Result<Value, String> {
         use crate::world::lights::{self, Field};
         use canopy_content::assets::scenery_look;
         let content = self.content()?;
@@ -1361,7 +1317,7 @@ impl Shell {
         )
     }
 
-    fn map_place(&mut self, args: MapPlaceArgs) -> Result<Value, String> {
+    pub(crate) fn map_place(&mut self, args: MapPlaceArgs) -> Result<Value, String> {
         use canopy_content::map::bases::{BaseDecal, BaseKind, Turn};
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
@@ -1381,12 +1337,8 @@ impl Shell {
                         .find(|t| t.name() == tier.as_str())
                         .ok_or_else(|| format!("No tier {tier}: easy, medium or hard"))?;
                 }
-                let edit =
-                    map_view::place(session, &content, &docs, Placement::Camp, args.x, args.z)?;
-                return match edit {
-                    Some(edit) => self.run_map_edit(&root, edit, false),
-                    None => Ok(json!({ "done": "nothing placed" })),
-                };
+                let edit = map_view::place_camp(session, &content, &docs, args.x, args.z)?;
+                return self.run_map_edit(&root, edit, false);
             }
             other => {
                 return Err(format!(
@@ -1489,9 +1441,9 @@ impl Shell {
         Ok(answer)
     }
 
-    fn map_convert_bases(
+    pub(crate) fn map_convert_bases(
         &mut self,
-        args: crate::mcp::MapConvertBasesArgs,
+        args: args::MapConvertBasesArgs,
     ) -> Result<Value, String> {
         let content = self.content()?;
         let root = self.map_root(&args.map)?;
@@ -1585,7 +1537,7 @@ impl Shell {
         Ok(answer)
     }
 
-    fn map_info(&mut self, name: &str) -> Result<Value, String> {
+    pub(crate) fn map_info(&mut self, name: &str) -> Result<Value, String> {
         let root = self.map_root(name)?;
         let content = self.content().ok();
         let problems: Vec<Value> = self

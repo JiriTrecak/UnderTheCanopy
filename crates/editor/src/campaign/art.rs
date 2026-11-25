@@ -238,7 +238,7 @@ pub fn picker(
         .align(egui::RectAlign::LEFT_START)
         .align_alternatives(&[egui::RectAlign::BOTTOM_START, egui::RectAlign::TOP_START])
         .gap(10.0)
-        .frame(crate::world::strip_frame().inner_margin(10))
+        .frame(crate::widgets::strip_frame().inner_margin(10))
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.set_width(560.0);

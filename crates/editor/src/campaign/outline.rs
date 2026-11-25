@@ -67,7 +67,7 @@ fn put(ctx: &mut Ctx, id: &str, field: &str, value: Value, label: &str, merge: O
         Value::Object(o) => o.is_empty(),
         _ => false,
     };
-    let current = ctx.store.get(&document).ok().flatten().cloned();
+    let current = ctx.store.value(&document);
     let pointer = format!("/{field}");
     let commands = match current {
         Some(held) if empty => {
