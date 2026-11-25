@@ -486,7 +486,9 @@ fn test_in_game(editor: &mut EditorRig) -> Result<()> {
     editor
         .rig
         .game
-        .test_in_game(content.clone(), None, None, None, false)
+        // Test Match: the first skirmish map in the list has content of its own (D198),
+        // which the base package's checked data lacks.
+        .test_in_game(content.clone(), Some("test-match".into()), None, None, false)
         .map_err(anyhow::Error::msg)?;
     editor
         .rig
