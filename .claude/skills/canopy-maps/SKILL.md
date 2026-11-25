@@ -34,7 +34,7 @@ test-match.utcm/
 The main fields:
 - `size`: cells per side, any multiple of 32 from 128 to 2048 (`MAX_MAP_SIZE`, D117).
 - `playable` (optional): `{x, z, width, height}` in cells, the part play happens in. Around it is a border of scenery nobody enters (unwalkable, unbuildable); the camera, minimap and preview frame it. Starts stand at least 4 cells inside it. The block editor outlines it and sets its border.
-- `biome` (any biome of the map's packages, `landscape/biomes/<id>.json`; the rules' `defaultBiome` when absent). The base game offers one biome, `enchanted-forest` (D194): every shipped skirmish map and mission names it, and the test maps keep `wood-grave`, the biome it is based on; `sandbox`, `initialExploration`.
+- `biome` (any biome of the map's packages, `landscape/biomes/<id>.json`; the rules' `defaultBiome` when absent). The base game offers one biome, `enchanted-forest` (D194): every shipped map, mission and test map names it; `sandbox`, `initialExploration`.
 - `bases` (D167, `crates/content/src/map/bases.rs`): `[{id, kind, player?, x, z, turn, fruit, nectar?, decal?}]`. A base is a hall spot (the main hall's 20 × 20 footprint, its middle `x`, `z` on the building lattice: 4k + 1.5) and its fruit site (`fruit`: a fruit kind, a definition with `harvesting.spots`), `BASE_GAP` (12) cells of open ground between their edges (fixed by design: the closest any Nectar drop-off may stand to a fruit, a mission's hall included), on the side `turn` names (`n ne e se s sw w nw`, north z = 0), turned so its gnaw spots face the hall. `kind` `main` (`player` 1–32 (D218): the game puts that player's starting hall and workers there; a map's players are its main bases, P1…Pn without gaps) or `expansion` (nobody's). `nectar` overrides the kind's yield; `decal` `{set, piece}` is a ground detail drawn under the hall spot (a set marked `"bases": true`). Loading adds each main base's start to `playerStarts` and each fruit to `entities` (its placement id the base's); writing leaves them out. Place and convert them with the editor (MCP `map_place`, `map_convert_bases`).
 - `playerStarts` (older maps, tests, and starts without a base: a hero map's seats): `[{player, x, z, setup?, mainFort?, team?}]`, where `setup` is a race starting setup id such as `setup.ants`; `team` (1–4) locks the seat's lobby team (D198), as a main base's `team` does.
 - `entities`: pre-placed units, buildings and items: `{id, definition, position: {x, y}, rotation, owner: "none" | "player.N", initialState?, appearance?: {asset, scale}}`.
@@ -112,7 +112,7 @@ A `.grid` file is a 16-byte header, then the samples:
 
 ## Scenery
 
-`scenery.json` objects: `{id, asset, x, z, elevation, yaw (radians), scale, heightMode, visible, locked}`. `asset` is a scenery id (`scenery.woodland-pine-a`, skill **canopy-assets**).
+`scenery.json` objects: `{id, asset, x, z, elevation, yaw (radians), scale, heightMode, visible, locked}`. `asset` is a scenery id (`scenery.ancient.tree-01`, skill **canopy-assets**).
 
 Optional, all shown only (D118; the simulation never reads them, and an object without them looks as before):
 - `pitch`, `roll`: lean in radians around world X and Z, at most a quarter turn each; the model turns by `Rz(roll)·Rx(pitch)·Ry(yaw)`. Blockers and pathing keep to `yaw` alone.
