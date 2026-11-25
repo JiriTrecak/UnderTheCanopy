@@ -1090,6 +1090,9 @@ impl Spatial {
         let unit = e.unit.as_mut().expect("unit");
         unit.route = waypoints;
         unit.detour = None;
+        if unit.goal != Some(goal) {
+            unit.stand = None;
+        }
         unit.goal = Some(goal);
         unit.settled = false;
         true

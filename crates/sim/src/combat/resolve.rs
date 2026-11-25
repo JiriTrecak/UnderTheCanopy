@@ -259,8 +259,7 @@ fn swing(ctx: &mut Ctx, state: &mut State, a: EntityId, tally: &mut Tally, extra
     let b = victim.expect("victim").id;
     let Some(attack) = &u.combat.attack else {
         let eb = state.entities.get(b).expect("victim");
-        let reach = super::reach(ctx.spatial, weapon.range, ea, eb);
-        if u.combat.cooldown == 0 && ctx.spatial.body_range(ea, eb) <= reach * reach {
+        if u.combat.cooldown == 0 && ctx.spatial.body_range(ea, eb) <= weapon.range * weapon.range {
             begin_attack(&senses, state, a, b);
         }
         return;
@@ -282,7 +281,7 @@ fn swing(ctx: &mut Ctx, state: &mut State, a: EntityId, tally: &mut Tally, extra
         state.entities.get(a).expect("unit"),
         state.entities.get(b).expect("victim"),
     );
-    let reach = super::swing_reach(senses.catalog, ctx.spatial, &weapon, ea, eb);
+    let reach = super::swing_reach(senses.catalog, &weapon, eb);
     if !senses.terrain_clear(state, ea, eb) || ctx.spatial.body_range(ea, eb) > reach * reach {
         return;
     }

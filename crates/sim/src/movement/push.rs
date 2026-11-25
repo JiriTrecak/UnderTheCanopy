@@ -87,8 +87,7 @@ impl Motion {
                         .combat
                         .as_ref()
                         .map_or(0.0, |c| c.range);
-                    let reach = crate::combat::reach(&self.spatial, range, e, t) + 0.25;
-                    self.spatial.body_range(e, t) <= reach * reach
+                    self.spatial.body_range(e, t) <= (range + 0.25) * (range + 0.25)
                 });
         let planted = !walks
             || matches!(u.order, Some(Order::Hold))
