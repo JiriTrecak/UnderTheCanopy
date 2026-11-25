@@ -361,7 +361,7 @@ Events reach the handlers `Event.On` registers, in the run after they happen, fi
 
 **Everywhere it plays.** The game, `just shot`, the editor's check and its map view, and the shipped-map tests all layer a map's own data over the base. Perf tests that pick "the largest shipped map" keep to ordinary skirmish maps (no mission section).
 
-**Watching one headless.** `cargo run --release -p canopy-sim --example map_watch -- --data . --map <id> [--minutes 25] [--every 60]` puts a computer player in every start (on its locked team) and prints each player's units, heroes, buildings and goods every so often, any script error, and the outcome; `MAP_WATCH_AI=1` adds each computer player's latest decision and every hero seat's units.
+**Watching one headless.** `just map-watch --map <id> [--minutes 25] [--every 60]` puts a computer player in every start (on its locked team) and prints each player's units, heroes, buildings and goods every so often, any script error, and the outcome; `MAP_WATCH_AI=1` adds each computer player's latest decision and every hero seat's units.
 
 **Defense of the Forest** (`maps/skirmish/defense-of-the-forest.utcm`, `tools/maps/defense_of_the_forest.py`, dressed by `tools/maps/defense_of_the_forest_dress.py`) is the first map built on all of it.
 

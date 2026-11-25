@@ -5,7 +5,7 @@
 //! stall); not a test.
 //!
 //! ```text
-//! cargo run --release -p canopy-sim --example mission_walk -- \
+//! cargo run --profile tools -p canopy-sim --example mission_walk -- \
 //!     --data . --map base/maps/test/<id>.utcm --cap 3 \
 //!     --route "go:84,318; attack:cache.salve; go:134,298; wait:200; …"
 //! ```

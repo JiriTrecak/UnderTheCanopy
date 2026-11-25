@@ -45,7 +45,7 @@ profile *args: cook
 
 # Run combat lab scenarios headless and print what they measured: `just lab` (all of labs/), `just lab choke-100 crossing`, `--json` (docs/editor.md, The Combat Lab)
 lab *args:
-    cargo run -q --release -p canopy-sim --example lab -- --data "{{justfile_directory()}}" {{args}}
+    cargo run -q --profile tools -p canopy-sim --example lab -- --data "{{justfile_directory()}}" {{args}}
 
 # Simulation cost of a real match per tick and per step: `just bench-sim` (a crowd battle of 50 a player on test-match), or e.g. `just bench-sim --map test-match --ai 2 --ticks 4000`
 bench-sim *args="--map test-match --crowd 50 --ticks 1600":
@@ -53,11 +53,15 @@ bench-sim *args="--map test-match --crowd 50 --ticks 1600":
 
 # Play a mission headless with its autoplay plan (docs/campaign.md, Autoplay): `just autoplay <mission id or .utcm path> [--seed n] [--talk] [--verify]`
 autoplay *args:
-    cargo run -q --release -p canopy-sim --example autoplay -- --data "{{justfile_directory()}}" {{args}}
+    cargo run -q --profile tools -p canopy-sim --example autoplay -- --data "{{justfile_directory()}}" {{args}}
 
-# Every shipped mission's autoplay plan must win (several minutes; not part of `just check`)
+# Every shipped mission's autoplay plan must win, the missions side by side (under a minute; not part of `just check`)
 campaign-test *args:
-    cargo run -q --release -p canopy-sim --example autoplay -- --data "{{justfile_directory()}}" --all --verify {{args}}
+    cargo run -q --profile tools -p canopy-sim --example autoplay -- --data "{{justfile_directory()}}" --all --verify {{args}}
+
+# Watch a map play itself headless, a computer in every seat: `just map-watch --map <id> [--minutes 20] [--seats 8] [--seed 2]` (docs/campaign.md, Watching one headless)
+map-watch *args:
+    cargo run -q --profile tools -p canopy-sim --example map_watch -- --data "{{justfile_directory()}}" {{args}}
 
 # The map script reference (docs/scripting-reference.md) and the editor's Lua annotations (tools/lua/canopy.lua), from the API's spec
 script-docs:
@@ -87,7 +91,7 @@ tidy:
     #!/bin/sh
     cd "{{justfile_directory()}}/target" 2>/dev/null || exit 0
     rm -rf cooked-* cooked/release.pack ci tmp debug/incremental release/incremental
-    for profile in debug release; do
+    for profile in debug release tools; do
         if [ -d "$profile" ] && [ "$(du -sk "$profile" | cut -f1)" -gt 41943040 ]; then
             echo "tidy: $profile is over 40 GB of builds; cleaning it"
             rm -rf "$profile/deps" "$profile/build" "$profile/.fingerprint" "$profile/examples"
@@ -96,7 +100,7 @@ tidy:
 
 [windows]
 tidy:
-    $t = Join-Path "{{justfile_directory()}}" "target"; if (Test-Path $t) { Get-ChildItem $t -Directory | Where-Object { $_.Name -like "cooked-*" -or $_.Name -in @("ci", "tmp") } | Remove-Item -Recurse -Force; Remove-Item (Join-Path $t "cooked/release.pack") -Force -ErrorAction SilentlyContinue; foreach ($p in "debug", "release") { $d = Join-Path $t $p; Remove-Item (Join-Path $d "incremental") -Recurse -Force -ErrorAction SilentlyContinue; if ((Test-Path $d) -and ((Get-ChildItem $d -Recurse -File | Measure-Object Length -Sum).Sum -gt 40GB)) { "tidy: $p is over 40 GB of builds; cleaning it"; foreach ($s in "deps", "build", ".fingerprint", "examples") { Remove-Item (Join-Path $d $s) -Recurse -Force -ErrorAction SilentlyContinue } } } }
+    $t = Join-Path "{{justfile_directory()}}" "target"; if (Test-Path $t) { Get-ChildItem $t -Directory | Where-Object { $_.Name -like "cooked-*" -or $_.Name -in @("ci", "tmp") } | Remove-Item -Recurse -Force; Remove-Item (Join-Path $t "cooked/release.pack") -Force -ErrorAction SilentlyContinue; foreach ($p in "debug", "release", "tools") { $d = Join-Path $t $p; Remove-Item (Join-Path $d "incremental") -Recurse -Force -ErrorAction SilentlyContinue; if ((Test-Path $d) -and ((Get-ChildItem $d -Recurse -File | Measure-Object Length -Sum).Sum -gt 40GB)) { "tidy: $p is over 40 GB of builds; cleaning it"; foreach ($s in "deps", "build", ".fingerprint", "examples") { Remove-Item (Join-Path $d $s) -Recurse -Force -ErrorAction SilentlyContinue } } } }
 
 # Prime a new git worktree: Git LFS files from the local cache, the main checkout's release build and cooked pack cloned copy-on-write (first build recompiles only the workspace)
 [unix]

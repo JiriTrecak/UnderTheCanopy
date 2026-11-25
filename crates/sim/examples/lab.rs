@@ -2,7 +2,7 @@
 //! docs/editor.md, "The Combat Lab"): every scenario in `labs/`, or those named.
 //!
 //! ```text
-//! cargo run --release -p canopy-sim --example lab -- --data . [scenario …] [--json]
+//! cargo run --profile tools -p canopy-sim --example lab -- --data . [scenario …] [--json]
 //!     [--approach spots|direct|ring] [--lead] [--facts]
 //!
 //! `--facts` prints the game's messages as they happen and where each group ends.
