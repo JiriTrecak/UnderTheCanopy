@@ -12,7 +12,7 @@ use crate::support::{self, SECOND};
 use canopy_content::{
     Content,
     assets::Files,
-    campaign::CampaignPackage,
+    campaign::{CampaignPackage, Origin},
     kinds::campaign_of,
     map::{UtcMap, package},
     placement::Owner,
@@ -75,13 +75,13 @@ struct Args {
 }
 
 /// The arguments; `None` when they ask for help.
-fn args(arguments: Vec<String>, data: PathBuf, files: Files) -> Result<Option<Args>, String> {
+fn args(arguments: Vec<String>, sources: Sources, files: Files) -> Result<Option<Args>, String> {
     if support::asks_help(&arguments) {
         print!("{USAGE}{}{USAGE_PACKAGES}", support::PACKAGE_OPTIONS);
         return Ok(None);
     }
     let mut out = Args {
-        sources: Sources::new(data),
+        sources,
         files,
         missions: Vec::new(),
         all: false,
@@ -183,7 +183,8 @@ fn find(campaigns: &[CampaignPackage], name: &str) -> Result<Mission, String> {
     let by_path = as_path.extension().is_some_and(|e| e == "utcm");
     let mut outside = Vec::new();
     if by_path && let Some(dir) = campaign_of(as_path) {
-        outside.push(canopy_content::campaign::open(dir).map_err(|e| e.to_string())?);
+        outside
+            .push(canopy_content::campaign::open(dir, Origin::Player).map_err(|e| e.to_string())?);
     }
     for c in campaigns.iter().chain(&outside) {
         for (index, step) in c.campaign.steps.iter().enumerate() {
@@ -723,7 +724,8 @@ fn play_campaign(
     let found = match campaigns.iter().find(|c| c.id() == name) {
         Some(c) => c.clone(),
         None if Path::new(name).is_dir() => {
-            canopy_content::campaign::open(Path::new(name)).map_err(|e| e.to_string())?
+            canopy_content::campaign::open(Path::new(name), Origin::Player)
+                .map_err(|e| e.to_string())?
         }
         None => {
             return Err(format!(
@@ -780,14 +782,15 @@ fn play_campaign(
     Ok(true)
 }
 
-/// Runs autoplay with `arguments` (after the command's name), `--data` defaulting to
-/// `data`: 0 when every mission played is won, 1 when one is not, 2 when it cannot play.
-pub fn run(arguments: Vec<String>, data: PathBuf, files: Files) -> ExitCode {
+/// Runs autoplay with `arguments` (after the command's name) on `sources` (`--data` and
+/// `--package` add to them): 0 when every mission played is won, 1 when one is not, 2 when
+/// it cannot play.
+pub fn run(arguments: Vec<String>, sources: Sources, files: Files) -> ExitCode {
     let fail = |e: String| {
         eprintln!("autoplay: {e}");
         ExitCode::from(2)
     };
-    let args = match args(arguments, data, files) {
+    let args = match args(arguments, sources, files) {
         Ok(Some(args)) => args,
         Ok(None) => return ExitCode::SUCCESS,
         Err(e) => return fail(e),
@@ -797,7 +800,12 @@ pub fn run(arguments: Vec<String>, data: PathBuf, files: Files) -> ExitCode {
         Err(e) => return fail(e),
     };
     let campaigns = match args.sources.campaigns() {
-        Ok(campaigns) => campaigns,
+        Ok(installed) => {
+            for note in &installed.notes {
+                eprintln!("autoplay: note: {note}");
+            }
+            installed.campaigns
+        }
         Err(e) => return fail(format!("campaigns: {e}")),
     };
     if let Some(name) = &args.campaign {
