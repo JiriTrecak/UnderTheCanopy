@@ -438,7 +438,7 @@ asset = {
         ],
         'groundContact': {'mode': 'pivot'},
     },
-    'display': {'scale': 1, 'character': 'base', 'healthHeight': round(0.62 * LEN + 0.3, 1)},
+    'display': {'scale': 1, 'character': True, 'healthHeight': round(0.62 * LEN + 0.3, 1)},
     'license': 'Generated with Tripo (image to 3D, retopology) from ImageGen (gpt-image-2) references '
                '(art/styles/lanes-catapult*.png) for Under the Canopy; split, animated and given the '
                'hazelnut shot (geometry_2) by tools/units/lanes_catapult.py.',

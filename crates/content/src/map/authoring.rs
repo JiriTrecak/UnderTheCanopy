@@ -87,23 +87,6 @@ pub struct AuthoredObject {
     /// again or deleted. Moved or turned by hand, it leaves the patch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub patch: Option<String>,
-    /// Its baked light, on a map whose landscape carries baked mesh lightmaps (Unreal's
-    /// lightmaps): its model's second texture coordinates
-    /// are looked up in that entry.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub baked: Option<BakedPlacement>,
-}
-
-/// A placed object's baked light: the entry of its map's landscape's mesh lightmaps
-/// (`LandscapeFile::meshes`) and where this placement's own rectangle starts in the entry's
-/// lightmap and in its shadow map (each instance of an instanced set has its own; a single
-/// mesh's are its entry's).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct BakedPlacement {
-    pub entry: u32,
-    pub lightmap: [f32; 2],
-    pub shadow: [f32; 2],
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -130,7 +113,6 @@ impl AuthoredObject {
             light: None,
             effects: None,
             patch: None,
-            baked: None,
         }
     }
 }
@@ -248,6 +230,10 @@ pub struct SavedScene {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patches: Vec<super::patch::Patch>,
 }
+
+/// A cell's water flow bytes where the water stands still (no flow, no foam, the map's
+/// water): what a map without rivers holds everywhere.
+pub const STILL_FLOW: [u8; 4] = [128, 128, 0, 0];
 
 /// Water flow of one cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

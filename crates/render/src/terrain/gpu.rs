@@ -19,6 +19,16 @@ const NONE: u32 = 0xffff;
 const KIND_BASE: u32 = 0;
 const KIND_TILED: u32 = 1;
 
+/// The terrain's shader: the ground, then the foundations and the kits' rock, which share
+/// its bindings.
+pub(crate) const TERRAIN_WGSL: &str = concat!(
+    include_str!("../../shaders/terrain.wgsl"),
+    "\n",
+    include_str!("../../shaders/foundations.wgsl"),
+    "\n",
+    include_str!("../../shaders/rocks.wgsl"),
+);
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct LayerUniform {
@@ -38,8 +48,6 @@ struct TerrainUniform {
     /// Paint samples per side, per cell, 1 / per side, 0.
     paint: [f32; 4],
     counts: [u32; 4],
-    /// Painted ground: corner x, z, 1 / width, 1 / depth; zero width when absent.
-    overlay: [f32; 4],
     /// The first of the ground-under-grass mask slices + 1; 0 without grass.
     under: [u32; 4],
     layers: [LayerUniform; MAX_LAYERS],
@@ -240,7 +248,6 @@ struct Ground {
     /// Heights, normals, masks, atlas cells, layer lists, albedo, normal and occlusion
     /// tiles: bindings 0–7.
     views: [wgpu::TextureView; 8],
-    overlay: wgpu::TextureView,
     /// Clamp and tile samplers: bindings 8 and 9.
     samplers: [wgpu::Sampler; 2],
     buffer: wgpu::Buffer,
@@ -287,10 +294,6 @@ impl Ground {
         entries.push(wgpu::BindGroupEntry {
             binding: 10,
             resource: self.buffer.as_entire_binding(),
-        });
-        entries.push(wgpu::BindGroupEntry {
-            binding: 11,
-            resource: wgpu::BindingResource::TextureView(&self.overlay),
         });
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("terrain"),
@@ -498,9 +501,9 @@ pub struct TerrainGpu {
     pub crowded_cells: usize,
 }
 
-/// The terrain's ground picture ([`crate::landscape::GroundPicture::for_terrain`]): the
-/// pipeline that draws it whole (`terrain.wgsl fs_picture`), the fine level's colour and
-/// normal layers it draws into, and its square as the frame names it.
+/// The terrain's ground picture ([`crate::ground_picture::GroundPicture`]): the pipeline that
+/// draws it whole (`terrain.wgsl fs_picture`), the colour and normal layers it draws into,
+/// and its square as the frame names it.
 struct TerrainPicture {
     pipeline: wgpu::RenderPipeline,
     colour: wgpu::TextureView,
@@ -528,7 +531,7 @@ impl TerrainGpu {
         pack: &canopy_assets::Pack,
         desc: &TerrainDesc,
         frame_layout: &wgpu::BindGroupLayout,
-        picture: Option<&crate::landscape::GroundPicture>,
+        picture: &crate::ground_picture::GroundPicture,
     ) -> Result<Self> {
         let _span = tracing::info_span!("terrain_upload").entered();
         desc.validate().map_err(anyhow::Error::msg)?;
@@ -817,9 +820,6 @@ impl TerrainGpu {
                 layer_count,
                 rock_tiles.first().map_or(0, |t| t[0] + 1),
             ],
-            overlay: desc.overlay.as_ref().map_or([0.0; 4], |o| {
-                [o.rect[0], o.rect[1], 1.0 / o.rect[2], 1.0 / o.rect[3]]
-            }),
             // `CANOPY_SHOW_BACKING` (a debug view, D159): the sheer ground behind kit rock
             // drawn pure magenta, so any of it that shows can be seen and counted.
             under: [
@@ -898,7 +898,6 @@ impl TerrainGpu {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
-                tex_entry(11, frag, filterable, d2),
                 wgpu::BindGroupLayoutEntry {
                     binding: 10,
                     visibility: vf,
@@ -918,23 +917,6 @@ impl TerrainGpu {
             })
         };
         let plain = |t: &wgpu::Texture| t.create_view(&wgpu::TextureViewDescriptor::default());
-        let overlay_texture = match &desc.overlay {
-            Some(o) => texture::upload(
-                device,
-                queue,
-                features,
-                &pack
-                    .texture(&o.texture)
-                    .with_context(|| o.texture.clone())?,
-            ),
-            None => texture::solid(
-                device,
-                queue,
-                "no overlay",
-                wgpu::TextureFormat::Rgba8UnormSrgb,
-                [0; 4],
-            ),
-        };
         let ground = Ground {
             views: [
                 plain(&heights),
@@ -946,7 +928,6 @@ impl TerrainGpu {
                 array_view(&normal),
                 array_view(&occlusion),
             ],
-            overlay: plain(&overlay_texture),
             samplers: [clamp_sampler, tile_sampler],
             buffer: uniform_buffer,
             uniform: Box::new(uniform),
@@ -1012,12 +993,7 @@ impl TerrainGpu {
         });
         bytes += (indices.len() * 4) as u64 + capacity * 2;
 
-        let shader = crate::shader::module(
-            device,
-            "terrain",
-            crate::shader::LIT,
-            include_str!("../../shaders/terrain.wgsl"),
-        );
+        let shader = crate::shader::module(device, "terrain", crate::shader::LIT, TERRAIN_WGSL);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("terrain"),
             bind_group_layouts: &[Some(frame_layout), Some(&layout), Some(&chunk_layout)],
@@ -1302,16 +1278,15 @@ impl TerrainGpu {
                 cache: None,
             })
         };
-        // The ground's material picture, drawn whole into the fine level (for rock that takes
-        // the ground under it).
-        let picture = picture.filter(|p| p.size().0 > 1).map(|p| {
-            let (colour, normal) = p.layers(0);
+        // The ground's material picture, drawn whole (for rock that takes the ground under it).
+        let picture = (picture.size().0 > 1).then(|| {
+            let (colour, normal) = picture.layers();
             let picture_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("terrain picture"),
                 bind_group_layouts: &[None, Some(&layout)],
                 immediate_size: 0,
             });
-            let format = crate::landscape::GroundPicture::FORMAT;
+            let format = crate::ground_picture::GroundPicture::FORMAT;
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("terrain picture"),
                 layout: Some(&picture_layout),
@@ -1671,11 +1646,7 @@ impl TerrainGpu {
 
     /// Into the occlusion prepass: the ground and the cliff kit's rock (as `draw_forward`
     /// shades them).
-    pub fn draw_occlusion<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_occlusion(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         pass.set_pipeline(&self.occlusion);
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.bind_group, &[]);
@@ -1703,11 +1674,7 @@ impl TerrainGpu {
         draws
     }
 
-    pub fn draw_forward<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_forward(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         pass.set_pipeline(&self.forward);
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.bind_group, &[]);
@@ -1742,11 +1709,7 @@ impl TerrainGpu {
         draws
     }
 
-    pub fn draw_shadow<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let mut draws = 0;
         pass.set_bind_group(0, frame, &[]);
         pass.set_bind_group(1, &self.bind_group, &[]);
@@ -1783,5 +1746,21 @@ impl TerrainGpu {
 
     pub fn grass_mut(&mut self) -> Option<&mut super::grass::GrassGpu> {
         self.grass.as_mut()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_terrain_uniform_mirrors_its_wgsl() {
+        let body = TERRAIN_WGSL;
+        crate::shader::assert_mirrors!(crate::shader::LIT, body, "TerrainInfo", TerrainUniform, {
+            grid: grid, paint: paint, counts: counts, under: under, layers: layers,
+        });
+        crate::shader::assert_mirrors!(crate::shader::LIT, body, "Layer", LayerUniform, {
+            kind: kind, params: params, tint: tint, frame: frame,
+        });
     }
 }

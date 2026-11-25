@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.rock-spire-b",
+  "name": "Stone spire, twin points",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.rock-spire-b",
+  "blockers": [
+    {
+      "width": 1.81,
+      "depth": 1.95,
+      "shape": "ellipse",
+      "x": -0.02,
+      "z": -0.01
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 use super::{Answer, Cue, know::Knowledge};
 use canopy_audio::{At, Audio, Category, LoopGroup};
 use canopy_content::Content;
-use canopy_render::environment::Ambience;
+use canopy_content::look::Ambience;
 
 /// Hours the biome sounds of its day: from dawn to dusk.
 const DAY: std::ops::Range<f32> = 6.0..20.0;

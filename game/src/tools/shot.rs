@@ -21,7 +21,7 @@ use std::path::Path;
 /// started `age` ticks before the captured tick, travelling layers from 6 m west; flights
 /// (`--flight`) fly a weapon's launch effect from the west in rows 4 m apart.
 fn play_effects(options: &Options, loaded: &world::Loaded, game: &mut world::Match) -> Result<()> {
-    use canopy_render::water::WaterField;
+    use canopy_render::water::SurfaceField;
     if options.effects.is_empty() {
         return Ok(());
     }
@@ -194,14 +194,17 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
         .fold(0, |bits, term| bits | term.apply(&mut environment));
     let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, size, environment);
     renderer.shadows = options.shadows;
-    renderer.without = without;
-    renderer.set_pass_timing(&gpu, true);
+    // A picture (one frame, the default) draws the same pixels on every run; frames that
+    // are measured (`--frames`, `bench-render`) cull as the game does.
+    renderer.repeatable = options.frames <= 1;
+    renderer.set_without(&gpu, without);
+    renderer.set_pass_timing(true);
     renderer.set_quality(&gpu, options.quality);
     let started = std::time::Instant::now();
     renderer.load_world(&gpu, &loaded.pack, &loaded.scene.world)?;
-    // The map's light bake (D186): our own over an imported one when asked, and kept where
-    // asked (measuring), else as a match takes it.
-    if options.own_bake || options.bake_out.is_some() {
+    // The map's light bake (D186): made fresh and kept where asked (measuring), else as a
+    // match takes it.
+    if options.bake_out.is_some() {
         let baked = std::time::Instant::now();
         let bake = renderer.bake_light(&gpu);
         println!(
@@ -300,7 +303,6 @@ pub fn run(options: &Options, paths: &Paths, out: &Path, size: [u32; 2]) -> Resu
     };
     live.attach_effects(
         &mut renderer,
-        &gpu,
         &loaded.pack,
         game.presenter.effects.effect_table().clone(),
     );

@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.fern-crown",
+  "name": "Fern crown",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.fern-crown",
+  "blockers": [
+    {
+      "width": 1.5,
+      "depth": 1.43,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": 0.0
+    }
+  ]
+}

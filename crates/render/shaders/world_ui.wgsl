@@ -8,20 +8,24 @@ struct GroundOut {
     @builtin(position) clip: vec4f,
     @location(0) world: vec3f,
     @location(1) color: vec4f,
-    @location(2) ring: vec2f,
+    @location(2) across: f32,
+    // how its alpha is shaped: `GROUND_*` (world_ui.rs `ground`)
+    @location(3) @interpolate(flat) style: u32,
 }
 
 @vertex
 fn vs_ground(
     @location(0) position: vec3f,
     @location(1) color: vec4f,
-    @location(2) ring: vec2f,
+    @location(2) across: f32,
+    @location(3) style: u32,
 ) -> GroundOut {
     var out: GroundOut;
     out.clip = frame.view_proj * vec4f(position, 1.0);
     out.world = position;
     out.color = color;
-    out.ring = ring;
+    out.across = across;
+    out.style = style;
     return out;
 }
 
@@ -59,22 +63,22 @@ fn fs_ground(in: GroundOut) -> SceneOut {
     // Not fogged: the viewer's own markers stay readable (old materials ignored fog).
     var out: SceneOut;
     out.color = in.color;
-    let width = fwidth(in.ring.x);
-    if (in.ring.y > 3.5) {
-        // A building's contact shadow: `ring.x` runs 0 at its footprint's edge (and
-        // under it) to 1 where the shadow ends, fading softly outwards.
-        let fall = 1.0 - clamp(in.ring.x, 0.0, 1.0);
+    let width = fwidth(in.across);
+    if (in.style == GROUND_SHADOW) {
+        // A building's contact shadow: `across` runs 0 at its footprint's edge (and under
+        // it) to 1 where the shadow ends, fading softly outwards.
+        let fall = 1.0 - clamp(in.across, 0.0, 1.0);
         out.color.a *= fall * fall;
-    } else if (in.ring.y > 2.5) {
-        // A hero's glow: `ring.x` runs 0 at its centre to 1 at its edge; broad, and
-        // fading to nothing with no slope at the edge, so no rim shows.
-        let r = clamp(in.ring.x, 0.0, 1.0);
+    } else if (in.style == GROUND_GLOW) {
+        // A hero's glow: `across` runs 0 at its centre to 1 at its edge; broad, and fading
+        // to nothing with no slope at the edge, so no rim shows.
+        let r = clamp(in.across, 0.0, 1.0);
         let fall = 1.0 - r * r;
         out.color.a *= fall * fall;
-    } else if (in.ring.y > 1.5) {
-        out.color = network_color(in.color.rgb, in.ring.x, width);
-    } else if (in.ring.y > 0.5) {
-        out.color.a *= ring_alpha(in.ring.x);
+    } else if (in.style == GROUND_NETWORK) {
+        out.color = network_color(in.color.rgb, in.across, width);
+    } else if (in.style == GROUND_RING) {
+        out.color.a *= ring_alpha(in.across);
     }
     out.depth = vec2f(0.0);
     return out;
@@ -92,11 +96,7 @@ struct Overlay {
 @group(1) @binding(2) var atlas_sampler: sampler;
 @group(1) @binding(3) var<uniform> overlay: Overlay;
 
-const O_SOLID: u32 = 0u;
-const O_BOX: u32 = 1u;
-const O_GLYPH: u32 = 2u;
-const O_ICON: u32 = 3u;
-const O_VITAL: u32 = 4u;
+// Overlay shapes (`kind[0]`): `O_*`, world_ui.rs's `overlay`, prepended by shader.rs.
 
 struct OverlayIn {
     @location(0) position: vec2f,

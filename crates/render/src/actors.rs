@@ -1711,6 +1711,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_actor_records_mirror_their_wgsl() {
+        let body = include_str!("../shaders/actors.wgsl");
+        crate::shader::assert_mirrors!(crate::shader::MODEL, body, "Actor", ActorGpu, {
+            r0: rows, r1: rows + 16, r2: rows + 32, color: color, palette: palette, look: look,
+            tint: tint,
+        });
+    }
+
+    #[test]
     fn a_turret_turns_its_node_and_everything_on_it() {
         let joint = |name: &str, parent: Option<u32>, origin: [f32; 3]| canopy_assets::Joint {
             name: name.into(),

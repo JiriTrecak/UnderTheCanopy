@@ -154,6 +154,17 @@ pub fn validate(map: &UtcMap, content: &Content) -> Vec<Error> {
             format!("unknown atmosphere {atmosphere}"),
         );
     }
+    if let Some(weather) = map
+        .landscape
+        .as_ref()
+        .and_then(|l| l.environment.weather.as_deref())
+        && !content.weathers.contains_key(weather)
+    {
+        v.fail(
+            "landscape.environment.weather",
+            format!("unknown weather {weather}"),
+        );
+    }
     if let Some(water) = map
         .landscape
         .as_ref()

@@ -169,15 +169,21 @@ impl Shell {
             ));
         }
         let data = self.data.clone();
-        let map = self.loaded_map(root)?.clone();
+        let mut map = self.loaded_map(root)?.clone();
         // The ground its biome generates from the blocks, as the game shows it.
-        let map = data
+        if let Some(generated) = data
             .zip(self.checked_content())
             .and_then(|(data, content)| {
                 canopy_scene::Look::of_biome(&data, &content, map.biome.as_deref()).ok()
             })
-            .and_then(|look| canopy_scene::generate::generate(&map, &look.biome))
-            .map_or(map, |generated| generated.map);
+            .and_then(|look| {
+                canopy_scene::generate::generate(&map, &look.biome)
+                    .ok()
+                    .flatten()
+            })
+        {
+            map.authoring.terrain = generated.terrain;
+        }
         let is_tree = |asset: &str| trees.iter().any(|t| t == asset);
         let colours = self
             .data
@@ -1297,10 +1303,7 @@ impl Shell {
     }
 
     /// The detail sets of the map's biome: the built scene's, else read as a scene reads them.
-    fn biome_sets(
-        &mut self,
-        root: &str,
-    ) -> Result<Vec<canopy_render::environment::DetailSet>, String> {
+    fn biome_sets(&mut self, root: &str) -> Result<Vec<canopy_content::look::DetailSet>, String> {
         let content = self.content()?;
         let data = self.data.clone();
         let session = self.maps.get(root).ok_or("The map has no session")?;

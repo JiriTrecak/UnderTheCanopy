@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.flowers-small",
+  "name": "Small orange flowers",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.flowers-small"
+}

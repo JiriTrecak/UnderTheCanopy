@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 canopy-assets = { path = "../assets" }
+canopy-colour = { path = "../colour" }
 canopy-fx = { path = "../fx" }
 canopy-content = { path = "../content" }
 canopy-render = { path = "../render" }

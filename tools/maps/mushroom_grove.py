@@ -216,7 +216,7 @@ class Dresser:
         scale = 2.2
         axis = (p['x'] - 135.0, p['z'] + 20.0)
         placed = [
-            {'id': 'look-giant-tree', 'asset': 'scenery.wood-grave-giant-tree', 'x': axis[0] + 6.0 * scale,
+            {'id': 'look-giant-tree', 'asset': 'scenery.doodads.giant-tree', 'x': axis[0] + 6.0 * scale,
              'z': axis[1] + 11.0 * scale, 'elevation': 0, 'yaw': 0.6, 'scale': scale, 'heightMode': 'terrain',
              'visible': True, 'locked': False},
         ]
@@ -233,9 +233,9 @@ class Dresser:
             piece('trunk-c', 'scenery.giants-beech-trunk', right - 60, p['z'] - 150, 0.55, 4.0),
             piece('mushroom-a', 'scenery.giants-porcini', p['x'] + 240, bottom + 70, 0.75, 0.3),
             piece('mushroom-b', 'scenery.giants-porcini', p['x'] + 268, bottom + 84, 0.55, 1.9),
-            piece('mushroom-c', 'scenery.wood-grave-mushroom-giant-twin', p['x'] + 300, bottom + 62, 0.6, 3.3),
+            piece('mushroom-c', 'scenery.doodads.mushroom-giant-twin', p['x'] + 300, bottom + 62, 0.6, 3.3),
             piece('mushroom-d', 'scenery.giants-porcini', right + 40, p['z'] + 260, 0.7, 5.1),
-            piece('mushroom-e', 'scenery.wood-grave-mushroom-giant', right + 55, p['z'] + 300, 0.8, 0.9),
+            piece('mushroom-e', 'scenery.doodads.mushroom-giant', right + 55, p['z'] + 300, 0.8, 0.9),
             piece('mushroom-f', 'scenery.giants-porcini', p['x'] - 60, p['z'] + 330, 0.65, 2.6),
         ]
         # Its twin across the map's middle (Jiri: two landmarks), as the map mirrors its
@@ -513,7 +513,7 @@ class Dresser:
                      ('moss-cushion', 2.0, 3.5, 1.4), ('fern-upright', -2.5, -3.0, 1.2)]
             for n, (piece, dx, dz, sc) in enumerate(parts):
                 for side, (px, pz) in enumerate(((x + dx, z + dz), (mx - x - dx, mz - z - dz))):
-                    placed.append({'id': f'look-feature-{k}-{n}-{side}', 'asset': f'scenery.wood-grave-{piece}',
+                    placed.append({'id': f'look-feature-{k}-{n}-{side}', 'asset': f'scenery.doodads.{piece}',
                                    'x': round(px, 2), 'z': round(pz, 2), 'elevation': 0,
                                    'yaw': round((k * 1.3 + n * 0.7 + side * math.pi) % 6.28, 3), 'scale': sc,
                                    'heightMode': 'terrain', 'visible': True, 'locked': False})
@@ -864,7 +864,7 @@ class Dresser:
                 dx, dz = math.cos(a) * 2.6 * i, math.sin(a) * 2.6 * i
                 piece = ('boulder-' + 'abcd'[(k + i) % 4]) if i == 0 else ('stone-' + 'abcdef'[(k + i) % 6])
                 for side, (px, pz) in enumerate(((x + dx, z + dz), (mx - x - dx, mz - z - dz))):
-                    placed.append({'id': f'look-boulder-{k}-{i}-{side}', 'asset': f'scenery.wood-grave-rock-{piece}',
+                    placed.append({'id': f'look-boulder-{k}-{i}-{side}', 'asset': f'scenery.doodads.rock-{piece}',
                                    'x': round(px, 2), 'z': round(pz, 2), 'elevation': 0,
                                    'yaw': round((a + side * math.pi) % math.tau, 3),
                                    'scale': round((1.6 if i == 0 else 1.1) + 0.5 * smooth(px, pz, 7.0, 79), 2),
@@ -892,7 +892,7 @@ class Dresser:
         ux, uz = ux / d, uz / d
         px_, pz_ = -uz, ux
         spots = [(rx + ux * 14 + px_ * s, rz + uz * 14 + pz_ * s) for s in (-16, -21, 17, 22)]
-        pieces = ('scenery.giants-fern-crown', 'scenery.wood-grave-fern-crown', 'scenery.giants-bracken', 'scenery.wood-grave-fern-upright')
+        pieces = ('scenery.giants-fern-crown', 'scenery.doodads.fern-crown', 'scenery.giants-bracken', 'scenery.doodads.fern-upright')
         placed = []
         for k, (x, z) in enumerate(spots):
             for side, (qx, qz) in enumerate(((x, z), (mx - x, mz - z))):
@@ -931,7 +931,7 @@ class Dresser:
         print('hills:', made, 'raised (each mirrored)')
 
     def details(self):
-        """Ground details (the Detail brush, D133; the `wood-grave` set): soft stains, a few
+        """Ground details (the Detail brush, D133; the `forest-floor` set): soft stains, a few
         pebbles and stray litter over the lanes, and humus, moss, pebbles and litter along
         every cliff foot and shore. Flat on the ground: texture, never clutter."""
         lo, hi = -HALO, self.cols.size + HALO
@@ -1039,7 +1039,7 @@ class Dresser:
                 xs = [self.cols.centre(*p) for p in comp]
                 cx, cz = sum(p[0] for p in xs) / len(xs), sum(p[1] for p in xs) / len(xs)
                 diameter = 2 * math.sqrt(len(comp) * BLOCK * BLOCK / math.pi)
-                placed.append({'id': f'look-grove-stump-{len(placed)}', 'asset': 'scenery.wood-grave-stump',
+                placed.append({'id': f'look-grove-stump-{len(placed)}', 'asset': 'scenery.doodads.stump',
                                'x': round(cx, 2), 'z': round(cz, 2), 'elevation': 0,
                                'yaw': round((cx * 0.37 + cz * 0.11) % 6.28, 3),
                                'scale': round(min(1.0, diameter / 26.0), 3), 'heightMode': 'terrain',

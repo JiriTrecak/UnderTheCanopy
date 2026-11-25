@@ -169,29 +169,66 @@ fn may_cut(item: Item) -> bool {
     return false;
 }
 
-@compute @workgroup_size(64)
-fn cull(@builtin(global_invocation_id) id: vec3u) {
-    let index = id.x;
+// No list (`picks`).
+const NONE: u32 = 0xffffffffu;
+
+// The lists an item joins, as counter indices (stream × 3 + list): the camera's (or the cut
+// one's) and the sun's, `NONE` where it joins none.
+fn picks(index: u32) -> vec2u {
+    var joins = vec2u(NONE);
     if (index >= params.counts.x) {
-        return;
+        return joins;
     }
     let item = items[index];
     if (item.info.z != 0u) {
-        return;
+        return joins;
     }
     let stream = stream_of(item.info.x, item.sphere);
-    for (var view = 0u; view < 2u; view++) {
-        if (view == 1u && item.info.y == 0u) {
-            continue;
+    if (inside(0u, item.sphere)) {
+        var list = 0u;
+        if (item.info.w != 0u && may_cut(item)) {
+            list = 2u;
         }
-        if (inside(view, item.sphere) && (view == 0u || casts_into_view(item.sphere))) {
-            var list = view;
-            if (view == 0u && item.info.w != 0u && may_cut(item)) {
-                list = 2u;
+        joins.x = stream * 3u + list;
+    }
+    if (item.info.y != 0u && inside(1u, item.sphere) && casts_into_view(item.sphere)) {
+        joins.y = stream * 3u + 1u;
+    }
+    return joins;
+}
+
+fn append(counter: u32, index: u32) {
+    if (counter == NONE) {
+        return;
+    }
+    let slot = atomicAdd(&counters[counter], 1u);
+    visible[regions[counter / 3u].base[counter % 3u] + slot] = index;
+}
+
+@compute @workgroup_size(64)
+fn cull(@builtin(global_invocation_id) id: vec3u) {
+    let joins = picks(id.x);
+    append(joins.x, id.x);
+    append(joins.y, id.x);
+}
+
+var<workgroup> ordered_joins: array<vec2u, 64>;
+
+// `cull` with every list in the items' order, the same on every run (repeatable captures;
+// slower): one workgroup decides 64 items at a time, then its first thread appends them in
+// turn.
+@compute @workgroup_size(64)
+fn cull_ordered(@builtin(local_invocation_index) lane: u32) {
+    for (var start = 0u; start < params.counts.x; start += 64u) {
+        ordered_joins[lane] = picks(start + lane);
+        workgroupBarrier();
+        if (lane == 0u) {
+            for (var i = 0u; i < 64u; i++) {
+                append(ordered_joins[i].x, start + i);
+                append(ordered_joins[i].y, start + i);
             }
-            let slot = atomicAdd(&counters[stream * 3u + list], 1u);
-            visible[regions[stream].base[list] + slot] = index;
         }
+        workgroupBarrier();
     }
 }
 

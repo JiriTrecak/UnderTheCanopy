@@ -9,25 +9,36 @@
 
 use crate::{
     camera::CameraView,
-    environment::{Bloom, GRADE_SIZE},
+    environment::GRADE_SIZE,
     graph::FrameFeatures,
     quality::Quality,
     targets::{HDR_FORMAT, Targets},
 };
 use bytemuck::{Pod, Zeroable};
+use canopy_content::look::Bloom;
 
 const BLOOM_LEVELS: usize = 4;
 /// The tone mapper's picture under the finishing passes: display colour with a luma in
 /// alpha, 8 bits a channel as Unreal's.
 const DISPLAY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-/// The effects `bloom` uses under `quality`.
-pub fn features(bloom: &Bloom, quality: &Quality) -> FrameFeatures {
-    FrameFeatures {
-        bloom: quality.bloom && bloom.strength > 0.0,
-        minimap: false,
-        portrait: false,
-    }
+/// What a frame's post effects take.
+pub struct PostFrame<'a> {
+    pub camera: &'a CameraView,
+    pub seconds: f32,
+    /// The scene's and the output's sizes, and whether the output encodes sRGB.
+    pub scene: [u32; 2],
+    pub output: [u32; 2],
+    pub output_srgb: bool,
+    pub bloom: &'a Bloom,
+    pub vignette: f32,
+    pub quality: &'a Quality,
+    pub exposure: f32,
+    /// The atmosphere's fog of war, when the viewer has one.
+    pub fog_of_war: Option<canopy_content::look::FogOfWarLook>,
+    pub finish: Option<canopy_content::look::FinishLook>,
+    /// Cells per side of the fog of war.
+    pub fog_side: u32,
 }
 
 #[repr(C)]
@@ -868,23 +879,21 @@ impl PostStack {
     }
 
     /// Writes this frame's values.
-    #[allow(clippy::too_many_arguments)]
-    pub fn prepare(
-        &self,
-        queue: &impl crate::upload::Writes,
-        camera: &CameraView,
-        seconds: f32,
-        scene: [u32; 2],
-        output: [u32; 2],
-        output_srgb: bool,
-        bloom: &Bloom,
-        vignette: f32,
-        quality: &Quality,
-        exposure: f32,
-        fog_of_war: Option<crate::environment::FogOfWarLook>,
-        finish: Option<crate::environment::FinishLook>,
-        fog_side: u32,
-    ) {
+    pub fn prepare(&self, queue: &impl crate::upload::Writes, frame: &PostFrame<'_>) {
+        let &PostFrame {
+            camera,
+            seconds,
+            scene,
+            output,
+            output_srgb,
+            bloom,
+            vignette,
+            quality,
+            exposure,
+            fog_of_war,
+            finish,
+            fog_side,
+        } = frame;
         // the blurred sight: a texel a fog texel, up to its picture's side
         self.sight_side
             .set(fog_side.max(1).next_multiple_of(64).min(SIGHT_SIDE));
@@ -932,7 +941,7 @@ impl PostStack {
         };
         queue.write_buffer(&self.post_buffer, 0, bytemuck::bytes_of(&post));
         if self.finish.is_some() {
-            let f = finish.unwrap_or(crate::environment::FinishLook {
+            let f = finish.unwrap_or(canopy_content::look::FinishLook {
                 sharpen_intensity: 0.0,
                 sharpen_clamp: 0.0,
                 sharpen_relaxation: 0.0,
@@ -1003,7 +1012,12 @@ impl PostStack {
 
     /// The fog of war's edge blur into its picture, before `encode_final` (when the
     /// atmosphere has a fog of war).
-    pub fn encode_sight(&self, encoder: &mut wgpu::CommandEncoder, frame: &wgpu::BindGroup) {
+    pub fn encode_sight(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &wgpu::BindGroup,
+        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
+    ) {
         let side = self.sight_side.get();
         let view = self
             .sight
@@ -1020,7 +1034,7 @@ impl PostStack {
                 },
             })],
             depth_stencil_attachment: None,
-            timestamp_writes: None,
+            timestamp_writes: timestamps,
             occlusion_query_set: None,
             multiview_mask: None,
         });

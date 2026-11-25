@@ -50,7 +50,44 @@
   },
   "display": {
     "scale": 2,
-    "healthHeight": 7.6
+    "healthHeight": 7.6,
+    "glow": {
+      "color": [
+        0.76,
+        0.025,
+        0.82
+      ],
+      "strength": 1.3,
+      "terms": [
+        {
+          "weights": [
+            0,
+            -1,
+            1
+          ],
+          "from": 0.06,
+          "to": 0.25
+        },
+        {
+          "weights": [
+            1,
+            -1,
+            0
+          ],
+          "from": 0.025,
+          "to": 0.18
+        },
+        {
+          "weights": [
+            0,
+            0,
+            0
+          ],
+          "from": -1,
+          "to": 0
+        }
+      ]
+    }
   },
   "license": "Original artwork created for Under the Canopy."
 }

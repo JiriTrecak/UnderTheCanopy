@@ -623,7 +623,7 @@ asset = {
         'sockets': [{'name': s, 'node': s, 'offset': [0, 0, 0]} for s in sockets],
         'groundContact': {'mode': 'pivot'},
     },
-    'display': {'scale': 1, 'character': 'base', 'healthHeight': round(HEIGHT + 0.6, 1)},
+    'display': {'scale': 1, 'character': True, 'healthHeight': round(HEIGHT + 0.6, 1)},
     'license': 'Generated with Tripo (image to 3D, detailed segmentation) from an ImageGen (gpt-image-2) '
                'concept for Under the Canopy; animated by tools/units/juggernaut.py.',
 }

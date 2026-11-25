@@ -10,6 +10,7 @@ pub mod details;
 pub mod effects;
 pub mod fog;
 pub mod generate;
+pub mod ground;
 pub mod interpolate;
 pub mod live;
 pub mod models;
@@ -23,16 +24,22 @@ pub mod terrain;
 pub mod world_ui;
 
 use anyhow::{Context, Result, bail};
-use canopy_content::{Content, map::UtcMap};
+use canopy_content::{
+    Content,
+    look::{BiomeConfig, Hex},
+    map::UtcMap,
+};
 use canopy_render::{
     World,
-    environment::{BiomeConfig, CONFIG_FOLDER, Hex},
-    statics::Glow,
+    statics::{Glow, GlowTerm},
     terrain::TerrainDesc,
 };
 use canopy_sim::{MatchSetup, Slot, SlotKind};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path, sync::Arc};
+
+/// Folder of the engine's configuration, relative to the data folder.
+pub const CONFIG_FOLDER: &str = "config";
 
 /// `config/players.json`: player colours by slot.
 pub const PLAYERS_FILE: &str = "players.json";
@@ -104,77 +111,37 @@ impl Players {
     }
 }
 
-/// `config/glow.json`: models that glow by their colour (old deposit glow).
-pub const GLOW_FILE: &str = "glow.json";
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct GlowEntry {
-    /// Render assets whose models glow.
-    pub assets: Vec<String>,
-    pub color: [f32; 3],
-    pub strength: f32,
-    pub terms: [canopy_render::statics::GlowTerm; 3],
-}
-
-impl GlowEntry {
-    pub fn glow(&self) -> Glow {
-        Glow {
-            color: self.color,
-            strength: self.strength,
-            terms: self.terms,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Glows {
-    pub glows: Vec<GlowEntry>,
-}
-
-impl Glows {
-    pub fn load(data: &Path) -> Result<Self> {
-        let path = data.join(CONFIG_FOLDER).join(GLOW_FILE);
-        let glows: Self = serde_json::from_slice(
-            &std::fs::read(&path).with_context(|| path.display().to_string())?,
-        )
-        .with_context(|| path.display().to_string())?;
-        for entry in &glows.glows {
-            let g = entry.glow();
-            if !(0.0..=8.0).contains(&g.strength) || g.terms.iter().any(|t| t.to <= t.from) {
-                bail!(
-                    "{}: glow strengths are 0–8 and every term ends after it starts",
-                    path.display()
-                );
-            }
-        }
-        Ok(glows)
-    }
-
-    /// Glows by model entry, through the content's render assets.
-    pub fn by_model(&self, content: &Content) -> Result<BTreeMap<String, Glow>> {
-        let mut out = BTreeMap::new();
-        for entry in &self.glows {
-            for id in &entry.assets {
-                let asset = content
-                    .asset(id)
-                    .with_context(|| format!("glow: unknown render asset {id}"))?;
-                let file = asset
-                    .file
-                    .as_ref()
-                    .with_context(|| format!("glow: {id} has no model"))?;
-                out.insert(file.clone(), entry.glow());
-            }
-        }
-        Ok(out)
-    }
+/// The models that glow by their colour (asset.json `display.glow`, old deposit glow), by
+/// model entry.
+pub fn glows(content: &Content) -> BTreeMap<String, Glow> {
+    content
+        .assets
+        .iter()
+        .filter_map(|a| {
+            let glow = a.display.as_ref()?.glow?;
+            let file = content.asset(a.id.as_str())?.file.clone()?;
+            let term = |t: canopy_content::assets::package::GlowTerm| GlowTerm {
+                weights: t.weights,
+                from: t.from,
+                to: t.to,
+            };
+            Some((
+                file,
+                Glow {
+                    color: glow.color,
+                    strength: glow.strength,
+                    terms: glow.terms.map(term),
+                },
+            ))
+        })
+        .collect()
 }
 
 /// The resolved look documents a look is composed from.
 struct LookView<'a> {
     biomes: &'a BTreeMap<String, serde_json::Value>,
     atmospheres: &'a BTreeMap<String, serde_json::Value>,
+    weathers: &'a BTreeMap<String, canopy_content::look::WeatherFile>,
     files: &'a BTreeMap<String, String>,
 }
 
@@ -182,6 +149,7 @@ fn looks_of(content: &Content) -> LookView<'_> {
     LookView {
         biomes: &content.biomes,
         atmospheres: &content.atmospheres,
+        weathers: &content.weathers,
         files: &content.files,
     }
 }
@@ -198,11 +166,12 @@ struct LookChoice<'a> {
 pub struct Look {
     pub biome: BiomeConfig,
     pub players: Players,
-    pub glows: Glows,
+    /// The weathers a map may name.
+    pub weathers: BTreeMap<String, canopy_content::look::WeatherFile>,
 }
 
 impl Look {
-    /// The look of a match on `map` (D118, `canopy_render::look`): its biome (or
+    /// The look of a match on `map` (D118, `canopy_content::look`): its biome (or
     /// `biome`, a preview) from `content`'s packages under the map's atmosphere (or
     /// `atmosphere`, a preview; else the biome's default), with the map's fog over it.
     pub fn for_map(
@@ -244,6 +213,7 @@ impl Look {
         let view = LookView {
             biomes: &looks.biomes,
             atmospheres: &looks.atmospheres,
+            weathers: &looks.weathers,
             files: &looks.files,
         };
         Self::compose(data, &view, chosen)
@@ -282,7 +252,7 @@ impl Look {
             );
             atmosphere_file.push_str(" with the map's fog");
         }
-        let biome = canopy_render::look::load(
+        let biome = canopy_content::look::load(
             &file(&canopy_content::biome::biome_key(chosen.biome)),
             biome.clone(),
             &atmosphere_file,
@@ -291,25 +261,20 @@ impl Look {
         Ok(Self {
             biome,
             players: Players::load(data)?,
-            glows: Glows::load(data)?,
+            weathers: looks.weathers.clone(),
         })
     }
 
-    /// The weather a match on `map` draws: the map's, else its atmosphere's default.
-    pub fn weather(&self, map: &UtcMap) -> canopy_render::environment::Weather {
-        let set = map
+    /// The motes a match on `map` draws: its weather's (the map's, else its atmosphere's
+    /// default); none in clear air.
+    pub fn motes(&self, map: &UtcMap) -> Vec<canopy_content::look::Mote> {
+        let id = map
             .landscape
             .as_ref()
-            .is_some_and(|l| l.environment.weather.is_some());
-        let default = self
-            .biome
-            .weather
-            .as_ref()
-            .and_then(|w| serde_json::from_value(serde_json::json!(w)).ok());
-        match default {
-            Some(kind) if !set => weather_kind(Some(kind)),
-            _ => weather_of(map),
-        }
+            .and_then(|l| l.environment.weather.as_ref())
+            .or(self.biome.weather.as_ref());
+        id.and_then(|id| self.weathers.get(id))
+            .map_or_else(Vec::new, |w| w.motes.clone())
     }
 }
 
@@ -460,43 +425,13 @@ pub fn build(
         );
     }
     let content: &Content = &world.catalog().content;
-    // A map shaped in blocks is dressed from them (D80).
-    let generated = generate::generate(map, &look.biome);
-    let ground_map = generated.as_ref().map_or(map, |g| &g.map);
-    // What units and scenery stand on: the ground the generator sculpted (D122).
-    let surface = Arc::new(surface::GroundSurface::from_offsets(
-        map.authoring.terrain.vertices() as usize,
-        generated.as_ref().and_then(|g| g.surface.clone()),
-    ));
-    let (mut terrain, water) = terrain::build(
-        ground_map,
-        &content.landscape,
-        &look.biome,
-        generated.as_ref().map(|g| g.standing.as_slice()),
-    )
-    .map_err(anyhow::Error::msg)?;
-    // The camera follows the ground units stand on (the levels and the shape), not the
-    // ground the generator drops behind a cliff kit's rock.
-    terrain.walkable = generated
-        .as_ref()
-        .and_then(|_| map.authoring.terrain.heights().ok())
-        .map(|mut heights| {
-            if let Some(offsets) = surface.offsets() {
-                for (h, o) in heights.iter_mut().zip(offsets) {
-                    *h += o;
-                }
-            }
-            heights
-        });
-    terrain.caps = generated.as_ref().map(|g| g.caps.clone());
-    terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
-    terrain.lit = generated.as_ref().map(|g| g.standing.clone());
-    terrain.grass = terrain::grass(
-        ground_map,
-        generated.as_ref().map(|g| g.standing.as_slice()),
-        generated.as_ref().map_or(&[][..], |g| g.lips.as_slice()),
-        &look.biome,
-    );
+    let ground::MapGround {
+        terrain,
+        water,
+        surface,
+        dressing,
+        standing,
+    } = ground::build(map, &content.landscape, &look.biome).map_err(anyhow::Error::msg)?;
     let scenery: statics::SceneryModels = pack
         .scenery()?
         .prototypes
@@ -506,15 +441,7 @@ pub fn build(
     let colors = player_colors(&look.players, map);
     let mut sockets = socket_finder(pack);
     let scene = statics::build(world, content, map, &scenery, &surface, &mut sockets);
-    let details = details::of_map(
-        map,
-        generated.as_ref().map(|g| g.standing.as_slice()),
-        &look.biome.details,
-    );
-    let mut dressing = None;
-    if let Some(generated) = generated {
-        dressing = Some(generated.dressing);
-    }
+    let details = details::of_map(map, standing.as_deref(), &look.biome.details);
     for m in &scene.missing {
         tracing::warn!(what = %m, "not shown");
     }
@@ -525,12 +452,8 @@ pub fn build(
     Ok(MapScene {
         world: World {
             terrain: Some(terrain),
-            landscape: match map.landscape.as_ref().and_then(|l| l.ground.as_deref()) {
-                Some(id) => Some(canopy_render::landscape::LandscapeDesc::load(pack, id)?),
-                None => None,
-            },
             statics: scene.instances,
-            glows: look.glows.by_model(content)?,
+            glows: glows(content),
             point_lights: scene.lights,
             actor_models: Vec::new(),
             water: Some(water),
@@ -571,28 +494,4 @@ pub fn build(
         scenery_effects: scene.effects,
         surface,
     })
-}
-
-/// The weather `map` asks for (`landscape.environment.weather`), as the renderer draws it.
-pub fn weather_of(map: &canopy_content::map::UtcMap) -> canopy_render::environment::Weather {
-    weather_kind(
-        map.landscape
-            .as_ref()
-            .and_then(|l| l.environment.weather.as_ref())
-            .map(|w| w.kind),
-    )
-}
-
-/// The renderer's weather for a map's kind.
-pub fn weather_kind(
-    kind: Option<canopy_content::map::WeatherKind>,
-) -> canopy_render::environment::Weather {
-    use canopy_content::map::WeatherKind;
-    use canopy_render::environment::Weather;
-    match kind {
-        Some(WeatherKind::Rain) => Weather::Rain,
-        Some(WeatherKind::Snow) => Weather::Snow,
-        Some(WeatherKind::EnchantedForest) => Weather::EnchantedForest,
-        Some(WeatherKind::Clear | WeatherKind::Spores) | None => Weather::Clear,
-    }
 }

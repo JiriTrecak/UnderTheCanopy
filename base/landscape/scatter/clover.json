@@ -3,32 +3,32 @@
   "name": "Clover",
   "pieces": [
     {
-      "scenery": "scenery.wood-grave-clover-round",
+      "scenery": "scenery.doodads.clover-round",
       "weight": 3,
       "radius": 1.85
     },
     {
-      "scenery": "scenery.wood-grave-clover-small",
+      "scenery": "scenery.doodads.clover-small",
       "weight": 3,
       "radius": 1.25
     },
     {
-      "scenery": "scenery.wood-grave-clover-wide",
+      "scenery": "scenery.doodads.clover-wide",
       "weight": 2,
       "radius": 2.5
     },
     {
-      "scenery": "scenery.wood-grave-clover-spread",
+      "scenery": "scenery.doodads.clover-spread",
       "weight": 2,
       "radius": 2.5
     },
     {
-      "scenery": "scenery.wood-grave-fern-fronds",
+      "scenery": "scenery.doodads.fern-fronds",
       "weight": 1,
       "radius": 2.1
     },
     {
-      "scenery": "scenery.wood-grave-flowers-small",
+      "scenery": "scenery.doodads.flowers-small",
       "weight": 1,
       "radius": 0.6
     }

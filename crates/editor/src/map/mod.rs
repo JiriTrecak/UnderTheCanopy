@@ -43,7 +43,7 @@ pub struct Scene {
     pub light: Arc<crate::stage::SceneLight>,
     pub hour: f32,
     /// The map's weather.
-    pub weather: canopy_render::environment::Weather,
+    pub weather: Vec<canopy_content::look::Mote>,
     /// The model box of everything drawn that Select picks (scenery, entities, starts'
     /// halls), where it stands: the pointer's ray picks by them.
     pub bounds: Vec<crate::world::picking::Bounds>,
@@ -60,15 +60,13 @@ pub struct WorldKey {
     outside: u64,
     /// The biome the world is made in, without what its terrain draws by itself
     /// ([`world_biome`]).
-    biome: canopy_render::environment::BiomeConfig,
+    biome: canopy_content::look::BiomeConfig,
 }
 
 /// `biome` without its ground layers' numbers and tiles (tiling, blend, edge, breakup,
 /// tint, rotation, offset, albedo and normal): the terrain takes those without being made again (the
 /// Ground textures window, D172), so a world made in one serves the other.
-pub fn world_biome(
-    biome: &canopy_render::environment::BiomeConfig,
-) -> canopy_render::environment::BiomeConfig {
+pub fn world_biome(biome: &canopy_content::look::BiomeConfig) -> canopy_content::look::BiomeConfig {
     let mut out = biome.clone();
     let t = &mut out.terrain;
     for layer in [
@@ -86,7 +84,7 @@ pub fn world_biome(
         layer.blend = 0.0;
         layer.edge = 0.0;
         layer.breakup = 0.0;
-        layer.tint = canopy_render::environment::Hex([255; 3]);
+        layer.tint = canopy_content::look::Hex([255; 3]);
         layer.rotation = 0.0;
         layer.offset = [0.0; 2];
         layer.albedo.clear();
@@ -100,7 +98,7 @@ impl WorldKey {
         map: &UtcMap,
         view: crate::world::View,
         outside: u64,
-        biome: &canopy_render::environment::BiomeConfig,
+        biome: &canopy_content::look::BiomeConfig,
     ) -> Self {
         let mut map = map.clone();
         // What `fits` ignores.
@@ -131,7 +129,7 @@ impl WorldKey {
         map: &UtcMap,
         view: crate::world::View,
         outside: u64,
-        biome_config: &canopy_render::environment::BiomeConfig,
+        biome_config: &canopy_content::look::BiomeConfig,
     ) -> bool {
         let _span = tracing::info_span!("world_key").entered();
         // Every field is either compared or ignored here, so a new one fails to compile
@@ -265,36 +263,25 @@ pub fn build_world(
         }
     };
     drop(blocks_span);
-    // Otherwise the world generated from the blocks, as the game builds it (D80).
-    let generated = blockout
-        .is_none()
-        .then(|| canopy_scene::generate::generate(map, &look.biome))
-        .flatten();
-    let ground_map = generated.as_ref().map_or(map, |g| &g.map);
-    let (terrain, water) = if blockout.is_some() {
-        (None, None)
-    } else {
-        let (mut terrain, water) = canopy_scene::terrain::build(
-            ground_map,
+    // Otherwise the ground as the game builds it (D80).
+    let generated = match blockout {
+        None => Some(canopy_scene::ground::build(
+            map,
             &content.landscape,
             &look.biome,
-            generated.as_ref().map(|g| g.standing.as_slice()),
-        )?;
-        terrain.caps = generated.as_ref().map(|g| g.caps.clone());
-        terrain.rocks = generated.as_ref().and_then(|g| g.rocks.clone());
-        terrain.grass = canopy_scene::terrain::grass(
-            ground_map,
-            generated.as_ref().map(|g| g.standing.as_slice()),
-            generated.as_ref().map_or(&[][..], |g| g.lips.as_slice()),
-            &look.biome,
-        );
-        (Some(terrain), Some(water))
+        )?),
+        Some(_) => None,
     };
     let field = HeightField::decode(&map.authoring.terrain).map_err(|e| format!("{e:?}"))?;
     // On the sculpted ground (D122): the generated surface, or the block view's.
-    let surface = canopy_scene::surface::GroundSurface::from_offsets(
-        map.authoring.terrain.vertices() as usize,
-        generated.as_ref().and_then(|g| g.surface.clone()),
+    let surface = generated.as_ref().map_or_else(
+        || {
+            canopy_scene::surface::GroundSurface::from_offsets(
+                map.authoring.terrain.vertices() as usize,
+                None,
+            )
+        },
+        |g| (*g.surface).clone(),
     );
     let ground = |x: f64, z: f64| {
         field.sample(x, z)
@@ -391,12 +378,6 @@ pub fn build_world(
                 .as_deref()
                 .and_then(canopy_content::assets::scenery_look::linear_color)
                 .filter(|c| *c != [1.0; 3]),
-            baked: object.baked.map(|b| canopy_render::statics::BakedLight {
-                entry: b.entry,
-                lightmap: b.lightmap,
-                shadow: b.shadow,
-            }),
-            ground: None,
         });
     }
     // The ground's details lie on the dressed world, not on the blocks.
@@ -405,25 +386,25 @@ pub fn build_world(
         .then(|| {
             canopy_scene::details::of_map(
                 map,
-                generated.as_ref().map(|g| g.standing.as_slice()),
+                generated.as_ref().and_then(|g| g.standing.as_deref()),
                 &look.biome.details,
             )
         })
         .flatten();
-    let standing = blockout
-        .is_none()
-        .then(|| generated.as_ref().map(|g| g.standing.clone()))
-        .flatten();
+    let standing = generated.as_ref().and_then(|g| g.standing.clone());
+    let (terrain, water, dressing) = match generated {
+        Some(g) => (Some(g.terrain), Some(g.water), g.dressing),
+        None => (None, None, None),
+    };
     let world = World {
         terrain,
-        landscape: None,
         statics,
-        glows: look.glows.by_model(content).map_err(|e| e.to_string())?,
+        glows: canopy_scene::glows(content),
         point_lights,
         actor_models: Vec::new(),
         water,
         blockout,
-        dressing: generated.map(|g| g.dressing),
+        dressing,
         details,
     };
     Ok(Built {
@@ -575,7 +556,7 @@ pub fn place(
         light: Arc::new(crate::stage::SceneLight {
             biome: look.biome.clone(),
         }),
-        weather: look.weather(map),
+        weather: look.motes(map),
         hour,
         bounds,
     }

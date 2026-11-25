@@ -20,9 +20,9 @@ pub mod frame;
 pub mod graph;
 pub mod graph_fx;
 pub mod graph_thumbs;
+pub mod ground_picture;
+pub mod half;
 pub mod kept;
-pub mod landscape;
-pub mod look;
 pub mod material;
 pub mod minimap;
 pub mod motes;
@@ -33,7 +33,6 @@ pub mod priority;
 pub mod quality;
 pub mod renderer;
 pub mod scenery_lights;
-pub mod shade;
 pub mod shader;
 pub mod shadow;
 pub mod statics;
@@ -44,13 +43,14 @@ pub mod timing;
 pub mod ui;
 pub mod upload;
 pub mod water;
+pub mod world_data;
 pub mod world_fog;
 pub mod world_ui;
 
 pub use camera::{CameraView, RtsCamera};
 pub use device::{DeviceOptions, Gpu, GpuFeatures};
+pub use portrait::{PortraitFraming, PortraitSubject};
 pub use quality::{Preset, Quality};
 pub use renderer::{
-    EffectsLoader, Environment, FrameReport, PortraitFraming, PortraitSubject, Renderer, Triangles,
-    World, WorldUpload, WorldUploader,
+    EffectsLoader, Environment, FrameReport, Renderer, Triangles, World, WorldUpload, WorldUploader,
 };

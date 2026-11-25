@@ -22,8 +22,7 @@ pub struct FrameUniform {
     pub counts: [u32; 4],
     /// x: 1 / fog size, y: fog on (0/1), z: fog size.
     pub fog: [f32; 4],
-    /// x: scenery cutaway on (0/1) ([`crate::cutaway`]); y: frame shade on (0/1), z: world x
-    /// and z of the shade's vertex 0, w: 1 / shade vertices per side ([`crate::shade`]).
+    /// x: scenery cutaway on (0/1) ([`crate::cutaway`]).
     pub cutaway: [f32; 4],
     /// The world fog ([`crate::world_fog::WorldFog`]): distance fog (style, start, end or
     /// density, most) and its colour, height fog (density, top, falloff, most) and its
@@ -33,29 +32,16 @@ pub struct FrameUniform {
     pub height_fog: [f32; 4],
     pub height_fog_color: [f32; 4],
     /// rgb: the abyss colour of the world's voids (linear); w: metres it fades over, 0
-    /// without voids ([`crate::shade`]).
+    /// without voids ([`crate::world_data`]).
     pub abyss: [f32; 4],
     /// x: world x and z of the abyss's vertex 0; y: 1 / its vertices per side.
     pub abyss_grid: [f32; 4],
-    /// The volume's baked light ([`crate::landscape::VolumeFile`]): xyz its origin, w its
-    /// step; xyz its voxels along x, height and z, w 1 when there is one.
-    pub volume: [f32; 4],
-    pub volume_size: [f32; 4],
-    /// The fog slab ([`crate::landscape::FogVolumeFile`]): xyz its box's low corner, w its
-    /// extinction per metre; xyz its high corner, w 1 when there is one; its base,
-    /// thickness, soften and soften power; its low colour and shape power; its high colour
-    /// and colour power; its shape map's first word, texels per side, the sun's
-    /// scattering and the phase's g; its uv axes; its centre.
-    pub fog_low: [f32; 4],
-    pub fog_high: [f32; 4],
-    pub fog_shape: [f32; 4],
-    pub fog_color_low: [f32; 4],
-    pub fog_color_high: [f32; 4],
-    pub fog_map: [f32; 4],
-    pub fog_axes: [f32; 4],
-    pub fog_centre: [f32; 4],
-    /// The ground's material picture ([`crate::landscape::GroundPicture`]): xy the world x
-    /// and z of its low corner, z 1 / its side in metres, w 1 when there is one.
+    /// The light bake's probes ([`crate::bake::ProbeGrid`]): xyz their origin, w their
+    /// step; xyz probes along x, height and z, w 1 when there are any.
+    pub probes: [f32; 4],
+    pub probe_size: [f32; 4],
+    /// The ground's material picture ([`crate::ground_picture::GroundPicture`]): xy the world
+    /// x and z of its low corner, z 1 / its side in metres, w 1 when there is one.
     pub ground_picture: [f32; 4],
     /// Unreal's shadow cascades ([`crate::shadow::cascades`]): the far cascade's matrix (the
     /// near one is `shadow_matrix`; the map's layers 1 and 0).
@@ -65,16 +51,14 @@ pub struct FrameUniform {
     pub cascades: [f32; 4],
     /// xy: the near and the far cascade's depth bias, in their maps' depth.
     pub cascade_bias: [f32; 4],
-    /// The ground's picture's coarse level, as `ground_picture` the fine one.
-    pub ground_picture_far: [f32; 4],
     /// The ground's baked light ([`crate::bake::GroundLight`], D186): x and z of texel 0's
-    /// low corner, 1 / its texel in metres, 1 when there is one; its texels along x and z
-    /// and its first word in the volume buffer (as bits).
+    /// low corner, 1 / its texel in metres, 1 when there is one; its texels along x and z.
     pub ground_light: [f32; 4],
     pub ground_light_size: [f32; 4],
+    /// Where the parts of the world data buffer start ([`crate::world_data`], in words): x
+    /// the ground light's; y the screen occlusion's, z its width in pixels (0: none).
+    pub data: [u32; 4],
 }
-
-const _: () = assert!(std::mem::size_of::<FrameUniform>() == 832);
 
 /// Most point lights the frame buffer holds: the scenery's in view
 /// ([`crate::scenery_lights`]), then the marks' and the effects'.
@@ -196,24 +180,20 @@ pub struct FrameParams<'a> {
     pub fog: Option<u32>,
     /// Some unit covers the scenery cutaway's mask.
     pub cutaway: bool,
-    /// The world's shade texture (the painted frame shade); `None` without a terrain.
-    pub shade: Option<crate::shade::ShadePlacement>,
     /// The world fog (none in the minimap and the portrait).
     pub world_fog: crate::world_fog::WorldFog,
     /// The world's voids; `None` without.
-    pub abyss: Option<crate::shade::AbyssPlacement>,
-    /// The volume's baked light; `None` without.
-    pub volume: Option<crate::landscape::VolumeFile>,
-    /// The ground's baked light and its first word in the volume buffer; `None` without.
-    pub ground_light: Option<(crate::shade::GroundLightPlacement, u32)>,
-    /// The fog slab and its shape map's first word in the volume buffer; `None` without.
-    pub fog_volume: Option<(crate::landscape::FogVolumeFile, u32)>,
-    /// The screen occlusion in the volume buffer: its first word and its width in pixels;
-    /// `None` without.
+    pub abyss: Option<crate::world_data::AbyssPlacement>,
+    /// The light bake's probes; `None` without.
+    pub probes: Option<crate::bake::ProbeGrid>,
+    /// The ground's baked light and its first word in the world data buffer; `None` without.
+    pub ground_light: Option<(crate::world_data::GroundLightPlacement, u32)>,
+    /// The screen occlusion in the world data buffer: its first word and its width in
+    /// pixels; `None` without.
     pub occlusion: Option<(u32, u32)>,
-    /// The square of ground the ground's material picture shows (low x, low z, side in
-    /// metres); `None` without one.
-    pub ground_picture: [[f32; 4]; 2],
+    /// The square of ground the ground's material picture shows (low x, low z, 1 / side in
+    /// metres, 1); zero without one.
+    pub ground_picture: [f32; 4],
 }
 
 impl FrameUniform {
@@ -225,11 +205,6 @@ impl FrameUniform {
         }
         // the first coefficient's spare word: what reflections are normalised by (0: nothing)
         environment[0][3] = l.reflection_average;
-        // the next two's: the screen occlusion's width and first word, as bits
-        if let Some((first, width)) = p.occlusion {
-            environment[1][3] = f32::from_bits(width);
-            environment[2][3] = f32::from_bits(first);
-        }
         let (w, h) = (p.viewport[0] as f32, p.viewport[1] as f32);
         Self {
             view_proj: p.camera.view_projection.to_cols_array_2d(),
@@ -241,25 +216,11 @@ impl FrameUniform {
             environment,
             shadow: [p.shadow_texel, l.shadow_ceiling, 0.0, 0.0],
             background: v4(l.background, 0.0),
-            counts: [
-                p.point_lights,
-                p.without,
-                0,
-                // The stationary sun's dynamic shadow distance, whole metres.
-                l.dynamic_shadow_distance.round() as u32,
-            ],
+            counts: [p.point_lights, p.without, 0, 0],
             fog: p.fog.map_or([0.0; 4], |size| {
                 [1.0 / size.max(1) as f32, 1.0, size as f32, 0.0]
             }),
-            cutaway: match p.shade {
-                Some(shade) => [
-                    if p.cutaway { 1.0 } else { 0.0 },
-                    if shade.painted { 1.0 } else { 0.0 },
-                    shade.origin,
-                    1.0 / shade.vertices.max(1) as f32,
-                ],
-                None => [if p.cutaway { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
-            },
+            cutaway: [if p.cutaway { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
             distance_fog: p
                 .world_fog
                 .distance_for(p.camera.eye.distance(p.camera.target)),
@@ -275,67 +236,28 @@ impl FrameUniform {
             abyss_grid: p.abyss.map_or([0.0; 4], |a| {
                 [a.origin, 1.0 / a.vertices.max(1) as f32, 0.0, 0.0]
             }),
-            volume: p.volume.map_or([0.0; 4], |v| {
+            probes: p.probes.map_or([0.0; 4], |v| {
                 [v.origin[0], v.origin[1], v.origin[2], v.step]
             }),
-            volume_size: p.volume.map_or([0.0; 4], |v| {
+            probe_size: p.probes.map_or([0.0; 4], |v| {
                 [v.size[0] as f32, v.size[1] as f32, v.size[2] as f32, 1.0]
             }),
-            fog_low: p.fog_volume.map_or([0.0; 4], |(f, _)| {
-                [f.min[0], f.min[1], f.min[2], f.extinction]
-            }),
-            fog_high: p
-                .fog_volume
-                .map_or([0.0; 4], |(f, _)| [f.max[0], f.max[1], f.max[2], 1.0]),
-            fog_shape: p.fog_volume.map_or([0.0; 4], |(f, _)| {
-                [f.base, f.thickness, f.soften, f.soften_power]
-            }),
-            fog_color_low: p.fog_volume.map_or([0.0; 4], |(f, _)| {
-                [
-                    f.color_low[0],
-                    f.color_low[1],
-                    f.color_low[2],
-                    f.shape_power,
-                ]
-            }),
-            fog_color_high: p.fog_volume.map_or([0.0; 4], |(f, _)| {
-                [
-                    f.color_high[0],
-                    f.color_high[1],
-                    f.color_high[2],
-                    f.color_power,
-                ]
-            }),
-            fog_map: p.fog_volume.map_or([0.0; 4], |(f, at)| {
-                [at as f32, f.size as f32, f.sun_scattering, f.phase]
-            }),
-            fog_axes: p.fog_volume.map_or([0.0; 4], |(f, _)| {
-                [
-                    f.uv_axes[0][0],
-                    f.uv_axes[0][1],
-                    f.uv_axes[1][0],
-                    f.uv_axes[1][1],
-                ]
-            }),
-            fog_centre: p
-                .fog_volume
-                .map_or([0.0; 4], |(f, _)| [f.centre[0], f.centre[1], 0.0, 0.0]),
-            ground_picture: p.ground_picture[0],
-            ground_picture_far: p.ground_picture[1],
+            ground_picture: p.ground_picture,
             shadow_matrix_far: p.cascades.far.view_projection.to_cols_array_2d(),
             cascades: [p.cascades.fade[0], 1.0 / p.cascades.fade[1], 0.0, 0.0],
             cascade_bias: [p.cascades.bias[0], p.cascades.bias[1], 0.0, 0.0],
             ground_light: p.ground_light.map_or([0.0; 4], |(g, _)| {
                 [g.origin[0], g.origin[1], 1.0 / g.texel, 1.0]
             }),
-            ground_light_size: p.ground_light.map_or([0.0; 4], |(g, first)| {
-                [
-                    g.size[0] as f32,
-                    g.size[1] as f32,
-                    f32::from_bits(first),
-                    0.0,
-                ]
+            ground_light_size: p.ground_light.map_or([0.0; 4], |(g, _)| {
+                [g.size[0] as f32, g.size[1] as f32, 0.0, 0.0]
             }),
+            data: [
+                p.ground_light.map_or(0, |(_, first)| first),
+                p.occlusion.map_or(0, |(first, _)| first),
+                p.occlusion.map_or(0, |(_, width)| width),
+                0,
+            ],
         }
     }
 
@@ -418,10 +340,8 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
                 count: None,
             },
             texture(8, wgpu::TextureSampleType::Float { filterable: false }),
-            texture(9, wgpu::TextureSampleType::Float { filterable: true }),
+            // the abyss and the world data buffer ([`crate::world_data`])
             texture(10, wgpu::TextureSampleType::Float { filterable: true }),
-            // The volume's baked light ([`crate::shade::ShadeGpu::set_volume`]), packed half
-            // floats in a buffer: textures are at their limit in the terrain's fragments.
             wgpu::BindGroupLayoutEntry {
                 binding: 13,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -434,4 +354,24 @@ pub fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             },
         ],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FrameUniform;
+
+    #[test]
+    fn the_frame_uniform_mirrors_its_wgsl() {
+        crate::shader::assert_mirrors!(crate::shader::LIT, "", "Frame", FrameUniform, {
+            view_proj: view_proj, shadow_matrix: shadow_matrix, eye: eye, viewport: viewport,
+            sun_direction: sun_direction, sun: sun, environment: environment, shadow: shadow,
+            background: background, counts: counts, fog: fog, cutaway: cutaway,
+            distance_fog: distance_fog, distance_fog_color: distance_fog_color,
+            height_fog: height_fog, height_fog_color: height_fog_color, abyss: abyss,
+            abyss_grid: abyss_grid, probes: probes, probe_size: probe_size,
+            ground_picture: ground_picture, shadow_matrix_far: shadow_matrix_far,
+            cascades: cascades, cascade_bias: cascade_bias, ground_light: ground_light,
+            ground_light_size: ground_light_size, data: data,
+        });
+    }
 }

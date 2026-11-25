@@ -25,14 +25,9 @@ struct Instance {
     color: vec4f,
     // rgb: the placement's albedo tint (white without one)
     tint: vec4f,
-    // baked light: where its rectangle starts in its entry's lightmap (xy) and shadow map (zw)
-    baked: vec4f,
-    // x: its entry of `baked_entries`; y: 1 with baked light; z: where its own vertex colours
-    // start in `paints`, w: 1 with them (statics.rs: painted placements of one geometry)
-    baked_entry: vec4f,
-    // Where its faces take the ground under them (cliff rock placed as scenery): x, y the share of
-    // the normal pointing up at which they start and at which they are all ground; z: 1 with it
-    ground: vec4f,
+    // x: where its own vertex colours start in `paints`, y: 1 with them (statics.rs: painted
+    // placements of one geometry)
+    paint: vec4f,
 }
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
@@ -42,18 +37,12 @@ struct Instance {
 // (unorm8 ×4), then the clips' model-space matrices, three rows each, at 30 Hz.
 @group(2) @binding(3) var<storage, read> idle_skin: array<vec2u>;
 @group(2) @binding(4) var<storage, read> idle_frames: array<vec4f>;
-// Painted placements' own vertex colours (RGBA8 a vertex), from `Instance.baked_entry.z`.
+// Painted placements' own vertex colours (RGBA8 a vertex), from `Instance.paint.x`.
 @group(2) @binding(9) var<storage, read> paints: array<u32>;
-// Baked light of placed models (landscape.rs `MeshLightmapsFile`): nine vec4s an entry, and
-// the pages its lightmaps lie in.
-@group(2) @binding(5) var<storage, read> baked_entries: array<vec4f>;
-@group(2) @binding(6) var baked_pages: texture_2d_array<f32>;
-@group(2) @binding(7) var baked_sampler: sampler;
-// The ground's own material as a picture from above (landscape.rs `GroundPicture`, where
-// `frame.ground_picture` says): its base colour and specular, its normal's two level
-// components and roughness. Rock painted into the ground reads it (Unreal's runtime virtual
-// texture).
-// each level's colour (sRGB-encoded), then each level's normal (landscape.rs `GroundPicture`)
+// The ground's own material as a picture from above (ground_picture.rs, where
+// `frame.ground_picture` says): its base colour (sRGB-encoded) and specular, then its
+// normal's two level components and roughness. Rock painted into the ground reads it
+// (Unreal's runtime virtual texture).
 @group(2) @binding(8) var ground_picture_map: texture_2d_array<f32>;
 
 struct VertexIn {
@@ -62,7 +51,6 @@ struct VertexIn {
     @location(2) uv: vec2f,
     @location(3) color: vec4f,
     @location(4) leaf: vec4f,
-    @location(5) lightmap_uv: vec2f,
     // xyz the tangent, w the bitangent's side (0 without tangents)
     @location(6) tangent: vec4f,
 }
@@ -75,7 +63,6 @@ struct VsOut {
     @location(2) uv: vec2f,
     @location(3) color: vec4f,
     @location(4) @interpolate(flat) instance: u32,
-    @location(5) lightmap_uv: vec2f,
     @location(6) tangent: vec4f,
 }
 
@@ -88,7 +75,6 @@ struct VsOutInvariant {
     @location(2) uv: vec2f,
     @location(3) color: vec4f,
     @location(4) @interpolate(flat) instance: u32,
-    @location(5) lightmap_uv: vec2f,
     @location(6) tangent: vec4f,
 }
 
@@ -178,7 +164,7 @@ fn vs_main(in: VertexIn, @builtin(instance_index) slot: u32, @builtin(vertex_ind
 @vertex
 fn vs_lit(in: VertexIn, @builtin(instance_index) slot: u32, @builtin(vertex_index) vertex_id: u32) -> VsOutInvariant {
     let v = vertex(in, slot, vertex_id);
-    return VsOutInvariant(v.clip, v.world, v.normal, v.uv, v.color, v.instance, v.lightmap_uv, v.tangent);
+    return VsOutInvariant(v.clip, v.world, v.normal, v.uv, v.color, v.instance, v.tangent);
 }
 
 fn vertex(in: VertexIn, slot: u32, vertex_id: u32) -> VsOut {
@@ -206,11 +192,10 @@ fn vertex(in: VertexIn, slot: u32, vertex_id: u32) -> VsOut {
     out.normal = normal;
     out.uv = model.uv.xy + in.uv * model.uv.zw + material_uv_offset();
     out.color = in.color;
-    if (inst.baked_entry.w > 0.5) {
-        out.color = unpack4x8unorm(paints[u32(inst.baked_entry.z) + vertex_id]);
+    if (inst.paint.y > 0.5) {
+        out.color = unpack4x8unorm(paints[u32(inst.paint.x) + vertex_id]);
     }
     out.instance = id;
-    out.lightmap_uv = in.lightmap_uv;
     // the tangent turns with the placement as a direction does
     let posed = placed.pose_normals * in.tangent.xyz;
     let turned = vec3f(dot(m.r0.xyz, posed), dot(m.r1.xyz, posed), dot(m.r2.xyz, posed));
@@ -219,78 +204,19 @@ fn vertex(in: VertexIn, slot: u32, vertex_id: u32) -> VsOut {
 }
 
 // What a rock fragment reads of the ground it stands in (`MaterialFragment.ground` and the
-// two beside it): the picture's values under it and how far its paint gives way to them, or
-// its faces turned up (`Instance.ground`) take the ground.
-fn ground_under(f: MaterialFragment, paint: f32, top: vec4f) -> MaterialFragment {
+// two beside it): the picture's values under it and how far its paint gives way to them.
+fn ground_under(f: MaterialFragment, paint: f32) -> MaterialFragment {
     var out = f;
     let at = ground_picture_at(f.world.xz);
-    if ((rock_shaded() || top.z > 0.5) && at.z >= 0.0) {
+    if (rock_shaded() && at.z >= 0.0) {
         let encoded = textureSampleLevel(ground_picture_map, repeat_sampler, at.xy, i32(at.z), 0.0);
         let colour = vec4f(srgb_decode(encoded.rgb), encoded.a);
-        let packed = textureSampleLevel(ground_picture_map, repeat_sampler, at.xy, i32(at.z) + 2, 0.0);
+        let packed = textureSampleLevel(ground_picture_map, repeat_sampler, at.xy, i32(at.z) + 1, 0.0);
         let level = packed.xy * 2.0 - 1.0;
         out.ground_colour = colour;
         out.ground_normal = vec4f(level.x, sqrt(max(1.0 - dot(level, level), 0.0)), level.y, packed.z);
         // the picture's alpha is 0 where no ground was drawn
-        var share = select(0.0, 1.0 - paint, rock_shaded());
-        if (top.z > 0.5) {
-            let up = f.normal.y * inverseSqrt(max(dot(f.normal, f.normal), 1e-12));
-            share = max(share, smoothstep(top.x, top.y, up));
-        }
-        out.ground = share * packed.a;
-    }
-    return out;
-}
-
-// A placed model's baked light at its second texture coordinates (Unreal's high-quality
-// lightmap, LightmapCommon.ush GetLightMapColorHQ: log luminance with its residual, colour,
-// the SH directionality left for the shading normal) and the stationary sky light's bent
-// normal and occlusion (GetSkyBentNormalAndOcclusion), read from the entry's pages.
-struct BakedSample {
-    // rgb: luminance times colour; a: 1
-    light: vec4f,
-    // the directionality's terms against (n.x, n.y, −n.z, 1) of our normal
-    sh: vec4f,
-    // xyz: the bent normal (ours, unit); w: the share of sky seen
-    sky: vec4f,
-    // the stationary sun's baked shadow: its share of light, 0–1; below 0 without one
-    shadow: f32,
-}
-
-fn baked_sample(inst: Instance, lightmap_uv: vec2f) -> BakedSample {
-    let e = u32(inst.baked_entry.x) * 9u;
-    let hq = baked_entries[e];
-    let sky_at = baked_entries[e + 1u];
-    let pages = baked_entries[e + 3u];
-    let coords = baked_entries[e + 4u];
-    // the lightmap's coordinate: 0–1 across the entry's rectangle of one half
-    let uv = lightmap_uv * coords.xy + inst.baked.xy;
-    let l0 = textureSampleLevel(baked_pages, baked_sampler, hq.zw + vec2f(uv.x, uv.y * 0.5) * hq.xy, i32(pages.x), 0.0);
-    let l1 = textureSampleLevel(baked_pages, baked_sampler, hq.zw + vec2f(uv.x, uv.y * 0.5 + 0.5) * hq.xy, i32(pages.x), 0.0);
-    let scale0 = baked_entries[e + 5u];
-    let add0 = baked_entries[e + 6u];
-    let scale1 = baked_entries[e + 7u];
-    let add1 = baked_entries[e + 8u];
-    var log_l = l0.w + l1.w * (1.0 / 255.0) - (0.5 / 255.0);
-    log_l = log_l * scale0.w + add0.w;
-    let uvw = l0.rgb * l0.rgb * scale0.rgb + add0.rgb;
-    let lum = exp2(log_l) - 0.01858136;
-    var out: BakedSample;
-    out.light = vec4f(lum * uvw, 1.0);
-    out.sh = l1 * scale1 + add1;
-    let s = textureSampleLevel(baked_pages, baked_sampler, sky_at.zw + uv * sky_at.xy, i32(pages.y), 0.0);
-    // their bent normal (x, y, z) is ours (y, z, −x)
-    let bent = s.rgb * 2.0 - 1.0;
-    out.sky = vec4f(normalize(vec3f(bent.y, bent.z, -bent.x) + vec3f(0.0, 1e-5, 0.0)), s.a * s.a);
-    // Unreal's static shadow of a stationary light (GetPrecomputedShadowMasks): a distance
-    // field, sharpened over its penumbra and squared
-    out.shadow = -1.0;
-    if (pages.z >= 0.0) {
-        let shadow_at = baked_entries[e + 2u];
-        let sm_uv = lightmap_uv * coords.zw + inst.baked.zw;
-        let d = textureSampleLevel(baked_pages, baked_sampler, shadow_at.zw + sm_uv * shadow_at.xy, i32(pages.z), 0.0).r;
-        let f = clamp(d * pages.w + (0.5 - 0.5 * pages.w), 0.0, 1.0);
-        out.shadow = f * f;
+        out.ground = (1.0 - paint) * packed.a;
     }
     return out;
 }
@@ -312,17 +238,8 @@ fn lit(in: VsOut, front: bool) -> vec4f {
     if (has(FOLIAGE)) {
         f.tint *= foliage_variation(instances[in.instance]);
     }
-    // (Captures may light placed models by the probe volume instead: audit.rs; our own bake
-    // has no lightmaps of its own, D186.)
-    if (instances[in.instance].baked_entry.y > 0.5 && (frame.counts.y & (2048u | 4096u)) == 0u) {
-        let b = baked_sample(instances[in.instance], in.lightmap_uv);
-        f.lightmap = b.light;
-        f.lightmap_sh = b.sh;
-        f.sky_bent = b.sky;
-        f.static_shadow = b.shadow;
-    }
     f.tangent = in.tangent;
-    return shade_material(ground_under(f, in.color.r, instances[in.instance].ground));
+    return shade_material(ground_under(f, in.color.r));
 }
 
 fn cut(instance: u32, clip: vec4f, world: vec3f) -> bool {
@@ -426,7 +343,7 @@ fn fs_occlusion(in: VsOut, @builtin(front_facing) front: bool) -> OcclusionOut {
     f.color = in.color;
     f.front = front;
     f.tangent = in.tangent;
-    return occlusion_out(material_normal(ground_under(f, in.color.r, instances[in.instance].ground)), in.world);
+    return occlusion_out(material_normal(ground_under(f, in.color.r)), in.world);
 }
 
 // Opaque sections nothing can cut: no discard, so the GPU shades only the visible
@@ -442,7 +359,7 @@ fn fs_opaque(in: VsOut, @builtin(front_facing) front: bool) -> SceneOut {
 // writes) without a discard.
 @fragment
 fn fs_lit(in: VsOutInvariant, @builtin(front_facing) front: bool) -> SceneOut {
-    let v = VsOut(in.clip, in.world, in.normal, in.uv, in.color, in.instance, in.lightmap_uv, in.tangent);
+    let v = VsOut(in.clip, in.world, in.normal, in.uv, in.color, in.instance, in.tangent);
     return scene_out(lit(v, front), in.world);
 }
 

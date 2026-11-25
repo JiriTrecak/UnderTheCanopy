@@ -145,7 +145,7 @@
   },
   "display": {
     "scale": 2,
-    "character": "base",
+    "character": true,
     "healthHeight": 2.15
   },
   "license": "Original generated artwork for Under the Canopy."

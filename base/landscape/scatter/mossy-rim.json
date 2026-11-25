@@ -3,32 +3,32 @@
   "name": "Mossy rim",
   "pieces": [
     {
-      "scenery": "scenery.wood-grave-moss-cushion",
+      "scenery": "scenery.doodads.moss-cushion",
       "weight": 3,
       "radius": 1.65
     },
     {
-      "scenery": "scenery.wood-grave-moss-patch",
+      "scenery": "scenery.doodads.moss-patch",
       "weight": 2,
       "radius": 2.5
     },
     {
-      "scenery": "scenery.wood-grave-moss-tuft",
+      "scenery": "scenery.doodads.moss-tuft",
       "weight": 3,
       "radius": 0.9
     },
     {
-      "scenery": "scenery.wood-grave-ivy-mat",
+      "scenery": "scenery.doodads.ivy-mat",
       "weight": 2,
       "radius": 2
     },
     {
-      "scenery": "scenery.wood-grave-ivy-heap",
+      "scenery": "scenery.doodads.ivy-heap",
       "weight": 2,
       "radius": 1.25
     },
     {
-      "scenery": "scenery.wood-grave-mushroom-cluster",
+      "scenery": "scenery.doodads.mushroom-cluster",
       "weight": 1,
       "radius": 1.15
     }

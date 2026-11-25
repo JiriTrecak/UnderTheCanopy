@@ -2,7 +2,7 @@
 //! fields of its fog in `landscape.environment`, as Warcraft III maps set their own fog. Each override is merged field by field over the atmosphere
 //! (the renderer's `look` module; precedence there), so every field is optional here.
 
-use crate::atmosphere::{FogOrigin, FogStyle};
+use crate::look::{FogOrigin, FogStyle};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 

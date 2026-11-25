@@ -1,7 +1,7 @@
 """Authors Canyon Bench, the bench of the Charred biome's cliffs (D125), through the editor's
 MCP tools. History: Charred, its atmospheres, ground layers, grass kinds, detail sets and cliff
-kit are deleted (D170); the map stands on wood-grave, so a re-run lays its layout with
-wood-grave's layers and none of Charred's details. It holds the two reference compositions (`../UnderTheCanopy-refs/charred/`), each
+kit are deleted (D170); a re-run lays its layout on the Enchanted Forest's layers, with none
+of Charred's details. It holds the two reference compositions (`../UnderTheCanopy-refs/charred/`), each
 laid out through the camera of its capture view (VIEWS, `Frame`), in the reference picture's
 own pixels, so the shot lines up with the picture:
 
@@ -1291,7 +1291,7 @@ def author():
     new = True
     for attempt in range(60):  # a fresh server checks the package first
         try:
-            c.call('create_map', id=M, name='Canyon Bench', size=SIZE, biome='wood-grave', folder='test')
+            c.call('create_map', id=M, name='Canyon Bench', size=SIZE, biome='enchanted-forest', folder='test')
             break
         except RuntimeError as error:
             if 'already exists' in str(error):

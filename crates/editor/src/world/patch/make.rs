@@ -5,10 +5,10 @@ use super::*;
 use crate::world::geom::Chance;
 use crate::world::scatter::{Ground, field, rounded};
 use canopy_content::Content;
+use canopy_content::look::DetailSet;
 use canopy_content::map::paint::PAINT_PER_CELL;
 use canopy_content::map::{Detail, MAX_DETAILS, Patch};
 use canopy_content::patch::{PatchRecipe, Window};
-use canopy_render::environment::DetailSet;
 use std::f32::consts::{PI, TAU};
 
 /// A piece a patch lays: its scenery, middle, turn (radians) and scale.
@@ -320,7 +320,7 @@ pub(super) fn lay(
                 .push(format!("the biome has no detail set {}", band.set));
             continue;
         };
-        let pieces: Vec<&canopy_render::environment::DetailPiece> = set
+        let pieces: Vec<&canopy_content::look::DetailPiece> = set
             .pieces
             .iter()
             .filter(|p| p.group == band.group)

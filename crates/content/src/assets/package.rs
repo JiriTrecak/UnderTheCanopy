@@ -196,18 +196,45 @@ impl AssetFile {
     }
 }
 
-/// How a model is shown: scale, animation profile, health bar height and, when the
-/// automatic framing misses its face, what its close dialogue portrait shows. A
-/// definition may override the health bar height and profile for its own use (the
-/// placeholder model stands in for many).
+/// How a model is shown: scale, whether it is an animated character, health bar height,
+/// a glow of its own and, when the automatic framing misses its face, what its close
+/// dialogue portrait shows. A definition may override the health bar height and the character for its own
+/// use (the placeholder model stands in for many).
 #[skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Display {
     pub scale: Option<f64>,
-    pub character: Option<crate::Id>,
+    /// An animated character: gameplay states drive its clips (gaits, attacks, casts,
+    /// work poses).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub character: bool,
     pub health_height: Option<f64>,
     pub portrait: Option<crate::game::PortraitFrame>,
+    /// Light the model gives off where its colour says (old deposit glow).
+    pub glow: Option<ModelGlow>,
+}
+
+/// A colour-keyed glow added to a model's emission (old deposit glow): `color ·
+/// strength · Π smoothstep(from, to, weights · albedo)` over its three terms.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModelGlow {
+    /// Linear colour.
+    pub color: [f32; 3],
+    /// 0–8.
+    pub strength: f32,
+    pub terms: [GlowTerm; 3],
+}
+
+/// One term of a [`ModelGlow`]: how far the albedo weighed by `weights` lies from `from`
+/// to `to` (it ends after it starts).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GlowTerm {
+    pub weights: [f32; 3],
+    pub from: f32,
+    pub to: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -354,6 +381,15 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                 ));
             }
         }
+        if let Some(g) = asset.display.as_ref().and_then(|d| d.glow)
+            && (!(0.0..=8.0).contains(&g.strength) || g.terms.iter().any(|t| t.to <= t.from))
+        {
+            errors.push(Error::new(
+                &label,
+                "display.glow",
+                "a glow's strength is 0 to 8 and every term ends after it starts",
+            ));
+        }
         for file in &asset.resources {
             let name = file.name();
             let found = folders[id]
@@ -412,7 +448,7 @@ pub fn index(packages: &[Package], files: Files, errors: &mut Vec<Error>) -> Ass
                 id: crate::Id::new(id).unwrap_or_else(|_| crate::Id::new("invalid").unwrap()),
                 file: Some(file.clone()),
                 scale: display.scale,
-                character: display.character.clone(),
+                character: display.character,
                 health_height: display.health_height,
                 portrait: display.portrait,
                 ..RenderAsset::empty()

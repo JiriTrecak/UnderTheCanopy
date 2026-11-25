@@ -1,0 +1,7 @@
+{
+  "id": "scenery.doodads.clover-wide",
+  "name": "Wide clover",
+  "category": "foliage",
+  "type": "prop",
+  "model": "asset.models.doodads.clover-wide"
+}

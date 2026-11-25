@@ -1,7 +1,0 @@
-{
-  "id": "scenery.lookdev-root-a",
-  "name": "Giant root A",
-  "category": "landmark",
-  "type": "prop",
-  "model": "asset.models.environment.lookdev-root-a"
-}

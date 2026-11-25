@@ -2084,9 +2084,7 @@
     "environment": {
       "hour": 22.0,
       "playing": false,
-      "weather": {
-        "kind": "enchantedForest"
-      },
+      "weather": "weather.fireflies",
       "atmosphere": "atmosphere.glass-road-night"
     }
   },

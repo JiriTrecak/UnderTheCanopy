@@ -531,7 +531,7 @@ asset = {
         'animations': animations,
         'groundContact': {'mode': 'pivot'},
     },
-    'display': {'scale': SPEC.get('displayScale', 2), 'character': 'base', 'healthHeight': SPEC.get('healthHeight', 2.3)},
+    'display': {'scale': SPEC.get('displayScale', 2), 'character': True, 'healthHeight': SPEC.get('healthHeight', 2.3)},
     'license': 'Generated with Tripo (image to 3D, auto-rig, preset animations) from an ImageGen (gpt-image-2) '
                'concept for Under the Canopy; prepared by tools/units/tripo_unit.py.',
 }

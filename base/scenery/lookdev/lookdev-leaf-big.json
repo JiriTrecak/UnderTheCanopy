@@ -1,7 +1,0 @@
-{
-  "id": "scenery.lookdev-leaf-big",
-  "name": "Fallen leaf, huge",
-  "category": "foliage",
-  "type": "prop",
-  "model": "asset.models.environment.lookdev-leaf-big"
-}

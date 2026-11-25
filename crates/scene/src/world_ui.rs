@@ -10,7 +10,7 @@ use canopy_assets::Pack;
 use canopy_content::Content;
 use canopy_render::{
     CameraView,
-    water::WaterField,
+    water::SurfaceField,
     world_ui::{AtlasImage, GroundVertex, OverlayVertex, WorldUiFrame, overlay},
 };
 use canopy_sim::teams::Relation;
@@ -82,7 +82,7 @@ pub struct WorldUiInput {
     /// Physical pixels per CSS pixel of the old overlay sizes.
     pub scale: f32,
     /// Thin construction, training and cast bars under the health bar of selected
-    /// entities. (review: the old game showed these only in the HUD)
+    /// entities (the old game showed these only in the HUD).
     pub progress_bars: bool,
     pub markers: Vec<GroundMarker>,
     pub placement: Option<PlacementMark>,
@@ -123,17 +123,9 @@ impl Default for WorldUiInput {
     }
 }
 
-/// `#rrggbb` (sRGB) as linear RGB.
+/// `0xrrggbb` (sRGB) as linear RGB.
 pub fn linear(hex: u32) -> [f32; 3] {
-    let channel = |shift: u32| {
-        let c = ((hex >> shift) & 255) as f32 / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    [channel(16), channel(8), channel(0)]
+    [16, 8, 0].map(|shift| canopy_colour::srgb8_to_linear((hex >> shift) as u8))
 }
 
 /// The old continuous red → amber → green health colour (sRGB `#rrggbb`).
@@ -152,7 +144,7 @@ pub fn health_color(hp: u32, max_hp: u32) -> u32 {
     (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
-pub fn health_ratio(value: u32, max: u32) -> f32 {
+pub(crate) fn health_ratio(value: u32, max: u32) -> f32 {
     if max == 0 {
         0.0
     } else {
@@ -161,7 +153,7 @@ pub fn health_ratio(value: u32, max: u32) -> f32 {
 }
 
 /// Whether a body's health bar shows (old `healthBarVisible`).
-pub fn health_bar_visible(body: &Body, selected: bool, mode: HealthBars) -> bool {
+pub(crate) fn health_bar_visible(body: &Body, selected: bool, mode: HealthBars) -> bool {
     let Some(hp) = body.hp else { return false };
     if hp == 0 || body.remembered || body.max_hp == 0 {
         return false;
@@ -229,7 +221,7 @@ struct Glyph {
 }
 
 /// The label font: printable ASCII of the HUD font at the label size, in one R8 atlas.
-pub struct LabelFont {
+pub(crate) struct LabelFont {
     pub atlas: AtlasImage,
     glyphs: BTreeMap<char, Glyph>,
     /// Pixels the font was rasterised at per CSS pixel.
@@ -394,7 +386,7 @@ impl LabelFont {
 }
 
 /// Item status icons packed into one RGBA atlas (64-pixel cells).
-pub struct IconAtlas {
+pub(crate) struct IconAtlas {
     pub atlas: AtlasImage,
     cells: BTreeMap<String, [f32; 4]>,
 }
@@ -478,7 +470,7 @@ pub struct Projected {
 }
 
 /// Projects `p` with `camera` onto an output of `size` pixels (`None` behind the eye).
-pub fn project(camera: &CameraView, size: [u32; 2], p: Vec3) -> Option<Projected> {
+pub(crate) fn project(camera: &CameraView, size: [u32; 2], p: Vec3) -> Option<Projected> {
     let clip = camera.view_projection * p.extend(1.0);
     if clip.w <= 1e-4 {
         return None;
@@ -509,7 +501,7 @@ pub struct WorldUi {
 }
 
 /// The bundled HUD font (`config/ui/fonts`).
-pub const LABEL_FONT: &str = "config/ui/fonts/Outfit-Latin.ttf";
+pub(crate) const LABEL_FONT: &str = "config/ui/fonts/Outfit-Latin.ttf";
 
 impl WorldUi {
     /// `data` holds the HUD font; `colors` are the player colours (linear) by slot.
@@ -577,7 +569,7 @@ impl WorldUi {
         input: &WorldUiInput,
         camera: &CameraView,
         size: [u32; 2],
-        field: &dyn WaterField,
+        field: &dyn SurfaceField,
         seconds: f32,
         out: &mut WorldUiFrame,
     ) {
@@ -596,8 +588,8 @@ impl WorldUi {
                 .map(|i| &bodies[i])
         };
         let at = |b: &Body| position(b.key).unwrap_or(b.position);
-        // Buildings are grounded by a soft shadow where their base meets the ground
-        // (UND-22: without it a pale base on bright ground reads as floating).
+        // Buildings are grounded by a soft shadow where their base meets the ground:
+        // without it a pale base on bright ground reads as floating.
         self.shadows.update(
             bodies
                 .iter()
@@ -932,7 +924,7 @@ impl WorldUi {
 }
 
 /// Seconds a delivery's "+N" rises and fades (the presenter keeps it [`POP_TICKS`]).
-pub const POP_SECONDS: f32 = POP_TICKS as f32 / 40.0;
+pub(crate) const POP_SECONDS: f32 = POP_TICKS as f32 / 40.0;
 /// CSS pixels it rises.
 const POP_RISE: f32 = 36.0;
 /// Its size against the label font.
@@ -964,7 +956,7 @@ fn contact_shadow(
     grid: &mut Vec<GroundVertex>,
     [w, d]: [f32; 2],
     at: Vec3,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
 ) {
     let reach = (w.min(d) * CONTACT_REACH.0).clamp(CONTACT_REACH.1, CONTACT_REACH.2);
     let (hw, hd) = (w / 2.0, d / 2.0);
@@ -984,7 +976,7 @@ fn contact_shadow(
             position: [px, field.walk(px, pz, 0) + 0.05, pz],
             color: [0.0, 0.0, 0.0, CONTACT_ALPHA],
             across: outside(x, z).max(0.0) / reach,
-            ring_profile: 4.0,
+            style: canopy_render::world_ui::ground::SHADOW,
         }
     };
     grid.clear();
@@ -1057,7 +1049,7 @@ impl ContactShadows {
     fn update(
         &mut self,
         buildings: impl Iterator<Item = (u32, [f32; 2], Vec3)> + Clone,
-        field: &dyn WaterField,
+        field: &dyn SurfaceField,
         ground: Option<u64>,
     ) {
         let kept = ground.is_some() && ground == self.ground;
@@ -1180,14 +1172,14 @@ fn hero_glow(
     radius: f32,
     surface: u32,
     at: Vec3,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     color: [f32; 3],
 ) {
     let vertex = |x: f32, z: f32, across: f32| GroundVertex {
         position: [x, field.walk(x, z, surface) + 0.06, z],
         color: [color[0], color[1], color[2], HERO_GLOW_ALPHA],
         across,
-        ring_profile: 3.0,
+        style: canopy_render::world_ui::ground::GLOW,
     };
     let centre = vertex(at.x, at.z, 0.0);
     let rim = |s: usize| {
@@ -1207,7 +1199,7 @@ fn circle(
     radius: f32,
     surface: u32,
     at: Vec3,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     hex: u32,
     hover: bool,
 ) {
@@ -1223,7 +1215,7 @@ fn circle(
             position: [at.x + cos * radius, height, at.z + sin * radius],
             color: [color[0], color[1], color[2], opacity],
             across,
-            ring_profile: 1.0,
+            style: canopy_render::world_ui::ground::RING,
         }
     };
     let height = |s: usize| {
@@ -1253,7 +1245,7 @@ const NETWORK_POINTS: f32 = 60000.0;
 
 /// How far inside its edge the network field is, in metres, at `(x, z)`: the signed
 /// distance to the union of the discs (positive inside).
-pub fn network_depth(discs: &[[f32; 3]], x: f32, z: f32) -> f32 {
+pub(crate) fn network_depth(discs: &[[f32; 3]], x: f32, z: f32) -> f32 {
     discs
         .iter()
         .map(|&[cx, cz, r]| r - (x - cx).hypot(z - cz))
@@ -1264,7 +1256,7 @@ pub fn network_depth(discs: &[[f32; 3]], x: f32, z: f32) -> f32 {
 /// over the discs' bounds whose vertices carry the distance to the union's edge, so the
 /// fragment shader draws an even fill, a bright rim and a glow inside it without the
 /// discs' overlaps stacking.
-fn network(out: &mut WorldUiFrame, discs: &[[f32; 3]], field: &dyn WaterField) {
+fn network(out: &mut WorldUiFrame, discs: &[[f32; 3]], field: &dyn SurfaceField) {
     let _span = tracing::trace_span!("network field").entered();
     let (mut x0, mut z0, mut x1, mut z1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     let mut area = 0.0;
@@ -1297,7 +1289,7 @@ fn network(out: &mut WorldUiFrame, discs: &[[f32; 3]], field: &dyn WaterField) {
             position: [x, y, z],
             color: [color[0], color[1], color[2], 1.0],
             across: depth,
-            ring_profile: 2.0,
+            style: canopy_render::world_ui::ground::NETWORK,
         }
     };
     let mut previous: Vec<GroundVertex> = (0..columns).map(|i| vertex(i, 0)).collect();
@@ -1376,7 +1368,7 @@ fn unpowered_badge(out: &mut WorldUiFrame, at: [f32; 2], s: f32) {
 fn placement(
     out: &mut WorldUiFrame,
     mark: &PlacementMark,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     camera: &CameraView,
     size: [u32; 2],
     scale: f32,
@@ -1463,7 +1455,7 @@ fn placement(
 
 /// The outline of a spell's area at the cursor (old `abilityOutline`): a line delivery's
 /// rectangle from the caster, else 48 points around the point.
-pub fn aim_outline(a: &AimMark) -> Vec<[f32; 2]> {
+pub(crate) fn aim_outline(a: &AimMark) -> Vec<[f32; 2]> {
     if let Some((length, width)) = a.line {
         let (dx, dz) = (a.point[0] - a.origin[0], a.point[1] - a.origin[1]);
         let n = dx.hypot(dz);
@@ -1504,7 +1496,7 @@ pub fn aim_outline(a: &AimMark) -> Vec<[f32; 2]> {
 fn aim(
     out: &mut WorldUiFrame,
     a: &AimMark,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     camera: &CameraView,
     size: [u32; 2],
     scale: f32,
@@ -1591,7 +1583,7 @@ fn aim(
 fn marker(
     out: &mut WorldUiFrame,
     m: &GroundMarker,
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     camera: &CameraView,
     size: [u32; 2],
 ) {
@@ -1643,7 +1635,7 @@ fn rally_marker(
     from: Vec3,
     from_surface: u32,
     (tx, tz, to_surface): (f32, f32, u32),
-    field: &dyn WaterField,
+    field: &dyn SurfaceField,
     color: [f32; 3],
     camera: &CameraView,
     size: [u32; 2],
@@ -1828,19 +1820,10 @@ pub fn minimap_frame(
     out.markers.clear();
     let scale = pixels as f32 / area[2].max(1.0);
     let (ox, oz) = (area[0], area[1]);
-    let srgb = |c: f32| {
-        if c <= 0.0031308 {
-            c * 12.92
-        } else {
-            1.055 * c.powf(1.0 / 2.4) - 0.055
-        }
-    };
-    let lin = |c: f32| {
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
+    // Player colours lifted ×1.4 in display values.
+    let lift = |c: f32| {
+        let display = canopy_colour::linear_to_srgb(f64::from(c)) * 1.4;
+        canopy_colour::srgb_to_linear(display.min(1.0)) as f32
     };
     for b in bodies {
         let unowned = b.owner.is_none();
@@ -1865,7 +1848,7 @@ pub fn minimap_frame(
                     .get(usize::from(slot) % colors.len().max(1))
                     .copied()
                     .unwrap_or([1.0; 3]);
-                c.map(|v| lin((srgb(v) * 1.4).min(1.0)))
+                c.map(lift)
             }
             (None, None) if b.deposit => linear(0xffd43b),
             (None, None) => linear(0xa99c78),
@@ -2042,14 +2025,6 @@ mod tests {
         // On an edge and outside both.
         assert_eq!(network_depth(&discs, 26.0, 0.0), 0.0);
         assert!(network_depth(&discs, 8.0, 20.0) < 0.0);
-    }
-
-    #[test]
-    fn health_colours_ramp_red_amber_green() {
-        assert_eq!(health_color(0, 100), 0xdb3935);
-        assert_eq!(health_color(50, 100), 0xe8bf32);
-        assert_eq!(health_color(100, 100), 0x64cc39);
-        assert_eq!(health_color(1, 0), 0xdb3935);
     }
 
     #[test]

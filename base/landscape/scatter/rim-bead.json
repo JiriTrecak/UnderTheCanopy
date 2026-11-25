@@ -18,12 +18,12 @@
       "radius": 3.4
     },
     {
-      "scenery": "scenery.wood-grave-rock-boulder-a",
+      "scenery": "scenery.doodads.rock-boulder-a",
       "weight": 1,
       "radius": 2.0
     },
     {
-      "scenery": "scenery.wood-grave-rock-boulder-c",
+      "scenery": "scenery.doodads.rock-boulder-c",
       "weight": 1,
       "radius": 2.0
     }

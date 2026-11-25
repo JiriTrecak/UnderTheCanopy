@@ -82,7 +82,7 @@ fn fs_graph(in: VsOut) -> @location(0) vec4f {
     let additive = clamp(s.additive, 0.0, 1.0);
     // Sunk into a void's abyss, covering light takes its colour and added light goes out.
     let abyss = frame.abyss.rgb * (1.0 - additive);
-    let lit = mix(s.color * frame_shade(in.world), abyss, abyss_depth(in.world));
+    let lit = mix(s.color, abyss, abyss_depth(in.world));
     let coverage = min(alpha, 1.0) * (1.0 - additive);
     // The world fog dims the effect's light and lays its own colour over what it covers.
     let fog = world_fog(in.world);

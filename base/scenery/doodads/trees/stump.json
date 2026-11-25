@@ -1,0 +1,16 @@
+{
+  "id": "scenery.doodads.stump",
+  "name": "Overgrown stump",
+  "category": "landmark",
+  "type": "prop",
+  "model": "asset.models.doodads.stump",
+  "blockers": [
+    {
+      "width": 13.2,
+      "depth": 12.74,
+      "shape": "ellipse",
+      "x": 0.0,
+      "z": 0.0
+    }
+  ]
+}

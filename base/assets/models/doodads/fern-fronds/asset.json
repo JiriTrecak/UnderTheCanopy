@@ -1,0 +1,43 @@
+{
+  "id": "asset.models.doodads.fern-fronds",
+  "name": "Fern fronds",
+  "kind": "foliage",
+  "tags": [
+    "tripo",
+    "fern"
+  ],
+  "resources": [
+    {
+      "role": "geometry",
+      "index": 1,
+      "format": "glb"
+    },
+    {
+      "role": "source",
+      "index": 1,
+      "format": "blend"
+    }
+  ],
+  "transform": {
+    "scale": 1,
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "up": "Y",
+    "forward": "+Z"
+  },
+  "capabilities": {
+    "groundContact": {
+      "mode": "pivot"
+    },
+    "wind": {
+      "mode": "tree",
+      "strength": 0.04,
+      "speed": 0.5,
+      "stiffness": 0.8
+    }
+  },
+  "license": "Generated with Tripo (image to 3D) from a gpt-image-2 concept for Under the Canopy; made game-ready by tools/props/import_tripo.py (tools/props/doodads.json)."
+}

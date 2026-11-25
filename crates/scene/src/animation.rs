@@ -421,14 +421,14 @@ pub struct UnitInputs<'a> {
     pub carrying: bool,
     /// The work pose: state name and the strike cycle `(ticks, progress)`.
     pub work: Option<(&'a str, Option<(u32, u32)>)>,
-    /// The model's variant takes work poses (the old `variant === "base"`).
+    /// An animated character takes work poses (the old `variant === "base"`).
     pub works: bool,
     /// Fallback contact of casts (`castContact` of the render asset).
     pub cast_contact: Option<f32>,
     /// Ground speed in the model's own metres per second (world speed over the drawn
     /// scale), measured while moving: gaits with a `nominalSpeed` follow it.
     pub speed: Option<f32>,
-    /// A mission scene's animation (`mission.animate`): the state, the tick it began and
+    /// A map script's animation (`Unit.Animate`): the state, the tick it began and
     /// whether it is held. It plays while the unit stands and fights nothing.
     pub scripted: Option<(&'a str, u32, bool)>,
 }
@@ -467,6 +467,14 @@ pub mod building_states {
     pub const SPAWN: &str = "spawn";
     /// A tower's shot (its crew fired).
     pub const ATTACK: &str = "attack";
+}
+
+/// A felled tree's clips (its `harvestAnimation` model): struck, falling, then lying and
+/// decaying.
+pub mod felling_states {
+    pub const HIT: &str = "hit";
+    pub const FALL: &str = "fall";
+    pub const DECAY: &str = "decay";
 }
 
 /// A tower's shot cuts in almost at once (clip seconds).

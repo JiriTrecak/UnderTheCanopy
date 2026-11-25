@@ -1,8 +1,64 @@
 //! The ground as players see it (D122): the simulation's level heights plus the map's
 //! sculpted shape, which the simulation never walks on. Units, buildings, trees, placed
-//! scenery, ragdolls, missiles and flyers stand on it; the terrain draws it.
+//! scenery, ragdolls, missiles and flyers stand on it; the terrain draws it. [`Floors`]
+//! is what the presenter and the effects it places stand things on: a bridge deck where
+//! they walk one, else this ground.
 
 use canopy_content::map::{MAP_HALO, UtcMap, blocks::Blocks};
+use canopy_sim::{entity::Milli, terrain::Terrain};
+use glam::Vec3;
+use std::sync::Arc;
+
+/// A simulation position in cells (world units).
+pub(crate) fn cells(p: Milli) -> (f64, f64) {
+    (
+        f64::from(p.x) / f64::from(Milli::CELL),
+        f64::from(p.y) / f64::from(Milli::CELL),
+    )
+}
+
+/// What things stand on: a deck where they walk one, else the simulation's ground with
+/// the map's sculpted lift.
+#[derive(Debug, Clone)]
+pub struct Floors {
+    terrain: Arc<Terrain>,
+    surface: Arc<GroundSurface>,
+}
+
+impl Floors {
+    pub fn new(terrain: Arc<Terrain>, surface: Arc<GroundSurface>) -> Self {
+        Self { terrain, surface }
+    }
+
+    pub fn terrain(&self) -> &Terrain {
+        &self.terrain
+    }
+
+    pub fn surface(&self) -> &GroundSurface {
+        &self.surface
+    }
+
+    /// The height of the floor at `position`: deck `deck`, else the ground as drawn.
+    pub fn floor(&self, position: Milli, deck: Option<&str>) -> f32 {
+        let (x, y) = cells(position);
+        let lift = if deck.is_none() {
+            self.surface.lift(x, y)
+        } else {
+            0.0
+        };
+        (self
+            .terrain
+            .floor(x, y, deck)
+            .unwrap_or_else(|| self.terrain.field().sample(x, y))
+            + lift) as f32
+    }
+
+    /// The point on the ground as drawn under `position`, world units.
+    pub fn ground(&self, position: Milli) -> Vec3 {
+        let (x, z) = cells(position);
+        Vec3::new(x as f32, self.floor(position, None), z as f32)
+    }
+}
 
 /// The sculpted offsets over the simulation's ground, per terrain vertex.
 #[derive(Debug, Clone, Default)]

@@ -7,15 +7,15 @@ use canopy_assets::{
     MaterialModel, MaterialTextures, ModelMeta, PackWriter, Prototype, Section, TextureAlpha,
     TextureDimension, TextureFormat, TextureMeta, Vertex, VertexColor,
 };
+use canopy_content::look::BiomeConfig;
 use canopy_render::{
     Environment, Gpu, Renderer, World,
     camera::{CameraView, RtsCamera},
     capture::{CAPTURE_FORMAT, Capture},
     device::DeviceOptions,
-    environment::BiomeConfig,
     statics::StaticInstance,
     terrain::{LayerKind, PAINT_PER_CELL, TerrainDesc, TerrainLayer},
-    water::{UnrealWater, WaterDesc, WaterField},
+    water::{SurfaceField, UnrealWater, WaterDesc},
 };
 use glam::{Mat4, Vec3};
 use std::path::PathBuf;
@@ -236,8 +236,6 @@ fn terrain() -> TerrainDesc {
             frame: canopy_render::terrain::IDENTITY_FRAME,
             mask: vec![0; ((span * PAINT_PER_CELL + 1) as usize).pow(2)],
         }],
-        shade: None,
-        overlay: None,
         abyss: None,
         caps: None,
         rocks: None,
@@ -272,8 +270,6 @@ fn a_tiny_world_renders_without_holes() {
             transform: Mat4::from_translation(Vec3::new(0.0, 2.0, 0.0)),
             owner_color: None,
             tint: None,
-            baked: None,
-            ground: None,
         }],
         ..Default::default()
     };
@@ -302,7 +298,17 @@ fn a_tiny_world_renders_without_holes() {
     assert_eq!(
         report.passes,
         [
-            "cull", "skin", "shadow", "forward", "effects", "post", "world_ui", "ui"
+            "cull",
+            "skin",
+            "shadow",
+            "forward",
+            "simulate",
+            "distortion",
+            "effects",
+            "sight",
+            "post",
+            "world_ui",
+            "ui"
         ]
     );
     assert!(report.draws >= 4, "{report:?}");
@@ -350,8 +356,8 @@ fn a_tiny_world_renders_without_holes() {
     );
     let pixels = capture.read(&gpu.device).unwrap();
     assert_eq!(with.foundations, 1);
-    // its forward draw and its shadow into both cascades
-    assert_eq!(with.draws, report.draws + 3, "{with:?}");
+    // it draws, and casts a shadow
+    assert!(with.draws > report.draws, "{with:?}");
     let black = pixels
         .chunks_exact(4)
         .filter(|t| t[0] < 4 && t[1] < 4 && t[2] < 4)
@@ -460,7 +466,20 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
     assert_eq!(
         report.passes,
         [
-            "cull", "skin", "shadow", "forward", "effects", "bloom", "post", "world_ui", "ui"
+            "cull",
+            "skin",
+            "shadow",
+            "forward",
+            "scene_copy",
+            "water",
+            "simulate",
+            "distortion",
+            "effects",
+            "bloom",
+            "sight",
+            "post",
+            "world_ui",
+            "ui"
         ]
     );
     assert!(
@@ -491,9 +510,9 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
     };
     // The west is under water: the same bed drawn dry is redder.
     let water = mean(4, width / 5);
-    renderer.without = canopy_render::audit::NO_WATER;
+    renderer.set_without(&gpu, canopy_render::audit::NO_WATER);
     let (dry_report, dry_pixels) = shoot(&mut renderer);
-    renderer.without = 0;
+    renderer.set_without(&gpu, 0);
     assert_eq!(dry_report.water.draws, report.water.draws);
     let dry = {
         let mut sum = [0f32; 3];

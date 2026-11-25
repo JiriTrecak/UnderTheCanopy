@@ -264,6 +264,16 @@ A placeable piece of scenery (`scenery/`): a model with its placement rules.
 | **`name`** | string |  |
 | **`water`** | [WaterProfile](#waterprofile) |  |
 
+## `landscape/weather/<id>.json`
+
+A weather: its motes, at most one set of each kind.
+
+| Field | Type | |
+|---|---|---|
+| **`id`** | string | `weather.<name>`. |
+| **`name`** | string |  |
+| **`motes`** | [[Mote](#mote)] |  |
+
 ## `landscape/scatter/<id>.json`
 
 One scatter set.
@@ -303,7 +313,7 @@ An atmosphere: its light, bloom, fog and default weather.
 | **`light`** | [Light](#light) |  |
 | `bloom` | [Bloom](#bloom)? | Bloom of highlights (added before the exposure); none when absent. |
 | `fog` | [Fog](#fog)? | Distance and height fog over the whole world; none when absent. |
-| `weather` | [WeatherKind](#weatherkind)? | The weather of maps that set none. |
+| `weather` | string? | The weather of maps that set none (`weather.<name>`). |
 
 ## `<map>.utcm/map.json`
 
@@ -468,20 +478,20 @@ One of:
 
 ### AmbientOcclusion
 
-Unreal's ambient occlusion settings (its post-process volume's names).
+Unreal's ambient occlusion settings (its post-process volume's), as the occlusion passes take them. Its quality picks the levels and the sample set: above 70 three levels (quarter, half, the picture's own), else two; above 75 six directions at the picture's own level, else three (the lower levels always take six).
 
 | Field | Type | |
 |---|---|---|
 | **`intensity`** | number |  |
-| **`radius`** | number |  |
+| **`radius`** | number | Its radius, in the 400ths of the depth Unreal counts it in. |
 | **`power`** | number |  |
 | **`bias`** | number |  |
-| **`fadeDistance`** | number |  |
+| **`fadeDistance`** | number | Centimetres. |
 | **`fadeRadius`** | number |  |
 | **`mipBlend`** | number |  |
 | **`mipScale`** | number |  |
 | **`mipThreshold`** | number |  |
-| `quality` | number? | Unreal's quality, 0 to 100 (the volume's, capped by the player's setting): above 70 three levels with six directions, else two with three at the picture's own level. 100 when absent. |
+| `quality` | number | Unreal's quality, 0 to 100 (the volume's; the player's setting caps it). 100 when absent. |
 
 ### Amount
 
@@ -654,7 +664,6 @@ A placed scenery object (trees, rocks, props), in world units.
 | `light` | [LightChange](#lightchange)? | Changes to its scenery's light, or a light of its own. |
 | `effects` | [[SceneryEffect](#sceneryeffect)]? | Looping effects it plays besides its scenery's. |
 | `patch` | string? | The patch that made it (D169, [`super::patch`]): it goes when the patch is made again or deleted. Moved or turned by hand, it leaves the patch. |
-| `baked` | [BakedPlacement](#bakedplacement)? | Its baked light, on a map whose landscape carries baked mesh lightmaps (Unreal's lightmaps): its model's second texture coordinates are looked up in that entry. |
 
 ### AuthoringId
 
@@ -676,16 +685,6 @@ A named, coloured frame on the canvas.
 | **`name`** | string |  |
 | **`colour`** | string | `#rrggbb`. |
 | **`rect`** | [number] | Left, top, width, height in canvas units. |
-
-### BakedPlacement
-
-A placed object's baked light: the entry of its map's landscape's mesh lightmaps (`LandscapeFile::meshes`) and where this placement's own rectangle starts in the entry's lightmap and in its shadow map (each instance of an instanced set has its own; a single mesh's are its entry's).
-
-| Field | Type | |
-|---|---|---|
-| **`entry`** | integer |  |
-| **`lightmap`** | [number] |  |
-| **`shadow`** | [number] |  |
 
 ### Band
 
@@ -862,7 +861,7 @@ Ground-plane collision in asset-local metres, independent of the visual mesh.
 
 ### Bloom
 
-Bloom of highlights over `threshold` (linear light), added before the exposure.
+Bloom of highlights over `threshold` (linear light), added before the exposure. An atmosphere without `bloom` has none.
 
 | Field | Type | |
 |---|---|---|
@@ -973,6 +972,16 @@ The literal `"refund"`.
 | `walkable` | [Walkable](#walkable)? |  |
 | `harvesting` | [HarvestingCapability](#harvestingcapability)? |  |
 | `materials` | [[MaterialOverride](#materialoverride)]? | Per-material overrides of the model's own (glTF) materials: blending, faces, emissive pulse, texture scroll (D118). |
+
+### Cascades
+
+Unreal's cascaded shadow maps for its directional light (the renderer's `shadow::cascades`): two cascades, the split at 1 / (1 + `exponent`) of the dynamic shadow distance.
+
+| Field | Type | |
+|---|---|---|
+| **`resolution`** | integer | Texels across each cascade's map. |
+| **`exponent`** | number | Unreal's `CascadeDistributionExponent`. |
+| **`transition`** | number | The share of the near cascade's length it crosses into the far one over. |
 
 ### Cast
 
@@ -1275,11 +1284,11 @@ Walkable deck of a bridge, in asset-local metres.
 
 ### DefinitionPresentation
 
-What a definition adds to its model's display: weapon visuals, cast timing, effects, sounds, and the model's health bar height or animation profile when they differ for this use.
+What a definition adds to its model's display: weapon visuals, cast timing, effects, sounds, and the model's health bar height or whether it is an animated character when they differ for this use.
 
 | Field | Type | |
 |---|---|---|
-| `character` | [Id](#id)? |  |
+| `character` | boolean? |  |
 | `healthHeight` | number? |  |
 | `projectile` | [Id](#id)? | Visual effect of its missiles. |
 | `projectileSocket` | string? | Model node missiles leave from. |
@@ -1359,14 +1368,15 @@ One of:
 
 ### Display
 
-How a model is shown: scale, animation profile, health bar height and, when the automatic framing misses its face, what its close dialogue portrait shows. A definition may override the health bar height and profile for its own use (the placeholder model stands in for many).
+How a model is shown: scale, whether it is an animated character, health bar height, a glow of its own and, when the automatic framing misses its face, what its close dialogue portrait shows. A definition may override the health bar height and the character for its own use (the placeholder model stands in for many).
 
 | Field | Type | |
 |---|---|---|
 | `scale` | number? |  |
-| `character` | [Id](#id)? |  |
+| `character` | boolean | An animated character: gameplay states drive its clips (gaits, attacks, casts, work poses). |
 | `healthHeight` | number? |  |
 | `portrait` | [PortraitFrame](#portraitframe)? |  |
+| `glow` | [ModelGlow](#modelglow)? | Light the model gives off where its colour says (old deposit glow). |
 
 ### Distance
 
@@ -1383,13 +1393,13 @@ Fog by distance from the eye.
 
 | Field | Type | |
 |---|---|---|
-| `style` | [FogStyle](#fogstyle)? | Linear when absent. |
-| `from` | [FogOrigin](#fogorigin)? | `focus` when absent. |
-| **`color`** | string | `#rrggbb`. |
-| `start` | number? | Metres from the eye where it begins (0 when absent). |
-| `end` | number? | Linear: metres from the eye where it is full. |
-| `density` | number? | Exponential styles: thickness per metre past `start` (about 3 / the distance of 95% fog for exponential, 1.7 / it for exponential squared). |
-| `max` | number? | Most fog, 0–1 (1 when absent): what the farthest ground and the sky take. |
+| `style` | [FogStyle](#fogstyle) |  |
+| `from` | [FogOrigin](#fogorigin) |  |
+| **`color`** | [Hex](#hex) |  |
+| `start` | number | Metres from the eye where the fog begins. |
+| `end` | number | Linear: metres from the eye where the fog is full. |
+| `density` | number | Exponential styles: thickness per metre past `start` (about 3 / the distance where it reaches 95% for exponential, 1.7 / it for exponential squared). |
+| `max` | number | Most fog (0–1): what the farthest surfaces and the sky take. |
 
 ### DrainResource
 
@@ -1504,7 +1514,7 @@ The only environment values a map owns; its look comes from the biome.
 |---|---|---|
 | **`hour`** | number | 0 to 24. |
 | **`playing`** | boolean |  |
-| `weather` | [WeatherConditions](#weatherconditions)? |  |
+| `weather` | string? | What drifts through its air (`weather.<name>`, `landscape/weather/`); its atmosphere's default when absent. |
 | `dayMinutes` | number? | Minutes of match time a whole day takes while time passes ([`DAY_MINUTES`] when absent): a mission that turns slowly from dusk to night sets a long day. |
 | `atmosphere` | string? | The atmosphere the map is seen in (`atmosphere.<name>`, D118); its biome's default when absent. |
 | `water` | string? | The water its water takes (`water.<name>`, a profile of `landscape/water/`: still pond, breezy lake, D171); its biome's when absent. |
@@ -1570,9 +1580,9 @@ What a file of an asset is for; its file name spells it in snake case ([`package
 
 `"geometry"` | `"source"` | `"recipe"` | `"build"` | `"image"` | `"albedo"` | `"normal"` | `"roughness"` | `"metalness"` | `"occlusion"` | `"height"` | `"opacity"` | `"team_mask"` | `"emissive"` | `"wind"` | `"animation"` | `"collision"` | `"walkable"` | `"preview"` | `"reference"` | `"data"` | `"grading"` | `"audio"` | `"generation"`
 
-### Finish
+### FinishLook
 
-The passes after the tone mapper: Unreal's FXAA (its console variant) on the display colour, then a luma sharpen held back where neighbouring depths differ.
+The passes after the tone mapper (`shaders/finish.wgsl`): Unreal's FXAA on the display colour, then a luma sharpen.
 
 | Field | Type | |
 |---|---|---|
@@ -1583,50 +1593,53 @@ The passes after the tone mapper: Unreal's FXAA (its console variant) on the dis
 
 ### Fog
 
-Distance fog, height fog, either or both.
+A biome's or a map's fog: distance fog, height fog, either or both.
 
 | Field | Type | |
 |---|---|---|
 | `distance` | [DistanceFog](#distancefog)? |  |
 | `height` | [HeightFog](#heightfog)? |  |
-| `blend` | [FogBlend](#fogblend)? | How surfaces mix with it: `display` (display values, as Warcraft III, the default: a fogged dark place stays dark) or `linear` (in light, which lifts dark places). |
+| `blend` | [FogBlend](#fogblend) | How surfaces mix with the fog (display values when absent, D121). |
 
 ### FogBlend
 
-How surfaces mix with the fog.
+How a surface's colour mixes with the fog's.
 
-`"linear"` | `"display"`
+One of:
 
-### FogOfWar
+- `"linear"`: In linear light, as light scatters: a little dark fog over black lifts it a lot (a quarter of `#3c463c` over black shows as `#1a1c1a`), which washes dark places out (D120). Kept as an option.
+- `"display"`: In display values, as Warcraft III mixes it (the default, D121): black takes the fog's share of the fog's displayed colour (a quarter of `#3c463c` shows as `#0f120f`), so a fogged dark place stays dark while distant ground still sinks into the fog's colour.
 
-A fog of war on the scene's light: out of sight it becomes saturate(0.8 x light + 0.1) x `color`, a quarter desaturated, before the tone mapper.
+### FogOfWarLook
+
+The fog of war (a post-process material before the tone mapper): out of sight the scene's light becomes saturate(0.8 x light + 0.1) x `color`, a quarter desaturated.
 
 | Field | Type | |
 |---|---|---|
 | **`color`** | [number] |  |
 | **`ring`** | number | Metres between the 16 rings the sight's edge is blurred over. |
 | **`noiseTile`** | number | Metres one repeat of the edge's drifting noise covers. |
-| **`strengthMultiplier`** | number | The fog's strength multiplier and sum: the scene's own share is saturate(multiplier x the display-encoded sight + sum), so a sum above 0 lets the scene through everywhere. |
+| **`strengthMultiplier`** | number | The fog's strength multiplier and sum: the scene's own share is saturate(multiplier x the display-encoded sight + sum). |
 | **`strengthSum`** | number |  |
 
 ### FogOrigin
 
-Where distance fog counts from.
+Where distance fog counts its distances from.
 
 One of:
 
 - `"eye"`: The eye, as Warcraft III does: zooming out fogs more of the view.
-- `"focus"`: The camera's focus (the default): distances count past the eye's distance to what it looks at, so the view fogs the same at every zoom.
+- `"focus"`: The camera's focus (the default): `start` and `end` count from the eye's distance to what it looks at, so the view at its focus fogs the same at every zoom.
 
 ### FogStyle
 
-How distance fog thickens (Warcraft III's styles).
+How distance fog thickens with distance (Warcraft III's fog styles).
 
 One of:
 
 - `"linear"`: From none at `start` to full at `end`.
-- `"exponential"`: Thick near, a long tail: `1 − exp(−density · x)`.
-- `"exponentialSquared"`: Clear near, then a wall: `1 − exp(−(density · x)²)`.
+- `"exponential"`: `1 − exp(−density · x)`: thick near, a long tail.
+- `"exponentialSquared"`: `1 − exp(−(density · x)²)`: clear near, then a wall.
 
 ### Footprint
 
@@ -1684,6 +1697,16 @@ The literal `"delivery"`.
 | `lookoutRadius` | number? |  |
 | `crew` | [Id](#id)? | A tower's own gunner: this unit stands in the lookout whenever the building is complete, cannot leave or take orders, and goes with the building. |
 
+### GlowTerm
+
+One term of a [`ModelGlow`]: how far the albedo weighed by `weights` lies from `from` to `to` (it ends after it starts).
+
+| Field | Type | |
+|---|---|---|
+| **`weights`** | [number] |  |
+| **`from`** | number |  |
+| **`to`** | number |  |
+
 ### GnawSpot
 
 One place a worker gnaws a fruit site from (D167): `x`, `y` in cells from the site's middle in its own frame, where +y faces its hall (turned with the site), and how long one load takes there.
@@ -1696,12 +1719,10 @@ One place a worker gnaws a fruit site from (D167): `x`, `y` in cells from the si
 
 ### GradeLut
 
-A 16³ colour look-up table: `rgb` is 4096 `rrggbb` entries, red fastest, then green, then blue; `intensity` 0–1 blends it over the identity.
-
 | Field | Type | |
 |---|---|---|
 | **`intensity`** | number |  |
-| **`rgb`** | string |  |
+| **`rgb`** | string | 4096 `rrggbb` entries, red fastest. |
 
 ### Graph
 
@@ -1806,11 +1827,11 @@ Fog lying low: densest at and below `top`, thinning upward.
 
 | Field | Type | |
 |---|---|---|
-| `color` | string? | `#rrggbb`; the distance fog's colour when absent. |
-| **`top`** | number | World height (metres) at and below which it is densest; cliff level n stands at 3n metres. |
+| `color` | [Hex](#hex)? | Its colour; the distance fog's when absent. |
+| **`top`** | number | World height (metres) at and below which it is densest. Ground at cliff level n stands at 3n metres. |
 | **`falloff`** | number | Metres above `top` over which its density falls to a third. |
 | **`density`** | number | Thickness per metre of view where densest. |
-| `max` | number? | Most fog, 0–1 (1 when absent). |
+| `max` | number | Most fog (0–1). |
 
 ### HeightMode
 
@@ -1818,6 +1839,10 @@ One of:
 
 - `"terrain"`: Stands on the terrain, `elevation` above it.
 - `"absolute"`: `elevation` is the absolute height.
+
+### Hex
+
+string
 
 ### Hill
 
@@ -1933,7 +1958,6 @@ Saved landscape appearance. Generator inputs (`strokes`, `cover`, rivers, import
 | Field | Type | |
 |---|---|---|
 | **`environment`** | [EnvironmentConditions](#environmentconditions) |  |
-| `ground` | string? | The ground drawn as an Unreal-style landscape (docs/renderer.md, the lighting model, D182): a landscape asset's id. Without it the blocks' terrain is drawn. |
 
 ### Layer
 
@@ -2224,6 +2248,16 @@ One computer player of a mission. Players the mission lists nowhere stay out of 
 
 `"box"` | `"ellipse"`
 
+### ModelGlow
+
+A colour-keyed glow added to a model's emission (old deposit glow): `color · strength · Π smoothstep(from, to, weights · albedo)` over its three terms.
+
+| Field | Type | |
+|---|---|---|
+| **`color`** | [number] | Linear colour. |
+| **`strength`** | number | 0–8. |
+| **`terms`** | [[GlowTerm](#glowterm)] |  |
+
 ### ModelTransform
 
 The authored transform; placement scale and rotation apply outside it.
@@ -2245,6 +2279,26 @@ One of:
 - `"complete"`: A building's construction or upgrade is finished.
 - `"death"`: It dies, or a building falls.
 - `"impact"`: Its blow or missile lands on its target (heard at the target).
+
+### Mote
+
+Motes of one kind round the view.
+
+| Field | Type | |
+|---|---|---|
+| **`kind`** | [MoteKind](#motekind) |  |
+| **`count`** | integer | How many drift in the field round the view, 1 to [`MAX_MOTES`]. |
+| **`color`** | [number] | Linear colour: what snow and rain tint the light falling on them by, and the glow of fireflies (their cores run whiter). |
+
+### MoteKind
+
+What a mote is and how it moves.
+
+One of:
+
+- `"snow"`: Soft flakes drifting down, swaying in a breeze.
+- `"rain"`: Thin streaks falling fast, slanted by the wind.
+- `"fireflies"`: Sparks wandering low over the ground in loose swarms, blinking (D92).
 
 ### Movement
 
@@ -2607,6 +2661,20 @@ How an ability looks and sounds: caster animations, icon and visual effects by e
 | **`effects`** | [[EffectBinding](#effectbinding)] |  |
 | `push` | number? | How hard a body its damage kills is thrown along the blow, from where it came to where it landed (D114): world units per second at the top of the body; the game's default without. |
 
+### PresentationState
+
+What a model is doing, as its presentation effects and sounds name it (D65, D97).
+
+One of:
+
+- `"walk"` | `"run"` | `"charge"` | `"attack"` | `"hit"` | `"carry"` | `"carry_walk"` | `"carry_run"` | `"build"` | `"chop"`
+- `"always"`: Whenever it stands in sight (a building complete).
+- `"move"`: A unit walking, running, carrying or charging.
+- `"cast"`: A unit in any cast.
+- `"idle"`: A unit's animation states.
+- `"work"`: A building training, researching, upgrading, reviving, earning or gathered from.
+- `"spawn"`: A building's trained unit leaving, once per unit.
+
 ### Production
 
 | Field | Type | |
@@ -2926,16 +2994,6 @@ A looping effect a piece of scenery plays while it is on screen (a torch's flame
 
 `"physical"` | `"painted"`
 
-### ShadowCascades
-
-Unreal's cascaded shadow maps for its directional light: two cascades, the split at 1 / (1 + `exponent`) of the dynamic shadow distance.
-
-| Field | Type | |
-|---|---|---|
-| **`resolution`** | integer | Texels across each cascade's map (a power of two, 512 to 4096). |
-| **`exponent`** | number | Unreal's `CascadeDistributionExponent`. |
-| **`transition`** | number | The share of the near cascade's length it crosses into the far one over (`CascadeTransitionFraction` x `r.Shadow.CSM.TransitionScale`). |
-
 ### Shape
 
 A stroke: `points` in map cells `[x, z]`.
@@ -3020,7 +3078,7 @@ A sound a unit or building makes: looping while it is in `state` (the states of 
 | Field | Type | |
 |---|---|---|
 | **`sound`** | [Id](#id) |  |
-| `state` | string? |  |
+| `state` | [PresentationState](#presentationstate)? |  |
 | `event` | string? |  |
 | `on` | [Moment](#moment)? |  |
 
@@ -3132,12 +3190,12 @@ Reapplication refreshes all stacks; additive numeric modifiers scale per stack.
 
 ### StateEffect
 
-An effect a building or unit plays from one of its model's sockets: looping for as long as it is in `state` ([`StateEffect::BUILDING_STATES`], [`StateEffect::UNIT_STATES`]), or once whenever its clip crosses the animation event `event`. Exactly one of `state` and `event`.
+An effect a building, unit or item plays from one of its model's sockets: looping for as long as it is in `state` (one of its kind's [`PresentationState::of`]), or once whenever its clip crosses the animation event `event`. Exactly one of `state` and `event`.
 
 | Field | Type | |
 |---|---|---|
 | **`effect`** | [Id](#id) |  |
-| `state` | string? |  |
+| `state` | [PresentationState](#presentationstate)? |  |
 | `event` | string? |  |
 | `socket` | string? | Socket name (`capabilities.sockets`) or a model node named `socket*`; the model's origin without one. |
 
@@ -3577,19 +3635,6 @@ A missile that jumps on from each victim to the nearest other enemy (arcs).
 ### WeaponFilter
 
 `"melee"` | `"projectile"` | `"any"`
-
-### WeatherConditions
-
-| Field | Type | |
-|---|---|---|
-| **`kind`** | [WeatherKind](#weatherkind) |  |
-
-### WeatherKind
-
-One of:
-
-- `"clear"` | `"rain"` | `"snow"` | `"spores"`
-- `"enchantedForest"`: Fireflies drifting low over the ground (D92).
 
 ### Wind
 

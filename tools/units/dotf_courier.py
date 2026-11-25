@@ -273,7 +273,7 @@ asset = {
         ],
         'groundContact': {'mode': 'pivot'},
     },
-    'display': {'scale': DISPLAY_SCALE, 'character': 'base', 'healthHeight': round((height + 0.3) * DISPLAY_SCALE, 1)},
+    'display': {'scale': DISPLAY_SCALE, 'character': True, 'healthHeight': round((height + 0.3) * DISPLAY_SCALE, 1)},
     'license': 'Generated with Tripo (image to 3D, Retopo, segmentation) from an ImageGen (gpt-image-2) concept for '
                'Under the Canopy; prepared and animated by tools/units/dotf_courier.py.',
 }

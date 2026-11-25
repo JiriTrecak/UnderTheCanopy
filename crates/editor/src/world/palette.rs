@@ -277,7 +277,7 @@ fn sheet(pack: &Pack, entry: &str) -> Option<Sheet> {
 }
 
 /// A piece of a sheet of `cells` squares a side, whole in a [`SIZE`] square.
-fn piece(sheet: &Sheet, cells: u32, piece: &canopy_render::environment::DetailPiece) -> ColorImage {
+fn piece(sheet: &Sheet, cells: u32, piece: &canopy_content::look::DetailPiece) -> ColorImage {
     let size = SIZE as usize;
     let cell = [
         sheet.width as f32 / cells.max(1) as f32,

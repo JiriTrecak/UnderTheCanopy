@@ -81,7 +81,7 @@
   ],
   "ground": [
     {
-      "set": "wood-grave",
+      "set": "forest-floor",
       "group": "Stains",
       "cover": 0.6,
       "size": [
@@ -90,7 +90,7 @@
       ]
     },
     {
-      "set": "wood-grave",
+      "set": "forest-floor",
       "group": "Litter",
       "cover": 0.15
     }

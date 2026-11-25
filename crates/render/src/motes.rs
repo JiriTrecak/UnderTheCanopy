@@ -1,10 +1,12 @@
 //! A map's weather (`shaders/motes.wgsl`): snow drifting down, rain streaking through the
-//! view and fireflies wandering over the ground ([`crate::environment::Weather`]). They are
-//! generated on the GPU from the instance index in fields that follow the camera and wrap
-//! around it, so they need no buffers beyond one uniform. Render only.
+//! view and fireflies wandering over the ground, as many and as coloured as the weather's
+//! motes say (`canopy_content::look::WeatherFile`). They are generated on the GPU from the
+//! instance index in fields that follow the camera and wrap around it, so they need no
+//! buffers beyond one uniform. Render only.
 
-use crate::{camera::CameraView, environment::Motes, targets};
+use crate::{camera::CameraView, targets};
 use bytemuck::{Pod, Zeroable};
+use canopy_content::look::{Mote, MoteKind};
 use glam::Vec3;
 use wgpu::util::DeviceExt;
 
@@ -32,10 +34,41 @@ struct MotesUniform {
     weather_color: [f32; 4],
     // x firefly count, y the field's half size, z its height, w brightness
     fireflies: [f32; 4],
+    // rgb: the snow's and the rain's tint, the fireflies' glow (linear)
+    snow_color: [f32; 4],
+    rain_color: [f32; 4],
+    firefly_color: [f32; 4],
+}
+
+/// Each kind's count and colour (none: zero).
+#[derive(Debug, Clone, Copy, Default)]
+struct Kinds {
+    snow: (u32, [f32; 3]),
+    rain: (u32, [f32; 3]),
+    fireflies: (u32, [f32; 3]),
+}
+
+impl Kinds {
+    fn of(motes: &[Mote]) -> Self {
+        let mut out = Self::default();
+        for m in motes {
+            let slot = match m.kind {
+                MoteKind::Snow => &mut out.snow,
+                MoteKind::Rain => &mut out.rain,
+                MoteKind::Fireflies => &mut out.fireflies,
+            };
+            *slot = (m.count, m.color);
+        }
+        out
+    }
+}
+
+fn rgb(c: [f32; 3]) -> [f32; 4] {
+    [c[0], c[1], c[2], 0.0]
 }
 
 pub struct MotesGpu {
-    config: Motes,
+    config: Kinds,
     buffer: wgpu::Buffer,
     group: wgpu::BindGroup,
     snow: wgpu::RenderPipeline,
@@ -47,7 +80,7 @@ pub struct MotesGpu {
 impl MotesGpu {
     pub fn new(
         device: &wgpu::Device,
-        config: &Motes,
+        motes: &[Mote],
         frame_layout: &wgpu::BindGroupLayout,
     ) -> Self {
         let _span = tracing::info_span!("motes_upload").entered();
@@ -120,7 +153,7 @@ impl MotesGpu {
             alpha: wgpu::BlendComponent::OVER,
         };
         Self {
-            config: *config,
+            config: Kinds::of(motes),
             buffer,
             group,
             snow: pipeline("vs_snow", "fs_weather", wgpu::BlendState::ALPHA_BLENDING),
@@ -152,30 +185,29 @@ impl MotesGpu {
             ],
             right: [right.x, right.y, right.z, 0.0],
             up: [up.x, up.y, up.z, 0.0],
-            weather: [c.snow as f32, c.rain as f32, FIELD, WEATHER_HEIGHT],
+            weather: [c.snow.0 as f32, c.rain.0 as f32, FIELD, WEATHER_HEIGHT],
             weather_color: [weather_light.x, weather_light.y, weather_light.z, 0.0],
             fireflies: [
-                c.fireflies as f32,
+                c.fireflies.0 as f32,
                 FIELD * FIREFLY_FIELD,
                 FIREFLY_HEIGHT,
                 FIREFLY_BRIGHTNESS,
             ],
+            snow_color: rgb(c.snow.1),
+            rain_color: rgb(c.rain.1),
+            firefly_color: rgb(c.fireflies.1),
         };
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&uniform));
     }
 
     /// The map's snow and rain (blended over the scene) and fireflies (additive); returns
     /// the draw count.
-    pub fn draw_weather<'a>(
-        &'a self,
-        pass: &mut wgpu::RenderPass<'a>,
-        frame: &'a wgpu::BindGroup,
-    ) -> u32 {
+    pub fn draw_weather(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         let mut draws = 0;
         for (count, pipeline) in [
-            (self.config.snow, &self.snow),
-            (self.config.rain, &self.rain),
-            (self.config.fireflies, &self.fireflies),
+            (self.config.snow.0, &self.snow),
+            (self.config.rain.0, &self.rain),
+            (self.config.fireflies.0, &self.fireflies),
         ] {
             if count == 0 {
                 continue;

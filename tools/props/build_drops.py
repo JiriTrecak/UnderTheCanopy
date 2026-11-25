@@ -10,16 +10,18 @@ down to where its surface meets the ground at the contact angle, in arc length s
     dx/ds = cos(phi), dz/ds = sin(phi), dphi/ds = 2 + bond * z - sin(phi) / x
 (z measured down from the apex; `bond` is gravity against surface tension, the Bond number:
 0 a spherical cap, large a puddle). It is revolved round the vertical axis and closed by a
-flat base, then scaled to its width. Writes base/assets/mega/models/<name>/ and
-base/scenery/mega/<name>.json."""
-import json, math, os
+flat base, then scaled to its width. Writes base/assets/mega/models/<name>/ and its generic
+doodad file (`doodad_path`)."""
+import json, math, os, sys
 
 import bpy
 import bmesh
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doodad_path
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ASSETS = os.path.join(ROOT, 'base', 'assets', 'mega', 'models')
-SCENERY = os.path.join(ROOT, 'base', 'scenery', 'mega')
 
 # name, title, Bond number, contact angle (degrees), width (m), rings, segments
 DROPS = [
@@ -137,8 +139,9 @@ def build(name, title, bond, contact, width, rings, segments):
     if width >= 6:
         scenery['blocker'] = {'width': round(width * 0.8, 2), 'depth': round(width * 0.8, 2),
                               'shape': 'ellipse'}
-    os.makedirs(SCENERY, exist_ok=True)
-    with open(os.path.join(SCENERY, name + '.json'), 'w') as f:
+    file = doodad_path.path(ROOT, scenery['id'])
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    with open(file, 'w') as f:
         json.dump(scenery, f, indent=2)
         f.write('\n')
     print(f'built {name}: {width:.1f} m wide, {height:.2f} m tall, contact {contact} deg, bond {bond}')
