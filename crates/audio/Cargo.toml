@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+# No doc examples to test (the docs' blocks are `text`): skip rustdoc's test pass.
+doctest = false
+
 [dependencies]
 canopy-assets = { path = "../assets" }
 canopy-content = { path = "../content" }

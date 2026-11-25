@@ -418,17 +418,23 @@ mod tests {
             seed % n
         };
         let kinds = BlockKind::ALL;
-        // A map drawn one pixel a cell, and one drawn at half that.
-        for size in [256, 1024] {
+        // A map drawn one pixel a cell, and one drawn two cells a pixel, as a map wider
+        // than the picture's resolution is: small maps keep the test quick.
+        for (size, n) in [(64, 64), (256, 128)] {
             let area = Playable {
                 x: 8,
                 z: 8,
                 width: size - 16,
                 height: size - 16,
             };
+            // `picture` at `n` pixels a side.
+            let whole = |blocks: &Blocks| {
+                let mut image = egui::ColorImage::new([n, n], vec![Color32::BLACK; n * n]);
+                paint(size, area, blocks, &mut image, (0, 0, n - 1, n - 1));
+                image
+            };
             let mut blocks = Blocks::flat(size);
-            let mut image = picture(size, area, &blocks);
-            let n = image.size[0];
+            let mut image = whole(&blocks);
             for _ in 0..40 {
                 let before = blocks.clone();
                 let (x, z) = (next(blocks.side) as i32, next(blocks.side) as i32);
@@ -447,7 +453,7 @@ mod tests {
                 if let Some(rect) = changed_pixels(size, n, &blocks, &before) {
                     paint(size, area, &blocks, &mut image, rect);
                 }
-                assert!(image == picture(size, area, &blocks));
+                assert!(image == whole(&blocks));
             }
         }
     }

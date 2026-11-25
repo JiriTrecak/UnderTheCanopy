@@ -1674,15 +1674,30 @@ mod tests {
             }
         }
         assert!(!files.is_empty());
-        let off: Vec<_> = files
-            .iter()
-            .filter(|path| {
-                let text = std::fs::read_to_string(path).unwrap();
-                let value: Value = serde_json::from_str(&text).unwrap();
-                format(&value) != text
-            })
-            .map(|p| p.strip_prefix(&base).unwrap().display().to_string())
-            .collect();
+        // Thousands of files: read and formatted on every core.
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let off: Vec<_> = std::thread::scope(|scope| {
+            let workers: Vec<_> = files
+                .chunks(files.len().div_ceil(threads))
+                .map(|chunk| {
+                    scope.spawn(|| {
+                        chunk
+                            .iter()
+                            .filter(|path| {
+                                let text = std::fs::read_to_string(path).unwrap();
+                                let value: Value = serde_json::from_str(&text).unwrap();
+                                format(&value) != text
+                            })
+                            .map(|p| p.strip_prefix(&base).unwrap().display().to_string())
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            workers
+                .into_iter()
+                .flat_map(|w| w.join().unwrap())
+                .collect()
+        });
         assert!(off.is_empty(), "not in the file format: {off:?}");
     }
 }

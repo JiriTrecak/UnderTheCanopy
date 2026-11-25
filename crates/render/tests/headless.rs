@@ -246,21 +246,32 @@ fn terrain() -> TerrainDesc {
     }
 }
 
+/// The one device every test renders with, as the game's renderers share theirs (its kept
+/// pipelines too); `None` without a GPU adapter or on a software one.
+fn gpu() -> Option<&'static Gpu> {
+    static GPU: std::sync::OnceLock<Option<Gpu>> = std::sync::OnceLock::new();
+    GPU.get_or_init(|| {
+        let Some(gpu) = Gpu::headless(DeviceOptions::default()).unwrap() else {
+            eprintln!("no GPU adapter: skipped");
+            return None;
+        };
+        if gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            eprintln!("software adapter {}: skipped", gpu.name());
+            return None;
+        }
+        Some(gpu)
+    })
+    .as_ref()
+}
+
 #[test]
 fn a_tiny_world_renders_without_holes() {
-    let Some(gpu) = Gpu::headless(DeviceOptions::default()).unwrap() else {
-        eprintln!("no GPU adapter: skipped");
-        return;
-    };
-    if gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-        eprintln!("software adapter {}: skipped", gpu.name());
-        return;
-    }
+    let Some(gpu) = gpu() else { return };
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
     biome.validate().unwrap();
     let environment = Environment::new(&biome);
     let (width, height) = (256, 144);
-    let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
+    let mut renderer = Renderer::new(gpu, CAPTURE_FORMAT, [width, height], environment);
     let pack_path = write_pack();
     let pack = canopy_assets::Pack::load(&pack_path).unwrap();
     let world = World {
@@ -273,7 +284,7 @@ fn a_tiny_world_renders_without_holes() {
         }],
         ..Default::default()
     };
-    renderer.load_world(&gpu, &pack, &world).unwrap();
+    renderer.load_world(gpu, &pack, &world).unwrap();
     let mut camera = RtsCamera::new([0.0, 0.0], None);
     camera.zoom_range = (0.05, 2.0);
     camera.set_zoom(0.3);
@@ -283,7 +294,7 @@ fn a_tiny_world_renders_without_holes() {
     );
     let capture = Capture::new(&gpu.device, width, height);
     let report = renderer.render(
-        &gpu,
+        gpu,
         &view,
         1.0,
         &capture.view,
@@ -340,7 +351,7 @@ fn a_tiny_world_renders_without_holes() {
     // A building foundation on the mound's flank, its base above the falling ground:
     // the pad and bank draw (and cast a shadow) without holes.
     renderer.set_foundations(
-        &gpu,
+        gpu,
         &[canopy_render::terrain::foundations::Foundation {
             center: [6.0, 4.0],
             half: [3.0, 2.0],
@@ -348,7 +359,7 @@ fn a_tiny_world_renders_without_holes() {
         }],
     );
     let with = renderer.render(
-        &gpu,
+        gpu,
         &view,
         1.0,
         &capture.view,
@@ -378,27 +389,15 @@ fn lake() -> TerrainDesc {
     t
 }
 
-fn gpu() -> Option<Gpu> {
-    let gpu = Gpu::headless(DeviceOptions::default()).unwrap()?;
-    if gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-        eprintln!("software adapter {}: skipped", gpu.name());
-        return None;
-    }
-    Some(gpu)
-}
-
 #[test]
 fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
-    let Some(gpu) = gpu() else {
-        eprintln!("no GPU: skipped");
-        return;
-    };
+    let Some(gpu) = gpu() else { return };
     let mut biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
     biome.bloom.strength = 0.3;
     biome.validate().unwrap();
     let environment = Environment::new(&biome);
     let (width, height) = (256, 144);
-    let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
+    let mut renderer = Renderer::new(gpu, CAPTURE_FORMAT, [width, height], environment);
     let pack_path = write_pack();
     let pack = canopy_assets::Pack::load(&pack_path).unwrap();
     let terrain = lake();
@@ -433,7 +432,7 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
         terrain: Some(terrain.clone()),
         ..Default::default()
     };
-    renderer.load_world(&gpu, &pack, &world).unwrap();
+    renderer.load_world(gpu, &pack, &world).unwrap();
     let mut camera = RtsCamera::new([-6.0, 0.0], None);
     camera.zoom_range = (0.05, 2.0);
     camera.set_zoom(0.3);
@@ -444,7 +443,7 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
     let capture = Capture::new(&gpu.device, width, height);
     let shoot = |renderer: &mut Renderer| {
         let report = renderer.render(
-            &gpu,
+            gpu,
             &view,
             2.0,
             &capture.view,
@@ -510,9 +509,9 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
     };
     // The west is under water: the same bed drawn dry is redder.
     let water = mean(4, width / 5);
-    renderer.set_without(&gpu, canopy_render::audit::NO_WATER);
+    renderer.set_without(gpu, canopy_render::audit::NO_WATER);
     let (dry_report, dry_pixels) = shoot(&mut renderer);
-    renderer.set_without(&gpu, 0);
+    renderer.set_without(gpu, 0);
     assert_eq!(dry_report.water.draws, report.water.draws);
     let dry = {
         let mut sum = [0f32; 3];
@@ -535,7 +534,7 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
 
     // Half render scale: the same picture at the output size, no holes.
     renderer.set_quality(
-        &gpu,
+        gpu,
         canopy_render::Quality {
             render_scale: 0.5,
             ..Default::default()
@@ -562,18 +561,16 @@ fn a_tiny_lake_renders_with_its_water_and_every_post_effect() {
 /// sRGB space through the capture's non-sRGB view, as the old browser HUD did (D33).
 #[test]
 fn the_ui_pass_composites_the_hud_in_srgb_space() {
-    let Some(gpu) = gpu() else {
-        return;
-    };
+    let Some(gpu) = gpu() else { return };
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
     let environment = Environment::new(&biome);
     let (width, height) = (64, 32);
-    let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
+    let mut renderer = Renderer::new(gpu, CAPTURE_FORMAT, [width, height], environment);
     let capture = Capture::new(&gpu.device, width, height);
     let view: CameraView =
         RtsCamera::new([0.0, 0.0], None).view(2.0, &canopy_render::camera::FlatGround);
     let shoot = |renderer: &mut Renderer| {
-        renderer.render(&gpu, &view, 0.0, &capture.view, Some(&|e| capture.copy(e)));
+        renderer.render(gpu, &view, 0.0, &capture.view, Some(&|e| capture.copy(e)));
         capture.read(&gpu.device).unwrap()
     };
     let background = shoot(&mut renderer);
@@ -595,8 +592,8 @@ fn the_ui_pass_composites_the_hud_in_srgb_space() {
         quads: 0..2,
     }];
     list.atlas.size = 64;
-    let ui = renderer.ui_mut(&gpu);
-    ui.submit(&gpu, &list);
+    let ui = renderer.ui_mut(gpu);
+    ui.submit(gpu, &list);
     ui.set_target(Some(capture.ui_view.clone()));
     let hud = shoot(&mut renderer);
     let at = |pixels: &[u8], x: usize, y: usize| {
@@ -635,7 +632,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
     let biome: BiomeConfig = serde_json::from_str(BIOME).unwrap();
     let environment = Environment::new(&biome);
     let (width, height) = (256, 144);
-    let mut renderer = Renderer::new(&gpu, CAPTURE_FORMAT, [width, height], environment);
+    let mut renderer = Renderer::new(gpu, CAPTURE_FORMAT, [width, height], environment);
     let pack_path = write_pack();
     let pack = canopy_assets::Pack::load(&pack_path).unwrap();
     let world = World {
@@ -643,10 +640,10 @@ fn effects_fog_world_ui_and_hud_images_render() {
         actor_models: vec!["cube".into()],
         ..Default::default()
     };
-    renderer.load_world(&gpu, &pack, &world).unwrap();
-    renderer.bake_minimap(&gpu, 32, [0.0, 0.0, 32.0], 64);
+    renderer.load_world(gpu, &pack, &world).unwrap();
+    renderer.bake_minimap(gpu, 32, [0.0, 0.0, 32.0], 64);
     renderer.set_portrait(
-        &gpu,
+        gpu,
         Some(PortraitSubject {
             instance: ActorInstance::rest(0, Mat4::IDENTITY),
             building: false,
@@ -665,7 +662,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
     let capture = Capture::new(&gpu.device, width, height);
     let shoot = |renderer: &mut Renderer| {
         let report = renderer.render(
-            &gpu,
+            gpu,
             &view,
             1.0,
             &capture.view,
@@ -792,7 +789,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
     // everywhere it is as before where the map is (the map covers x, z ≥ 0 here).
     let cells = vec![0u8; 64 * 64];
     renderer.set_fog(
-        &gpu,
+        gpu,
         Some(FogCells {
             size: 64,
             cells: &cells,
@@ -811,7 +808,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
     };
     let seen = vec![2u8; 64 * 64];
     renderer.set_fog(
-        &gpu,
+        gpu,
         Some(FogCells {
             size: 64,
             cells: &seen,
@@ -825,7 +822,7 @@ fn effects_fog_world_ui_and_hud_images_render() {
         mean(&dark),
         mean(&bright)
     );
-    renderer.set_fog(&gpu, None);
+    renderer.set_fog(gpu, None);
 
     // The HUD images.
     let read = |texture: &wgpu::Texture| {
