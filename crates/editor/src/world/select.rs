@@ -1000,7 +1000,7 @@ impl Tool for Hooks {
         session: &mut Session,
         f: &Frame,
         _pass: &mut Pass,
-        _op: &mut BlockOp,
+        _area: &Area,
         _c: (i32, i32),
         p: Vec3,
     ) {
@@ -1072,7 +1072,7 @@ impl Tool for Hooks {
         session: &mut Session,
         f: &Frame,
         _pass: &mut Pass,
-        _op: &BlockOp,
+        _area: &Area,
         drag: &Drag,
         p: Vec3,
     ) {
@@ -1154,16 +1154,9 @@ impl Tool for Hooks {
         Some(held.unwrap_or(p.y))
     }
 
-    fn finish(
-        &self,
-        session: &mut Session,
-        f: &Frame,
-        pass: &mut Pass,
-        op: BlockOp,
-        grabbed: bool,
-    ) {
-        let moved = match (op.path.first(), op.path.last()) {
-            (Some(a), Some(b)) if op.path.len() > 1 => {
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, area: Area, grabbed: bool) {
+        let moved = match (area.path.first(), area.path.last()) {
+            (Some(a), Some(b)) if area.path.len() > 1 => {
                 Some((f64::from(b[0] - a[0]), f64::from(b[1] - a[1])))
             }
             _ => None,
@@ -1184,8 +1177,8 @@ impl Tool for Hooks {
                     }
                 }
             }
-            (Some(_), _) => select_in_box(session, f, &op.path),
-            _ => click(session, f, &op.path),
+            (Some(_), _) => select_in_box(session, f, &area.path),
+            _ => click(session, f, &area.path),
         }
     }
 

@@ -181,61 +181,131 @@ pub fn set_shape(
     })
 }
 
-/// One block edit, as a drag of a tool does it.
-#[derive(Debug, Clone)]
-pub struct BlockOp {
-    pub tool: BlockTool,
-    /// Columns (inclusive) of the dragged area.
+/// Where a block operation works: the box of columns `from`–`to` (inclusive); with
+/// `brush`, the blocks within `radius` of the stroke `path` (world cells); with `fill`,
+/// those inside the loop `path` draws. Cells, Walls and Grass reach `radius` cells.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Area {
     pub from: (i32, i32),
     pub to: (i32, i32),
-    /// Shift: lower for Raise, remove for Ramp and Cut.
-    pub reverse: bool,
-    pub kind: BlockKind,
-    /// Level: the level to set (default: the level where the drag began).
-    pub level: Option<u8>,
-    /// Cut: the world point (x, z) whose nearest corner of `to` is cut; Ramp: where the
-    /// ramp is centred (or, removing, a point on it).
-    pub point: Option<[f32; 2]>,
-    /// The stroke in world cells (x, z): a brush tool's line, the cells painted (or with
-    /// `fill`, the outline filled).
     pub path: Vec<[f32; 2]>,
-    /// Block tools follow `path` instead of the box.
     pub brush: bool,
-    /// The brush's radius: blocks for block tools, cells for Cells.
-    pub radius: f32,
-    /// Cells: fill the polygon `path` instead of painting along it.
     pub fill: bool,
-    /// Shape: its brush.
-    pub sculpt: Option<sculpt::Sculpt>,
-    /// Ground: the soil painted (0 the base, n the biome's ground layer n); Walls: the wall
-    /// (0 the biome's, n its wall n); Grass: the kind (n the biome's grass n).
-    pub ground: u8,
-    /// Slope: which side of the edge gives way.
-    pub slope: slope::SlopeMode,
-    /// Ramp: what it stamps, centred on `point`.
-    pub ramp: ramp::Stamp,
+    pub radius: f32,
+}
+
+impl Area {
+    /// The box `from`–`to`.
+    pub fn boxed(from: (i32, i32), to: (i32, i32)) -> Self {
+        Self {
+            from,
+            to,
+            path: Vec::new(),
+            brush: false,
+            fill: false,
+            radius: 1.0,
+        }
+    }
+
+    /// Along the stroke `path` within `radius`.
+    pub fn stroke(path: Vec<[f32; 2]>, radius: f32) -> Self {
+        Self {
+            path,
+            brush: true,
+            radius,
+            ..Self::boxed((0, 0), (0, 0))
+        }
+    }
+}
+
+/// What a block tool does over its [`Area`], with what that tool reads.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    /// Each block a level up, or down.
+    Raise { lower: bool },
+    /// Each block to `level`, or to the level of the block the drag began on.
+    Level { level: Option<u8> },
+    /// Each block to `kind`.
+    Paint { kind: BlockKind },
+    /// An old ramp of blocks (D140) stamped centred on `point` (else the stroke's first
+    /// point), or the one there taken away.
+    Ramp {
+        point: Option<[f32; 2]>,
+        stamp: ramp::Stamp,
+        remove: bool,
+    },
+    /// The corner of block `to` nearest `point` cut at 45°, or the cut taken away (a cut
+    /// there already goes too).
+    Cut {
+        point: Option<[f32; 2]>,
+        remove: bool,
+    },
+    /// Cells painted `kind`, levels kept, or back to ground.
+    Cells { kind: BlockKind, clear: bool },
+    /// The turning corners of plateaus cut at 45°, or uncut.
+    Round { uncut: bool },
+    /// An edge turned into a walkable hill (D128) on `mode`'s side, or the hills it
+    /// touches levelled.
+    Slope { mode: slope::SlopeMode, clear: bool },
+    /// The tops sculpted with `sculpt` (D122).
+    Shape { sculpt: sculpt::Sculpt },
+    /// Ground's soil `layer` (0 the base, n the biome's layer n) painted by `brush`'s
+    /// strength and falloff (D188), or every soil taken back towards the base.
+    Ground {
+        layer: u8,
+        brush: sculpt::Sculpt,
+        erase: bool,
+    },
+    /// The walls' texture `wall` (0 the biome's) painted cell by cell (D125), or cleared.
+    Walls { wall: u8, clear: bool },
+    /// The biome's grass `grass` painted cell by cell (D127), or cleared.
+    Grass { grass: u8, clear: bool },
+}
+
+impl Action {
+    pub fn tool(&self) -> BlockTool {
+        match self {
+            Action::Raise { .. } => BlockTool::Raise,
+            Action::Level { .. } => BlockTool::Level,
+            Action::Paint { .. } => BlockTool::Paint,
+            Action::Ramp { .. } => BlockTool::Ramp,
+            Action::Cut { .. } => BlockTool::Cut,
+            Action::Cells { .. } => BlockTool::Cells,
+            Action::Round { .. } => BlockTool::Round,
+            Action::Slope { .. } => BlockTool::Slope,
+            Action::Shape { .. } => BlockTool::Shape,
+            Action::Ground { .. } => BlockTool::Ground,
+            Action::Walls { .. } => BlockTool::Walls,
+            Action::Grass { .. } => BlockTool::Grass,
+        }
+    }
+
+    /// Whether it undoes what it does (Shift held): lowers, removes, clears or erases.
+    pub fn reverse(&self) -> bool {
+        match *self {
+            Action::Raise { lower } => lower,
+            Action::Ramp { remove, .. } | Action::Cut { remove, .. } => remove,
+            Action::Cells { clear, .. }
+            | Action::Slope { clear, .. }
+            | Action::Walls { clear, .. }
+            | Action::Grass { clear, .. } => clear,
+            Action::Round { uncut } => uncut,
+            Action::Ground { erase, .. } => erase,
+            Action::Level { .. } | Action::Paint { .. } | Action::Shape { .. } => false,
+        }
+    }
+}
+
+/// One block edit: what a block tool does over an area.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockOp {
+    pub area: Area,
+    pub action: Action,
 }
 
 impl BlockOp {
-    /// An op over the box `from`–`to`.
-    pub fn new(tool: BlockTool, from: (i32, i32), to: (i32, i32)) -> Self {
-        Self {
-            tool,
-            from,
-            to,
-            reverse: false,
-            kind: BlockKind::Ground,
-            level: None,
-            point: None,
-            path: Vec::new(),
-            brush: false,
-            radius: 1.0,
-            fill: false,
-            sculpt: None,
-            ground: 0,
-            slope: slope::SlopeMode::default(),
-            ramp: ramp::Stamp::default(),
-        }
+    pub fn tool(&self) -> BlockTool {
+        self.action.tool()
     }
 }
 
@@ -262,22 +332,22 @@ pub(super) fn centre(x: i32, z: i32) -> Vec2 {
 /// The blocks an op works on: its box, or those within its brush of its stroke.
 pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
     // An outline filled: every column whose centre is inside it.
-    if op.fill && op.path.len() >= 3 && !op.tool.cellwise() {
-        let (lo, hi) = op.path.iter().fold(
+    if op.area.fill && op.area.path.len() >= 3 && !op.tool().cellwise() {
+        let (lo, hi) = op.area.path.iter().fold(
             (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
             |(lo, hi), p| (lo.min(Vec2::from_array(*p)), hi.max(Vec2::from_array(*p))),
         );
         let (x0, z0) = blocks.column_at(lo.x, lo.y);
         let (x1, z1) = blocks.column_at(hi.x, hi.y);
         return area((x0, z0), (x1, z1))
-            .filter(|&(x, z)| blocks.get(x, z).is_some() && inside(centre(x, z), &op.path))
+            .filter(|&(x, z)| blocks.get(x, z).is_some() && inside(centre(x, z), &op.area.path))
             .collect();
     }
-    if !op.tool.strokes(op.brush) || op.path.is_empty() {
-        return area(op.from, op.to).collect();
+    if !op.tool().strokes(op.area.brush) || op.area.path.is_empty() {
+        return area(op.area.from, op.area.to).collect();
     }
-    let reach = op.radius.max(0.0) + 0.5;
-    let path = &op.path;
+    let reach = op.area.radius.max(0.0) + 0.5;
+    let path = &op.area.path;
     let (lo, hi) = path.iter().fold(
         (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
         |(lo, hi), p| (lo.min(Vec2::from_array(*p)), hi.max(Vec2::from_array(*p))),
@@ -293,15 +363,15 @@ pub fn footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
 pub(super) fn cell_footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
     let halo = MAP_HALO as i32;
     let n = blocks.side as i32;
-    let reach = op.radius.max(0.5);
-    let (lo, hi) = op.path.iter().fold(
+    let reach = op.area.radius.max(0.5);
+    let (lo, hi) = op.area.path.iter().fold(
         (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
         |(lo, hi), p| (lo.min(Vec2::from_array(*p)), hi.max(Vec2::from_array(*p))),
     );
-    if op.path.is_empty() {
+    if op.area.path.is_empty() {
         return Vec::new();
     }
-    let pad = if op.fill { 0.0 } else { reach + 1.0 };
+    let pad = if op.area.fill { 0.0 } else { reach + 1.0 };
     let (x0, x1) = ((lo.x - pad).floor() as i32, (hi.x + pad).ceil() as i32);
     let (z0, z1) = ((lo.y - pad).floor() as i32, (hi.y + pad).ceil() as i32);
     let mut out = Vec::new();
@@ -312,10 +382,10 @@ pub(super) fn cell_footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
                 continue;
             }
             let p = Vec2::new(x as f32 + 0.5, z as f32 + 0.5);
-            let hit = if op.fill {
-                inside(p, &op.path)
+            let hit = if op.area.fill {
+                inside(p, &op.area.path)
             } else {
-                to_path(p, &op.path) <= reach
+                to_path(p, &op.area.path) <= reach
             };
             if hit {
                 out.push((cx, cz));
@@ -327,52 +397,33 @@ pub(super) fn cell_footprint(blocks: &Blocks, op: &BlockOp) -> Vec<(i32, i32)> {
 
 /// The step `op` makes of the session's blocks (none when nothing changes).
 pub fn apply(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
-    if op.tool == BlockTool::Ground {
-        return paint_ground(session, op);
-    }
-    if matches!(op.tool, BlockTool::Walls | BlockTool::Grass) {
-        return paint_cells(session, op);
-    }
-    let blocks = blocks_of(session)?;
-    let start = blocks.at(op.from.0, op.from.1);
-    let reverse = op.reverse;
-    let label = match op.tool {
-        BlockTool::Raise if reverse => "Lower blocks",
-        BlockTool::Raise => "Raise blocks",
-        BlockTool::Level => "Level blocks",
-        BlockTool::Paint => "Paint blocks",
-        BlockTool::Ramp if reverse => "Remove a ramp",
-        BlockTool::Ramp => "Ramp",
-        BlockTool::Cut => "Cut a block",
-        BlockTool::Cells if reverse => "Paint cells ground",
-        BlockTool::Cells => "Paint cells",
-        BlockTool::Place
-        | BlockTool::Select
-        | BlockTool::Lights
-        | BlockTool::Ground
-        | BlockTool::Walls
-        | BlockTool::Grass
-        | BlockTool::Detail
-        | BlockTool::Scatter
-        | BlockTool::Patch
-        | BlockTool::Outline
-        | BlockTool::River
-        | BlockTool::Hill => {
-            return None;
-        }
-        BlockTool::Round if reverse => "Uncut corners",
-        BlockTool::Round => "Round corners",
-        BlockTool::Slope if reverse => "Level a hill",
-        BlockTool::Slope => "Slope",
-        BlockTool::Shape => match op.sculpt.as_ref().map(|s| s.brush) {
-            Some(sculpt::Brush::Lower) => "Lower ground",
-            Some(sculpt::Brush::Smooth) => "Smooth ground",
-            Some(sculpt::Brush::Flatten) => "Flatten ground",
-            Some(sculpt::Brush::Reset) => "Level ground",
-            Some(sculpt::Brush::Roughen) => "Roughen ground",
-            _ => "Raise ground",
+    let label = match &op.action {
+        Action::Ground { .. } => return paint_ground(session, op),
+        Action::Walls { .. } | Action::Grass { .. } => return paint_cells(session, op),
+        Action::Raise { lower: true } => "Lower blocks",
+        Action::Raise { lower: false } => "Raise blocks",
+        Action::Level { .. } => "Level blocks",
+        Action::Paint { .. } => "Paint blocks",
+        Action::Ramp { remove: true, .. } => "Remove a ramp",
+        Action::Ramp { remove: false, .. } => "Ramp",
+        Action::Cut { .. } => "Cut a block",
+        Action::Cells { clear: true, .. } => "Paint cells ground",
+        Action::Cells { clear: false, .. } => "Paint cells",
+        Action::Round { uncut: true } => "Uncut corners",
+        Action::Round { uncut: false } => "Round corners",
+        Action::Slope { clear: true, .. } => "Level a hill",
+        Action::Slope { clear: false, .. } => "Slope",
+        Action::Shape { sculpt } => match sculpt.brush {
+            sculpt::Brush::Lower => "Lower ground",
+            sculpt::Brush::Smooth => "Smooth ground",
+            sculpt::Brush::Flatten => "Flatten ground",
+            sculpt::Brush::Reset => "Level ground",
+            sculpt::Brush::Roughen => "Roughen ground",
+            sculpt::Brush::Raise => "Raise ground",
         },
     };
+    let blocks = blocks_of(session)?;
+    let start = blocks.at(op.area.from.0, op.area.from.1);
     let current = blocks.clone();
     let size = session.map.as_ref().map_or(0, |m| m.size);
     let symmetry = session.blocks.symmetry;
@@ -400,10 +451,24 @@ pub(super) fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::
     let map = session.map.as_mut()?;
     let terrain = &mut map.authoring.terrain;
     let span = terrain.span() as usize;
-    let value = if op.reverse { 0 } else { op.ground };
-    let (grid, file) = match op.tool {
-        BlockTool::Walls => (&mut terrain.walls, "walls"),
-        _ => (&mut terrain.grass_cover, "grass-cover"),
+    let (grid, file, value, label) = match op.action {
+        Action::Walls { clear: true, .. } => {
+            (&mut terrain.walls, "walls", 0, "Walls back to the biome's")
+        }
+        Action::Walls { wall, clear: false } => (&mut terrain.walls, "walls", wall, "Paint walls"),
+        Action::Grass { clear: true, .. } => {
+            (&mut terrain.grass_cover, "grass-cover", 0, "Clear grass")
+        }
+        Action::Grass {
+            grass,
+            clear: false,
+        } => (
+            &mut terrain.grass_cover,
+            "grass-cover",
+            grass,
+            "Paint grass",
+        ),
+        _ => return None,
     };
     let ground = grid.get_or_insert_with(|| canopy_content::map::grid::Grid(vec![0; span * span]));
     if ground.0.len() != span * span {
@@ -425,12 +490,6 @@ pub(super) fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::
     let bytes = ground.0.clone();
     session.own = true;
     session.stale = true;
-    let label = match (op.tool, op.reverse) {
-        (BlockTool::Walls, true) => "Walls back to the biome's",
-        (BlockTool::Walls, false) => "Paint walls",
-        (_, true) => "Clear grass",
-        (_, false) => "Paint grass",
-    };
     Some(step(
         session,
         label,
@@ -444,11 +503,10 @@ pub(super) fn paint_cells(session: &mut Session, op: &BlockOp) -> Option<crate::
     ))
 }
 
-/// The Ground brush (D188): paints the chosen layer's weight (`op.ground`, the biome's
-/// layer index) over the paint's samples within the stroke's radius (or inside its filled
-/// outline), by the brush's strength and falloff (`op.sculpt`); the other layers give way
-/// by as much. Shift (`op.reverse`), or the base layer, takes every layer back towards the
-/// base. Writes `terrain/paint.grid`.
+/// The Ground brush (D188): paints the chosen layer's weight (the biome's layer index)
+/// over the paint's samples within the stroke's radius (or inside its filled outline), by
+/// the brush's strength and falloff; the other layers give way by as much. Erasing, or the
+/// base layer, takes every layer back towards the base. Writes `terrain/paint.grid`.
 pub(super) fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate::tabs::Edit> {
     use canopy_content::map::paint::{PAINT_PER_CELL, Paint};
     let blocks = blocks_of(session)?;
@@ -458,9 +516,16 @@ pub(super) fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate:
     if symmetry != Symmetry::None {
         ops.push(symmetry.op(op, size, blocks.side as i32));
     }
-    let brush = op.sculpt.clone().unwrap_or_default();
+    let Action::Ground {
+        layer,
+        brush,
+        erase,
+    } = &op.action
+    else {
+        return None;
+    };
     let (strength, falloff, noise) = (brush.strength.clamp(0.0, 1.0), brush.falloff, brush.noise);
-    let reach = op.radius.max(0.25);
+    let reach = op.area.radius.max(0.25);
     let root = session.root.clone();
     let map = session.map.as_mut()?;
     let terrain = &mut map.authoring.terrain;
@@ -470,8 +535,8 @@ pub(super) fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate:
         .and_then(|g| Paint::decode(g, terrain.size).ok())
         .unwrap_or_else(|| Paint::empty(terrain.size, 0));
     let side = paint.side;
-    let layer = usize::from(op.ground);
-    let erase = op.reverse || layer == 0;
+    let layer = usize::from(*layer);
+    let erase = *erase || layer == 0;
     if !erase {
         paint.ensure(layer);
     }
@@ -480,14 +545,14 @@ pub(super) fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate:
     let halo = MAP_HALO as f32;
     let mut touched: std::collections::BTreeMap<usize, f32> = std::collections::BTreeMap::new();
     for o in &ops {
-        if o.path.is_empty() {
+        if o.area.path.is_empty() {
             continue;
         }
-        let (lo, hi) = o.path.iter().fold(
+        let (lo, hi) = o.area.path.iter().fold(
             (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
             |(lo, hi), p| (lo.min(Vec2::from_array(*p)), hi.max(Vec2::from_array(*p))),
         );
-        let pad = if o.fill { 0.0 } else { reach };
+        let pad = if o.area.fill { 0.0 } else { reach };
         let index = |v: f32| ((v + halo) * per).floor() as i64;
         let (i0, i1) = (
             index(lo.x - pad).max(0),
@@ -500,10 +565,10 @@ pub(super) fn paint_ground(session: &mut Session, op: &BlockOp) -> Option<crate:
         for j in j0..=j1 {
             for i in i0..=i1 {
                 let at = Vec2::from_array(Paint::at(i as usize, j as usize));
-                let w = if o.fill {
-                    if inside(at, &o.path) { 1.0 } else { 0.0 }
+                let w = if o.area.fill {
+                    if inside(at, &o.area.path) { 1.0 } else { 0.0 }
                 } else {
-                    sculpt::weight(to_path(at, &o.path), reach, falloff)
+                    sculpt::weight(to_path(at, &o.area.path), reach, falloff)
                         * sculpt::speckle(at, noise)
                 } * strength;
                 if w > 0.0 {
@@ -564,7 +629,7 @@ pub(super) fn change_mirrored(
     symmetry: Symmetry,
 ) {
     // A ramp and its twin are checked together, then laid.
-    if op.tool == BlockTool::Ramp {
+    if let Action::Ramp { .. } = op.action {
         let side = blocks.side as i32;
         let size = (side as u32).saturating_sub(2 * MAP_HALO);
         let symmetry = if twin.is_some() {
@@ -576,35 +641,35 @@ pub(super) fn change_mirrored(
         return;
     }
     // A stroke and its mirror sculpt as one (a corner both reach changes once).
-    if op.tool == BlockTool::Shape {
-        if let Some(brush) = &op.sculpt {
-            let mut paths: Vec<&[[f32; 2]]> = vec![&op.path];
+    if let Action::Shape { sculpt: brush } = &op.action {
+        {
+            let mut paths: Vec<&[[f32; 2]]> = vec![&op.area.path];
             if let Some(twin) = twin {
-                paths.push(&twin.path);
+                paths.push(&twin.area.path);
             }
             // Roughen's bumps differ stroke by stroke, the same while one is drawn.
             let mut brush = brush.clone();
-            if let Some(p) = op.path.first() {
+            if let Some(p) = op.area.path.first() {
                 brush.seed ^= (u64::from(p[0].to_bits()) << 32) | u64::from(p[1].to_bits());
             }
-            sculpt::stroke(blocks, &paths, op.radius, &brush, symmetry);
+            sculpt::stroke(blocks, &paths, op.area.radius, &brush, symmetry);
         }
         return;
     }
     let first: std::collections::BTreeSet<(i32, i32)> = match twin {
-        Some(_) if op.tool == BlockTool::Raise => footprint(blocks, op).into_iter().collect(),
+        Some(_) if op.tool() == BlockTool::Raise => footprint(blocks, op).into_iter().collect(),
         _ => Default::default(),
     };
     change(blocks, op, start);
     let Some(twin) = twin else {
         return;
     };
-    let start = blocks.at(twin.from.0, twin.from.1);
+    let start = blocks.at(twin.area.from.0, twin.area.from.1);
     if first.is_empty() {
         change(blocks, twin, start);
         return;
     }
-    let reverse = twin.reverse;
+    let reverse = twin.action.reverse();
     for (x, z) in footprint(blocks, twin) {
         if first.contains(&(x, z)) {
             continue;
@@ -622,44 +687,34 @@ pub(super) fn change_mirrored(
 
 /// What `op` does to `blocks`; `start` is the block its drag began on.
 pub(super) fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
-    let reverse = op.reverse;
     let columns = footprint(blocks, op);
-    match op.tool {
-        BlockTool::Raise => {
-            for &(x, z) in &columns {
-                if let Some(mut b) = blocks.get(x, z) {
-                    b.level = if reverse {
-                        b.level.saturating_sub(1)
-                    } else {
-                        (b.level + 1).min(MAX_LEVEL)
-                    };
-                    blocks.set(x, z, b);
-                }
+    let set = |blocks: &mut Blocks, f: &dyn Fn(&mut Block)| {
+        for &(x, z) in &columns {
+            if let Some(mut b) = blocks.get(x, z) {
+                f(&mut b);
+                blocks.set(x, z, b);
             }
         }
-        BlockTool::Level => {
-            let level = op.level.unwrap_or(start.level).min(MAX_LEVEL);
-            for &(x, z) in &columns {
-                if let Some(mut b) = blocks.get(x, z) {
-                    b.level = level;
-                    blocks.set(x, z, b);
-                }
+    };
+    match &op.action {
+        Action::Raise { lower } => set(blocks, &|b| {
+            b.level = if *lower {
+                b.level.saturating_sub(1)
+            } else {
+                (b.level + 1).min(MAX_LEVEL)
             }
+        }),
+        Action::Level { level } => {
+            let level = level.unwrap_or(start.level).min(MAX_LEVEL);
+            set(blocks, &|b| b.level = level);
         }
-        BlockTool::Paint => {
-            for &(x, z) in &columns {
-                if let Some(mut b) = blocks.get(x, z) {
-                    b.kind = op.kind;
-                    blocks.set(x, z, b);
-                }
-            }
-        }
-        BlockTool::Ramp => {
+        Action::Paint { kind } => set(blocks, &|b| b.kind = *kind),
+        Action::Ramp { .. } => {
             ramp::stamp(blocks, op, Symmetry::None, 0);
         }
-        BlockTool::Cut => {
-            let (x, z) = op.to;
-            if let (Some(mut b), Some(p)) = (blocks.get(x, z), op.point) {
+        Action::Cut { point, remove } => {
+            let (x, z) = op.area.to;
+            if let (Some(mut b), Some(p)) = (blocks.get(x, z), point) {
                 let halo = MAP_HALO as f32;
                 let u = p[0] + halo - x as f32;
                 let v = p[1] + halo - z as f32;
@@ -669,7 +724,7 @@ pub(super) fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                     (true, true) => Cut::SouthEast,
                     (false, true) => Cut::SouthWest,
                 };
-                b.cut = if reverse || b.cut == corner {
+                b.cut = if *remove || b.cut == corner {
                     Cut::None
                 } else {
                     corner
@@ -677,8 +732,8 @@ pub(super) fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                 blocks.set(x, z, b);
             }
         }
-        BlockTool::Cells => {
-            let kind = if reverse { BlockKind::Ground } else { op.kind };
+        Action::Cells { kind, clear } => {
+            let kind = if *clear { BlockKind::Ground } else { *kind };
             for (x, z) in cell_footprint(blocks, op) {
                 if let Some(mut b) = blocks.get(x, z) {
                     b.kind = kind;
@@ -686,23 +741,15 @@ pub(super) fn change(blocks: &mut Blocks, op: &BlockOp, start: Block) {
                 }
             }
         }
-        BlockTool::Place
-        | BlockTool::Select
-        | BlockTool::Shape
-        | BlockTool::Outline
-        | BlockTool::River
-        | BlockTool::Hill
-        | BlockTool::Lights
-        | BlockTool::Ground
-        | BlockTool::Walls
-        | BlockTool::Grass
-        | BlockTool::Detail
-        | BlockTool::Scatter
-        | BlockTool::Patch => {}
-        BlockTool::Round => round(blocks, &columns, reverse),
-        BlockTool::Slope => {
+        Action::Round { uncut } => round(blocks, &columns, *uncut),
+        Action::Slope { .. } => {
             slope::stroke(blocks, op);
         }
+        // Painted and sculpted elsewhere (`paint_ground`, `paint_cells`, `sculpt`).
+        Action::Shape { .. }
+        | Action::Ground { .. }
+        | Action::Walls { .. }
+        | Action::Grass { .. } => {}
     }
 }
 
@@ -771,11 +818,11 @@ pub struct Preview {
 pub(super) fn live_preview(session: &mut Session, op: &BlockOp) {
     let key = format!(
         "{:?}{:?}{}{:?}{}",
-        op.from,
-        op.to,
-        op.path.len(),
-        op.path.last(),
-        op.reverse
+        op.area.from,
+        op.area.to,
+        op.area.path.len(),
+        op.area.path.last(),
+        op.action.reverse()
     );
     if session
         .blocks
@@ -807,7 +854,7 @@ pub(super) fn live_preview(session: &mut Session, op: &BlockOp) {
         }
         return;
     };
-    let start = blocks.at(op.from.0, op.from.1);
+    let start = blocks.at(op.area.from.0, op.area.from.1);
     let twin = (symmetry != Symmetry::None).then(|| symmetry.op(op, size, blocks.side as i32));
     change_mirrored(&mut blocks, op, start, twin.as_ref(), symmetry);
     // The map shows the last preview: only what differs from it is applied again (the same
@@ -992,9 +1039,14 @@ pub(super) fn area(a: (i32, i32), b: (i32, i32)) -> impl Iterator<Item = (i32, i
 mod tests {
     use super::*;
 
-    pub(super) fn op(tool: BlockTool, from: (i32, i32), to: (i32, i32)) -> BlockOp {
-        BlockOp::new(tool, from, to)
+    fn op(action: Action, from: (i32, i32), to: (i32, i32)) -> BlockOp {
+        BlockOp {
+            area: Area::boxed(from, to),
+            action,
+        }
     }
+
+    const RAISE: Action = Action::Raise { lower: false };
 
     /// A session on flat ground at level 1, 128 cells a side.
     pub(super) fn flat_session() -> Session {
@@ -1038,7 +1090,7 @@ mod tests {
     /// water-flow.grid, a hill in curves.json and shape.grid, a lake's depth in
     /// curves.json, and a cell edit afterwards keeps all of them.
     #[test]
-    pub(super) fn the_curve_tools_commit_curves_and_flow() {
+    fn the_curve_tools_commit_curves_and_flow() {
         use canopy_content::map::curves::{Hill, River};
         let mut session = flat_session();
         let (edit, id) = curve::create::<River>(
@@ -1090,7 +1142,7 @@ mod tests {
             .terrain
             .curves
             .clone();
-        apply(&mut session, &op(BlockTool::Raise, (110, 110), (115, 115))).expect("a raise");
+        apply(&mut session, &op(RAISE, (110, 110), (115, 115))).expect("a raise");
         let after = &session.map.as_ref().unwrap().authoring.terrain.curves;
         assert_eq!(&before, after);
     }
@@ -1098,7 +1150,7 @@ mod tests {
     /// A lake drawn by the Outline tool keeps its depth, and a ramp laid on a plateau's
     /// curve stands from the plateau down to the plain, each one step writing curves.json.
     #[test]
-    pub(super) fn a_lake_and_a_ramp_on_an_outline() {
+    fn a_lake_and_a_ramp_on_an_outline() {
         use canopy_content::map::outline::OutlineKind;
         let mut session = flat_session();
         let (edit, lake) = outlines::create(
@@ -1145,20 +1197,26 @@ mod tests {
     }
 
     #[test]
-    pub(super) fn a_point_mirrored_edit_leaves_the_blocks_symmetric() {
+    fn a_point_mirrored_edit_leaves_the_blocks_symmetric() {
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
-        let raise = op(BlockTool::Raise, (40, 48), (59, 63));
+        let raise = op(RAISE, (40, 48), (59, 63));
         // A ramp down the plateau's east edge (blocks 56 to 63, rows 52 to 59).
-        let mut ramp = op(BlockTool::Ramp, (0, 0), (0, 0));
-        ramp.point = Some([44.0, 40.0]);
-        ramp.ramp = ramp::Stamp {
-            dir: 1,
-            width: 8,
-            length: 8,
-        };
+        let ramp = op(
+            Action::Ramp {
+                point: Some([44.0, 40.0]),
+                stamp: ramp::Stamp {
+                    dir: 1,
+                    width: 8,
+                    length: 8,
+                },
+                remove: false,
+            },
+            (0, 0),
+            (0, 0),
+        );
         for edit in [raise, ramp] {
-            let start = blocks.at(edit.from.0, edit.from.1);
+            let start = blocks.at(edit.area.from.0, edit.area.from.1);
             let twin = Symmetry::Point.op(&edit, 256, side);
             change_mirrored(&mut blocks, &edit, start, Some(&twin), Symmetry::Point);
         }
@@ -1176,13 +1234,13 @@ mod tests {
     }
 
     #[test]
-    pub(super) fn raising_across_the_mirror_line_lifts_every_column_once() {
+    fn raising_across_the_mirror_line_lifts_every_column_once() {
         let mut blocks = Blocks::flat(256);
         let side = blocks.side as i32;
         let middle = side / 2;
-        let raise = op(BlockTool::Raise, (middle - 4, 10), (middle + 2, 12));
+        let raise = op(RAISE, (middle - 4, 10), (middle + 2, 12));
         let twin = Symmetry::MirrorX.op(&raise, 256, side);
-        let start = blocks.at(raise.from.0, raise.from.1);
+        let start = blocks.at(raise.area.from.0, raise.area.from.1);
         let before = blocks.at(middle, 11).level;
         change_mirrored(&mut blocks, &raise, start, Some(&twin), Symmetry::MirrorX);
         for x in middle - 4..=middle + 3 {
@@ -1191,14 +1249,14 @@ mod tests {
     }
 
     #[test]
-    pub(super) fn round_cuts_the_turning_corners_of_a_plateau_only() {
+    fn round_cuts_the_turning_corners_of_a_plateau_only() {
         let mut blocks = Blocks::flat(256);
         for z in 20..26 {
             for x in 20..26 {
                 blocks.set(x, z, Block::ground(2));
             }
         }
-        let all = op(BlockTool::Round, (18, 18), (28, 28));
+        let all = op(Action::Round { uncut: false }, (18, 18), (28, 28));
         let start = blocks.at(18, 18);
         change(&mut blocks, &all, start);
         assert_eq!(blocks.at(20, 20).cut, Cut::NorthWest);

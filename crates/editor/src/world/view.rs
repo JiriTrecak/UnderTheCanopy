@@ -248,12 +248,7 @@ pub fn show(
     session.blocks.caches.last_view = Some((view_projection, rect));
 
     let hooks = spec.hooks;
-    let mut op = blocks_tool::op(
-        &session.blocks,
-        f.shift,
-        radius,
-        f.column.map(|(_, p)| [p.x, p.z]),
-    );
+    let mut area = blocks_tool::area(&session.blocks, radius);
     session.blocks.tools.ramp_note = None;
     (
         session.blocks.selection.hovered,
@@ -271,13 +266,18 @@ pub fn show(
             if glam::Vec2::from_array(last).distance(at) > 0.75 {
                 drag.path.push(at.to_array());
             }
-            op.from = drag.from;
-            op.to = drag.to;
-            op.path = drag.path.clone();
-            hooks.drag(session, &f, &mut pass, &op, &drag, p);
+            area.from = drag.from;
+            area.to = drag.to;
+            area.path = drag.path.clone();
+            hooks.drag(session, &f, &mut pass, &area, &drag, p);
             session.blocks.drag = Some(drag);
         }
-        (None, Some((c, p))) => hooks.hover(session, &f, &mut pass, &mut op, c, p),
+        (None, Some((c, p))) => {
+            area.from = c;
+            area.to = c;
+            area.path = vec![[p.x, p.z]];
+            hooks.hover(session, &f, &mut pass, &area, c, p);
+        }
         _ => {}
     }
     hooks.pointed(session, &f, &mut pass);
@@ -296,7 +296,7 @@ pub fn show(
         hovered,
         f.shift,
     );
-    strokes(session, &f, &mut pass, op);
+    strokes(session, &f, &mut pass, area);
     if spec.clicks == Clicks::Own {
         hooks.clicks(session, &f, &mut pass);
     }
@@ -722,21 +722,21 @@ fn mirrored_preview(session: &Session, f: &Frame, pass: &Pass) {
     }
     let twin = f.symmetry.op(o, f.map_size, f.blocks.side as i32);
     let faint = Color32::from_rgba_unmultiplied(255, 214, 120, 110);
-    if twin.tool.cellwise() {
-        for q in &twin.path {
+    if twin.tool().cellwise() {
+        for q in &twin.area.path {
             let y = crate::map::tools::ground_at(map, q[0], q[1]);
             f.ring(map, Vec3::new(q[0], y, q[1]), f.radius.max(0.5), faint);
         }
     } else if f.strokes {
         f.preview(map, &twin, faint);
     } else {
-        f.outline(twin.from, twin.to, faint);
+        f.outline(twin.area.from, twin.area.to, faint);
     }
 }
 
 /// The pointer's presses: a drag begins where the button went down (unless the tool
 /// stamps or takes its own clicks), and a drag or click that ends is finished by the tool.
-fn strokes(session: &mut Session, f: &Frame, pass: &mut Pass, mut op: BlockOp) {
+fn strokes(session: &mut Session, f: &Frame, pass: &mut Pass, mut area: Area) {
     let spec = session.blocks.tool.spec();
     let response = f.response;
     let stamping = spec.clicks == Clicks::Stamp;
@@ -787,10 +787,11 @@ fn strokes(session: &mut Session, f: &Frame, pass: &mut Pass, mut op: BlockOp) {
     }
     if let Some(drag) = finished {
         session.blocks.caches.shown = restore_keeping(session);
-        op.from = drag.from;
-        op.to = drag.to;
-        op.path = drag.path;
-        spec.hooks.finish(session, f, pass, op, drag.grab.is_some());
+        area.from = drag.from;
+        area.to = drag.to;
+        area.path = drag.path;
+        spec.hooks
+            .finish(session, f, pass, area, drag.grab.is_some());
         session.blocks.caches.shown = None;
     }
 }

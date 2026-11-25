@@ -1330,7 +1330,7 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         _pass: &mut super::frame::Pass,
-        op: super::BlockOp,
+        area: super::Area,
         _grabbed: bool,
     ) {
         // Where the drag began and ended on the ground, on the screen (as Select's box).
@@ -1339,7 +1339,7 @@ impl super::Tool for Hooks {
             let y = crate::map::tools::ground_at(map, p[0], p[1]);
             f.project(Vec3::new(p[0], y, p[1]))
         };
-        let (from, to) = (screen(op.path.first()), screen(op.path.last()));
+        let (from, to) = (screen(area.path.first()), screen(area.path.last()));
         if let (Some(from), Some(to)) = (from, to) {
             pick(
                 session,
@@ -1348,7 +1348,7 @@ impl super::Tool for Hooks {
                 f.rect,
                 from,
                 to,
-                op.path.len() > 1,
+                area.path.len() > 1,
                 f.shift,
             );
         }

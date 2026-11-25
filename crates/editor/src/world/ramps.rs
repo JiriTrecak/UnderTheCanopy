@@ -409,7 +409,7 @@ impl super::Tool for Hooks {
         session: &mut crate::map::Session,
         f: &Frame,
         _pass: &mut Pass,
-        _op: &mut super::BlockOp,
+        _area: &super::Area,
         _c: (i32, i32),
         p: Vec3,
     ) {
@@ -521,10 +521,10 @@ impl super::Tool for Hooks {
         session: &mut crate::map::Session,
         f: &Frame,
         pass: &mut Pass,
-        mut op: super::BlockOp,
+        area: super::Area,
         _grabbed: bool,
     ) {
-        let Some(&at) = op.path.first() else {
+        let Some(&at) = area.path.first() else {
             return;
         };
         let blocks = f.blocks;
@@ -532,8 +532,14 @@ impl super::Tool for Hooks {
             match blocks.ramp_under(at[0], at[1]) {
                 Some(i) => pass.edits.extend(super::remove_ramp(session, i)),
                 None => {
-                    op.reverse = true;
-                    op.point = Some(at);
+                    let op = super::BlockOp {
+                        area,
+                        action: super::Action::Ramp {
+                            point: Some(at),
+                            stamp: super::ramp::Stamp::default(),
+                            remove: true,
+                        },
+                    };
                     pass.edits.extend(super::apply(session, &op));
                 }
             }

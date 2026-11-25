@@ -3,31 +3,26 @@
 //! its note), and the block operation the pointer would do with the current tool.
 
 use super::frame::{Frame, Pass};
-use super::{BlockOp, BlockTool, Drag, State, Tool, apply, sculpt, slope};
+use super::{Action, Area, BlockOp, BlockTool, Drag, State, Tool, apply, sculpt, slope};
 use crate::map::Session;
 use crate::theme::SOFT;
 use canopy_content::map::MAP_HALO;
 use egui::{Color32, Stroke as Line};
 use glam::{Vec2, Vec3};
 
-/// The block operation a click of the current tool at `point` would do (Shift held:
-/// `shift`), its brush `radius` across.
-pub(super) fn op(state: &State, shift: bool, radius: f32, point: Option<[f32; 2]>) -> BlockOp {
+/// Where the current tool works for the area's shape (B: box, brush or lasso) and its
+/// brush's `radius`; the stroke itself the view fills in.
+pub(super) fn area(state: &State, radius: f32) -> Area {
     let tool = state.tool;
-    let mut op = BlockOp {
-        tool,
-        reverse: shift,
-        kind: if tool == BlockTool::Cells {
-            state.tools.cell_kind
-        } else {
-            state.tools.kind
-        },
-        ground: match tool {
-            BlockTool::Walls => state.tools.wall,
-            BlockTool::Grass => state.tools.grass,
-            _ => state.tools.ground,
-        },
-        point,
+    // Slope clears old hills: whatever hill the pointer is on, whole (no width, no lasso).
+    if tool == BlockTool::Slope {
+        return Area {
+            brush: state.brush || state.lasso,
+            radius: 0.0,
+            ..Area::boxed((0, 0), (0, 0))
+        };
+    }
+    Area {
         brush: state.brush || state.lasso,
         fill: state.lasso
             && !matches!(
@@ -39,27 +34,76 @@ pub(super) fn op(state: &State, shift: bool, radius: f32, point: Option<[f32; 2]
                     | BlockTool::Shape
             ),
         radius,
-        slope: state.tools.slope,
-        sculpt: match tool {
-            BlockTool::Shape => {
-                let mut s = state.tools.sculpt.clone();
-                if shift && s.brush == sculpt::Brush::Raise {
-                    s.brush = sculpt::Brush::Lower;
-                }
-                Some(s)
-            }
-            BlockTool::Ground => Some(state.tools.ground_brush.sculpt()),
-            _ => None,
-        },
-        ..BlockOp::new(tool, (0, 0), (0, 0))
-    };
-    // Slope clears old hills: whatever hill the pointer is on, whole (no width, no lasso).
-    if tool == BlockTool::Slope {
-        op.reverse = true;
-        op.radius = 0.0;
-        op.fill = false;
+        ..Area::boxed((0, 0), (0, 0))
     }
-    op
+}
+
+/// What the current block tool does with Shift held or not (`shift`), the pointer at
+/// `point`: none for the tools that change no blocks.
+pub(super) fn action(state: &State, shift: bool, point: Option<[f32; 2]>) -> Option<Action> {
+    let tools = &state.tools;
+    Some(match state.tool {
+        BlockTool::Raise => Action::Raise { lower: shift },
+        BlockTool::Level => Action::Level { level: None },
+        BlockTool::Paint => Action::Paint { kind: tools.kind },
+        BlockTool::Ramp => Action::Ramp {
+            point,
+            stamp: super::ramp::Stamp::default(),
+            remove: shift,
+        },
+        BlockTool::Cut => Action::Cut {
+            point,
+            remove: shift,
+        },
+        BlockTool::Cells => Action::Cells {
+            kind: tools.cell_kind,
+            clear: shift,
+        },
+        BlockTool::Round => Action::Round { uncut: shift },
+        BlockTool::Slope => Action::Slope {
+            mode: tools.slope,
+            clear: true,
+        },
+        BlockTool::Shape => {
+            let mut sculpt = tools.sculpt.clone();
+            if shift && sculpt.brush == sculpt::Brush::Raise {
+                sculpt.brush = sculpt::Brush::Lower;
+            }
+            Action::Shape { sculpt }
+        }
+        BlockTool::Ground => Action::Ground {
+            layer: tools.ground,
+            brush: tools.ground_brush.sculpt(),
+            erase: shift,
+        },
+        BlockTool::Walls => Action::Walls {
+            wall: tools.wall,
+            clear: shift,
+        },
+        BlockTool::Grass => Action::Grass {
+            grass: tools.grass,
+            clear: shift,
+        },
+        BlockTool::Select
+        | BlockTool::Place
+        | BlockTool::Lights
+        | BlockTool::Detail
+        | BlockTool::Scatter
+        | BlockTool::Patch
+        | BlockTool::Outline
+        | BlockTool::River
+        | BlockTool::Hill => return None,
+    })
+}
+
+/// The block operation the current tool does over `area`, as the frame's pointer and
+/// Shift have it.
+fn op(session: &Session, f: &Frame, area: &Area) -> Option<BlockOp> {
+    let point = f.column.map(|(_, p)| [p.x, p.z]);
+    Some(BlockOp {
+        area: area.clone(),
+        action: action(&session.blocks, f.shift, point)?,
+    })
 }
 
 /// What a block tool's pointer shows with no drag under way.
@@ -113,8 +157,8 @@ pub(super) fn drag_preview(
         f.outline(drag.from, drag.to, SOFT);
     }
     pass.shown = Some(op.clone());
-    if op.tool.cellwise() {
-        for q in &op.path {
+    if op.tool().cellwise() {
+        for q in &op.area.path {
             let y = crate::map::tools::ground_at(map, q[0], q[1]);
             f.ring(
                 map,
@@ -132,7 +176,7 @@ impl Tool for Blocks {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        op: &mut BlockOp,
+        area: &Area,
         c: (i32, i32),
         p: Vec3,
     ) {
@@ -144,15 +188,15 @@ impl Tool for Blocks {
             f.ring(map, p, f.radius.max(0.5), white);
             return;
         }
-        op.from = c;
-        op.to = c;
-        op.path = vec![[p.x, p.z]];
+        let Some(op) = op(session, f, area) else {
+            return;
+        };
         if f.strokes {
-            f.preview(map, op, white);
+            f.preview(map, &op, white);
         } else {
             f.outline(c, c, white);
         }
-        pass.shown = Some(op.clone());
+        pass.shown = Some(op);
     }
 
     fn drag(
@@ -160,18 +204,23 @@ impl Tool for Blocks {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        op: &BlockOp,
+        area: &Area,
         drag: &Drag,
         _p: Vec3,
     ) {
-        drag_preview(session, f, pass, op, drag);
+        let Some(op) = op(session, f, area) else {
+            return;
+        };
+        drag_preview(session, f, pass, &op, drag);
         if self.live {
-            pass.live = Some(op.clone());
+            pass.live = Some(op);
         }
     }
 
-    fn finish(&self, session: &mut Session, _f: &Frame, pass: &mut Pass, op: BlockOp, _: bool) {
-        pass.edits.extend(apply(session, &op));
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, area: Area, _: bool) {
+        if let Some(op) = op(session, f, &area) {
+            pass.edits.extend(apply(session, &op));
+        }
     }
 }
 
@@ -186,11 +235,11 @@ impl Tool for Shape {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        op: &mut BlockOp,
+        area: &Area,
         c: (i32, i32),
         p: Vec3,
     ) {
-        BLOCKS.hover(session, f, pass, op, c, p);
+        BLOCKS.hover(session, f, pass, area, c, p);
     }
 
     fn drag(
@@ -198,11 +247,11 @@ impl Tool for Shape {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        op: &BlockOp,
+        area: &Area,
         drag: &Drag,
         p: Vec3,
     ) {
-        BLOCKS.drag(session, f, pass, op, drag, p);
+        BLOCKS.drag(session, f, pass, area, drag, p);
     }
 
     fn pointed(&self, session: &mut Session, f: &Frame, _pass: &mut Pass) {
@@ -214,15 +263,8 @@ impl Tool for Shape {
         }
     }
 
-    fn finish(
-        &self,
-        session: &mut Session,
-        f: &Frame,
-        pass: &mut Pass,
-        op: BlockOp,
-        grabbed: bool,
-    ) {
-        BLOCKS.finish(session, f, pass, op, grabbed);
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, area: Area, grabbed: bool) {
+        BLOCKS.finish(session, f, pass, area, grabbed);
     }
 }
 
@@ -236,11 +278,11 @@ impl Tool for Slope {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        op: &mut BlockOp,
+        area: &Area,
         c: (i32, i32),
         p: Vec3,
     ) {
-        BLOCKS.hover(session, f, pass, op, c, p);
+        BLOCKS.hover(session, f, pass, area, c, p);
     }
 
     fn drag(
@@ -248,11 +290,11 @@ impl Tool for Slope {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        op: &BlockOp,
+        area: &Area,
         drag: &Drag,
         p: Vec3,
     ) {
-        BLOCKS.drag(session, f, pass, op, drag, p);
+        BLOCKS.drag(session, f, pass, area, drag, p);
     }
 
     fn pointed(&self, session: &mut Session, f: &Frame, pass: &mut Pass) {
@@ -262,15 +304,8 @@ impl Tool for Slope {
         });
     }
 
-    fn finish(
-        &self,
-        session: &mut Session,
-        f: &Frame,
-        pass: &mut Pass,
-        op: BlockOp,
-        grabbed: bool,
-    ) {
-        BLOCKS.finish(session, f, pass, op, grabbed);
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, area: Area, grabbed: bool) {
+        BLOCKS.finish(session, f, pass, area, grabbed);
     }
 }
 

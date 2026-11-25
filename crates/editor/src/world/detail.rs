@@ -620,7 +620,7 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         _pass: &mut super::frame::Pass,
-        _op: &mut super::BlockOp,
+        _area: &super::Area,
         _c: (i32, i32),
         p: glam::Vec3,
     ) {
@@ -639,7 +639,7 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         pass: &mut super::frame::Pass,
-        op: &super::BlockOp,
+        area: &super::Area,
         _drag: &super::Drag,
         p: glam::Vec3,
     ) {
@@ -651,7 +651,7 @@ impl super::Tool for Hooks {
                 egui::Color32::from_white_alpha(200),
             );
         }
-        pass.stroke = f.dressed.then(|| (op.path.clone(), [p.x, p.z], f.shift));
+        pass.stroke = f.dressed.then(|| (area.path.clone(), [p.x, p.z], f.shift));
     }
 
     fn pointed(
@@ -671,17 +671,17 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         pass: &mut super::frame::Pass,
-        op: super::BlockOp,
+        area: super::Area,
         _grabbed: bool,
     ) {
         let pointer = f
             .column
             .map(|(_, p)| [p.x, p.z])
-            .or(op.path.last().copied());
+            .or(area.path.last().copied());
         match (f.docs, pointer) {
             (Some(docs), Some(pointer)) if f.dressed => {
                 pass.edits
-                    .extend(finish(session, docs.details, &op.path, pointer, f.shift));
+                    .extend(finish(session, docs.details, &area.path, pointer, f.shift));
             }
             _ => abandon(session),
         }

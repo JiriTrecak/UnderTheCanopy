@@ -6,7 +6,7 @@
 use super::frame::{Frame, Pass};
 use super::toolbar::Sub;
 use super::{
-    BlockOp, Drag, State, blocks_tool, curve, detail, lights, outlines, patch, placement, ramps,
+    Area, Drag, State, blocks_tool, curve, detail, lights, outlines, patch, placement, ramps,
     scatter, select,
 };
 use crate::map::Session;
@@ -608,25 +608,25 @@ pub trait Tool: Sync {
     }
 
     /// What the pointer over column `c` at ground point `p` shows while no drag is under
-    /// way; `op` is the block operation a click there would do.
+    /// way; `area` is what a click there covers.
     fn hover(
         &self,
         _session: &mut Session,
         _f: &Frame,
         _pass: &mut Pass,
-        _op: &mut BlockOp,
+        _area: &Area,
         _c: (i32, i32),
         _p: Vec3,
     ) {
     }
 
-    /// A drag under way, `op` following it, the pointer at ground point `p`.
+    /// A drag under way, `area` what it covers so far, the pointer at ground point `p`.
     fn drag(
         &self,
         _session: &mut Session,
         _f: &Frame,
         _pass: &mut Pass,
-        _op: &BlockOp,
+        _area: &Area,
         _drag: &Drag,
         _p: Vec3,
     ) {
@@ -647,14 +647,13 @@ pub trait Tool: Sync {
         None
     }
 
-    /// A drag or a click done: `op` over what it covered, `grabbed` when the drag held
-    /// what it moves.
+    /// A drag or a click done over `area`, `grabbed` when the drag held what it moves.
     fn finish(
         &self,
         _session: &mut Session,
         _f: &Frame,
         _pass: &mut Pass,
-        _op: BlockOp,
+        _area: Area,
         _grabbed: bool,
     ) {
     }

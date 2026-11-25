@@ -295,7 +295,7 @@ impl Tool for Hooks {
         session: &mut Session,
         f: &Frame,
         pass: &mut Pass,
-        _op: &mut BlockOp,
+        _area: &Area,
         _c: (i32, i32),
         p: Vec3,
     ) {
@@ -380,20 +380,29 @@ impl Tool for Hooks {
 
     fn drag(
         &self,
-        session: &mut Session,
+        _session: &mut Session,
         f: &Frame,
-        pass: &mut Pass,
-        op: &BlockOp,
+        _pass: &mut Pass,
+        _area: &Area,
         drag: &Drag,
         _p: Vec3,
     ) {
-        blocks_tool::drag_preview(session, f, pass, op, drag);
+        // The box dragged over, and its twin in the mirror.
+        f.outline(drag.from, drag.to, crate::theme::SOFT);
+        if f.symmetry != Symmetry::None {
+            let side = f.blocks.side as i32;
+            f.outline(
+                f.symmetry.column(drag.from, side),
+                f.symmetry.column(drag.to, side),
+                Color32::from_rgba_unmultiplied(255, 214, 120, 110),
+            );
+        }
     }
 
     /// A click puts the placing down where it lands, unless it may not stand there (the
     /// ghost says why); with a mirror, its twin follows once the map has taken it.
-    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, op: BlockOp, _: bool) {
-        let (Some(content), Some(docs), Some(&at)) = (f.content, f.docs, op.path.first()) else {
+    fn finish(&self, session: &mut Session, f: &Frame, pass: &mut Pass, area: Area, _: bool) {
+        let (Some(content), Some(docs), Some(&at)) = (f.content, f.docs, area.path.first()) else {
             return;
         };
         let placing = session.blocks.tools.placing.clone();

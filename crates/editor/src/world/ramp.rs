@@ -339,8 +339,16 @@ pub fn remove(blocks: &mut Blocks, x: i32, z: i32) {
 /// stamp that does not fit is left out. Returns why the first did not fit, if it did not.
 pub fn stamp(blocks: &mut Blocks, op: &BlockOp, symmetry: Symmetry, size: u32) -> Option<Refusal> {
     let side = blocks.side as i32;
-    let at = op.point.or(op.path.first().copied())?;
-    if op.reverse {
+    let super::Action::Ramp {
+        point,
+        stamp,
+        remove: taking,
+    } = op.action
+    else {
+        return None;
+    };
+    let at = point.or(op.area.path.first().copied())?;
+    if taking {
         let mut points = vec![at];
         if symmetry != Symmetry::None {
             points.push(symmetry.point(at, size));
@@ -351,7 +359,7 @@ pub fn stamp(blocks: &mut Blocks, op: &BlockOp, symmetry: Symmetry, size: u32) -
         }
         return None;
     }
-    let first = Footprint::at(op.ramp, at);
+    let first = Footprint::at(stamp, at);
     let mut stamps = vec![first];
     if symmetry != Symmetry::None {
         let twin = first.mirrored(symmetry, side);

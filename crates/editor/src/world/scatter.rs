@@ -954,7 +954,7 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         _pass: &mut super::frame::Pass,
-        _op: &mut super::BlockOp,
+        _area: &super::Area,
         _c: (i32, i32),
         p: glam::Vec3,
     ) {
@@ -968,7 +968,7 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         _pass: &mut super::frame::Pass,
-        op: &super::BlockOp,
+        area: &super::Area,
         _drag: &super::Drag,
         p: glam::Vec3,
     ) {
@@ -990,7 +990,7 @@ impl super::Tool for Hooks {
             &mut session.blocks.tools.scatter,
             symmetry,
             content,
-            &op.path,
+            &area.path,
             f.shift,
         );
         for [x, z, r] in shown {
@@ -1016,12 +1016,12 @@ impl super::Tool for Hooks {
         session: &mut Session,
         f: &super::frame::Frame,
         pass: &mut super::frame::Pass,
-        op: super::BlockOp,
+        area: super::Area,
         _grabbed: bool,
     ) {
         if let (Some(content), Some(docs)) = (f.content, f.docs) {
             pass.edits
-                .extend(finish(session, content, docs, &op.path, f.shift));
+                .extend(finish(session, content, docs, &area.path, f.shift));
         }
     }
 }

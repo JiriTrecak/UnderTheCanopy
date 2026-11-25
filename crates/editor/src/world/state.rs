@@ -103,12 +103,18 @@ impl Symmetry {
 
     /// `op` done in the mirror.
     pub(super) fn op(self, op: &BlockOp, size: u32, side: i32) -> BlockOp {
+        let mut action = op.action.clone();
+        if let Action::Ramp { point, .. } | Action::Cut { point, .. } = &mut action {
+            *point = point.map(|p| self.point(p, size));
+        }
         BlockOp {
-            from: self.column(op.from, side),
-            to: self.column(op.to, side),
-            point: op.point.map(|p| self.point(p, size)),
-            path: op.path.iter().map(|p| self.point(*p, size)).collect(),
-            ..op.clone()
+            area: Area {
+                from: self.column(op.area.from, side),
+                to: self.column(op.area.to, side),
+                path: op.area.path.iter().map(|p| self.point(*p, size)).collect(),
+                ..op.area.clone()
+            },
+            action,
         }
     }
 }

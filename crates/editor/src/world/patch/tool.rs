@@ -625,7 +625,7 @@ impl crate::world::Tool for Hooks {
         session: &mut Session,
         f: &crate::world::frame::Frame,
         _pass: &mut crate::world::frame::Pass,
-        _op: &mut crate::world::BlockOp,
+        _area: &crate::world::Area,
         _c: (i32, i32),
         p: Vec3,
     ) {
@@ -641,7 +641,7 @@ impl crate::world::Tool for Hooks {
         session: &mut Session,
         f: &crate::world::frame::Frame,
         pass: &mut crate::world::frame::Pass,
-        op: &crate::world::BlockOp,
+        area: &crate::world::Area,
         _drag: &crate::world::Drag,
         p: Vec3,
     ) {
@@ -655,7 +655,7 @@ impl crate::world::Tool for Hooks {
             map,
             &mut session.blocks.tools.patch,
             f.content,
-            &op.path,
+            &area.path,
             f.shift,
         ));
     }
@@ -677,12 +677,12 @@ impl crate::world::Tool for Hooks {
         session: &mut Session,
         f: &crate::world::frame::Frame,
         pass: &mut crate::world::frame::Pass,
-        op: crate::world::BlockOp,
+        area: crate::world::Area,
         _grabbed: bool,
     ) {
         if let (Some(content), Some(docs)) = (f.content, f.docs) {
             pass.edits
-                .extend(finish(session, content, docs, &op.path, f.shift));
+                .extend(finish(session, content, docs, &area.path, f.shift));
         }
     }
 
