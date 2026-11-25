@@ -186,7 +186,9 @@
       "Map scripting: Debug.Log and pcall, warnings for missing text keys and interface nodes, and clearer errors for misplaced buildings and inherited fields.",
       "Editor: the effect Graph view edits every layer's placement and the effect's length and loop.",
       "Editor assistant: deletes elements and resizes maps, and waits out long Combat Lab runs.",
-      "Map makers: the headless tools take maps and campaigns from any folder, play a campaign with its carried heroes, stop at the first script error and can print JSON."
+      "Map makers: the headless tools take maps and campaigns from any folder, play a campaign with its carried heroes, stop at the first script error and can print JSON.",
+      "Campaigns in your user folder's campaigns/ show after the game's own and always play in full.",
+      "Melee units stand against the buildings they attack, and give up attacks on what they cannot reach."
     ],
     "fixed": [
       "Changing a map's weather or time of day in the editor no longer resets its atmosphere.",
@@ -254,7 +256,8 @@
       "Map editor: Write map picture refuses a map that was never saved instead of breaking it.",
       "Map editor: wall tops and rock slabs are lit, and the camera follows the ground, as in the game.",
       "A map with a broken walls grid reports an error instead of showing no walls.",
-      "Editor: overview costs name their resources, and the cast timeline shows a channel's full length."
+      "Editor: overview costs name their resources, and the cast timeline shows a channel's full length.",
+      "Founding: substance deposits no longer sit on the bases' fruit. The Glass Road: a hall fits on the briar field."
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
