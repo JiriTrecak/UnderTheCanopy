@@ -734,7 +734,8 @@ mod tests {
             seed % n
         };
         let kinds = BlockKind::ALL;
-        let mut blocks = Blocks::flat(128);
+        // Six strips, halo included.
+        let mut blocks = Blocks::flat(64);
         let n = blocks.corners();
         blocks.shape = Some(vec![0; n * n]);
         let mut cache = MeshCache::default();
