@@ -258,8 +258,7 @@
     ],
     "knownIssues": [
       "Maps no longer grow generated ground cover, rubble or scenery; hand-placed dressing comes next.",
-      "Snowy Lake is out of the map list for now.",
-      "Lightning forks, rain splashes and a pillar's cone no longer show."
+      "Snowy Lake is out of the map list for now."
     ]
   },
   "releases": [
