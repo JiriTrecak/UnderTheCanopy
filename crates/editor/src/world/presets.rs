@@ -269,22 +269,22 @@ pub fn apply(state: &mut State, preset: &Preset) {
             falloff,
             noise,
         } => {
-            state.paint_strength = strength;
-            state.paint_falloff = falloff;
-            state.paint_noise = noise;
+            state.tools.ground_brush.strength = strength;
+            state.tools.ground_brush.falloff = falloff;
+            state.tools.ground_brush.noise = noise;
         }
         Values::Sculpt {
             amount,
             strength,
             falloff,
         } => {
-            state.sculpt.amount = amount;
-            state.sculpt.strength = strength;
-            state.sculpt.falloff = falloff;
+            state.tools.sculpt.amount = amount;
+            state.tools.sculpt.strength = strength;
+            state.tools.sculpt.falloff = falloff;
         }
         Values::Scatter { density, scale } => {
-            state.scatter.density = density;
-            state.scatter.scale = scale;
+            state.tools.scatter.density = density;
+            state.tools.scatter.scale = scale;
         }
         Values::Detail {
             density,
@@ -292,10 +292,10 @@ pub fn apply(state: &mut State, preset: &Preset) {
             vary,
             turn,
         } => {
-            state.detail.density = density;
-            state.detail.size = size;
-            state.detail.vary = vary;
-            state.detail.turn = turn;
+            state.tools.detail.density = density;
+            state.tools.detail.size = size;
+            state.tools.detail.vary = vary;
+            state.tools.detail.turn = turn;
         }
     }
 }
@@ -309,22 +309,22 @@ pub fn holds(state: &State, preset: &Preset) -> bool {
             falloff,
             noise,
         } => {
-            near(state.paint_strength, strength)
-                && near(state.paint_falloff, falloff)
-                && near(state.paint_noise, noise)
+            near(state.tools.ground_brush.strength, strength)
+                && near(state.tools.ground_brush.falloff, falloff)
+                && near(state.tools.ground_brush.noise, noise)
         }
         Values::Sculpt {
             amount,
             strength,
             falloff,
         } => {
-            near(state.sculpt.amount, amount)
-                && near(state.sculpt.strength, strength)
-                && near(state.sculpt.falloff, falloff)
+            near(state.tools.sculpt.amount, amount)
+                && near(state.tools.sculpt.strength, strength)
+                && near(state.tools.sculpt.falloff, falloff)
         }
         Values::Scatter { density, scale } => {
-            near(state.scatter.density, density)
-                && match (state.scatter.scale, scale) {
+            near(state.tools.scatter.density, density)
+                && match (state.tools.scatter.scale, scale) {
                     (None, None) => true,
                     (Some(a), Some(b)) => near(a[0], b[0]) && near(a[1], b[1]),
                     _ => false,
@@ -336,10 +336,10 @@ pub fn holds(state: &State, preset: &Preset) -> bool {
             vary,
             turn,
         } => {
-            near(state.detail.density, density)
-                && near(state.detail.size, size)
-                && near(state.detail.vary, vary)
-                && near(state.detail.turn, turn)
+            near(state.tools.detail.density, density)
+                && near(state.tools.detail.size, size)
+                && near(state.tools.detail.vary, vary)
+                && near(state.tools.detail.turn, turn)
         }
     }
 }
@@ -548,36 +548,36 @@ pub fn snapshot(state: &State) -> serde_json::Value {
     let named = |brush: Brush| held(state, brush).map(|p| p.name);
     serde_json::json!({
         "paint": {
-            "radius": state.paint_radius,
-            "strength": state.paint_strength,
-            "falloff": state.paint_falloff,
-            "noise": state.paint_noise,
+            "radius": state.tools.ground_brush.radius,
+            "strength": state.tools.ground_brush.strength,
+            "falloff": state.tools.ground_brush.falloff,
+            "noise": state.tools.ground_brush.noise,
             "preset": named(Brush::Ground),
         },
         "sculpt": {
-            "radius": state.shape_radius,
-            "amount": state.sculpt.amount,
-            "strength": state.sculpt.strength,
-            "falloff": state.sculpt.falloff,
+            "radius": state.tools.shape_radius,
+            "amount": state.tools.sculpt.amount,
+            "strength": state.tools.sculpt.strength,
+            "falloff": state.tools.sculpt.falloff,
             "preset": named(Brush::Sculpt),
         },
         "scatter": {
-            "radius": state.scatter.radius,
-            "density": state.scatter.density,
-            "scale": state.scatter.scale,
-            "seed": state.scatter.seed,
+            "radius": state.tools.scatter.radius,
+            "density": state.tools.scatter.density,
+            "scale": state.tools.scatter.scale,
+            "seed": state.tools.scatter.seed,
             "preset": named(Brush::Scatter),
         },
         "detail": {
-            "radius": state.detail.radius,
-            "density": state.detail.density,
-            "size": state.detail.size,
-            "vary": state.detail.vary,
-            "turn": state.detail.turn,
+            "radius": state.tools.detail.radius,
+            "density": state.tools.detail.density,
+            "size": state.tools.detail.size,
+            "vary": state.tools.detail.vary,
+            "turn": state.tools.detail.turn,
             "preset": named(Brush::Detail),
         },
-        "shown": state.ghosts.shown.map(|(kind, n)| serde_json::json!({"kind": kind, "count": n})),
-        "scatterPieces": state.ghosts.scatter_pieces(),
+        "shown": state.caches.ghosts.shown.map(|(kind, n)| serde_json::json!({"kind": kind, "count": n})),
+        "scatterPieces": state.caches.ghosts.scatter_pieces(),
     })
 }
 

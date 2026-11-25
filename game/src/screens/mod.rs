@@ -345,10 +345,20 @@ impl Game {
         if let (Some(id), Some(path)) = (&map, map_package) {
             testing.add_test_map(id, path).map_err(|e| e.to_string())?;
         }
+        // Chosen here, the map must play on the editor's data alone: one with game data
+        // of its own (D198) would miss it.
+        let on_base = |id: &str| data.map(id).is_some_and(|m| data.plays_on_base(m));
         let map = map
             .filter(|m| testing.map(m).is_some_and(|e| e.playable))
-            .or_else(|| self.match_menu.last.as_ref().map(|r| r.map.clone()))
-            .or_else(|| data.playable_maps().next().map(|m| m.id().to_string()))
+            .or_else(|| {
+                let last = self.match_menu.last.as_ref().map(|r| r.map.clone());
+                last.filter(|m| on_base(m))
+            })
+            .or_else(|| {
+                data.playable_maps()
+                    .find(|m| data.plays_on_base(m))
+                    .map(|m| m.id().to_string())
+            })
             .ok_or("no playable map")?;
         self.testing = Some(data.clone());
         self.data = Some(Arc::new(testing));

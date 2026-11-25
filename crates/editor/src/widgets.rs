@@ -279,3 +279,32 @@ pub fn dirty_title(name: &str) -> egui::WidgetText {
     job.append(name, 0.0, egui::TextFormat::simple(font, TEXT));
     job.into()
 }
+
+/// A floating, bordered strip's frame: the map editor's tool strips and other overlays
+/// on a view.
+pub fn strip_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(PANEL)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(10)
+        .inner_margin(egui::Margin::symmetric(8, 6))
+        .shadow(egui::Shadow {
+            offset: [0, 6],
+            blur: 18,
+            spread: 0,
+            color: Color32::from_black_alpha(140),
+        })
+}
+
+/// A side panel's section title.
+pub fn section(ui: &mut Ui, title: &str) {
+    ui.add_space(14.0);
+    ui.label(eyebrow(title));
+    ui.add_space(4.0);
+}
+
+/// A side panel's field label.
+pub fn field_label(ui: &mut Ui, name: &str) {
+    ui.add_space(6.0);
+    ui.label(RichText::new(name).size(11.0).color(MUTED));
+}

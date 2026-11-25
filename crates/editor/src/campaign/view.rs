@@ -15,6 +15,7 @@ use crate::library::Kind as Editor;
 use crate::tabs::Edit;
 use crate::theme::*;
 use crate::widgets::*;
+use crate::widgets::{field_label, section};
 use canopy_content::Content;
 use egui::{Align2, Color32, FontId, Frame, Margin, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
@@ -177,7 +178,7 @@ impl Ctx<'_> {
     }
 
     pub(super) fn library(&mut self) -> Option<Value> {
-        self.store.get(&self.text_file()).ok().flatten().cloned()
+        self.store.value(&self.text_file())
     }
 
     /// What a step field shows: the library's text when it holds a key, else itself.
@@ -391,10 +392,7 @@ pub fn show(ui: &mut Ui, ctx: &mut Ctx) {
     let root = ctx.campaign_root().to_string();
     let manifest = ctx
         .store
-        .get(&format!("{root}/package.json"))
-        .ok()
-        .flatten()
-        .cloned()
+        .value(&format!("{root}/package.json"))
         .unwrap_or_default();
     let mut state = ctx
         .shared
@@ -910,75 +908,38 @@ fn row(
     (full, response)
 }
 
-/// Adds a step of `kind` at `at`; a mission gets a new map in the campaign's missions/.
+/// Adds a step of `kind` at `at`; a mission gets a new map in the campaign's missions/
+/// (a draft none).
 fn add_step(ctx: &mut Ctx, campaign: &Value, kind: StepKind, at: usize, state: &mut State) {
-    let missions = steps(campaign)
-        .iter()
-        .filter(|s| StepKind::of(s) == Some(StepKind::Mission))
-        .count();
-    let title = match kind {
-        StepKind::Chapter => "New chapter".to_string(),
-        StepKind::Story => "New story".to_string(),
-        StepKind::Mission => format!("Mission {}", missions + 1),
-        StepKind::Cinematic => "New cinematic".to_string(),
-        StepKind::EarlyAccess => "early access".to_string(),
+    let line = ctx.line().map(|(root, _)| root);
+    let text = ctx.library();
+    let root = ctx.campaign_root().to_string();
+    let maps = ctx.maps.clone();
+    let source = ctx.content.map(|content| super::ops::MapSource {
+        content,
+        version: ctx.version.as_str(),
+    });
+    let new = super::ops::NewStep {
+        kind,
+        id: None,
+        title: None,
+        at,
+        map: None,
+        draft: state.drafts,
     };
-    let id = super::unique_step_id(campaign, &title);
-    if kind == StepKind::EarlyAccess {
-        let step = super::new_step(kind, &id, "", None);
-        let commands = vec![super::insert_step(ctx.document, campaign, at, step)];
-        ctx.step("Add the early access line", commands);
-        state.selected = Some(at.min(steps(campaign).len()));
-        return;
-    }
-    let mut commands = Vec::new();
-    let mut map = None;
-    if kind == StepKind::Mission && !state.drafts {
-        let Some(content) = ctx.content else { return };
-        let mut map_id = id.clone();
-        let mut n = 2;
-        while ctx.maps.contains(&map_id) {
-            map_id = format!("{id}-{n}");
-            n += 1;
+    let op = super::ops::Campaign {
+        root: &root,
+        value: campaign,
+        text: text.as_ref(),
+        maps: &maps,
+    };
+    match super::ops::add_step(&op, new, line.as_deref(), source) {
+        Ok(added) => {
+            ctx.step(&added.label, added.commands);
+            state.selected = Some(added.index);
         }
-        let root = super::map_root(ctx.campaign_root(), &map_id);
-        match crate::map::new_map_at(
-            content,
-            &ctx.version,
-            &root,
-            &map_id,
-            &title,
-            512,
-            &content.rules.default_biome,
-        ) {
-            Ok(map_commands) => commands.extend(map_commands),
-            Err(error) => {
-                tracing::warn!(%error, "editor: new mission map");
-                return;
-            }
-        }
-        map = Some(map_id);
+        Err(error) => tracing::warn!(%error, "editor: add a step"),
     }
-    let mut step = super::new_step(kind, &id, &title, map.as_deref());
-    if state.drafts {
-        step["draft"] = json!(true);
-        if kind == StepKind::Mission {
-            step.as_object_mut().expect("a step").remove("map");
-        }
-    }
-    let mut entries = Vec::new();
-    let key = ctx.key(&step, "title");
-    entries.push((key.clone(), title.clone()));
-    step["title"] = json!(key);
-    if let Some(page) = step.pointer_mut("/pages/0/text") {
-        let key = ctx.key(&json!({ "id": id }), "page-1");
-        entries.push((key.clone(), page.as_str().unwrap_or_default().to_string()));
-        *page = json!(key);
-    }
-    commands.extend(ctx.put_text(entries));
-    commands.push(super::insert_step(ctx.document, campaign, at, step));
-    ctx.step(&format!("Add {}", kind.label().to_lowercase()), commands);
-    state.selected = Some(at.min(steps(campaign).len()));
 }
 
 /// Gives the mission at step `i` its own new map of flat blocks in the campaign's
@@ -987,38 +948,24 @@ pub(super) fn make_map(ctx: &mut Ctx, step: &Value, i: usize) {
     let Some(content) = ctx.content else {
         return;
     };
-    let id = text(step, "id").to_string();
     let title = ctx.say(text(step, "title"));
-    let mut map_id = if id.is_empty() {
-        "mission".to_string()
-    } else {
-        id
+    let Some(value) = ctx.store.value(ctx.document) else {
+        return;
     };
-    let base = map_id.clone();
-    let mut n = 2;
-    while ctx.maps.contains(&map_id) {
-        map_id = format!("{base}-{n}");
-        n += 1;
-    }
-    let root = super::map_root(ctx.campaign_root(), &map_id);
-    match crate::map::new_map_at(
+    let text = ctx.library();
+    let root = ctx.campaign_root().to_string();
+    let op = super::ops::Campaign {
+        root: &root,
+        value: &value,
+        text: text.as_ref(),
+        maps: &ctx.maps,
+    };
+    let source = super::ops::MapSource {
         content,
-        &ctx.version,
-        &root,
-        &map_id,
-        &title,
-        512,
-        &content.rules.default_biome,
-    ) {
-        Ok(mut commands) => {
-            commands.push(Command::Set {
-                document: ctx.document.to_string(),
-                pointer: format!("/steps/{i}/map"),
-                value: json!(map_id),
-                at: None,
-            });
-            ctx.step(&format!("Make the map of {title}"), commands);
-        }
+        version: &ctx.version,
+    };
+    match super::ops::make_mission_map(&op, i, &title, &source) {
+        Ok((label, commands)) => ctx.step(&label, commands),
         Err(error) => tracing::warn!(%error, "editor: new mission map"),
     }
 }
@@ -1126,17 +1073,6 @@ fn label_width(label: &str) -> f32 {
     label.chars().count() as f32 * 0.9 + 1.0
 }
 
-fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(14.0);
-    ui.label(eyebrow(title));
-    ui.add_space(4.0);
-}
-
-fn field(ui: &mut Ui, name: &str) {
-    ui.add_space(6.0);
-    ui.label(RichText::new(name).size(11.0).color(MUTED));
-}
-
 /// A single-line text field; the new text when typed.
 fn line(ui: &mut Ui, value: &str) -> Option<String> {
     let mut text = value.to_string();
@@ -1198,7 +1134,7 @@ fn settings_panel(
     ui.label(RichText::new("Campaign").size(15.0).color(TEXT).strong());
     ui.label(RichText::new(&root).size(10.5).color(FAINT).monospace());
     section(ui, "Meta");
-    field(ui, "Name");
+    field_label(ui, "Name");
     let package = format!("{root}/package.json");
     let set_package = |ctx: &mut Ctx, label: &str, pointer: &str, value: String| {
         ctx.edits.push(Edit {
@@ -1216,11 +1152,11 @@ fn settings_panel(
     if let Some(name) = line(ui, manifest["name"].as_str().unwrap_or_default()) {
         set_package(ctx, "Campaign name", "/name", name);
     }
-    field(ui, "Description");
+    field_label(ui, "Description");
     if let Some(d) = multiline(ui, manifest["description"].as_str().unwrap_or_default(), 3) {
         set_package(ctx, "Campaign description", "/description", d);
     }
-    field(ui, "Race the player plays");
+    field_label(ui, "Race the player plays");
     let race = text(campaign, "race").to_string();
     let races: Vec<(String, String)> = ctx
         .content
@@ -1281,7 +1217,7 @@ fn settings_panel(
     }
     let images = ctx.choices("assets/interface/");
     section(ui, "Art");
-    field(ui, "Background of the campaign screen");
+    field_label(ui, "Background of the campaign screen");
     let background = text(campaign, "background").to_string();
     if let Some(v) = picker(
         ui,
@@ -1295,7 +1231,7 @@ fn settings_panel(
     ) {
         ctx.set_optional("Campaign background", campaign, "", "background", &v);
     }
-    field(ui, "Card for choosing the campaign");
+    field_label(ui, "Card for choosing the campaign");
     let card = text(campaign, "card").to_string();
     if let Some(v) = picker(
         ui,
@@ -1377,7 +1313,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
         return;
     }
     section(ui, "Step");
-    field(ui, "Id (progress and Play from here name it)");
+    field_label(ui, "Id (progress and Play from here name it)");
     let id = text(&step, "id").to_string();
     if let Some(v) = line(ui, &id) {
         let new = super::slug(&v);
@@ -1393,7 +1329,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
         let moved = super::outline_document(&root, &new);
         if new != id
             && let Ok(Some(outline)) = ctx.store.get(&old).map(|o| o.cloned())
-            && !matches!(ctx.store.get(&moved), Ok(Some(_)))
+            && !ctx.store.exists(&moved)
         {
             commands.push(Command::Delete { document: old });
             commands.push(Command::Create {
@@ -1419,7 +1355,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                 .color(ERROR),
         );
     }
-    field(ui, "Title");
+    field_label(ui, "Title");
     let shown = ctx.say(text(&step, "title"));
     if let Some(v) = line(ui, &shown) {
         ctx.edit_text(
@@ -1458,7 +1394,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                label: &str,
                field_name: &str,
                aspect: f32| {
-        field(ui, label);
+        field_label(ui, label);
         let current = text(&step, field_name).to_string();
         if let Some(v) = picker(
             ui,
@@ -1526,7 +1462,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                         ) {
                             ctx.set_optional("Page art", page, &pointer, "art", &v);
                         }
-                        field(ui, "Text");
+                        field_label(ui, "Text");
                         let shown = ctx.say(text(page, "text"));
                         if let Some(v) = multiline(ui, &shown, 4) {
                             ctx.edit_text(
@@ -1545,7 +1481,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                                     .color(ERROR),
                             );
                         }
-                        field(ui, "Narration");
+                        field_label(ui, "Narration");
                         if let Some(v) = sound(
                             ui,
                             ("narration", ctx.document, i, p),
@@ -1647,7 +1583,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                 }
             });
             section(ui, "Loading screen");
-            field(ui, "Chapter line");
+            field_label(ui, "Chapter line");
             let shown = ctx.say(text(&step, "chapterLine"));
             if let Some(v) = line(ui, &shown) {
                 let place = (&step, &step, at.as_str());
@@ -1661,7 +1597,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
                 );
             }
             art(ui, ctx, state, "Illustration", "art", 16.0 / 9.0);
-            field(ui, "Story");
+            field_label(ui, "Story");
             let shown = ctx.say(text(&step, "story"));
             if let Some(v) = multiline(ui, &shown, 6) {
                 let place = (&step, &step, at.as_str());
@@ -1705,7 +1641,7 @@ fn step_panel(ui: &mut Ui, ctx: &mut Ctx, campaign: &Value, i: usize, state: &mu
             }
         }
         Some(StepKind::Cinematic) => {
-            field(ui, "What it will show");
+            field_label(ui, "What it will show");
             let shown = ctx.say(text(&step, "note"));
             if let Some(v) = multiline(ui, &shown, 5) {
                 let place = (&step, &step, at.as_str());

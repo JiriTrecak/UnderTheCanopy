@@ -201,7 +201,7 @@ fn index_of(docs: &Docs, id: &str) -> Option<usize> {
 
 /// The step that puts `base` on the map: in place of the base with its id, or added.
 pub fn put(session: &Session, docs: &Docs, base: &Base, label: &str) -> Edit {
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let command = match (index_of(docs, &base.id), docs.map["bases"].as_array()) {
         (Some(i), _) => Command::Set {
             document: map_doc,
@@ -233,7 +233,7 @@ pub fn remove(session: &Session, docs: &Docs, ids: &[&str]) -> Vec<Command> {
     indices
         .into_iter()
         .map(|i| Command::Remove {
-            document: session.path("map.json"),
+            document: session.path(canopy_content::map::package::MAP_FILE),
             pointer: format!("/bases/{i}"),
         })
         .collect()
@@ -246,7 +246,7 @@ pub fn shift(session: &Session, docs: &Docs, id: &str, delta: (f64, f64)) -> Vec
     };
     let b = &docs.map["bases"][i];
     let f = |v: &Value| v.as_f64().unwrap_or(0.0);
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     vec![
         Command::Set {
             document: map_doc.clone(),
@@ -489,7 +489,7 @@ pub fn panel(
         .iter()
         .map(|d| (d.id.to_string(), name_of(d.id.as_str()), None))
         .collect();
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     let fruit = base.fruit.to_string();
     if let Some(chosen) =
         super::gallery::picture_dropdown(ui, "Fruit", &fruit, &items, |ui, r, id| {
@@ -541,7 +541,7 @@ pub fn panel(
         let hover = shown(&Some(d.clone()));
         (Some(d), name, Some(hover))
     }));
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     if let Some(chosen) =
         super::gallery::picture_dropdown(ui, "Decal", &base.decal, &items, |ui, r, d| {
             let piece = d.as_ref().and_then(|d| {

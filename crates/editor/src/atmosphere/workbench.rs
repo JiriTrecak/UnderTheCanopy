@@ -8,7 +8,7 @@ use crate::library::Kind;
 use crate::stage::{Pane, Readback, SceneLight};
 use crate::tabs::Edit;
 use crate::theme::*;
-use canopy_render::environment::{Weather, srgb_to_linear};
+use canopy_render::environment::Weather;
 use egui::{Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -850,7 +850,7 @@ fn pick(session: &mut Session, raw: &Value, color: [u8; 3], out: &mut Out) {
     let doc = session.document.clone();
     let value = if super::fields::is_linear(pointer) {
         let round = |v: f32| (f64::from(v) * 1e4).round() / 1e4;
-        json!(color.map(|c| round(srgb_to_linear(f32::from(c) / 255.0))))
+        json!(color.map(|c| round(canopy_colour::srgb8_to_linear(c))))
     } else {
         json!(hex(color))
     };

@@ -33,8 +33,14 @@ fn material(id: &str) -> [f32; 3] {
     }
 }
 
-/// The map as an RGB picture, `scale` pixels per cell.
-pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
+/// The map as an RGB picture, `scale` pixels per cell, the starts in the players'
+/// `colours`.
+pub fn picture(
+    map: &UtcMap,
+    scale: u32,
+    colours: &[[u8; 3]],
+    trees: &[String],
+) -> Result<image::RgbImage, String> {
     let scale = scale.max(1);
     let mut out = match crate::world::layout::sheet(map, scale as usize) {
         Some(sheet) => {
@@ -50,7 +56,7 @@ pub fn picture(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
         None => heights(map, scale)?,
     };
     curves(&mut out, map, scale);
-    marks(&mut out, map, scale);
+    marks(&mut out, map, scale, colours, trees);
     Ok(out)
 }
 
@@ -208,16 +214,22 @@ fn heights(map: &UtcMap, scale: u32) -> Result<image::RgbImage, String> {
     Ok(out)
 }
 
-/// Trees and props, placements, camps' reach and starts marked over the ground.
-fn marks(out: &mut image::RgbImage, map: &UtcMap, scale: u32) {
+/// Trees (the content's tree kinds) and props, placements, camps' reach and starts marked
+/// over the ground.
+fn marks(
+    out: &mut image::RgbImage,
+    map: &UtcMap,
+    scale: u32,
+    colours: &[[u8; 3]],
+    trees: &[String],
+) {
     let out = &mut *out;
     for o in &map.authoring.objects {
-        let colour =
-            if o.asset.contains("pine") || o.asset.contains("tree") || o.asset.contains("oak") {
-                [26, 64, 30]
-            } else {
-                [70, 70, 60]
-            };
+        let colour = if trees.contains(&o.asset) {
+            [26, 64, 30]
+        } else {
+            [70, 70, 60]
+        };
         fill(
             out,
             scale,
@@ -256,7 +268,7 @@ fn marks(out: &mut image::RgbImage, map: &UtcMap, scale: u32) {
         );
     }
     for s in &map.player_starts {
-        let colour = super::preview::player_colour(s.player);
+        let colour = super::preview::player_colour(colours, s.player);
         let (x, z) = (s.x.floor() as i64, s.z.floor() as i64);
         fill(out, scale, x - 4, z - 4, 9, colour);
         ring(out, scale, s.x, s.z, 14.0, colour);
@@ -264,8 +276,13 @@ fn marks(out: &mut image::RgbImage, map: &UtcMap, scale: u32) {
 }
 
 /// The picture as PNG bytes.
-pub fn png(map: &UtcMap, scale: u32) -> Result<Vec<u8>, String> {
-    let picture = picture(map, scale)?;
+pub fn png(
+    map: &UtcMap,
+    scale: u32,
+    colours: &[[u8; 3]],
+    trees: &[String],
+) -> Result<Vec<u8>, String> {
+    let picture = picture(map, scale, colours, trees)?;
     let mut bytes = Vec::new();
     picture
         .write_to(
@@ -308,13 +325,20 @@ mod tests {
     /// curve, a river is water, as the Layout view draws them.
     #[test]
     fn hills_and_rivers_show_from_above() {
-        let root = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../base/maps/test/test-match.utcm"
-        );
-        let package = canopy_content::package::Package::open(std::path::Path::new(root)).unwrap();
-        let mut map = canopy_content::map::package::load_package(&package).unwrap();
-        let bare = picture(&map, 1).unwrap();
+        let mut map: UtcMap = serde_json::from_value(serde_json::json!({
+            "name": "Test",
+            "size": 256,
+            "playerStarts": [],
+            "entities": [],
+            "camps": [],
+            "authoring": {"objects": [], "terrain": {
+                "size": 256, "heights": "", "waterHeights": "", "waterFlow": "",
+                "paint": []
+            }}
+        }))
+        .expect("a test map");
+        map.authoring.terrain = Blocks::flat(256).terrain(256);
+        let bare = picture(&map, 1, &[], &[]).unwrap();
         let mut blocks = Blocks::of(&map.authoring.terrain).unwrap().unwrap();
         let prior = blocks.clone();
         blocks.curves.hills = vec![Hill {
@@ -334,7 +358,7 @@ mod tests {
         }];
         blocks.settle_outlines(&prior);
         blocks.apply(&mut map.authoring.terrain);
-        let shown = picture(&map, 1).unwrap();
+        let shown = picture(&map, 1, &[], &[]).unwrap();
         if let Ok(path) = std::env::var("CANOPY_PICTURE_OUT") {
             shown.save(path).unwrap();
         }

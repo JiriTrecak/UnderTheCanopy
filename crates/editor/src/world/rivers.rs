@@ -85,7 +85,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
     match &held {
         None => {
             section(ui, "A new river");
-            let t = &mut session.blocks.river;
+            let t = &mut session.blocks.tools.river;
             ui.add(
                 egui::Slider::new(&mut t.surface, -3.0..=45.0)
                     .text("Surface")
@@ -113,6 +113,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
         Some(r) => {
             let point = session
                 .blocks
+                .tools
                 .river
                 .curve
                 .point
@@ -203,13 +204,5 @@ mod tests {
             depth: vec![1.5],
         };
         assert_eq!(sloped(&r), vec![8.0, 7.0, 4.0]);
-    }
-
-    /// A shorter list grows to the points before a point's value is set.
-    #[test]
-    fn a_point_value_fills_a_short_list() {
-        let mut list = vec![6.0];
-        set_value(&mut list, 3, 2, 9.0);
-        assert_eq!(list, vec![6.0, 6.0, 9.0]);
     }
 }

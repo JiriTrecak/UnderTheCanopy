@@ -77,7 +77,7 @@ pub fn hover(
     shift: bool,
 ) -> Vec<Ghost> {
     let _span = tracing::info_span!("brush_preview").entered();
-    session.blocks.ghosts.shown = None;
+    session.blocks.caches.ghosts.shown = None;
     let Some(p) = p else {
         return Vec::new();
     };
@@ -107,7 +107,7 @@ pub fn hover(
         },
         _ => return Vec::new(),
     };
-    session.blocks.ghosts.shown = Some(shown);
+    session.blocks.caches.ghosts.shown = Some(shown);
     ghosts
 }
 
@@ -139,19 +139,27 @@ fn ground(
     };
     let state = &mut session.blocks;
     // Shift paints the base back.
-    let index = if shift { 0 } else { usize::from(state.ground) };
+    let index = if shift {
+        0
+    } else {
+        usize::from(state.tools.ground)
+    };
     let layers = scene.light.biome.terrain.ordered();
     let Some(layer) = layers.get(index) else {
         return 0;
     };
-    let Some(texture) = state.palette.ground_tile(painter.ctx(), &layer.albedo) else {
+    let Some(texture) = state
+        .caches
+        .palette
+        .ground_tile(painter.ctx(), &layer.albedo)
+    else {
         return 0;
     };
     let (radius, strength, falloff, noise) = (
-        state.paint_radius.max(0.25),
-        state.paint_strength.clamp(0.0, 1.0),
-        state.paint_falloff,
-        state.paint_noise,
+        state.tools.ground_brush.radius.max(0.25),
+        state.tools.ground_brush.strength.clamp(0.0, 1.0),
+        state.tools.ground_brush.falloff,
+        state.tools.ground_brush.noise,
     );
     let tint = layer.tint.0;
     let [c, s, ox, oy] = layer.frame();
@@ -251,13 +259,13 @@ fn shape(
     shift: bool,
 ) -> usize {
     let state = &session.blocks;
-    let mut brush = state.sculpt.clone();
+    let mut brush = state.tools.sculpt.clone();
     if shift && brush.brush == sculpt::Brush::Raise {
         brush.brush = sculpt::Brush::Lower;
     }
     // Roughen's bumps differ stroke by stroke, as the stroke seeds them.
     brush.seed ^= (u64::from(p.x.to_bits()) << 32) | u64::from(p.z.to_bits());
-    let radius = state.shape_radius;
+    let radius = state.tools.shape_radius;
     let symmetry = state.symmetry;
     let key = format!(
         "{:?}|{:?}|{radius}|{:?}|{:?}|{:?}",
@@ -267,7 +275,7 @@ fn shape(
         session.loaded_at,
         session.map.as_ref().map(|m| m.size),
     );
-    let moved = match &session.blocks.ghosts.sculpt {
+    let moved = match &session.blocks.caches.ghosts.sculpt {
         Some((k, moved)) if *k == key => moved.clone(),
         _ => {
             let path = [[p.x, p.z]];
@@ -277,7 +285,7 @@ fn shape(
                 paths.push(m);
             }
             let moved = sculpt::preview(blocks, &paths, radius, &brush, symmetry);
-            session.blocks.ghosts.sculpt = Some((key, moved.clone()));
+            session.blocks.caches.ghosts.sculpt = Some((key, moved.clone()));
             moved
         }
     };
@@ -386,7 +394,7 @@ fn details(
     let Some(map) = &session.map else {
         return 0;
     };
-    let brush = &session.blocks.detail;
+    let brush = &session.blocks.tools.detail;
     if brush.pick == detail::Pick::Eraser {
         return 0;
     }
@@ -406,7 +414,7 @@ fn details(
         session.loaded_at,
         map.authoring.details.len(),
     );
-    let laid = match &session.blocks.ghosts.detail {
+    let laid = match &session.blocks.caches.ghosts.detail {
         Some((k, laid)) if *k == key => laid.clone(),
         _ => {
             let before = &map.authoring.details;
@@ -425,11 +433,11 @@ fn details(
             )
             .unwrap_or_default();
             let laid: Vec<Detail> = after.get(before.len()..).unwrap_or_default().to_vec();
-            session.blocks.ghosts.detail = Some((key, laid.clone()));
+            session.blocks.caches.ghosts.detail = Some((key, laid.clone()));
             laid
         }
     };
-    let (Some(map), palette) = (&session.map, &mut session.blocks.palette) else {
+    let (Some(map), palette) = (&session.map, &mut session.blocks.caches.palette) else {
         return 0;
     };
     for d in &laid {
@@ -493,7 +501,7 @@ fn scenery(
     let Some(map) = &session.map else {
         return (0, Vec::new());
     };
-    let brush = &session.blocks.scatter;
+    let brush = &session.blocks.tools.scatter;
     let Some(set) = brush.set(&content.scatter) else {
         return (0, Vec::new());
     };
@@ -508,18 +516,19 @@ fn scenery(
         session.blocks.symmetry,
         session.loaded_at,
     );
-    let laid = match &session.blocks.ghosts.scatter {
+    let laid = match &session.blocks.caches.ghosts.scatter {
         Some((k, laid)) if *k == key => laid.clone(),
         _ => {
-            let fresh =
-                !matches!(&session.blocks.ghosts.ground, Some((at, _)) if *at == session.loaded_at);
+            let fresh = !matches!(&session.blocks.caches.ghosts.ground, Some((at, _)) if *at == session.loaded_at);
             if fresh {
                 match scatter::Ground::of(map, content) {
-                    Ok(ground) => session.blocks.ghosts.ground = Some((session.loaded_at, ground)),
+                    Ok(ground) => {
+                        session.blocks.caches.ghosts.ground = Some((session.loaded_at, ground))
+                    }
                     Err(_) => return (0, Vec::new()),
                 }
             }
-            let Some((_, ground)) = &session.blocks.ghosts.ground else {
+            let Some((_, ground)) = &session.blocks.caches.ghosts.ground else {
                 return (0, Vec::new());
             };
             let symmetry = session.blocks.symmetry;
@@ -528,7 +537,7 @@ fn scenery(
                 |q: [f32; 2]| (symmetry != Symmetry::None).then(|| symmetry.point(q, size));
             let laid =
                 scatter::stroke(ground, &[], content, &lay, &[[p.x, p.z]], false, mirror).laid;
-            session.blocks.ghosts.scatter = Some((key, laid.clone()));
+            session.blocks.caches.ghosts.scatter = Some((key, laid.clone()));
             laid
         }
     };
@@ -569,9 +578,10 @@ fn scenery(
 
 /// The pack model of scenery `id` (the pack's scenery read once).
 fn model_of(session: &mut Session, id: &str) -> Option<String> {
-    if session.blocks.ghosts.models.is_none() {
+    if session.blocks.caches.ghosts.models.is_none() {
         let all = session
             .blocks
+            .caches
             .palette
             .pack()
             .and_then(|pack| pack.scenery().ok())
@@ -583,8 +593,8 @@ fn model_of(session: &mut Session, id: &str) -> Option<String> {
                     .collect()
             })
             .unwrap_or_default();
-        session.blocks.ghosts.models = Some(all);
+        session.blocks.caches.ghosts.models = Some(all);
     }
-    let models = session.blocks.ghosts.models.as_ref()?;
+    let models = session.blocks.caches.ghosts.models.as_ref()?;
     models.iter().find(|(k, _)| k == id).map(|(_, m)| m.clone())
 }

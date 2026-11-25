@@ -999,7 +999,7 @@ pub fn show(
     }
     // Every node: its picture, name and state; hatched where what it needs is missing,
     // red where it is allowed anyway.
-    let palette = &mut session.blocks.palette;
+    let palette = &mut session.blocks.caches.palette;
     for (index, n) in graph.nodes.iter().enumerate() {
         let r = to_screen(n.rect);
         if !r.intersects(canvas) {
@@ -1301,7 +1301,7 @@ pub fn show(
         .constrain_to(rect)
         .show(ui.ctx(), |ui| {
             ui.set_max_width(strip.width());
-            crate::world::strip_frame().show(ui, |ui| {
+            crate::widgets::strip_frame().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     ui.label(crate::widgets::eyebrow("Tech in"));
@@ -1440,7 +1440,7 @@ fn legend(ui: &mut Ui, rect: Rect, root: &str) {
         .pivot(Align2::LEFT_BOTTOM)
         .fixed_pos(rect.left_bottom() + vec2(16.0, -16.0))
         .show(ui.ctx(), |ui| {
-            crate::world::strip_frame().show(ui, |ui| {
+            crate::widgets::strip_frame().show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 12.0;
                     for state in [

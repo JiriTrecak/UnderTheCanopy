@@ -285,20 +285,24 @@ impl App {
             return;
         }
         if let Some(test) = output.test {
-            let started = match &test.campaign {
-                // Play from a campaign's step.
-                Some(step) => {
+            let started = match test.play {
+                canopy_editor::Play::Campaign(step) => {
                     session
                         .game
-                        .test_campaign(test.content.clone(), &step.package, step.index)
+                        .test_campaign(test.content, &step.package, step.index)
                 }
-                None => session.game.test_in_game(
-                    test.content,
-                    test.map,
-                    test.map_package,
-                    test.encounter,
-                    test.autoplay,
-                ),
+                canopy_editor::Play::Skirmish {
+                    map,
+                    package,
+                    autoplay,
+                } => session
+                    .game
+                    .test_in_game(test.content, map, package, None, autoplay),
+                canopy_editor::Play::Encounter(unit) => {
+                    session
+                        .game
+                        .test_in_game(test.content, None, None, Some(unit), false)
+                }
             };
             match started {
                 Ok(()) => {
@@ -662,6 +666,7 @@ pub fn editor_setup(paths: &Paths) -> canopy_editor::Setup {
         base: paths.base(),
         fonts: interface_fonts(&paths.ui_fonts()),
         user: Some(paths.user.clone()),
+        starcraft: paths.starcraft_maps(),
     }
 }
 

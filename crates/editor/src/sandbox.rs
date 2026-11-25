@@ -80,19 +80,11 @@ fn average(pack: &Pack, name: &str) -> Option<[f32; 3]> {
     let texture = pack.texture(name).ok()?;
     let level = texture.meta.mips.len().checked_sub(1)?;
     let texels = texture.decode_level(level);
-    let linear = |c: u8| {
-        let c = f32::from(c) / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
     let n = (texels.len() / 4).max(1) as f32;
     let mut sum = [0.0f32; 3];
     for px in texels.chunks_exact(4) {
         for c in 0..3 {
-            sum[c] += linear(px[c]);
+            sum[c] += canopy_colour::srgb8_to_linear(px[c]);
         }
     }
     Some(sum.map(|s| s / n))

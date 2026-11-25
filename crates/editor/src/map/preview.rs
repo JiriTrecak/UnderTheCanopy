@@ -27,18 +27,13 @@ fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
     ]
 }
 
-/// The biome's map colours: ground, grass, forest (the old biome table's `minimap`).
-fn palette(biome: &str) -> (Rgb, Rgb, Rgb, bool) {
-    match biome {
-        b if b.contains("frozen") || b.contains("frost") => {
-            (hex(0xced4d8), hex(0xa8b7ad), hex(0x4f6869), true)
-        }
-        _ => (hex(0xad956d), hex(0x829151), hex(0x344c2a), false),
-    }
+/// The atlas's ground, grass and forest colours (the old biome table's `minimap`).
+fn palette() -> (Rgb, Rgb, Rgb) {
+    (hex(0xad956d), hex(0x829151), hex(0x344c2a))
 }
 
 /// A paint material's colour on the atlas, by the ground it shows.
-fn paint(material: &str, grass: Rgb, soil: Rgb, winter: bool) -> Option<Rgb> {
+fn paint(material: &str, grass: Rgb, soil: Rgb) -> Option<Rgb> {
     let m = material.to_ascii_lowercase();
     let has = |w: &[&str]| w.iter().any(|s| m.contains(s));
     Some(if has(&["cliff"]) {
@@ -46,37 +41,43 @@ fn paint(material: &str, grass: Rgb, soil: Rgb, winter: bool) -> Option<Rgb> {
     } else if has(&["grass", "moss"]) {
         grass
     } else if has(&["rock", "paving"]) {
-        hex(if winter { 0xa4b0bc } else { 0x929080 })
+        hex(0x929080)
     } else if has(&["pebble", "stones", "rubble"]) {
-        hex(if winter { 0xbed0db } else { 0xa79a78 })
+        hex(0xa79a78)
     } else if has(&["riverbed"]) {
         hex(0x65948d)
     } else if has(&["dirt"]) {
-        hex(if winter { 0xadc6d8 } else { 0xb99a69 })
+        hex(0xb99a69)
     } else {
         soil
     })
 }
 
-/// The player colours (the game's ownership palette, `config/players.json`), one for each
-/// of the [`canopy_content::placement::MAX_PLAYERS`].
-const PLAYERS: [u32; canopy_content::placement::MAX_PLAYERS as usize] = [
-    0x338dff, 0xff3038, 0x35de53, 0xf2cf35, 0xed842a, 0x9656cf, 0x36cbd0, 0xffffff, 0xf974cd,
-    0x9ea3ad, 0xa6dcff, 0x19a880, 0xae6a32, 0xb81e3f, 0x4456f0, 0x95fdd8, 0xe63af9, 0xe2ce9c,
-    0xf9aa84, 0xcef970, 0xc3aef9, 0x726c82, 0x8080c8, 0xdfa220, 0xf98a8c, 0xff4985, 0xc04aa0,
-    0x00aeee, 0xd0f9f9, 0xf8c8d2, 0xa27a82, 0x92b00a,
-];
-
-/// Player `player`'s colour (from 1), sRGB.
-pub fn player_colour(player: u8) -> [u8; 3] {
-    let c = PLAYERS[usize::from(player.saturating_sub(1)) % PLAYERS.len()];
-    [(c >> 16) as u8, (c >> 8) as u8, c as u8]
+/// The player colours by slot (`config/players.json`, sRGB) under `data`; none when they
+/// do not load.
+pub fn player_colours(data: &std::path::Path) -> Vec<[u8; 3]> {
+    canopy_scene::Players::load(data)
+        .map(|p| p.colors.iter().map(|c| c.0).collect())
+        .unwrap_or_default()
 }
 
-/// The preview of `map`; `trees` tells which scenery assets are trees.
-pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaImage, String> {
+/// Player `player`'s colour (from 1) among `colours`, white without one.
+pub fn player_colour(colours: &[[u8; 3]], player: u8) -> [u8; 3] {
+    colours
+        .get(usize::from(player.saturating_sub(1)))
+        .copied()
+        .unwrap_or([255; 3])
+}
+
+/// The preview of `map` with the `players`' colours; `trees` tells which scenery assets
+/// are trees.
+pub fn render(
+    map: &UtcMap,
+    players: &[[u8; 3]],
+    trees: &dyn Fn(&str) -> bool,
+) -> Result<image::RgbaImage, String> {
     let terrain = map.authoring.terrain.decode().map_err(|e| e.to_string())?;
-    let (soil, grass, forest, winter) = palette(map.biome.as_deref().unwrap_or_default());
+    let (soil, grass, forest) = palette();
     let side = terrain.vertices as usize;
     let halo = MAP_HALO as f32;
     let vertex = |x: f32, z: f32| {
@@ -133,7 +134,7 @@ pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaI
     let colours: Vec<Option<Rgb>> = terrain
         .paint
         .iter()
-        .map(|p| paint(&p.material, grass, soil, winter))
+        .map(|p| paint(&p.material, grass, soil))
         .collect();
     // The playable area's square, as the minimap frames it.
     let area = map.playable_area();
@@ -176,11 +177,7 @@ pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaI
             let shade = (1.0 + slope * 0.045).clamp(0.68, 1.22);
             if h < water + 0.04 {
                 let depth = ((water - h) / 3.0).clamp(0.0, 1.0);
-                c = if winter {
-                    mix(hex(0x9cbdd2), hex(0x456d92), depth)
-                } else {
-                    mix(hex(0x80b7ac), hex(0x285b74), depth)
-                };
+                c = mix(hex(0x80b7ac), hex(0x285b74), depth);
             } else {
                 c = c.map(|v| v * shade + grain * 9.0);
             }
@@ -196,12 +193,12 @@ pub fn render(map: &UtcMap, trees: &dyn Fn(&str) -> bool) -> Result<image::RgbaI
             );
         }
     }
-    symbols(map, &mut out, [ox, oz, side]);
+    symbols(map, players, &mut out, [ox, oz, side]);
     Ok(out)
 }
 
 /// Amber deposits (adjacent mines as one), camps and starts.
-fn symbols(map: &UtcMap, out: &mut image::RgbaImage, area: [f32; 3]) {
+fn symbols(map: &UtcMap, colours: &[[u8; 3]], out: &mut image::RgbaImage, area: [f32; 3]) {
     let scale = SIZE as f32 / area[2];
     let (ox, oz) = (area[0], area[1]);
     let mut mines: Vec<(f32, f32)> = map
@@ -250,7 +247,7 @@ fn symbols(map: &UtcMap, out: &mut image::RgbaImage, area: [f32; 3]) {
     }
     for s in &map.player_starts {
         let (x, y) = ((s.x as f32 - ox) * scale, (s.z as f32 - oz) * scale);
-        let colour = player_colour(s.player);
+        let colour = player_colour(colours, s.player);
         disc(out, x, y, 13.0, [0x11, 0x1b, 0x15]);
         blend_disc(out, x, y, 12.0, [0x11, 0x22, 0x1d], 0.79);
         for t in -14..=14 {
@@ -411,7 +408,8 @@ mod tests {
         map.authoring.terrain.water_heights = floats(-17.0);
         let span = map.authoring.terrain.span() as usize;
         map.authoring.terrain.water_flow = Grid([128u8, 128, 0, 0].repeat(span * span));
-        let image = render(&map, &|_| false).unwrap();
+        let colours = [[0x33, 0x8d, 0xff], [0xff, 0x30, 0x38]];
+        let image = render(&map, &colours, &|_| false).unwrap();
         assert_eq!(image.dimensions(), (SIZE, SIZE));
         // The starts' crosses meet at their centres: blue for player 1, red for 2.
         let at = |x: f64, z: f64| image.get_pixel((x * 2.0) as u32, (z * 2.0) as u32).0;
@@ -421,18 +419,5 @@ mod tests {
         let soil = at(128.0, 30.0);
         assert!(soil[0] > soil[1] && soil[1] > soil[2], "{soil:?}");
         assert!(!webp(&image).unwrap().is_empty());
-    }
-
-    #[test]
-    fn player_colours_are_the_games() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let players =
-            canopy_scene::Players::load(&root).expect("config/players.json loads for 32 players");
-        let game: Vec<u32> = players
-            .colors
-            .iter()
-            .map(|c| u32::from_be_bytes([0, c.0[0], c.0[1], c.0[2]]))
-            .collect();
-        assert_eq!(game, PLAYERS, "preview colours follow config/players.json");
     }
 }
