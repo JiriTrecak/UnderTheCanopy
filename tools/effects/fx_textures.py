@@ -399,13 +399,11 @@ def mask_glow(n):
 
 
 def mask_pillar(n):
-    """A column seen from its side: as wide as its base at the bottom, three tenths of it
-    at the top, fading in above its foot and out towards its top."""
+    """A column's side, unrolled (wrapped around a column of any taper): the same all
+    round, fading in above its foot and out towards its top."""
     x, y = grid(n)
     v = (y + 1) * 0.5
-    width = 1.0 - 0.7 * v
-    inside = 1 - smooth(width - 2.0 / n, width, np.abs(x))
-    return mask(inside * smooth(0, 0.18, v) * (1 - smooth(0.55, 1, v)))
+    return mask(smooth(0, 0.18, v) * (1 - smooth(0.55, 1, v)))
 
 
 def mask_line(n):
@@ -481,7 +479,7 @@ def library():
         'mask-fresnel': ('Glassy orb', lambda: mask_fresnel(256)),
         'mask-ring': ('Thin ring', lambda: mask_ring(512)),
         'mask-glow': ('Round glow', lambda: mask_glow(256)),
-        'mask-pillar': ('Column from the side', lambda: mask_pillar(256)),
+        'mask-pillar': ('Column side, unrolled', lambda: mask_pillar(256)),
         'mask-line': ('Soft line', lambda: mask_line(128)),
     }
     return items, rng

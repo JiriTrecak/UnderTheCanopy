@@ -1,6 +1,6 @@
 {
   "id": "asset.effects.fx.mask-pillar",
-  "name": "FX · Column from the side",
+  "name": "FX · Column side, unrolled",
   "kind": "texture",
   "tags": [
     "effect",

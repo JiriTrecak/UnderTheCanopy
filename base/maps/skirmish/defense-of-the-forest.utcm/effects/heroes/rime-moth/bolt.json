@@ -123,156 +123,6 @@
       }
     },
     {
-      "id": "tail",
-      "follow": false,
-      "travel": {
-        "durationTicks": 40,
-        "arcHeight": 0.325
-      },
-      "graph": {
-        "nodes": [
-          {
-            "id": "spawn",
-            "kind": "spawner",
-            "inputs": {
-              "mode": "stream",
-              "rate": 50,
-              "duration": 1.0,
-              "life": [
-                0.225,
-                0.225
-              ]
-            }
-          },
-          {
-            "id": "at",
-            "kind": "shape",
-            "inputs": {
-              "shape": "point",
-              "offset": [
-                0,
-                0.0,
-                0
-              ]
-            }
-          },
-          {
-            "id": "size",
-            "kind": "sizeOverLife",
-            "inputs": {
-              "size": [
-                0.65,
-                0.65
-              ],
-              "curve": {
-                "keys": [
-                  {
-                    "t": 0.0,
-                    "v": [
-                      0.6
-                    ]
-                  },
-                  {
-                    "t": 0.15,
-                    "v": [
-                      1.0
-                    ]
-                  },
-                  {
-                    "t": 1.0,
-                    "v": [
-                      0.35
-                    ]
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "id": "colour",
-            "kind": "colourOverLife",
-            "inputs": {
-              "gradient": {
-                "keys": [
-                  {
-                    "t": 0.0,
-                    "v": [
-                      0.346704,
-                      0.715694,
-                      1.0,
-                      1.3
-                    ]
-                  },
-                  {
-                    "t": 1.0,
-                    "v": [
-                      0.0497066,
-                      0.238398,
-                      0.686685,
-                      0.0
-                    ]
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "id": "shading",
-            "kind": "shading",
-            "inputs": {
-              "additive": {
-                "keys": [
-                  {
-                    "t": 0.0,
-                    "v": [
-                      0.6
-                    ]
-                  },
-                  {
-                    "t": 1.0,
-                    "v": [
-                      0.9
-                    ]
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "id": "draw",
-            "kind": "ribbon",
-            "inputs": {
-              "texture": "asset.effects.vfx.flame-strip",
-              "blend": "alpha",
-              "tiling": 1
-            }
-          }
-        ],
-        "wires": [
-          {
-            "from": "spawn.out",
-            "to": "at.in"
-          },
-          {
-            "from": "at.out",
-            "to": "size.in"
-          },
-          {
-            "from": "size.out",
-            "to": "colour.in"
-          },
-          {
-            "from": "colour.out",
-            "to": "shading.in"
-          },
-          {
-            "from": "shading.out",
-            "to": "draw.in"
-          }
-        ]
-      }
-    },
-    {
       "id": "glow",
       "follow": false,
       "space": "world",
@@ -434,6 +284,198 @@
           },
           {
             "from": "physics.out",
+            "to": "size.in"
+          },
+          {
+            "from": "size.out",
+            "to": "colour.in"
+          },
+          {
+            "from": "colour.out",
+            "to": "spin.in"
+          },
+          {
+            "from": "spin.out",
+            "to": "draw.in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sparkles",
+      "follow": false,
+      "space": "world",
+      "travel": {
+        "durationTicks": 40,
+        "arcHeight": 0.325
+      },
+      "graph": {
+        "nodes": [
+          {
+            "id": "spawn",
+            "kind": "spawner",
+            "inputs": {
+              "mode": "stream",
+              "rate": 40.0,
+              "duration": 1.0,
+              "life": [
+                0.55,
+                0.55
+              ]
+            }
+          },
+          {
+            "id": "at",
+            "kind": "shape",
+            "inputs": {
+              "shape": "disc",
+              "radius": 0.06,
+              "offset": [
+                0,
+                0.0,
+                0
+              ]
+            }
+          },
+          {
+            "id": "launch",
+            "kind": "launch",
+            "inputs": {
+              "direction": "cap",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "angle": 360.0,
+              "speed": [
+                0.24,
+                0.96
+              ],
+              "inherit": 0.1
+            }
+          },
+          {
+            "id": "physics",
+            "kind": "physics",
+            "inputs": {
+              "gravity": [
+                0,
+                -0.0,
+                0
+              ],
+              "drag": 1.5
+            }
+          },
+          {
+            "id": "swirl",
+            "kind": "turbulence",
+            "inputs": {
+              "strength": 0.15,
+              "scale": 0.4,
+              "speed": 2.0,
+              "mode": "offset"
+            }
+          },
+          {
+            "id": "size",
+            "kind": "sizeOverLife",
+            "inputs": {
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.13
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.0325
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "colour",
+            "kind": "colourOverLife",
+            "inputs": {
+              "gradient": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      1.0,
+                      1.0,
+                      1.0,
+                      2.4
+                    ]
+                  },
+                  {
+                    "t": 0.4,
+                    "v": [
+                      0.844198,
+                      0.941997,
+                      1.0,
+                      2.4
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.610496,
+                      0.854993,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "kind": "spin",
+            "inputs": {
+              "angle": [
+                0.0,
+                360.0
+              ]
+            }
+          },
+          {
+            "id": "draw",
+            "kind": "billboard",
+            "inputs": {
+              "texture": "asset.effects.vfx.mote",
+              "blend": "additive",
+              "soft": 0.4,
+              "core": 0.8
+            }
+          }
+        ],
+        "wires": [
+          {
+            "from": "spawn.out",
+            "to": "at.in"
+          },
+          {
+            "from": "at.out",
+            "to": "launch.in"
+          },
+          {
+            "from": "launch.out",
+            "to": "physics.in"
+          },
+          {
+            "from": "physics.out",
+            "to": "swirl.in"
+          },
+          {
+            "from": "swirl.out",
             "to": "size.in"
           },
           {
@@ -669,9 +711,8 @@
       }
     },
     {
-      "id": "sparkles",
+      "id": "tail",
       "follow": false,
-      "space": "world",
       "travel": {
         "durationTicks": 40,
         "arcHeight": 0.325
@@ -683,11 +724,11 @@
             "kind": "spawner",
             "inputs": {
               "mode": "stream",
-              "rate": 40.0,
+              "rate": 50,
               "duration": 1.0,
               "life": [
-                0.55,
-                0.55
+                0.225,
+                0.225
               ]
             }
           },
@@ -695,8 +736,7 @@
             "id": "at",
             "kind": "shape",
             "inputs": {
-              "shape": "disc",
-              "radius": 0.06,
+              "shape": "point",
               "offset": [
                 0,
                 0.0,
@@ -705,60 +745,31 @@
             }
           },
           {
-            "id": "launch",
-            "kind": "launch",
-            "inputs": {
-              "direction": "cap",
-              "axis": [
-                0.0,
-                1.0,
-                0.0
-              ],
-              "angle": 360.0,
-              "speed": [
-                0.24,
-                0.96
-              ],
-              "inherit": 0.1
-            }
-          },
-          {
-            "id": "physics",
-            "kind": "physics",
-            "inputs": {
-              "gravity": [
-                0,
-                -0.0,
-                0
-              ],
-              "drag": 1.5
-            }
-          },
-          {
-            "id": "swirl",
-            "kind": "turbulence",
-            "inputs": {
-              "strength": 0.9,
-              "scale": 0.4,
-              "speed": 2.0
-            }
-          },
-          {
             "id": "size",
             "kind": "sizeOverLife",
             "inputs": {
+              "size": [
+                0.65,
+                0.65
+              ],
               "curve": {
                 "keys": [
                   {
                     "t": 0.0,
                     "v": [
-                      0.13
+                      0.6
+                    ]
+                  },
+                  {
+                    "t": 0.15,
+                    "v": [
+                      1.0
                     ]
                   },
                   {
                     "t": 1.0,
                     "v": [
-                      0.0325
+                      0.35
                     ]
                   }
                 ]
@@ -774,27 +785,18 @@
                   {
                     "t": 0.0,
                     "v": [
+                      0.346704,
+                      0.715694,
                       1.0,
-                      1.0,
-                      1.0,
-                      2.4
-                    ]
-                  },
-                  {
-                    "t": 0.4,
-                    "v": [
-                      0.844198,
-                      0.941997,
-                      1.0,
-                      2.4
+                      1.3
                     ]
                   },
                   {
                     "t": 1.0,
                     "v": [
-                      0.610496,
-                      0.854993,
-                      1.0,
+                      0.0497066,
+                      0.238398,
+                      0.686685,
                       0.0
                     ]
                   }
@@ -803,23 +805,281 @@
             }
           },
           {
-            "id": "spin",
-            "kind": "spin",
+            "id": "fade",
+            "kind": "curveOverTime",
             "inputs": {
-              "angle": [
-                0.0,
-                360.0
-              ]
+              "clock": "effect",
+              "period": 1.225,
+              "curve": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.2
+                    ]
+                  },
+                  {
+                    "t": 0.02,
+                    "v": [
+                      0.479512
+                    ]
+                  },
+                  {
+                    "t": 0.03125,
+                    "v": [
+                      0.629202
+                    ]
+                  },
+                  {
+                    "t": 0.04,
+                    "v": [
+                      0.741896
+                    ]
+                  },
+                  {
+                    "t": 0.0625,
+                    "v": [
+                      0.908843
+                    ]
+                  },
+                  {
+                    "t": 0.0666667,
+                    "v": [
+                      0.902818
+                    ]
+                  },
+                  {
+                    "t": 0.09375,
+                    "v": [
+                      0.863821
+                    ]
+                  },
+                  {
+                    "t": 0.125,
+                    "v": [
+                      0.819187
+                    ]
+                  },
+                  {
+                    "t": 0.15625,
+                    "v": [
+                      0.774955
+                    ]
+                  },
+                  {
+                    "t": 0.1875,
+                    "v": [
+                      0.73114
+                    ]
+                  },
+                  {
+                    "t": 0.21875,
+                    "v": [
+                      0.687758
+                    ]
+                  },
+                  {
+                    "t": 0.25,
+                    "v": [
+                      0.644828
+                    ]
+                  },
+                  {
+                    "t": 0.28125,
+                    "v": [
+                      0.602369
+                    ]
+                  },
+                  {
+                    "t": 0.3125,
+                    "v": [
+                      0.560403
+                    ]
+                  },
+                  {
+                    "t": 0.34375,
+                    "v": [
+                      0.518955
+                    ]
+                  },
+                  {
+                    "t": 0.375,
+                    "v": [
+                      0.478052
+                    ]
+                  },
+                  {
+                    "t": 0.40625,
+                    "v": [
+                      0.437725
+                    ]
+                  },
+                  {
+                    "t": 0.4375,
+                    "v": [
+                      0.398008
+                    ]
+                  },
+                  {
+                    "t": 0.46875,
+                    "v": [
+                      0.358942
+                    ]
+                  },
+                  {
+                    "t": 0.5,
+                    "v": [
+                      0.320572
+                    ]
+                  },
+                  {
+                    "t": 0.53125,
+                    "v": [
+                      0.282955
+                    ]
+                  },
+                  {
+                    "t": 0.5625,
+                    "v": [
+                      0.246154
+                    ]
+                  },
+                  {
+                    "t": 0.59375,
+                    "v": [
+                      0.210251
+                    ]
+                  },
+                  {
+                    "t": 0.625,
+                    "v": [
+                      0.175345
+                    ]
+                  },
+                  {
+                    "t": 0.65625,
+                    "v": [
+                      0.141565
+                    ]
+                  },
+                  {
+                    "t": 0.6875,
+                    "v": [
+                      0.109086
+                    ]
+                  },
+                  {
+                    "t": 0.71875,
+                    "v": [
+                      0.0781588
+                    ]
+                  },
+                  {
+                    "t": 0.75,
+                    "v": [
+                      0.0491799
+                    ]
+                  },
+                  {
+                    "t": 0.78125,
+                    "v": [
+                      0.0228972
+                    ]
+                  },
+                  {
+                    "t": 0.8125,
+                    "v": [
+                      0.00160372
+                    ]
+                  },
+                  {
+                    "t": 0.84375,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.875,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.90625,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.9375,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.96,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.96875,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.98,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 0.99,
+                    "v": [
+                      0.0
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "shading",
+            "kind": "shading",
+            "inputs": {
+              "additive": {
+                "keys": [
+                  {
+                    "t": 0.0,
+                    "v": [
+                      0.6
+                    ]
+                  },
+                  {
+                    "t": 1.0,
+                    "v": [
+                      0.9
+                    ]
+                  }
+                ]
+              }
             }
           },
           {
             "id": "draw",
-            "kind": "billboard",
+            "kind": "ribbon",
             "inputs": {
-              "texture": "asset.effects.vfx.mote",
-              "blend": "additive",
-              "soft": 0.4,
-              "core": 0.8
+              "texture": "asset.effects.vfx.flame-strip",
+              "blend": "alpha",
+              "tile": 1.56,
+              "scroll": 4.0
             }
           }
         ],
@@ -830,18 +1090,6 @@
           },
           {
             "from": "at.out",
-            "to": "launch.in"
-          },
-          {
-            "from": "launch.out",
-            "to": "physics.in"
-          },
-          {
-            "from": "physics.out",
-            "to": "swirl.in"
-          },
-          {
-            "from": "swirl.out",
             "to": "size.in"
           },
           {
@@ -850,11 +1098,15 @@
           },
           {
             "from": "colour.out",
-            "to": "spin.in"
+            "to": "shading.in"
           },
           {
-            "from": "spin.out",
+            "from": "shading.out",
             "to": "draw.in"
+          },
+          {
+            "from": "fade.value",
+            "to": "colour.opacity"
           }
         ]
       }

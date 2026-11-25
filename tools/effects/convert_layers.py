@@ -179,6 +179,19 @@ class Layer:
 VALUE_NODES = {'randomRange', 'curveOverLife', 'curveOverTime', 'gradientOverLife', 'particleValue'}
 
 
+def draw_order(L):
+    """Where the old player drew a layer: sprites adding light (0), covering sprites (1),
+    cones adding light (2) and covering (3), strips (4); layers that draw nothing first."""
+    kinds = {n['kind']: n.get('inputs', {}) for n in L.nodes}
+    if 'ribbon' in kinds:
+        return 4
+    b = kinds.get('billboard')
+    if b is None:
+        return 0
+    covers = b.get('blend') == 'alpha' or 'additive' in kinds.get('shading', {})
+    return (2 if b.get('facing') == 'column' else 0) + (1 if covers else 0)
+
+
 class Converter:
     def __init__(self, status_only):
         self.status_only = status_only
@@ -335,7 +348,7 @@ class Converter:
 
     def particles(self, effect, l, persistent, ride):
         e = l['emitter']
-        L = Layer(l['id'], l)
+        L = Layer(l['id'], {**l, 'offset': None} if ride else l)
         dur = sec(max(l['durationTicks'], 1))
         life = sec(max(e['lifetimeTicks'], 1))
         if e['mode'] == 'burst':
@@ -344,19 +357,18 @@ class Converter:
                 spawn['every'] = r6(sec(max(effect['durationTicks'], 1)))
         else:
             rate = e['rate']
-            if rate * life > l['count'] + 0.5:
-                self.note(effect, l, 'its %d slots held fewer than %g a second × %gs lives; '
-                          'all are born' % (l['count'], rate, life))
+            # The old player's ring of `count` slots: a birth past it took the oldest's place.
+            limit = l['count'] if rate * life > l['count'] + 0.5 else None
             sustained = persistent or (effect.get('loop') and l['durationTicks'] >= effect['durationTicks'])
             if effect.get('loop') and not sustained:
                 self.note(effect, l, 'a stream restarting every period runs on')
             spawn = dict(mode='stream', rate=r6(rate), duration=0 if sustained else r6(dur),
-                         life=[r6(life), r6(life)])
+                         life=[r6(life), r6(life)], limit=limit)
         L.node('spawn', 'spawner', **spawn)
-        height = l['height'] + (ride['height'] if ride else 0.0)
-        shape = dict(shape='point', offset=[0, r6(height), 0])
+        at = self.ride_offset(l, ride)
+        shape = dict(shape='point', offset=at)
         if e['spawnRadius'] > 0:
-            shape = dict(shape='disc', radius=r6(e['spawnRadius']), offset=[0, r6(height), 0])
+            shape = dict(shape='disc', radius=r6(e['spawnRadius']), offset=at)
             if e.get('spawnInner'):
                 shape['inner'] = r6(e['spawnInner'])
         L.node('at', 'shape', **shape)
@@ -381,14 +393,11 @@ class Converter:
             L.node('physics', 'physics', **phys)
         if e.get('turbulence') and e['turbulence']['strength'] > 0:
             t = e['turbulence']
-            self.note(effect, l, 'turbulence drifts by pushing, not by a fixed offset')
-            L.node('swirl', 'turbulence', strength=r6(t['strength'] * 6.0), scale=r6(t['scale']),
-                   speed=r6(t['speed']))
-        if e.get('orbit'):
-            deg = math.degrees(e['orbit'])
-            L.node('orbit', 'orbit', speed=[r6(deg), r6(deg)])
-        if e.get('pull'):
-            self.note(effect, l, 'the pull towards the axis is left out')
+            L.node('swirl', 'turbulence', strength=r6(t['strength']), scale=r6(t['scale']),
+                   speed=r6(t['speed']), mode='offset')
+        if e.get('orbit') or e.get('pull'):
+            deg = math.degrees(e.get('orbit', 0.0))
+            L.node('orbit', 'orbit', speed=[r6(deg), r6(deg)], pull=r6(e['pull']) if e.get('pull') else None)
         if e.get('collide') is not None:
             L.node('land', 'bounce', restitution=0, friction=r6(e['collide']['friction']))
         # Size.
@@ -530,6 +539,15 @@ class Converter:
         L.node('model', 'mesh', **mesh)
         return [L]
 
+    def ride_offset(self, l, ride):
+        """Where a layer's particles start: at its height, or on the path of the layer it
+        rides, at that layer's height and its own offset from it."""
+        height = l['height'] + (ride['height'] if ride else 0.0)
+        o = (ride or {}).get('offset')
+        if not o or not any(o[k] for k in 'xyz'):
+            return [0, r6(height), 0]
+        return [r6(o['x']), r6(height + o['y']), r6(o['z'])]
+
     def travel_of(self, l):
         t = {'durationTicks': max(l['durationTicks'], 1)}
         if l.get('arcHeight'):
@@ -593,11 +611,11 @@ class Converter:
 
     def ribbon(self, effect, l, persistent, ride):
         r = l['ribbon']
-        L = Layer(l['id'], l)
+        L = Layer(l['id'], {**l, 'offset': None} if ride else l)
         life = sec(max(r['durationTicks'], 1))
         L.node('spawn', 'spawner', mode='stream', rate=50, duration=0 if (persistent or not ride) else r6(sec(max(ride['durationTicks'], 1))),
                life=[r6(life), r6(life)])
-        L.node('at', 'shape', shape='point', offset=[0, r6(l['height'] + (ride['height'] if ride else 0.0)), 0])
+        L.node('at', 'shape', shape='point', offset=self.ride_offset(l, ride))
         if r.get('widthOverLife'):
             L.node('size', 'sizeOverLife', size=[r6(r['width'])] * 2,
                    curve=keys([(k['at'], [k['value']]) for k in r['widthOverLife']]))
@@ -615,12 +633,18 @@ class Converter:
             a = sample_keys(r['opacityOverLife'], t) if r.get('opacityOverLife') else 1.0 - t
             grad.append((t, c + [a * intensity]))
         L.node('colour', 'colourOverLife', gradient=keys(grad))
+        if not persistent:
+            # The old strip faded in and out over its layer's life as a whole, held at
+            # its end until its last points are gone (a period long enough not to repeat).
+            dur = sec(max(l['durationTicks'], 1))
+            period = sec(max(effect['durationTicks'], 1)) if effect.get('loop') else dur + life
+            L.drive('fade', 'curveOverTime', 'colour', 'opacity', clock='effect', period=r6(period),
+                    curve=keys([(t, [envelope(min(t * period / dur, 1.0))]) for t in times(period, [dur])]))
         if r.get('additiveOverLife'):
             L.node('shading', 'shading', additive=keys([(k['at'], [k['value']]) for k in r['additiveOverLife']]))
-        if r.get('tile'):
-            self.note(effect, l, 'its texture runs along its life, not every %g m' % r['tile'])
+        tiling = dict(tile=r6(r['tile']), scroll=r6(r['scroll']) if r.get('scroll') else None) if r.get('tile') else dict(tiling=1)
         L.node('draw', 'ribbon', texture=self.texture(l, 'mask-line'),
-               blend='alpha' if l.get('blend') == 'normal' else 'additive', tiling=1)
+               blend='alpha' if l.get('blend') == 'normal' else 'additive', **tiling)
         if ride:
             L.extra['travel'] = ride['travel']
         elif l.get('follow'):
@@ -628,19 +652,28 @@ class Converter:
         return [L]
 
     def beam(self, effect, l, persistent):
-        L = Layer(l['id'], l)
-        L.node('spawn', 'spawner', **{**self.life(effect, l, persistent), 'count': 13})
-        jitter = l.get('spread', 0.15)
-        L.node('line', 'beam', fromOffset=[0, r6(l['height']), 0], toOffset=[0, r6(l['height']), 0],
-               jitter=r6(jitter))
-        self.size_and_opacity(L, l, persistent, l['size'], lambda t: 1.0)
+        """A zigzag redrawn 15 times a second; a textured beam is lightning, redrawn 20
+        times a second on broad bends with a finer crackle, its texture repeating every
+        six widths, a normal-blended one partly covering, with `forks` thinner branches
+        (a layer each)."""
         textured = bool(l.get('texture'))
-        if l.get('forks'):
-            self.note(effect, l, 'its %d forks are left out' % l['forks'])
-        self.note(effect, l, 'the bolt wanders smoothly instead of hopping %d times a second' % (20 if textured else 15))
-        L.node('draw', 'ribbon', texture=self.texture(l, 'mask-line'),
-               blend='alpha' if l.get('blend') == 'normal' else 'additive', tiling=1)
-        return [L]
+        spread = l.get('spread', 0.15)
+        out = []
+        for fork in range(1 + (l.get('forks') or 0 if textured else 0)):
+            L = Layer(l['id'] + ('-fork%d' % fork if fork else ''), {**l, 'name': None} if fork else l)
+            L.node('spawn', 'spawner', **{**self.life(effect, l, persistent), 'count': 7 if fork else 13})
+            bolt = dict(hops=20, bends=r6(spread), jitter=r6(spread * 0.35)) if textured else dict(hops=15, jitter=r6(spread))
+            L.node('line', 'beam', fromOffset=[0, r6(l['height']), 0], toOffset=[0, r6(l['height']), 0],
+                   fork=fork or None, **bolt)
+            self.size_and_opacity(L, l, persistent, l['size'] * (0.55 if fork else 1.0), lambda t: 1.0)
+            if textured and l.get('blend') == 'normal':
+                # The old bolt covered partly, so its colour held on bright ground.
+                L.node('shading', 'shading', additive=keys([(0, [0.6]), (1, [0.6])]))
+            tiling = dict(tile=r6(max(l['size'] * 6.0, 0.5))) if textured else dict(tiling=1)
+            L.node('draw', 'ribbon', texture=self.texture(l, 'mask-line'),
+                   blend='alpha' if l.get('blend') == 'normal' else 'additive', **tiling)
+            out.append(L)
+        return out
 
     def pillar(self, effect, l, persistent):
         L = Layer(l['id'], l)
@@ -648,12 +681,9 @@ class Converter:
         L.node('at', 'shape', shape='point', offset=[0, r6(l['height'] * 0.5), 0])
         grow = (lambda t: 1.0) if persistent or l.get('scaleOverLife') else (lambda t: 1.0 - t * 0.5)
         self.size_and_opacity(L, l, persistent, l['size'] * 2.0, grow)
-        for n in L.nodes:
-            if n['kind'] == 'colourOverLife':
-                # Both faces of the old cone added their light.
-                n['inputs']['gradient'] = keys([(k['t'], k['v'][:3] + [k['v'][3] * 2.0]) for k in n['inputs']['gradient']['keys']])
-        self.note(effect, l, 'the cone is drawn as an upright card')
-        self.billboard(L, l, self.texture(l, 'mask-pillar'), False, 0.4, facing='axis', axis=[0, r6(max(l['height'], 0.1)), 0])
+        # An open cone, three tenths as wide at its top.
+        self.billboard(L, l, self.texture(l, 'mask-pillar'), False, 0.4, facing='column',
+                       axis=[0, r6(max(l['height'], 0.1)), 0], taper=0.3)
         return [L]
 
     def burst(self, effect, l, persistent):
@@ -694,13 +724,21 @@ class Converter:
         self.billboard(L, l, self.texture(l, 'mask-disc'), False, 0.4, facing='axis', axis=[0, r6(length), 0])
         return [L]
 
+    def fall_ticks(self, l):
+        """Ticks a rain layer's drops fall."""
+        return max(1, round(max(l['durationTicks'], 1) / max(l.get('fallSpeed', 1.0), 0.05)))
+
     def rain(self, effect, l, persistent):
-        self.note(effect, l, 'rain approximated: drops stream down, splash where they land')
-        out = []
-        fall = sec(max(l['durationTicks'], 1)) / max(l.get('fallSpeed', 1.0), 0.05)
+        """Drops falling onto a disc, each launching up to the delay late; where each lands,
+        a flash on the ground and splash fragments thrown up and out. A rain of a model is
+        the model falling onto the target."""
+        fall = sec(self.fall_ticks(l))
+        if l.get('model'):
+            return [self.model_rain(effect, l)]
         delay = max(l.get('launchDelayMs', 0.0), 0.0) / 1000.0
         spread = l.get('spread', 1.0)
         count = l['count']
+        out = []
         L = Layer(l['id'], l)
         if delay > 0:
             L.node('spawn', 'spawner', mode='stream', rate=r6(count / delay), duration=r6(delay), life=[r6(fall)] * 2)
@@ -710,31 +748,69 @@ class Converter:
         L.node('fall', 'launch', direction='axis', axis=[0, -1, 0], speed=[r6(l['height'] / fall)] * 2)
         c = linear(l['colour'])
         a = l.get('intensity', 1.0)
-        L.node('size', 'sizeOverLife', size=[r6(l['size'])] * 2, stretch=r6(l.get('length', 0.9) / max(l['height'] / fall, 0.1)))
+        # Shards `length` times as long as wide, each 0.8–1.15 of the size.
+        L.node('size', 'sizeOverLife', size=[r6(l['size'] * 0.8), r6(l['size'] * 1.15)])
         L.node('colour', 'colourOverLife', gradient=keys([(0, c + [a]), (1, c + [a])]))
-        if l.get('impact'):
-            L.node('landed', 'emit', when='death')
-        self.flipbook(L, l)
-        self.billboard(L, l, self.texture(l, 'mask-disc'), False, 0.4, facing='velocity')
-        out.append(L)
         i = l.get('impact')
         if i:
-            S = Layer(l['id'] + '-splash', {**l, 'name': None})
-            idur = sec(max(i['durationTicks'], 1))
-            S.node('spawn', 'spawner', mode='event', layer=l['id'], event='landed', life=[r6(idur)] * 2)
-            S.node('at', 'shape', shape='point', offset=[0, 0.08, 0])
-            S.node('out', 'launch', direction='cap', angle=180, inner=120,
-                   speed=[r6(i['spread'] * 0.55 / idur), r6(i['spread'] / idur)])
-            S.node('size', 'sizeOverLife', size=[r6(i['size'])] * 2, curve=keys([(0, [1.2]), (1, [0.6])]))
-            ci, ca = linear(i['colour']), linear(i['accent'])
-            S.node('colour', 'colourOverLife', gradient=keys([(t, [ci[k] + (ca[k] - ci[k]) * t for k in range(3)] + [(1 - t) ** 1.5 * a]) for t in times(idur)]))
-            S.node('draw', 'billboard', texture=self.texture(l, 'mask-disc'), soft=0.4)
-            out.append(S)
-            if i['count']:
-                pass
-        if l.get('model'):
-            self.note(effect, l, 'model rain drawn as sprites')
+            L.node('landed', 'emit', when='death')
+            if i['count'] > 1:
+                L.node('splashed', 'emit', when='death', count=[i['count']] * 2)
+        self.flipbook(L, l)
+        self.billboard(L, l, self.texture(l, 'mask-disc'), False, 0.4, facing='velocity',
+                       aspect=r6(l.get('length', 0.9)))
+        out.append(L)
+        if not i:
+            return out
+        idur = sec(max(i['durationTicks'], 1))
+        ci, ca = linear(i['colour']), linear(i['accent'])
+        # A flash on the ground where each drop lands.
+        F = Layer(l['id'] + '-flash', {**l, 'name': None})
+        F.node('spawn', 'spawner', mode='event', layer=l['id'], event='landed', life=[r6(idur)] * 2)
+        F.node('at', 'shape', shape='point', offset=[0, 0.05, 0])
+        F.node('size', 'sizeOverLife', size=[r6(i['spread'] * 2.0)] * 2, curve=keys([(0, [0.35]), (1, [1.35])]))
+        F.node('colour', 'colourOverLife', gradient=keys([(t, ci + [(1 - t) ** 3 * 0.9 * a]) for t in times(idur)]))
+        F.node('draw', 'billboard', texture='asset.effects.fx.mask-glow', facing='ground', soft=0)
+        out.append(F)
+        # Fragments thrown out on an arc `height` high, `spread` far.
+        S = Layer(l['id'] + '-splash', {**l, 'name': None})
+        S.node('spawn', 'spawner', mode='event', layer=l['id'], event='splashed' if i['count'] > 1 else 'landed',
+               life=[r6(idur)] * 2)
+        S.node('at', 'shape', shape='point', offset=[0, 0.08, 0])
+        reach, rise = i['spread'], 4.0 * i['height']
+        tilt = 2.0 * (90.0 - math.degrees(math.atan2(rise, reach)))
+        far = math.hypot(reach, rise) / idur
+        S.node('out', 'launch', direction='cap', angle=r6(tilt), inner=r6(tilt), speed=[r6(far * 0.55), r6(far)])
+        if i['height'] > 0:
+            S.node('arc', 'physics', gravity=[0, r6(-8.0 * i['height'] * 0.775 / (idur * idur)), 0])
+        S.node('size', 'sizeOverLife', size=[r6(i['size'])] * 2, curve=keys([(0, [1.0]), (1, [0.4])]))
+        S.node('colour', 'colourOverLife', gradient=keys([(t, [ci[k] + (ca[k] - ci[k]) * t for k in range(3)] + [(1 - t) ** 1.5 * a]) for t in times(idur)]))
+        S.node('spin', 'spin', angle=[0, 360], speed=[r6(math.degrees(3.0 / idur))] * 2)
+        S.node('draw', 'billboard', texture=self.texture(l, 'mask-disc'), soft=0.4, aspect=1.5)
+        out.append(S)
         return out
+
+    def model_rain(self, effect, l):
+        """The model falling from the layer's height onto the target, turned as authored."""
+        if l['count'] > 1:
+            self.note(effect, l, 'model rain falls as one model at the centre')
+        m = l['model']
+        L = Layer(l['id'], l)
+        fall = sec(self.fall_ticks(l))
+        L.node('spawn', 'spawner', mode='burst', count=1, life=[r6(fall)] * 2)
+        L.node('at', 'shape', shape='point', offset=[0, 0.02, 0], follow='emitter')
+        L.node('size', 'sizeOverLife', size=[r6(l['size'])] * 2)
+        c = linear(l['colour'])
+        a = min(l.get('intensity', 1.0), 1.0)
+        L.node('colour', 'colourOverLife', gradient=keys([(0, c + [a]), (1, c + [a])]))
+        rot = m.get('rotation') or {'x': 0, 'y': 0, 'z': 0}
+        L.node('model', 'mesh', model=m['asset'], index=m.get('index', 1) if m.get('index', 1) != 1 else None,
+               rotation=[r6(rot['x']), r6(rot['y']), r6(rot['z'])])
+        L.extra['travel'] = self.rain_travel(l)
+        return L
+
+    def rain_travel(self, l):
+        return {'durationTicks': self.fall_ticks(l), 'dropHeight': l['height']}
 
     # Effects ----------------------------------------------------------------------------
 
@@ -747,10 +823,13 @@ class Converter:
             if ridden is None or not ridden.get('enabled', True):
                 self.note(effect, l, 'rides a missing layer')
             elif ridden['shape'] == 'rain':
-                self.note(effect, l, 'rides rain: emits at the anchor')
+                if not ridden.get('model'):
+                    self.note(effect, l, 'rides rain: emits where the first drop falls')
+                ride = {'travel': self.rain_travel(ridden), 'height': 0.0,
+                        'durationTicks': self.fall_ticks(ridden), 'offset': l.get('offset')}
             else:
                 ride = {'travel': self.travel_of(ridden), 'height': ridden['height'],
-                        'durationTicks': ridden['durationTicks']}
+                        'durationTicks': ridden['durationTicks'], 'offset': l.get('offset')}
                 if ridden.get('startTick', 0) != l.get('startTick', 0):
                     self.note(effect, l, 'starts apart from the layer it rides')
         if shape in ('billboard', 'glow', 'ring'):
@@ -789,7 +868,11 @@ class Converter:
             if not l.get('enabled', True):
                 continue
             for L in self.layer(effect, l, by_id, package, path):
-                layers.append(L.placement(effect.get('loop'), l.get('sustain', False) or persistent_effect))
+                layers.append((draw_order(L), len(layers),
+                               L.placement(effect.get('loop'), l.get('sustain', False) or persistent_effect)))
+        # Layers draw in their order; the old player drew every sprite that adds light,
+        # then those that cover, then its cones, then its strips.
+        layers = [placed for _, _, placed in sorted(layers, key=lambda x: x[:2])]
         out = {k: v for k, v in effect.items() if k not in ('layers', 'graphs')}
         out['layers'] = layers + effect.get('graphs', [])
         return out
