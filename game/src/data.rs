@@ -304,6 +304,11 @@ impl GameData {
         self.campaigns.iter().find(|c| c.id() == id)
     }
 
+    /// Whether `map` plays on the base content alone, no campaign or map layer over it.
+    pub fn plays_on_base(&self, map: &MapEntry) -> bool {
+        self.layers(map).is_none()
+    }
+
     /// The packages a map's match layers over the base (`kinds::layers`: its campaign
     /// and the map, when they change content); `None`: the base content plays it.
     fn layers(&self, map: &MapEntry) -> Option<Vec<canopy_content::package::Package>> {
