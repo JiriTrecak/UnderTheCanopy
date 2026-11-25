@@ -184,6 +184,16 @@ struct Checker<'a> {
 }
 
 impl<'a> Checker<'a> {
+    /// A field of definition `id` as a message names it: with where it came from when the
+    /// definition inherits it through `base` (`upgrade (inherited from building.x)`).
+    fn field(&self, id: &str, field: &str) -> String {
+        let pointer = format!("/{}", field.replace('.', "/"));
+        match self.content.inherited_from(id, &pointer) {
+            Some(from) => format!("{field} (inherited from {from})"),
+            None => field.to_string(),
+        }
+    }
+
     fn fail(&mut self, location: impl Into<String>, message: impl Into<String>) {
         let location = location.into();
         let file = self.content.origin(&location).to_string();
@@ -588,20 +598,17 @@ fn tech_rules(check: &mut Checker, d: &Definition) {
         }
     }
     if let Some(upgrade) = &d.upgrade {
+        let field = check.field(at, "upgrade");
         match content.definition(upgrade.target.as_str()) {
-            None => check.fail(at, format!("unknown upgrade target {}", upgrade.target)),
+            None => check.fail(at, format!("{field}: unknown target {}", upgrade.target)),
             Some(target) => {
-                let compatible = d.kind == Kind::Building
-                    && target.kind == Kind::Building
-                    && target.id != d.id
-                    && d.footprint == target.footprint
-                    && d.entrance == target.entrance
-                    && d.behaviors == target.behaviors
-                    && target.body.as_ref().map(|b| b.max_hp) >= d.body.as_ref().map(|b| b.max_hp);
-                if !compatible {
+                if let Some(problem) = upgrade_problem(d, target) {
                     check.fail(
                         at,
-                        "upgrade requires a different building with compatible footprint, behaviors and health capacity",
+                        format!(
+                            "{field} to {}: {problem} (an upgrade keeps the footprint, entrance and behaviours, and never loses health)",
+                            target.id
+                        ),
                     );
                 }
             }
@@ -615,6 +622,56 @@ fn tech_rules(check: &mut Checker, d: &Definition) {
             check.definition(at, cost.item.as_str(), Kind::Item);
         }
     }
+}
+
+/// Why `d` cannot upgrade into `target`, naming both values where they differ.
+fn upgrade_problem(d: &Definition, target: &Definition) -> Option<String> {
+    let hp = |d: &Definition| d.body.as_ref().map(|b| b.max_hp);
+    let footprint = |d: &Definition| {
+        d.footprint
+            .as_ref()
+            .map_or("none".into(), |f| format!("{} × {}", f.width, f.depth))
+    };
+    Some(if d.kind != Kind::Building {
+        "only buildings upgrade".into()
+    } else if target.kind != Kind::Building {
+        "the target is no building".into()
+    } else if target.id == d.id {
+        "the target is itself".into()
+    } else if d.footprint != target.footprint {
+        format!(
+            "footprint {} ≠ the target's {}",
+            footprint(d),
+            footprint(target)
+        )
+    } else if d.entrance != target.entrance {
+        format!(
+            "entrance {:?} ≠ the target's {:?}",
+            d.entrance, target.entrance
+        )
+    } else if d.behaviors != target.behaviors {
+        let (own, theirs) = (
+            serde_json::to_value(&d.behaviors).unwrap_or_default(),
+            serde_json::to_value(&target.behaviors).unwrap_or_default(),
+        );
+        let names: BTreeSet<&String> = own
+            .as_object()
+            .into_iter()
+            .chain(theirs.as_object())
+            .flat_map(|o| o.keys())
+            .filter(|k| own.get(k.as_str()) != theirs.get(k.as_str()))
+            .collect();
+        let names: Vec<&str> = names.into_iter().map(String::as_str).collect();
+        format!("behaviours {} differ from the target's", names.join(", "))
+    } else if hp(target) < hp(d) {
+        format!(
+            "health {} > the target's {}",
+            hp(d).unwrap_or(0),
+            hp(target).unwrap_or(0)
+        )
+    } else {
+        return None;
+    })
 }
 
 /// Items: tiers, hero item effects, stacks, currencies, colour.
@@ -846,16 +903,55 @@ fn hero_rules(check: &mut Checker, d: &Definition) {
         }
         if let Some(first) = levels.first() {
             let caster = b.abilities.as_ref();
-            let matches = Some(first.max_hp) == d.body.as_ref().map(|b| b.max_hp)
-                && Some(first.armor) == d.body.as_ref().map(|b| b.armor)
-                && first.damage == b.combat.as_ref().map_or(0, |c| c.damage)
-                && first.cooldown_ticks == b.combat.as_ref().map_or(1, |c| c.cooldown_ticks)
-                && first.max_mana == caster.map_or(0, |c| c.max_mana)
-                && first.mana_regen_per_second == caster.map_or(0.0, |c| c.mana_regen_per_second);
-            if !matches {
+            let body = d.body.as_ref();
+            let pairs: [(&str, String, &str, String); 6] = [
+                (
+                    "maxHp",
+                    first.max_hp.to_string(),
+                    "body.maxHp",
+                    body.map_or("none".into(), |b| b.max_hp.to_string()),
+                ),
+                (
+                    "armor",
+                    first.armor.to_string(),
+                    "body.armor",
+                    body.map_or("none".into(), |b| b.armor.to_string()),
+                ),
+                (
+                    "damage",
+                    first.damage.to_string(),
+                    "behaviors.combat.damage",
+                    b.combat.as_ref().map_or(0, |c| c.damage).to_string(),
+                ),
+                (
+                    "cooldownTicks",
+                    first.cooldown_ticks.to_string(),
+                    "behaviors.combat.cooldownTicks",
+                    b.combat
+                        .as_ref()
+                        .map_or(1, |c| c.cooldown_ticks)
+                        .to_string(),
+                ),
+                (
+                    "maxMana",
+                    first.max_mana.to_string(),
+                    "behaviors.abilities.maxMana",
+                    caster.map_or(0, |c| c.max_mana).to_string(),
+                ),
+                (
+                    "manaRegenPerSecond",
+                    first.mana_regen_per_second.to_string(),
+                    "behaviors.abilities.manaRegenPerSecond",
+                    caster.map_or(0.0, |c| c.mana_regen_per_second).to_string(),
+                ),
+            ];
+            let field = check.field(at, "behaviors.progression");
+            for (stat, level, declared, value) in pairs.iter().filter(|p| p.1 != p.3) {
                 check.fail(
                     at,
-                    "level-one stats must match body, combat and ability declarations",
+                    format!(
+                        "{field}: levels[0].{stat} {level} ≠ {declared} {value} (level one's stats are the declared ones)"
+                    ),
                 );
             }
         }
