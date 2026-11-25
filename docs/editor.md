@@ -236,8 +236,8 @@ The rail's **Atmosphere** lists `landscape/atmospheres/`; an atmosphere opens in
 
 **Settled (Jiri):** players' content is a goal for later, not now. The game is not yet one people extend, so:
 
-- **Only we author, and only the base package.** Players do not get the editor; when they do, it will be for maps only at first, with more unlocked later.
+- **Only we use the editor, and only on the base package.** Players do not get the editor; when they do, it will be for maps only at first, with more unlocked later.
 - **No sharing yet**, as a consequence: nothing to share while players cannot edit.
 - **Safety: something reasonable**, aimed at our own authoring; the Lua sandbox audit waits until players write scripts.
 - **Every version loads:** no version gates on packages or maps for now (they would only slow us down).
-- **No mods and no custom maps yet.**
+- **No mods yet.** Custom maps came with D198: a map package may bring its own script, players and content (Defense of the Forest).

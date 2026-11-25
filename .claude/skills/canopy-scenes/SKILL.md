@@ -7,7 +7,7 @@ description: Warcraft III-style in-mission cutscenes in Under the Canopy: the sc
 
 Authority:
 - **docs/campaign.md "Scenes":** the scene functions and the hold.
-- **docs/scripting.md** (the map script API, D202) and the generated **docs/scripting-reference.md** (every function and argument); the spec is `crates/sim/src/mission/spec.rs`.
+- **docs/scripting.md** (the map script API, D202) and the generated **docs/scripting-reference.md** (every function and argument), generated from the spec, `crates/sim/src/mission/spec.rs`.
 - **Decisions:** D88 (cinematics) and D89 (staging) in docs/decisions.md.
 - **Decisions:** D91 (shot presets, portrait framing).
 - **Code:** `crates/sim/src/mission/api/scene.rs` and `cinema.rs`; the picture in `game/src/play/shots.rs`, `presets.rs` and `screens/match_ui.rs`.
