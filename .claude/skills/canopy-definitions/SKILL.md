@@ -281,7 +281,9 @@ Research `requires` may name buildings and earlier research (levels I–III: II 
 ## Checking
 
 ```bash
-cargo test -q -p canopy-content --test shipped_data
+canopy check <package>    # a map or campaign package with content of its own: loaded over base/ as a match loads it
+just check-package <path> # the same in a repository checkout
+cargo test -q -p canopy-content --test shipped_data   # engine developers: base/ itself
 ```
 
 Each definition is checked against every cross-reference rule:

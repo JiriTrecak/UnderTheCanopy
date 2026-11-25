@@ -145,7 +145,12 @@ A map's identity is its package digest (its `.json`, `.lua` and `.grid` files). 
 ## Testing a map
 
 ```bash
-cargo test -q -p canopy-content --test map_shipped                 # every shipped map loads and passes the rules
+canopy check <map.utcm>                                # the game's binary: the content, map, mission and text checks; exit 1 on a problem
+just check-package <map.utcm>                          # the same in a repository checkout
+just map-watch --map <id or map.utcm> --minutes 20     # plays it headless, a computer in every seat; --json, --help
 just shot --map <id> --camera <x>,<z>,<zoom> --out target/shots/m.png
+cargo test -q -p canopy-content --test map_shipped     # engine developers: every shipped map loads and passes the rules
 cargo run --release -p canopy-sim --example ai_duels -- --data .   # AI duels on every map
 ```
+
+The headless tools (`map_watch`, `autoplay`, `match_bench`, `mission_playtest`, `mission_walk`, `lab`) take a map by id or by its `.utcm` folder, find maps outside `base/maps/{campaign,skirmish,test}` with `--package <campaign, map or folder of maps>`, and say which folders of `base/maps/` they do not read when a map is missing. The player's own maps are in the user folder's `maps/` (macOS `~/Library/Application Support/com.jt.canopy/maps`, Windows `%APPDATA%\jt\canopy\data\maps`, Linux `~/.local/share/canopy/maps`): `canopy check` finds them by id, the tools with `--package <that folder>`.
