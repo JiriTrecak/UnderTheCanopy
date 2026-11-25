@@ -283,7 +283,7 @@ fn watch(args: &Args) -> Result<(), String> {
                 }
             }
         }
-        script_log(&mut world, &args, &mut record);
+        script_log(&mut world, args, &mut record);
         if let Some(d) = world
             .state()
             .mission
@@ -310,18 +310,18 @@ fn watch(args: &Args) -> Result<(), String> {
             }
         }
         if let Some(error) = support::script_error(&world) {
-            return stopped(&args, record, tick, error);
+            return stopped(args, record, tick, error);
         }
         if tick % (args.every * ticks_per_second) == 0 {
-            report(&world, &content, &args, &mut record);
+            report(&world, &content, args, &mut record);
         }
     }
     let persistent = support::end_match(&mut world);
-    script_log(&mut world, &args, &mut record);
+    script_log(&mut world, args, &mut record);
     if let Some(error) = support::script_error(&world) {
-        return stopped(&args, record, world.tick(), error);
+        return stopped(args, record, world.tick(), error);
     }
-    report(&world, &content, &args, &mut record);
+    report(&world, &content, args, &mut record);
     if tally_casts {
         println!("casts:");
         for (ability, n) in &casts {
