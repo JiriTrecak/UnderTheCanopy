@@ -452,6 +452,10 @@ fn the_generated_reference_is_current() {
             "tools/lua/canopy.lua",
             canopy_sim::mission::spec::annotations(),
         ),
+        (
+            "docs/content-reference.md",
+            canopy_content::schema::reference(),
+        ),
     ] {
         let found = std::fs::read_to_string(root.join(file)).unwrap_or_default();
         assert!(

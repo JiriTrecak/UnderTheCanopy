@@ -1,5 +1,6 @@
-//! Writes the map script reference (`docs/scripting-reference.md`) and the editor's Lua
-//! annotations (`tools/lua/canopy.lua`) from the API's spec: `just script-docs`.
+//! Writes the map script reference (`docs/scripting-reference.md`), the editor's Lua
+//! annotations (`tools/lua/canopy.lua`) from the API's spec, and the content field
+//! reference (`docs/content-reference.md`) from the content schemas: `just script-docs`.
 
 use canopy_sim::mission::spec;
 
@@ -7,6 +8,12 @@ fn main() -> std::io::Result<()> {
     std::fs::write("docs/scripting-reference.md", spec::reference())?;
     std::fs::create_dir_all("tools/lua")?;
     std::fs::write("tools/lua/canopy.lua", spec::annotations())?;
-    println!("wrote docs/scripting-reference.md and tools/lua/canopy.lua");
+    std::fs::write(
+        "docs/content-reference.md",
+        canopy_content::schema::reference(),
+    )?;
+    println!(
+        "wrote docs/scripting-reference.md, tools/lua/canopy.lua and docs/content-reference.md"
+    );
     Ok(())
 }
