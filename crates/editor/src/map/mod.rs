@@ -1068,7 +1068,9 @@ mod tests {
     }
 
     /// A new map's players start from main bases (D167), as `map_place` lays them: each
-    /// may stand where it does as the game checks it, and armies walk between them.
+    /// may stand where it does as the game checks it, and armies walk between them. It
+    /// runs on the base package's own races, halls and fruit, whatever they are: a base
+    /// is only playable against a whole game's rules.
     #[test]
     fn a_new_map_has_two_playable_main_bases() {
         let data = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
@@ -1090,7 +1092,7 @@ mod tests {
             "fresh",
             "Fresh",
             256,
-            "wood-grave",
+            &content.rules.default_biome,
         )
         .unwrap();
         let context = Context {
