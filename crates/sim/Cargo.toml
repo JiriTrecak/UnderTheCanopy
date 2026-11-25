@@ -10,6 +10,10 @@ publish.workspace = true
 # simulation's generic code compiled once instead of once a file.
 autotests = false
 
+[lib]
+# No doc examples to test (the docs' blocks are `text`): skip rustdoc's test pass.
+doctest = false
+
 [features]
 # The package and mission checks (`package_check`, `mission::check`): `canopy check`, the
 # tests and the headless tools; the libraries that only play matches leave them out.
