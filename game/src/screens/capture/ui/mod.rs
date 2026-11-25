@@ -433,7 +433,7 @@ const FLOWS_NEED: &[(&str, &str)] = &[
     ),
     ("maps/test/test-editor.utcm", "the depth bench Test Editor"),
     ("units/ants/warrior.json", "the Raider the shell renames"),
-    ("assets/units/ants-raider", "the asset with a walk clip"),
+    ("assets/units/beetles-tinker", "the asset with a walk clip"),
     (
         "assets/terrain/forest-soil-02-damp-brown",
         "the ground texture searched for",

@@ -593,9 +593,9 @@ pub(super) fn workbench_flows(ui: &mut Ui) {
     );
     ui.click("Only assets nothing names");
     ui.settle();
-    ui.type_into("Search assets", "Raider");
+    ui.type_into("Search assets", "Tinker");
     ui.settle();
-    ui.click("Raider");
+    ui.click("Tinker");
     ui.settle();
     ui.frames(10);
     ui.check(ui.shows("geometry.glb"), "an asset shows its files");
@@ -613,7 +613,7 @@ pub(super) fn workbench_flows(ui: &mut Ui) {
     );
     ui.escape();
     ui.settle();
-    ui.type_over("Raider", "damp brown");
+    ui.type_over("Tinker", "damp brown");
     ui.settle();
     ui.click("Forest soil 02, damp brown · albedo/roughness");
     ui.settle();
