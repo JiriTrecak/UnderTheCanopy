@@ -5,7 +5,7 @@ description: Authoring or changing Under the Canopy abilities (spells, passives,
 
 # Abilities and effects
 
-Read the skill **canopy-packages** first for packages, ids and layering. The Rust types are the authority; every struct rejects unknown fields:
+Read the skill **canopy-packages** first for packages, ids and layering. Every field of an ability or effect, with its type, is in the generated [docs/content-reference.md](../../../docs/content-reference.md); every struct rejects unknown fields. The Rust types behind it, for the engine's side:
 
 - ability shape: `crates/content/src/abilities/definition.rs` (`Ability`, `Presentation`, `AbilityCaster`, `AbilityBinding`), `operations.rs` (operations, statuses), `amount.rs`, and `crates/content/src/conditions.rs` (filters, conditions);
 - ability rules: `abilities/rules.rs` (each ability on its own), `abilities/references.rs` (bindings, damage types, summons, icons), `abilities/publication.rs` (bound effects and their asset files exist);

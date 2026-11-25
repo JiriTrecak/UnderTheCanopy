@@ -10,7 +10,7 @@
 //! the view while their panel shows.
 
 use super::catalog::Section;
-use super::{BlockTool, Placing, State};
+use super::{BlockTool, Placing, State, TOOLS};
 use crate::icons::{self, Icon};
 use crate::theme::*;
 use canopy_content::map::blocks::BlockKind;
@@ -383,28 +383,14 @@ impl Sub {
         }
     }
 
-    /// Its keys, as the flyout shows them.
-    fn keys(self) -> &'static str {
-        match self {
-            Sub::Levels => "Z W",
-            Sub::Outlines => "⇧O",
-            Sub::Ramps => "R",
-            Sub::Rivers => "⇧W",
-            Sub::Hills => "⇧K",
-            Sub::Places => "P",
-            Sub::Edges => "R J T O",
-            Sub::Sculpt => "K",
-            Sub::Kinds => "⇧C C",
-            Sub::Soil => "D",
-            Sub::CliffFace => "F",
-            Sub::Details => "N",
-            Sub::Grass => "A",
-            Sub::Scatter => "U",
-            Sub::Patch => "⇧U",
-            Sub::Gameplay => "P",
-            Sub::Lights => "L",
-            Sub::Water | Sub::Plants | Sub::Scenery | Sub::Cameras => "",
-        }
+    /// Its keys, as the flyout shows them: those of its tools whose key reaches it.
+    fn keys(self) -> String {
+        TOOLS
+            .iter()
+            .filter(|t| t.subs.contains(&self) && t.enters.is_none_or(|s| s == self))
+            .map(|t| t.key.label())
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     fn hint(self) -> &'static str {
@@ -444,32 +430,34 @@ impl Sub {
             .unwrap_or_default()
     }
 
-    /// The tools it works with; the first is its own when it has no other.
-    pub fn tools(self) -> &'static [BlockTool] {
+    /// The tools it works with ([`TOOLS`]' order); the first is its own when it has no
+    /// other.
+    pub fn tools(self) -> impl Iterator<Item = BlockTool> {
+        TOOLS
+            .iter()
+            .filter(move |t| t.subs.contains(&self))
+            .map(|t| t.tool)
+    }
+
+    /// Whether the current tool works in it as things stand: Kinds holds what is not
+    /// water, Water what is; Place's subtools each hold their catalog section.
+    fn admits(self, state: &State) -> bool {
+        let kind = match state.tool {
+            BlockTool::Cells => state.tools.cell_kind,
+            _ => state.tools.kind,
+        };
+        let section = state
+            .pickers
+            .catalog
+            .section_of(&state.tools.placing)
+            .unwrap_or(Section::Gameplay);
         match self {
-            Sub::Levels => &[BlockTool::Raise, BlockTool::Level],
-            Sub::Outlines => &[BlockTool::Outline],
-            Sub::Ramps => &[BlockTool::Ramp],
-            Sub::Rivers => &[BlockTool::River],
-            Sub::Hills => &[BlockTool::Hill],
-            Sub::Edges => &[
-                BlockTool::Ramp,
-                BlockTool::Slope,
-                BlockTool::Cut,
-                BlockTool::Round,
-            ],
-            Sub::Sculpt => &[BlockTool::Shape],
-            Sub::Kinds | Sub::Water => &[BlockTool::Paint, BlockTool::Cells],
-            Sub::Soil => &[BlockTool::Ground],
-            Sub::CliffFace => &[BlockTool::Walls],
-            Sub::Details => &[BlockTool::Detail],
-            Sub::Grass => &[BlockTool::Grass],
-            Sub::Scatter => &[BlockTool::Scatter],
-            Sub::Patch => &[BlockTool::Patch],
-            Sub::Plants | Sub::Gameplay | Sub::Places | Sub::Scenery | Sub::Cameras => {
-                &[BlockTool::Place]
+            Sub::Kinds => !watery(kind),
+            Sub::Water => watery(kind),
+            Sub::Plants | Sub::Scenery | Sub::Cameras | Sub::Places | Sub::Gameplay => {
+                self.section() == Some(section)
             }
-            Sub::Lights => &[BlockTool::Lights],
+            _ => true,
         }
     }
 
@@ -509,6 +497,19 @@ pub struct Memory {
     pub placing: Vec<(Section, Placing)>,
 }
 
+impl Memory {
+    /// Keeps `tool` as what `sub` comes back with.
+    pub fn remember(&mut self, sub: Sub, tool: BlockTool) {
+        match sub {
+            Sub::Levels => self.levels = tool,
+            Sub::Edges => self.edges = tool,
+            Sub::Kinds => self.kinds_cells = tool == BlockTool::Cells,
+            Sub::Water => self.water_cells = tool == BlockTool::Cells,
+            _ => {}
+        }
+    }
+}
+
 impl Default for Memory {
     fn default() -> Self {
         Self {
@@ -525,38 +526,24 @@ impl Default for Memory {
     }
 }
 
-/// The category and subtool the current tool belongs to, in the mode shown where it has
-/// a place there.
+/// The category and subtool the current tool belongs to: of the subtools its row lists
+/// that admit it, the one the mode shown has, else the last (its own).
 pub fn home(state: &State) -> (Category, Option<Sub>) {
-    let layout = state.mode == Mode::Layout;
-    let sub = match state.tool {
-        BlockTool::Select => return (Category::Select, None),
-        BlockTool::Raise | BlockTool::Level => Sub::Levels,
-        BlockTool::Outline => Sub::Outlines,
-        BlockTool::River => Sub::Rivers,
-        BlockTool::Hill => Sub::Hills,
-        BlockTool::Ramp if layout => Sub::Ramps,
-        BlockTool::Ramp | BlockTool::Slope | BlockTool::Cut | BlockTool::Round => Sub::Edges,
-        BlockTool::Shape => Sub::Sculpt,
-        BlockTool::Paint if watery(state.kind) => Sub::Water,
-        BlockTool::Cells if watery(state.cell_kind) => Sub::Water,
-        BlockTool::Paint | BlockTool::Cells => Sub::Kinds,
-        BlockTool::Ground => Sub::Soil,
-        BlockTool::Walls => Sub::CliffFace,
-        BlockTool::Detail => Sub::Details,
-        BlockTool::Grass => Sub::Grass,
-        BlockTool::Scatter => Sub::Scatter,
-        BlockTool::Patch => Sub::Patch,
-        BlockTool::Lights => Sub::Lights,
-        BlockTool::Place => match state.catalog.section_of(&state.placing) {
-            Some(Section::Plants) => Sub::Plants,
-            Some(Section::Scenery) => Sub::Scenery,
-            Some(Section::Cameras) => Sub::Cameras,
-            _ if layout => Sub::Places,
-            _ => Sub::Gameplay,
-        },
-    };
-    (sub.category(), Some(sub))
+    let admitted: Vec<Sub> = state
+        .tool
+        .spec()
+        .subs
+        .iter()
+        .copied()
+        .filter(|s| s.admits(state))
+        .collect();
+    let in_mode = admitted
+        .iter()
+        .find(|s| s.category().modes().contains(&state.mode));
+    match in_mode.or(admitted.last()) {
+        Some(&sub) => (sub.category(), Some(sub)),
+        None => (Category::Select, None),
+    }
 }
 
 /// The subtool shown for the current category.
@@ -588,33 +575,32 @@ pub fn reconcile(state: &mut State) {
     }
     state.memory.modes[state.mode.index()] = state.category;
     let memory = &mut state.memory;
-    match (sub, state.tool) {
-        (Some(Sub::Levels), tool) => memory.levels = tool,
-        (Some(Sub::Edges), tool) => memory.edges = tool,
-        (Some(Sub::Kinds), tool) => {
-            memory.kinds_cells = tool == BlockTool::Cells;
-            if !watery(state.kind) {
-                memory.land.0 = state.kind;
+    if let Some(sub) = sub {
+        memory.remember(sub, state.tool);
+    }
+    match sub {
+        Some(Sub::Kinds) => {
+            if !watery(state.tools.kind) {
+                memory.land.0 = state.tools.kind;
             }
-            if !watery(state.cell_kind) {
-                memory.land.1 = state.cell_kind;
+            if !watery(state.tools.cell_kind) {
+                memory.land.1 = state.tools.cell_kind;
             }
         }
-        (Some(Sub::Water), tool) => {
-            memory.water_cells = tool == BlockTool::Cells;
-            if watery(state.kind) {
-                memory.water.0 = state.kind;
+        Some(Sub::Water) => {
+            if watery(state.tools.kind) {
+                memory.water.0 = state.tools.kind;
             }
-            if watery(state.cell_kind) {
-                memory.water.1 = state.cell_kind;
+            if watery(state.tools.cell_kind) {
+                memory.water.1 = state.tools.cell_kind;
             }
         }
         _ => {}
     }
     if state.tool == BlockTool::Place
-        && let Some(section) = state.catalog.section_of(&state.placing)
+        && let Some(section) = state.pickers.catalog.section_of(&state.tools.placing)
     {
-        let placing = state.placing.clone();
+        let placing = state.tools.placing.clone();
         match memory.placing.iter_mut().find(|(s, _)| *s == section) {
             Some(slot) => slot.1 = placing,
             None => memory.placing.push((section, placing)),
@@ -633,7 +619,7 @@ pub fn enter_mode(state: &mut State, mode: Mode) {
     let category = state.memory.modes[mode.index()];
     enter(state, category);
     if state.settle_view() {
-        state.restage = true;
+        state.requests.restage = true;
     }
 }
 
@@ -643,18 +629,9 @@ pub fn enter(state: &mut State, category: Category) {
         state.mode = category.modes()[0];
     }
     state.category = category;
-    match sub_of(state, category) {
+    match sub(state) {
         Some(sub) => enter_sub(state, sub),
         None => state.tool = BlockTool::Select,
-    }
-}
-
-/// The subtool `category` shows: its one, or the one it last held.
-fn sub_of(state: &State, category: Category) -> Option<Sub> {
-    match category.subs() {
-        [] => None,
-        [one] => Some(*one),
-        _ => category.slot().map(|s| state.memory.subs[s]),
     }
 }
 
@@ -671,12 +648,12 @@ pub fn enter_sub(state: &mut State, sub: Sub) {
     let memory = state.memory.clone();
     match sub {
         Sub::Levels => {
-            if !sub.tools().contains(&state.tool) {
+            if !sub.tools().any(|t| t == state.tool) {
                 state.tool = memory.levels;
             }
         }
         Sub::Edges => {
-            if !sub.tools().contains(&state.tool) {
+            if !sub.tools().any(|t| t == state.tool) {
                 state.tool = memory.edges;
             }
         }
@@ -686,7 +663,7 @@ pub fn enter_sub(state: &mut State, sub: Sub) {
             } else {
                 BlockTool::Paint
             };
-            (state.kind, state.cell_kind) = memory.land;
+            (state.tools.kind, state.tools.cell_kind) = memory.land;
         }
         Sub::Water => {
             state.tool = if memory.water_cells {
@@ -694,23 +671,23 @@ pub fn enter_sub(state: &mut State, sub: Sub) {
             } else {
                 BlockTool::Paint
             };
-            (state.kind, state.cell_kind) = memory.water;
+            (state.tools.kind, state.tools.cell_kind) = memory.water;
         }
         Sub::Plants | Sub::Gameplay | Sub::Places | Sub::Scenery | Sub::Cameras => {
             state.tool = BlockTool::Place;
             let section = sub.section().unwrap_or(Section::Gameplay);
-            if state.catalog.section_of(&state.placing) != Some(section) {
+            if state.pickers.catalog.section_of(&state.tools.placing) != Some(section) {
                 let kept = memory
                     .placing
                     .iter()
                     .find(|(s, _)| *s == section)
                     .map(|(_, p)| p.clone());
-                if let Some(placing) = kept.or_else(|| state.catalog.first(section)) {
-                    state.placing = placing;
+                if let Some(placing) = kept.or_else(|| state.pickers.catalog.first(section)) {
+                    state.tools.placing = placing;
                 }
             }
         }
-        other => state.tool = other.tools()[0],
+        other => state.tool = other.tools().next().unwrap_or_default(),
     }
 }
 
@@ -799,11 +776,12 @@ fn sub_button(ui: &mut Ui, sub: Sub, on: bool) -> egui::Response {
         FontId::proportional(12.5),
         color,
     );
-    if !sub.keys().is_empty() {
+    let keys = sub.keys();
+    if !keys.is_empty() {
         painter.text(
             pos2(rect.right() - 8.0, rect.center().y),
             Align2::RIGHT_CENTER,
-            sub.keys(),
+            keys,
             FontId::monospace(10.0),
             if on { ACCENT_TEXT } else { FAINT },
         );
@@ -850,7 +828,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rec
         .fixed_pos(view.left_center() + vec2(12.0, 0.0))
         .constrain_to(view)
         .show(ctx, |ui| {
-            super::strip_frame()
+            crate::widgets::strip_frame()
                 .inner_margin(egui::Margin::symmetric(5, 6))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 3.0);
@@ -887,7 +865,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, root: &str, view: Rec
         .fixed_pos(pos2(bar.response.rect.right() + 6.0, button.top() - 6.0))
         .constrain_to(view)
         .show(ctx, |ui| {
-            super::strip_frame()
+            crate::widgets::strip_frame()
                 .inner_margin(egui::Margin::same(5))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
@@ -912,7 +890,7 @@ mod tests {
     /// Every tool has a home in some mode's toolbar, and picking it there keeps it.
     #[test]
     fn every_tool_lives_in_a_mode() {
-        for tool in BlockTool::ALL {
+        for tool in TOOLS.iter().map(|t| t.tool) {
             let mut state = State {
                 tool,
                 ..State::default()

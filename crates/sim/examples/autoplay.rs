@@ -501,6 +501,10 @@ fn play_out(
         if let Status::Failed(e) = autoplay.status() {
             stopped = Some(Ending::PlanFailed(e.clone()));
         }
+        for line in world.take_script_log() {
+            let kind = if line.warning { "warning" } else { "log" };
+            log.at(line.tick, kind, format!("script {kind}: {}", line.text));
+        }
         let state = world.state();
         if let Ok(watch) = std::env::var("AUTOPLAY_WATCH")
             && state.tick.is_multiple_of(10 * SECOND)
@@ -592,6 +596,10 @@ fn play_out(
         }
     }
     let persistent = support::end_match(world);
+    for line in world.take_script_log() {
+        let kind = if line.warning { "warning" } else { "log" };
+        log.at(line.tick, kind, format!("script {kind}: {}", line.text));
+    }
     if stopped.is_none()
         && let Some(e) = support::script_error(world)
     {

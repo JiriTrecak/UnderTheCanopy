@@ -24,8 +24,8 @@ Design rule (AGENTS.md): a new mission starts as a design in docs/story.md, agre
 | Autoplay | each mission's `autoplay.lua`; `crates/sim/src/autoplay/`; runner `crates/sim/examples/autoplay.rs` (`just autoplay`, `just campaign-test`) |
 | Probes | `crates/sim/examples/mission_walk.rs`, `crates/sim/examples/mission_playtest.rs` |
 | Campaign AI | `crates/sim/src/ai/campaign/` |
-| Map script API (Lua) | `crates/sim/src/mission/` (`spec.rs`, `sandbox.rs`, `api/v1.rs`, `api/scene.rs`, `cinema.rs`) |
-| The biome | `base/landscape/biomes/wood-grave.json` (the one biome, D170), mission scenery `base/scenery/underleaf/`, giants `base/scenery/giants/` |
+| Map script API (Lua) | docs/scripting.md and the generated docs/scripting-reference.md; the code in `crates/sim/src/mission/` (`spec.rs`, `sandbox.rs`, `api/`, `api/scene.rs`, `cinema.rs`) |
+| The biome | `base/landscape/biomes/enchanted-forest.json` (the one offered, D194; based on `wood-grave.json`), mission scenery `base/scenery/underleaf/`, giants `base/scenery/giants/` |
 | Editor campaign tools | `crates/editor/src/campaign/`; MCP `campaign_steps`, `add_campaign_step`, `set_campaign_step`, `set_mission_tech`, `mission_tech_tree`, `set_mission_players` |
 
 ## campaign.json

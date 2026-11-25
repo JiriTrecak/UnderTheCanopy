@@ -13,10 +13,10 @@ mod atmosphere;
 mod campaign;
 mod checker;
 mod document;
-pub mod effect_preview;
+mod effect_preview;
 mod encounter;
 mod forms;
-pub mod graph_canvas;
+mod graph_canvas;
 mod ground;
 mod icons;
 mod images;
@@ -25,19 +25,24 @@ mod lab;
 mod library;
 mod map;
 mod mcp;
-pub mod node_previews;
+mod node_previews;
+mod ops;
 mod overview;
 pub mod previews;
 mod reference_overlay;
 mod references;
 mod sandbox;
+mod save_rules;
+mod settings;
 mod shell;
 mod sound;
 mod stage;
-pub mod starcraft;
+mod starcraft;
 mod tabs;
 mod text;
-pub mod theme;
+mod theme;
+mod tools;
+mod viewports;
 mod watch;
 mod widgets;
 mod world;
@@ -57,6 +62,8 @@ pub struct Setup {
     pub fonts: Vec<Vec<u8>>,
     /// The user folder: the MCP token and the editor's settings.
     pub user: Option<PathBuf>,
+    /// Folders StarCraft II's melee maps may lie in, for the importer.
+    pub starcraft: Vec<PathBuf>,
 }
 
 /// What the editor asks of the game after a frame.
@@ -83,18 +90,27 @@ pub struct Output {
 #[derive(Debug, Clone)]
 pub struct Test {
     pub content: std::sync::Arc<canopy_content::Content>,
-    /// The open map, when the maps editor shows one.
-    pub map: Option<String>,
-    /// The open map's package with its unsaved edits, written to a temporary folder,
-    /// when it has any (the game plays it instead of the saved one).
-    pub map_package: Option<std::path::PathBuf>,
-    /// A unit trying its abilities near the player's start, instead of a skirmish.
-    pub encounter: Option<String>,
-    /// Play from a campaign's step: the game runs the step from the editor's copy of the
-    /// campaign (instead of `map`).
-    pub campaign: Option<CampaignStep>,
-    /// Test with AI: the map's autoplay plan steers player 1 (docs/campaign.md "Autoplay").
-    pub autoplay: bool,
+    pub play: Play,
+}
+
+/// What a test plays.
+#[derive(Debug, Clone)]
+pub enum Play {
+    /// A skirmish against a computer player.
+    Skirmish {
+        /// The open map, when the maps editor shows one (else the last played).
+        map: Option<String>,
+        /// The open map's package with its unsaved edits, written to a temporary
+        /// folder, when it has any (the game plays it instead of the saved one).
+        package: Option<std::path::PathBuf>,
+        /// Test with AI: the map's autoplay plan steers player 1 (docs/campaign.md
+        /// "Autoplay").
+        autoplay: bool,
+    },
+    /// A unit trying its abilities near the player's start (the unit's id).
+    Encounter(String),
+    /// Play from a campaign's step, from the editor's copy of the campaign.
+    Campaign(CampaignStep),
 }
 
 /// A campaign step to play from (docs/campaign.md "The editor": Play from here).
@@ -117,33 +133,17 @@ pub struct Editor {
     jobs: Vec<egui::ClippedPrimitive>,
     screen: egui_wgpu::ScreenDescriptor,
     shell: shell::Shell,
-    /// The viewports' renderers, made when one first shows (or why it could not be): one
-    /// for the open element's model, one for a map's scene and one for the stages (an
-    /// ability's or effect's, the Combat Lab's), so moving between them never loads a
-    /// world again.
-    stage: Option<Result<stage::Stage, String>>,
-    stage_scene: Option<Result<stage::Stage, String>>,
-    stage_encounter: Option<Result<stage::Stage, String>>,
-    /// A second viewport, opened for the map editor's split view: its generated world.
-    stage_generated: Option<Result<stage::Stage, String>>,
-    /// What the model and map viewports drew last frame, drawn again while the interface
-    /// stands still ([`Editor::redraw_viewports`]).
-    again: Again,
+    /// The viewports' renderers.
+    stages: viewports::Stages,
     /// The effect graph's node previews (D113), made when a graph first shows, and the
     /// atlas's egui texture.
     thumbs: Option<(canopy_render::graph_thumbs::GraphThumbs, egui::TextureId)>,
     data: PathBuf,
     /// The last headless frame's widgets, from egui's accessibility tree (UI tests).
     widgets: Vec<Widget>,
-}
-
-/// The model and map viewports' last requests, and a paused stage's.
-#[derive(Default)]
-struct Again {
-    shot: Option<stage::Shot>,
-    scene: Option<stage::SceneShot>,
-    generated: Option<stage::SceneShot>,
-    encounter: Option<stage::EncounterShot>,
+    /// A headless editor's clock: a frame's time passes only with input, so whether
+    /// edits fold into one step never depends on how many frames a test waited.
+    input_clock: f64,
 }
 
 /// A widget as the last headless frame laid it out (its accessibility node): what the UI
@@ -210,15 +210,13 @@ impl Editor {
                 size_in_pixels: [1, 1],
                 pixels_per_point: 1.0,
             },
-            shell: shell::Shell::new(package, setup.user, Some(setup.data.clone())),
-            stage: None,
-            stage_scene: None,
-            stage_encounter: None,
-            stage_generated: None,
-            again: Again::default(),
+            shell: shell::Shell::new(package, setup.user, Some(setup.data.clone()))
+                .with_starcraft(setup.starcraft),
+            stages: viewports::Stages::default(),
             thumbs: None,
             data: setup.data,
             widgets: Vec::new(),
+            input_clock: 0.0,
         }
     }
 
@@ -251,31 +249,7 @@ impl Editor {
     /// [`Editor::paint`] shows them with the last frame's interface. Whether one drew.
     pub fn redraw_viewports(&mut self, gpu: &canopy_render::Gpu) -> bool {
         let _span = tracing::info_span!("editor_viewports_again").entered();
-        let mut drew = false;
-        let Again {
-            shot,
-            scene,
-            generated,
-            encounter,
-        } = &self.again;
-        if let (Some(Ok(stage)), Some(encounter)) = (&mut self.stage_encounter, encounter) {
-            stage.draw_encounter(gpu, &mut self.renderer, encounter);
-            drew = true;
-        }
-        for (stage, scene) in [
-            (&mut self.stage_scene, scene),
-            (&mut self.stage_generated, generated),
-        ] {
-            if let (Some(Ok(stage)), Some(scene)) = (stage, scene) {
-                stage.draw_scene(gpu, &mut self.renderer, scene);
-                drew = true;
-            }
-        }
-        if let (Some(Ok(stage)), Some(shot)) = (&mut self.stage, shot) {
-            stage.draw(gpu, &mut self.renderer, shot);
-            drew = true;
-        }
-        drew
+        self.stages.redraw(gpu, &mut self.renderer)
     }
 
     /// Builds this frame's interface and uploads what it draws.
@@ -284,6 +258,7 @@ impl Editor {
             return Output::default();
         };
         let input = state.take_egui_input(window);
+        self.shell.set_edit_clock(input.time.unwrap_or_default());
         let size = window.inner_size();
         let (output, platform) = self.frame(input, [size.width, size.height], gpu);
         if let Some(state) = &mut self.state {
@@ -297,6 +272,12 @@ impl Editor {
         self.run_headless_with(size, scale, gpu, Vec::new())
     }
 
+    /// Lets `seconds` pass on a headless editor's clock without input, as a person
+    /// pausing would: edits after it never fold into the step before (captures).
+    pub fn pass_time(&mut self, seconds: f64) {
+        self.input_clock += seconds;
+    }
+
     /// A headless frame with input `events` (captures and tests drive the editor).
     pub fn run_headless_with(
         &mut self,
@@ -305,6 +286,10 @@ impl Editor {
         gpu: &canopy_render::Gpu,
         events: Vec<egui::Event>,
     ) -> Output {
+        if !events.is_empty() {
+            self.input_clock += 1.0 / 30.0;
+        }
+        self.shell.set_edit_clock(self.input_clock);
         let mut input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -357,7 +342,7 @@ impl Editor {
         self.shell.active_document()
     }
 
-    /// Runs `commands` as one undo step in the current editor (captures; MCP later).
+    /// Runs `commands` as one undo step in the current editor (captures).
     pub fn run_step(&mut self, label: &str, commands: Vec<Command>) -> Result<(), String> {
         self.shell.run_step(label, commands)
     }
@@ -369,9 +354,7 @@ impl Editor {
 
     /// Whether a map viewport's world is uploading on another thread.
     fn uploading(&self) -> bool {
-        [&self.stage_scene, &self.stage_generated]
-            .into_iter()
-            .any(|s| matches!(s, Some(Ok(stage)) if stage.uploading()))
+        self.stages.uploading()
     }
 
     /// Whether the check of the latest edits is still running (captures wait for it).
@@ -445,11 +428,6 @@ impl Editor {
         self.shell.open_block_picker();
     }
 
-    /// Selects a map placement by id, so the map's panel shows it (captures).
-    pub fn select_placement(&mut self, id: &str) {
-        self.shell.select_placement(id);
-    }
-
     /// What the open map's view shows: "blocks", "generated", "split", "pathing" or
     /// "tech" (captures).
     pub fn map_view(&mut self) -> Option<&'static str> {
@@ -495,11 +473,6 @@ impl Editor {
         self.shell.map_screen_point(point)
     }
 
-    /// Shows Place's category and group by name (captures).
-    pub fn set_place_group(&mut self, category: &str, group: &str) {
-        self.shell.set_place_group(category, group);
-    }
-
     /// The block editor's lasso (captures).
     pub fn set_block_lasso(&mut self, lasso: bool) {
         self.shell.set_block_lasso(lasso);
@@ -508,12 +481,6 @@ impl Editor {
     /// The block editor's symmetry (off, point, x, z) and brush (captures).
     pub fn set_block_symmetry(&mut self, symmetry: &str, brush: bool) {
         self.shell.set_block_symmetry(symmetry, brush);
-    }
-
-    /// Selects a mission's saved camera, looking through it or not, the view standing
-    /// over `focus` at `distance` (captures).
-    pub fn show_camera(&mut self, id: &str, look_through: bool, focus: [f32; 2], distance: f32) {
-        self.shell.show_camera(id, look_through, focus, distance);
     }
 
     /// Takes back every step (captures).
@@ -617,12 +584,11 @@ impl Editor {
         self.shell.play_clip(index);
     }
 
+    /// Opens or closes the assistant's sidebar (captures).
     pub fn set_assistant(&mut self, open: bool) {
         self.shell.set_assistant(open);
     }
 
-    /// Shows the assistant with `messages` as its thread (in the API's form) and, when
-    /// `settings`, its settings (captures).
     /// Sends `text` to the assistant as the composer would (live tests).
     pub fn assistant_send(&mut self, text: &str) {
         self.shell.assistant_send(text);
@@ -643,15 +609,17 @@ impl Editor {
             .map(|a| a.name.clone())
     }
 
+    /// Answers the call waiting for the user's Allow (captures).
     pub fn assistant_approve(&mut self, allow: bool) {
         self.shell.chat_mut().approve(allow);
     }
 
-    /// The thread's messages (the API's form) and why its last turn stopped early.
+    /// The thread's messages (the API's form).
     pub fn assistant_messages(&self) -> Vec<serde_json::Value> {
         self.shell.chat_ref().thread.messages.clone()
     }
 
+    /// Why the thread's last turn stopped early, if it did.
     pub fn assistant_error(&self) -> Option<String> {
         self.shell.chat_ref().error.clone()
     }
@@ -668,6 +636,8 @@ impl Editor {
         self.shell.assistant_provider(id);
     }
 
+    /// Shows the assistant with `messages` as its thread (in the API's form) and, when
+    /// `settings`, its settings (captures).
     pub fn assistant_thread(
         &mut self,
         title: &str,
@@ -677,23 +647,14 @@ impl Editor {
         self.shell.assistant_thread(title, messages, settings);
     }
 
-    /// Runs one of MCP's campaign tools by its name (`add_campaign_step`,
-    /// `set_mission_tech`, …) with its arguments (captures).
-    pub fn campaign_tool(
-        &mut self,
-        tool: &str,
-        args: serde_json::Value,
-    ) -> Result<serde_json::Value, String> {
-        self.shell.campaign_tool(tool, args)
-    }
-
     /// Selects step `index` of the campaign `document` in its view; none shows the
     /// campaign's settings (captures).
     pub fn select_campaign_step(&mut self, document: &str, index: Option<usize>) {
         self.shell.select_campaign_step(document, index);
     }
 
-    /// Runs MCP's tool `name` with `args` at once, as an agent would (captures).
+    /// Runs tool `name` with `args` at once, as an agent would (captures); a tool that
+    /// depends on the check waits for it.
     pub fn run_tool(
         &mut self,
         name: &str,
@@ -737,27 +698,8 @@ impl Editor {
     ) -> (Output, egui::PlatformOutput) {
         let _span = tracing::info_span!("editor_frame").entered();
         let (device, queue) = (&gpu.device, &gpu.queue);
-        // The viewport shows last frame's picture; this frame's is drawn below.
-        let texture = |stage: &Option<Result<stage::Stage, String>>| match stage {
-            Some(Ok(stage)) => stage.texture(),
-            _ => None,
-        };
-        self.shell.viewport_texture = texture(&self.stage);
-        self.shell.viewport_texture_scene = texture(&self.stage_scene);
-        self.shell.viewport_texture_encounter = texture(&self.stage_encounter);
-        self.shell.viewport_texture_generated = texture(&self.stage_generated);
-        if let Some(Ok(stage)) = &mut self.stage_scene {
-            self.shell.viewport_pane_textures = stage.pane_textures();
-            if let Some(readback) = stage.readback.take() {
-                self.shell.stage_readback = Some(readback);
-            }
-        }
-        self.shell.viewport_error = [&self.stage, &self.stage_scene, &self.stage_encounter]
-            .into_iter()
-            .find_map(|stage| match stage {
-                Some(Err(error)) => Some(error.clone()),
-                _ => None,
-            });
+        // The viewports show last frame's pictures; this frame's are drawn below.
+        self.stages.show(&mut self.shell.viewports);
         self.shell.thumbs_texture = self.thumbs.as_ref().map(|(_, id)| *id);
         let shell = &mut self.shell;
         let output = {
@@ -787,77 +729,17 @@ impl Editor {
             thumbs.load_textures(device, queue, &request.pack, &request.textures);
             thumbs.render(device, queue, &request.frame);
         }
-        // A cook finished: the stage opens the new pack.
+        // A cook finished: the stages open the new pack.
         if std::mem::take(&mut self.shell.reload_pack) {
-            for stage in [
-                self.stage.take(),
-                self.stage_scene.take(),
-                self.stage_encounter.take(),
-                self.stage_generated.take(),
-            ] {
-                if let Some(Ok(stage)) = stage
-                    && let Some(texture) = stage.texture()
-                {
-                    self.renderer.free_texture(&texture);
-                }
-            }
+            self.stages.reload(&mut self.renderer);
         }
         let stages = tracing::info_span!("editor_viewports").entered();
-        let generated = self.shell.scene_generated.take();
-        // A paused stage is drawn again between the interface's frames too; a playing one
-        // steps in them.
-        let paused = self
-            .shell
-            .encounter
-            .as_ref()
-            .filter(|_| !self.shell.encounter_playing);
-        self.again = Again {
-            shot: self.shell.shot.clone(),
-            scene: self.shell.scene.clone(),
-            generated: generated.clone(),
-            encounter: paused.cloned(),
-        };
-        if let Some(scene) = generated {
-            let stage = self
-                .stage_generated
-                .get_or_insert_with(|| stage::Stage::new(gpu, &self.data));
-            if let Ok(stage) = stage {
-                stage.draw_scene(gpu, &mut self.renderer, &scene);
-            }
-        }
-        let (shot, scene, encounter) = (
-            self.shell.shot.take(),
-            self.shell.scene.take(),
-            self.shell.encounter.take(),
+        let drawn = self.stages.draw(
+            &mut self.shell.viewports,
+            gpu,
+            &mut self.renderer,
+            &self.data,
         );
-        // A stage plays in the interface's frames (its take steps there); model and map
-        // viewports and a paused stage are drawn again between them.
-        let playing = encounter.is_some() && self.again.encounter.is_none();
-        let viewports = shot.is_some()
-            || scene.is_some()
-            || self.again.generated.is_some()
-            || self.again.encounter.is_some();
-        if let Some(scene) = scene
-            && let Ok(stage) = self
-                .stage_scene
-                .get_or_insert_with(|| stage::Stage::new(gpu, &self.data))
-        {
-            stage.draw_scene(gpu, &mut self.renderer, &scene);
-        }
-        if let Some(encounter) = encounter
-            && let Ok(stage) = self
-                .stage_encounter
-                .get_or_insert_with(|| stage::Stage::new(gpu, &self.data))
-        {
-            stage.draw_encounter(gpu, &mut self.renderer, &encounter);
-        }
-        if let Some(shot) = shot
-            && let Ok(stage) = self
-                .stage
-                .get_or_insert_with(|| stage::Stage::new(gpu, &self.data))
-        {
-            stage.draw(gpu, &mut self.renderer, &shot);
-        }
         drop(stages);
         let _span = tracing::info_span!("editor_output").entered();
         let egui::FullOutput {
@@ -870,7 +752,7 @@ impl Editor {
         let asked = viewport_output
             .get(&egui::ViewportId::ROOT)
             .map_or(std::time::Duration::ZERO, |v| v.repaint_delay);
-        let repaint = if playing || previews || self.shell.busy() || self.uploading() {
+        let repaint = if drawn.playing || previews || self.shell.busy() || self.uploading() {
             Some(std::time::Duration::ZERO)
         } else {
             (asked != std::time::Duration::MAX).then_some(asked)
@@ -906,7 +788,7 @@ impl Editor {
             quit: close == Some(shell::Leave::Quit),
             test: self.shell.test.take(),
             repaint,
-            viewports,
+            viewports: drawn.again,
         };
         (output, platform_output)
     }
@@ -947,7 +829,8 @@ impl Editor {
 /// file watch and MCP server; never returns unless the server cannot start.
 pub fn serve_headless(setup: Setup) -> Result<(), String> {
     let package = canopy_content::package::Package::open(&setup.base).map_err(|e| e.to_string())?;
-    let mut shell = shell::Shell::new(Ok(package), setup.user, Some(setup.data));
+    let mut shell = shell::Shell::new(Ok(package), setup.user, Some(setup.data))
+        .with_starcraft(setup.starcraft);
     shell.start_mcp();
     let port = shell
         .mcp_port()

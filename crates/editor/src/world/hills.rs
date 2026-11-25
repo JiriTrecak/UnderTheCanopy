@@ -37,7 +37,7 @@ pub fn panel(ui: &mut egui::Ui, session: &mut Session, edits: &mut Vec<Edit>) {
     match &held {
         None => {
             section(ui, "A new hill");
-            let t = &mut session.blocks.hill;
+            let t = &mut session.blocks.tools.hill;
             ui.add(
                 egui::Slider::new(&mut t.height, -HILL_RANGE..=HILL_RANGE)
                     .text("Height")

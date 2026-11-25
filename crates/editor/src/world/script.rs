@@ -52,7 +52,7 @@ pub(super) fn section(ui: &mut Ui, session: &mut Session, docs: &Docs, edits: &m
                     }];
                     if !mission {
                         commands.push(Command::Set {
-                            document: session.path("map.json"),
+                            document: session.path(canopy_content::map::package::MAP_FILE),
                             pointer: "/mission".into(),
                             value: json!({"regions": []}),
                             at: None,

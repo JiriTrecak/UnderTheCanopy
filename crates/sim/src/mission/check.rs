@@ -22,7 +22,8 @@
 //! problem. Nothing here knows any content id.
 
 use super::{
-    Audience, MissionEffect, Script, cinema::ScenePlay, effect, sandbox, sandbox::Scalar, systems,
+    Audience, MissionEffect, Script, cinema::ScenePlay, effect, names, sandbox, sandbox::Scalar,
+    systems,
 };
 use crate::{
     MatchSetup, Slot, SlotKind, World,
@@ -227,6 +228,7 @@ pub fn check(content: &Arc<Content>, map: &UtcMap, name: &str) -> Report {
             ));
         }
     }
+    report.findings.extend(named(content, mission, name));
     report.scenes = match sandbox::scene_names(&mission.script, &content.scripts, &super::shape()) {
         Ok(names) => names,
         Err(e) => {
@@ -917,6 +919,59 @@ fn widest(spatial: &Spatial, clear: &[u16], a: Spot, b: Spot) -> Option<(u32, (i
         2 * u32::from(best[end]) - 1,
         (at as i32 % size, at as i32 / size),
     ))
+}
+
+/// What the script spells out that the match lacks (the warnings a run gives, found before
+/// playing): text keys, layouts and interface nodes written as literals in the script and
+/// the libraries it may require, and the `@key` texts of the map's own layouts.
+fn named(content: &Content, mission: &canopy_content::map::Mission, name: &str) -> Vec<String> {
+    let layouts = names::Layouts::new(&mission.interface);
+    let libraries = content
+        .scripts
+        .iter()
+        .map(|(library, source)| (format!("scripts/{}.lua", library.replace('.', "/")), source));
+    let mut found = Vec::new();
+    for (file, source) in
+        std::iter::once(("mission.lua".to_string(), &mission.script)).chain(libraries)
+    {
+        for call in names::literal_calls(source) {
+            let Some(params) = super::spec::signature(call.function) else {
+                continue;
+            };
+            for note in names::problems(call.function, params, &call.args, &content.text, &layouts)
+            {
+                if let super::log::Note::Warning { text, .. } = note {
+                    found.push(format!("{name}: {file}:{}: {text}.", call.line));
+                }
+            }
+        }
+    }
+    for (layout, document) in &mission.interface {
+        let mut keys = BTreeSet::new();
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(document) {
+            layout_keys(&value, &mut keys);
+        }
+        for key in keys.into_iter().filter(|k| content.text.get(k).is_none()) {
+            found.push(format!(
+                "{name}: layout {layout}: no text has the key {key}."
+            ));
+        }
+    }
+    found
+}
+
+/// The text keys a layout names (`"@key"` strings).
+fn layout_keys(value: &serde_json::Value, keys: &mut BTreeSet<String>) {
+    match value {
+        serde_json::Value::String(s) => {
+            if let Some(key) = s.strip_prefix('@') {
+                keys.insert(key.to_string());
+            }
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|v| layout_keys(v, keys)),
+        serde_json::Value::Object(map) => map.values().for_each(|v| layout_keys(v, keys)),
+        _ => {}
+    }
 }
 
 /// The stored values the script names: `Store.Get("<key>")` and `Store.Set("<key>", …)`.

@@ -71,6 +71,14 @@ pub struct Verdict {
     pub won: bool,
 }
 
+/// Whether `owner` is on the side that won: the outcome names one player of that side, and
+/// its allies won with it (D198). Every report of a decided match asks this.
+pub fn won(outcome: &Outcome, teams: &Teams, owner: Owner) -> bool {
+    outcome
+        .winner
+        .is_some_and(|w| owner == w || teams.relation(owner, w) == crate::teams::Relation::Ally)
+}
+
 /// Whether `owner` still has a building (old `hasColonyBuildings`).
 pub fn has_buildings(state: &State, catalog: &Catalog, index: &Index, owner: Owner) -> bool {
     index.buildings.iter().any(|&id| {
@@ -297,4 +305,40 @@ pub fn advance(ctx: &mut Ctx, teams: &Teams, vital: &Vital, present: &BTreeSet<u
         changed = true;
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::setup::{MatchSetup, Slot, SlotKind};
+
+    #[test]
+    fn the_winners_allies_win_with_it() {
+        let slots = [Some(1), Some(1), Some(2)]
+            .into_iter()
+            .enumerate()
+            .map(|(player, team)| Slot {
+                difficulty: Default::default(),
+                player: player as u8,
+                kind: SlotKind::Human,
+                name: None,
+                team,
+                hero: None,
+                race: None,
+            })
+            .collect();
+        let teams = Teams::new(&MatchSetup {
+            seed: 1,
+            slots,
+            ..Default::default()
+        });
+        let outcome = Outcome {
+            winner: Some(Owner::Player(0)),
+            defeated: Vec::new(),
+        };
+        let won: Vec<bool> = (0..3)
+            .map(|p| won(&outcome, &teams, Owner::Player(p)))
+            .collect();
+        assert_eq!(won, [true, true, false]);
+    }
 }

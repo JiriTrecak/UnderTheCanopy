@@ -48,11 +48,12 @@ fn previewed(kind: &str) -> bool {
 /// lane's end), and its search.
 type Palette = (Pos2, usize, Option<String>, String);
 
-/// What the inspector shows: a node, or a lane's own settings.
+/// What the inspector shows: a node, a layer's own settings, or the effect's.
 #[derive(Debug, Clone, PartialEq)]
 enum Selection {
     Node(usize, String),
     Lane(usize),
+    Effect,
 }
 
 /// The canvas's view and interaction state, per document.
@@ -88,21 +89,17 @@ pub struct Out {
     pub preview_zoom: Option<f32>,
 }
 
-const fn hex_rgb(rgb: u32) -> Color32 {
-    Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
-}
-
 /// A node group's header colour.
 fn group_colour(def: &FlowDef) -> Color32 {
     use flow::Group::*;
     match def.group {
-        Spawn => hex_rgb(0x4c1d95),
-        Birth => hex_rgb(0x14532d),
-        Motion => hex_rgb(0x164e63),
-        Appearance => hex_rgb(0x7c2d12),
-        Events => hex_rgb(0x701a75),
-        Draw => hex_rgb(0x854d0e),
-        Values => hex_rgb(0x3f3f46),
+        Spawn => hex(0x4c1d95),
+        Birth => hex(0x14532d),
+        Motion => hex(0x164e63),
+        Appearance => hex(0x7c2d12),
+        Events => hex(0x701a75),
+        Draw => hex(0x854d0e),
+        Values => hex(0x3f3f46),
     }
 }
 
@@ -112,13 +109,7 @@ fn short(text: &str) -> &str {
 
 /// Linear to sRGB bytes (curve colours are linear).
 fn srgb(c: f64) -> u8 {
-    let c = c.clamp(0.0, 1.0);
-    let s = if c <= 0.0031308 {
-        c * 12.92
-    } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
-    };
-    (s * 255.0).round() as u8
+    (canopy_colour::linear_to_srgb(c.clamp(0.0, 1.0)) * 255.0).round() as u8
 }
 
 fn number(x: f64) -> String {
@@ -171,22 +162,60 @@ fn text_of(setting: &Setting, node: &Node) -> String {
     }
 }
 
-/// The settings a node card shows: what is set or wired, and what its mode needs.
-fn shown(def: &FlowDef, node: &Node, graph: &Graph) -> Vec<&'static Setting> {
-    let mode = def
-        .settings
+/// A Spawner's settings by its mode: what its card always shows, and what its inspector
+/// offers (the other modes' settings mean nothing in this one).
+fn spawner_settings(mode: &str) -> (&'static [&'static str], &'static [&'static str]) {
+    match mode {
+        "burst" => (
+            &["mode", "count", "life"],
+            &["mode", "count", "time", "every", "life", "ends", "fade"],
+        ),
+        "stream" => (
+            &["mode", "rate", "duration", "life"],
+            &[
+                "mode",
+                "rate",
+                "delay",
+                "duration",
+                "rateCurve",
+                "life",
+                "ends",
+                "fade",
+            ],
+        ),
+        _ => (
+            &["mode", "layer", "life"],
+            &[
+                "mode",
+                "layer",
+                "event",
+                "spray",
+                "rate",
+                "rateCurve",
+                "life",
+                "ends",
+                "fade",
+            ],
+        ),
+    }
+}
+
+/// A node's mode, when it has one.
+fn mode_of(def: &FlowDef, node: &Node) -> Option<String> {
+    def.settings
         .iter()
         .find(|s| s.name == "mode")
-        .map(|s| text_of(s, node));
+        .map(|s| text_of(s, node))
+}
+
+/// The settings a node card shows: what is set or wired, and what its mode needs.
+fn shown(def: &FlowDef, node: &Node, graph: &Graph) -> Vec<&'static Setting> {
+    let mode = mode_of(def, node);
     def.settings
         .iter()
         .filter(|s| {
             let always = match (def.kind, mode.as_deref()) {
-                ("spawner", Some("burst")) => matches!(s.name, "mode" | "count" | "life"),
-                ("spawner", Some("stream")) => {
-                    matches!(s.name, "mode" | "rate" | "duration" | "life")
-                }
-                ("spawner", Some("event")) => matches!(s.name, "mode" | "layer" | "life"),
+                ("spawner", Some(mode)) => spawner_settings(mode).0.contains(&s.name),
                 ("billboard" | "ribbon", _) => s.name == "texture",
                 ("light", _) => s.name == "strength",
                 ("mesh", _) => s.name == "model",
@@ -804,7 +833,7 @@ impl Canvas {
             .and_then(Value::as_u64)
             .unwrap_or(40);
         let facts = [
-            ("length", format!("{} s", number(ticks as f64 / 40.0))),
+            ("length", format!("{} s", number(ticks as f64 / TICKS))),
             (
                 "loops",
                 if value.get("loop").and_then(Value::as_bool) == Some(true) {
@@ -841,14 +870,19 @@ impl Canvas {
                     None => self.selected = None,
                 }
             }
-            Some(Selection::Lane(l)) => match lanes.get(l) {
-                Some(lane) => {
+            Some(Selection::Lane(l)) => match (lanes.get(l), layers.get(l)) {
+                (Some(lane), Some(layer)) => {
                     let mut child =
                         ui.new_child(egui::UiBuilder::new().max_rect(inspector_rect.shrink(8.0)));
-                    self.lane_inspector(&mut child, document, l, lane, &mut out);
+                    self.lane_inspector(&mut child, document, l, lane, layer, &mut out);
                 }
-                None => self.selected = None,
+                _ => self.selected = None,
             },
+            Some(Selection::Effect) => {
+                let mut child =
+                    ui.new_child(egui::UiBuilder::new().max_rect(inspector_rect.shrink(8.0)));
+                effect_inspector(&mut child, document, value, &mut out);
+            }
             None => {}
         }
         out
@@ -969,13 +1003,20 @@ impl Canvas {
                 );
             }
             let grab = ui.interact(head, ui.id().with(("lane", l)), Sense::click());
+            grab.widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::WidgetType::Button,
+                    true,
+                    format!("Layer {}", lane.name),
+                )
+            });
             if grab.clicked() {
                 self.selected = Some(Selection::Lane(l));
                 self.palette = None;
             }
         }
         // Every renderer into the Effect node: the layers merging into the whole.
-        let into = hex_rgb(0xca8a04);
+        let into = hex(0xca8a04);
         for &(l, pin) in &layout.pins {
             if let Some(sink) = lanes[l].sink() {
                 // Straight along its own row, then bending into its pin.
@@ -1015,7 +1056,7 @@ impl Canvas {
                         [p, p - vec2(0.0, reach), q - vec2(reach, 0.0), q],
                         false,
                         Color32::TRANSPARENT,
-                        Stroke::new(1.5 * z.max(0.6), hex_rgb(0x71717a)),
+                        Stroke::new(1.5 * z.max(0.6), hex(0x71717a)),
                     ));
                 }
             }
@@ -1030,7 +1071,7 @@ impl Canvas {
             }
         }
         // Event links: down from an Emit to the rows born of it.
-        let magenta = hex_rgb(0xd946ef);
+        let magenta = hex(0xd946ef);
         for lane in lanes {
             let Some(spawner) = lane.chain.iter().find(|c| c.def.kind == "spawner") else {
                 continue;
@@ -1198,6 +1239,17 @@ impl Canvas {
             }
         }
         self.effect_node(&painter, rect, layout, facts, texture);
+        let effect = self.screen_rect(rect.min, layout.effect);
+        if effect.intersects(rect) {
+            let grab = ui.interact(effect, ui.id().with("effect-node"), Sense::click());
+            grab.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Effect")
+            });
+            if grab.clicked() {
+                self.selected = Some(Selection::Effect);
+                self.palette = None;
+            }
+        }
         self.palette_ui(ui, document, lanes, out);
     }
 
@@ -1215,7 +1267,7 @@ impl Canvas {
         if !body.intersects(rect) {
             return;
         }
-        let gold = hex_rgb(0xca8a04);
+        let gold = hex(0xca8a04);
         painter.rect_filled(body, 8.0 * z, RAISED);
         let header = Rect::from_min_size(body.min, vec2(body.width(), TITLE * z));
         let r = (8.0 * z) as u8;
@@ -1227,7 +1279,7 @@ impl Canvas {
                 sw: 0,
                 se: 0,
             },
-            hex_rgb(0x713f12),
+            hex(0x713f12),
         );
         painter.rect_stroke(
             body,
@@ -1353,7 +1405,7 @@ impl Canvas {
                 .find(|n| n.id == from)
                 .and_then(|n| flow::find(&n.kind))
                 .map_or(from, |d| d.title);
-            painter.circle_filled(row.left_center(), 3.0 * z, hex_rgb(0x71717a));
+            painter.circle_filled(row.left_center(), 3.0 * z, hex(0x71717a));
             painter.text(
                 value_at.left_center(),
                 Align2::LEFT_CENTER,
@@ -1522,38 +1574,13 @@ impl Canvas {
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
-                        let mode = def
-                            .settings
-                            .iter()
-                            .find(|s| s.name == "mode")
-                            .map(|s| text_of(s, node));
+                        let mode = mode_of(def, node);
                         for s in def.settings {
-                            if def.kind == "spawner" {
-                                let wanted = match mode.as_deref() {
-                                    Some("burst") => &["count", "time", "life", "ends", "fade"][..],
-                                    Some("stream") => &[
-                                        "rate",
-                                        "delay",
-                                        "duration",
-                                        "rateCurve",
-                                        "life",
-                                        "ends",
-                                        "fade",
-                                    ][..],
-                                    _ => &[
-                                        "layer",
-                                        "event",
-                                        "spray",
-                                        "rate",
-                                        "rateCurve",
-                                        "life",
-                                        "ends",
-                                        "fade",
-                                    ][..],
-                                };
-                                if s.name != "mode" && !wanted.contains(&s.name) {
-                                    continue;
-                                }
+                            if def.kind == "spawner"
+                                && let Some(mode) = &mode
+                                && !spawner_settings(mode).1.contains(&s.name)
+                            {
+                                continue;
                             }
                             let pointer =
                                 format!("/layers/{l}/graph/nodes/{index}/inputs/{}", s.name);
@@ -1636,6 +1663,7 @@ impl Canvas {
         document: &str,
         l: usize,
         lane: &Lane,
+        layer: &Value,
         out: &mut Out,
     ) {
         egui::Frame::new()
@@ -1652,8 +1680,7 @@ impl Canvas {
                 );
                 ui.add_space(6.0);
                 let mut name = lane.name.clone();
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Name").color(SOFT));
+                labelled(ui, "Name", "The layer's name on the canvas.", |ui| {
                     if ui.text_edit_singleline(&mut name).changed() {
                         out.changes.push(Change {
                             label: "Rename the layer".into(),
@@ -1671,6 +1698,13 @@ impl Canvas {
                 for p in &lane.problems {
                     ui.colored_label(ERROR, p.to_string());
                 }
+                ui.add_space(6.0);
+                let fields = Fields {
+                    document,
+                    root: format!("/layers/{l}"),
+                    value: layer,
+                };
+                out.changes.extend(placement_controls(ui, &fields));
                 ui.add_space(10.0);
                 if ui.button("Remove the layer").clicked() {
                     out.changes.push(Change {
@@ -1686,6 +1720,330 @@ impl Canvas {
                 }
             });
     }
+}
+
+/// Ticks a second (the simulation's 25 ms step).
+const TICKS: f64 = 40.0;
+
+/// One object of the effect document whose fields the inspectors edit: the effect itself
+/// (`root` empty) or a layer.
+struct Fields<'a> {
+    document: &'a str,
+    root: String,
+    value: &'a Value,
+}
+
+impl Fields<'_> {
+    fn get(&self, key: &str) -> Option<&Value> {
+        self.value.pointer(&format!("/{key}"))
+    }
+
+    /// Sets field `key` (a path below the object) to `value` as one undo step that a drag
+    /// folds into; a field set to its `default` is left out of the file.
+    fn set(&self, key: &str, value: Value, default: &Value, label: &str) -> Option<Change> {
+        let pointer = format!("{}/{key}", self.root);
+        let now = self.get(key);
+        let command = if value == *default {
+            now?;
+            Command::Remove {
+                document: self.document.into(),
+                pointer: pointer.clone(),
+            }
+        } else if now == Some(&value) {
+            return None;
+        } else {
+            Command::Set {
+                document: self.document.into(),
+                pointer: pointer.clone(),
+                value,
+                at: None,
+            }
+        };
+        Some(Change {
+            label: label.into(),
+            pointer,
+            commands: vec![command],
+            merge: true,
+        })
+    }
+
+    fn bool(&self, key: &str, default: bool) -> bool {
+        self.get(key).and_then(Value::as_bool).unwrap_or(default)
+    }
+
+    fn number(&self, key: &str, default: f64) -> f64 {
+        self.get(key).and_then(Value::as_f64).unwrap_or(default)
+    }
+
+    fn text<'v>(&'v self, key: &str, default: &'v str) -> &'v str {
+        self.get(key).and_then(Value::as_str).unwrap_or(default)
+    }
+}
+
+/// A row: its label (with a hint on hover) and its control.
+fn labelled<R>(ui: &mut Ui, label: &str, hint: &str, control: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(
+            vec2(92.0, 18.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_width(92.0);
+                ui.label(egui::RichText::new(label).color(SOFT))
+                    .on_hover_text(hint);
+            },
+        );
+        control(ui)
+    })
+    .inner
+}
+
+/// A choice among a few words (the file's value, the label shown).
+fn choice(ui: &mut Ui, salt: &str, now: &str, options: &[(&str, &str)]) -> Option<String> {
+    let mut picked = None;
+    let shown = options
+        .iter()
+        .find(|(v, _)| *v == now)
+        .map_or(now, |(_, label)| label);
+    egui::ComboBox::from_id_salt(salt)
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            for (value, label) in options {
+                if ui.selectable_label(now == *value, *label).clicked() {
+                    picked = Some(value.to_string());
+                }
+            }
+        });
+    picked
+}
+
+/// Ticks as a drag value with its seconds beside it.
+fn ticks(ui: &mut Ui, ticks: &mut u64, least: u64) -> bool {
+    let changed = ui
+        .add(
+            egui::DragValue::new(ticks)
+                .range(least..=24_000)
+                .speed(0.25)
+                .suffix(" ticks"),
+        )
+        .changed();
+    ui.label(
+        egui::RichText::new(format!("{} s", number(*ticks as f64 / TICKS)))
+            .color(FAINT)
+            .size(11.0),
+    );
+    changed
+}
+
+/// A layer's placement (`canopy_content::effects::Layer`): whether it plays, when, where,
+/// what it follows and whether it travels. Defaults are left out of the file.
+fn placement_controls(ui: &mut Ui, f: &Fields) -> Vec<Change> {
+    let mut changes = Vec::new();
+    let mut enabled = f.bool("enabled", true);
+    if labelled(
+        ui,
+        "Enabled",
+        "Off leaves the layer out of the effect.",
+        |ui| ui.checkbox(&mut enabled, "").changed(),
+    ) {
+        changes.extend(f.set("enabled", json!(enabled), &json!(true), "Layer on or off"));
+    }
+    let mut start = f.number("startTick", 0.0).max(0.0) as u64;
+    if labelled(
+        ui,
+        "Starts after",
+        "How long after the effect starts this layer starts.",
+        |ui| ticks(ui, &mut start, 0),
+    ) {
+        changes.extend(f.set("startTick", json!(start), &json!(0), "Layer start"));
+    }
+    let anchor = f.text("anchor", "target").to_string();
+    if let Some(anchor) = labelled(
+        ui,
+        "Plays at",
+        "Who the layer plays on: the effect's target or its source (the caster).",
+        |ui| {
+            choice(
+                ui,
+                &format!("{}-anchor", f.root),
+                &anchor,
+                &[("target", "Target"), ("source", "Source")],
+            )
+        },
+    ) {
+        changes.extend(f.set("anchor", json!(anchor), &json!("target"), "Layer anchor"));
+    }
+    let offset = ["x", "y", "z"].map(|k| f.number(&format!("offset/{k}"), 0.0));
+    let mut moved = offset;
+    if labelled(ui, "Offset", "Metres from where it plays (y up).", |ui| {
+        let mut any = false;
+        for v in &mut moved {
+            any |= ui
+                .add(
+                    egui::DragValue::new(v)
+                        .speed(0.01)
+                        .max_decimals(2)
+                        .suffix(" m"),
+                )
+                .changed();
+        }
+        any
+    }) {
+        changes.extend(f.set(
+            "offset",
+            json!({"x": moved[0], "y": moved[1], "z": moved[2]}),
+            &json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+            "Layer offset",
+        ));
+    }
+    let mut follow = f.bool("follow", true);
+    if labelled(
+        ui,
+        "Follows",
+        "Its particles move with the unit it plays on; off, they stay where it was.",
+        |ui| ui.checkbox(&mut follow, "").changed(),
+    ) {
+        changes.extend(f.set("follow", json!(follow), &json!(true), "Layer follows"));
+    }
+    let space = f.text("space", "local").to_string();
+    if let Some(space) = labelled(
+        ui,
+        "Space",
+        "World: particles stay where they are born as the emitter moves on (a trail).",
+        |ui| {
+            choice(
+                ui,
+                &format!("{}-space", f.root),
+                &space,
+                &[("local", "Local"), ("world", "World")],
+            )
+        },
+    ) {
+        changes.extend(f.set("space", json!(space), &json!("local"), "Layer space"));
+    }
+    let mut sustain = f.bool("sustain", false);
+    if labelled(
+        ui,
+        "Sustains",
+        "Plays as long as its cue lasts (a status, a channel) instead of the effect's length.",
+        |ui| ui.checkbox(&mut sustain, "").changed(),
+    ) {
+        changes.extend(f.set("sustain", json!(sustain), &json!(false), "Layer sustains"));
+    }
+    let mut travels = f.get("travel").is_some();
+    if labelled(
+        ui,
+        "Travels",
+        "The emitter flies from the caster to the target.",
+        |ui| ui.checkbox(&mut travels, "").changed(),
+    ) {
+        changes.extend(f.set(
+            "travel",
+            if travels {
+                json!({"durationTicks": 40})
+            } else {
+                Value::Null
+            },
+            &Value::Null,
+            "Layer travels",
+        ));
+    }
+    if travels && f.get("travel").is_some() {
+        let mut flight = f.number("travel/durationTicks", 40.0).max(1.0) as u64;
+        if labelled(ui, "Flight", "How long the flight takes.", |ui| {
+            ticks(ui, &mut flight, 1)
+        }) {
+            changes.extend(f.set(
+                "travel/durationTicks",
+                json!(flight),
+                &Value::Null,
+                "Layer flight",
+            ));
+        }
+        let mut arc = f.number("travel/arcHeight", 0.0);
+        if labelled(ui, "Arc", "Metres high at the flight's middle.", |ui| {
+            ui.add(
+                egui::DragValue::new(&mut arc)
+                    .speed(0.02)
+                    .max_decimals(2)
+                    .suffix(" m"),
+            )
+            .changed()
+        }) {
+            changes.extend(f.set("travel/arcHeight", json!(arc), &json!(0.0), "Layer arc"));
+        }
+    }
+    changes
+}
+
+/// The effect's own fields: its name, description, length and whether it loops.
+fn effect_inspector(ui: &mut Ui, document: &str, value: &Value, out: &mut Out) {
+    let f = Fields {
+        document,
+        root: String::new(),
+        value,
+    };
+    egui::Frame::new()
+        .fill(PANEL)
+        .inner_margin(egui::Margin::same(10))
+        .corner_radius(RADIUS)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new("Effect").color(TEXT).strong());
+            ui.label(
+                egui::RichText::new(f.text("id", "").to_string())
+                    .color(MUTED)
+                    .size(11.5),
+            );
+            ui.add_space(6.0);
+            let mut name = f.text("name", "").to_string();
+            if labelled(ui, "Name", "The effect's name in the editor.", |ui| {
+                ui.text_edit_singleline(&mut name).changed()
+            }) {
+                out.changes
+                    .extend(f.set("name", json!(name), &Value::Null, "Effect name"));
+            }
+            let mut description = f.text("description", "").to_string();
+            ui.label(egui::RichText::new("Description").color(SOFT));
+            if ui
+                .add(
+                    egui::TextEdit::multiline(&mut description)
+                        .desired_rows(3)
+                        .desired_width(f32::INFINITY),
+                )
+                .changed()
+            {
+                out.changes.extend(f.set(
+                    "description",
+                    json!(description),
+                    &Value::Null,
+                    "Effect description",
+                ));
+            }
+            let mut length = f.number("durationTicks", 40.0).max(1.0) as u64;
+            if labelled(
+                ui,
+                "Length",
+                "How long the effect plays; layers' lives and starts are within it.",
+                |ui| ticks(ui, &mut length, 1),
+            ) {
+                out.changes.extend(f.set(
+                    "durationTicks",
+                    json!(length),
+                    &Value::Null,
+                    "Effect length",
+                ));
+            }
+            let mut looping = f.bool("loop", false);
+            if labelled(
+                ui,
+                "Loops",
+                "Plays again from the start when it ends.",
+                |ui| ui.checkbox(&mut looping, "").changed(),
+            ) {
+                out.changes
+                    .extend(f.set("loop", json!(looping), &json!(false), "Effect loops"));
+            }
+        });
 }
 
 /// The value nodes that can drive a setting.
@@ -1934,7 +2292,7 @@ fn plot_curve(painter: &egui::Painter, rect: Rect, curve: &Curve) {
             rect,
             curve,
             c,
-            [hex_rgb(0xfdba74), hex_rgb(0x86efac)][c.min(1)],
+            [hex(0xfdba74), hex(0x86efac)][c.min(1)],
         );
     }
 }
@@ -1976,6 +2334,94 @@ mod tests {
 
     fn order(g: &Graph) -> Vec<String> {
         flow::chain(g).iter().map(|n| n.kind.clone()).collect()
+    }
+
+    /// Every placement field the layer inspector sets reads back as the layer's placement,
+    /// and setting a field back to its default leaves it out of the file.
+    #[test]
+    fn the_layer_inspector_sets_every_placement_field() {
+        use crate::document::{Context, Store, format};
+        use canopy_content::effects::{Effect, LayerAnchor, Space};
+        let root = std::env::temp_dir().join(format!("canopy-placement-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("effects/test")).unwrap();
+        let document = "effects/test/glow.json";
+        let mut effect = json!({
+            "id": "effect.test.glow", "name": "Glow", "durationTicks": 40,
+            "layers": [starter_layer("a")]
+        });
+        std::fs::write(root.join(document), format(&effect)).unwrap();
+        let mut store = Store::new(&root);
+        let set = |store: &mut Store, key: &str, value: Value, default: Value| {
+            let layer = store.get(document).unwrap().unwrap()["layers"][0].clone();
+            let fields = Fields {
+                document,
+                root: "/layers/0".into(),
+                value: &layer,
+            };
+            if let Some(change) = fields.set(key, value, &default, "test") {
+                let context = Context {
+                    editor: crate::Kind::Effects,
+                    document: document.into(),
+                    pointer: None,
+                };
+                store.run(&change.label, context, change.commands).unwrap();
+            }
+        };
+        set(&mut store, "enabled", json!(false), json!(true));
+        set(&mut store, "startTick", json!(12), json!(0));
+        set(&mut store, "anchor", json!("source"), json!("target"));
+        set(
+            &mut store,
+            "offset",
+            json!({"x": 0.5, "y": 1.0, "z": 0.0}),
+            json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+        );
+        set(&mut store, "follow", json!(false), json!(true));
+        set(&mut store, "space", json!("world"), json!("local"));
+        set(&mut store, "sustain", json!(true), json!(false));
+        set(
+            &mut store,
+            "travel",
+            json!({"durationTicks": 40}),
+            Value::Null,
+        );
+        set(&mut store, "travel/durationTicks", json!(30), Value::Null);
+        set(&mut store, "travel/arcHeight", json!(2.5), json!(0.0));
+        effect = store.get(document).unwrap().unwrap().clone();
+        let layer = &serde_json::from_value::<Effect>(effect)
+            .expect("an effect")
+            .layers[0];
+        assert!(!layer.enabled);
+        assert_eq!(layer.start_tick, 12);
+        assert_eq!(layer.anchor, LayerAnchor::Source);
+        let offset = layer.offset.expect("an offset");
+        assert_eq!([offset.x, offset.y, offset.z], [0.5, 1.0, 0.0]);
+        assert_eq!(layer.follow, Some(false));
+        assert_eq!(layer.space, Space::World);
+        assert!(layer.sustain);
+        let travel = layer.travel.as_ref().expect("it travels");
+        assert_eq!((travel.duration_ticks, travel.arc_height), (30, Some(2.5)));
+        for (key, default) in [
+            ("travel/arcHeight", json!(0.0)),
+            ("travel", Value::Null),
+            ("enabled", json!(true)),
+            ("startTick", json!(0)),
+            ("anchor", json!("target")),
+            ("offset", json!({"x": 0.0, "y": 0.0, "z": 0.0})),
+            ("follow", json!(true)),
+            ("space", json!("local")),
+            ("sustain", json!(false)),
+        ] {
+            set(&mut store, key, default.clone(), default);
+        }
+        let layer = &store.get(document).unwrap().unwrap()["layers"][0];
+        assert_eq!(
+            layer.as_object().unwrap().keys().collect::<Vec<_>>(),
+            ["id", "graph"],
+            "defaults are left out"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -65,15 +65,15 @@ pub fn set(session: &Session, docs: &Docs, kind: Picked, id: &str, lock: bool) -
     };
     let (document, pointer) = match kind {
         Picked::Object => (
-            session.path("scenery.json"),
+            session.path(canopy_content::map::package::SCENERY_FILE),
             format!("/objects/{}/locked", index(&docs.scenery["objects"])?),
         ),
         Picked::Entity => (
-            session.path("map.json"),
+            session.path(canopy_content::map::package::MAP_FILE),
             format!("/entities/{}/locked", index(&docs.map["entities"])?),
         ),
         Picked::Base => (
-            session.path("map.json"),
+            session.path(canopy_content::map::package::MAP_FILE),
             format!("/bases/{}/locked", index(&docs.map["bases"])?),
         ),
         Picked::Start | Picked::Camera => return None,

@@ -213,6 +213,7 @@ pub fn run(paths: &Paths, kinds: &[String], missing: bool) -> Result<()> {
         base: scratch.clone(),
         fonts: Vec::new(),
         user: None,
+        starcraft: Vec::new(),
     })
     .map_err(|e| anyhow!(e))?;
     tools.settle().map_err(|e| anyhow!(e))?;

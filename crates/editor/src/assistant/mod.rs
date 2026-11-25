@@ -137,23 +137,10 @@ pub struct Assistant {
 /// write files outside the undo history only as their own folder's, and nothing else.
 pub const ALLOW_FOR_THREAD: [&str; 1] = ["generate_image"];
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Stored {
-    provider: Option<String>,
-    anthropic_model: Option<String>,
-    openai_model: Option<String>,
-    effort: Option<String>,
-}
-
 impl Assistant {
     pub fn new(user: Option<PathBuf>, data: Option<PathBuf>) -> Self {
         let mut settings = Settings::default();
-        if let Some(stored) = user
-            .as_deref()
-            .and_then(|u| std::fs::read_to_string(u.join(FOLDER).join("settings.json")).ok())
-            .and_then(|t| serde_json::from_str::<Stored>(&t).ok())
-        {
+        if let Some(stored) = user.as_deref().map(|u| crate::settings::read(u).assistant) {
             if let Some(provider) = stored.provider.as_deref().and_then(Provider::parse) {
                 settings.provider = provider;
             }
@@ -242,19 +229,14 @@ impl Assistant {
     }
 
     pub fn store_settings(&self) {
-        let Some(folder) = self.folder() else { return };
-        let stored = Stored {
+        let Some(user) = &self.user else { return };
+        let stored = crate::settings::Assistant {
             provider: Some(self.settings.provider.id().to_string()),
             anthropic_model: Some(self.settings.model_of(Provider::Anthropic).to_string()),
             openai_model: Some(self.settings.model_of(Provider::OpenAi).to_string()),
             effort: Some(self.settings.effort.clone()),
         };
-        if std::fs::create_dir_all(&folder).is_ok() {
-            let _ = std::fs::write(
-                folder.join("settings.json"),
-                crate::document::format(&serde_json::to_value(&stored).unwrap_or_default()),
-            );
-        }
+        crate::settings::update(user, |s| s.assistant = stored);
     }
 
     // --- Threads -----------------------------------------------------------------------

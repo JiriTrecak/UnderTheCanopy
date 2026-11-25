@@ -5,6 +5,7 @@
 //! halves reach only once.
 
 use super::Symmetry;
+use super::geom::to_path;
 use canopy_content::map::MAP_HALO;
 use canopy_content::map::blocks::{Blocks, LEVEL_HEIGHT};
 use canopy_content::map::shape::{MAX_SHAPE_SLOPE_CM, SHAPE_RANGE_CM, SHAPE_STEP};
@@ -163,23 +164,6 @@ pub fn surface_at(blocks: &Blocks, x: f32, z: f32) -> f32 {
     let cm = (at(i, j) * (1.0 - u) + at(i + 1, j) * u) * (1.0 - v)
         + (at(i, j + 1) * (1.0 - u) + at(i + 1, j + 1) * u) * v;
     level + cm / 100.0
-}
-
-/// The distance from `p` to the polyline `path`.
-fn to_path(p: Vec2, path: &[[f32; 2]]) -> f32 {
-    match path {
-        [] => f32::MAX,
-        [only] => p.distance(Vec2::from_array(*only)),
-        _ => path
-            .windows(2)
-            .map(|w| {
-                let (a, b) = (Vec2::from_array(w[0]), Vec2::from_array(w[1]));
-                let ab = b - a;
-                let t = ((p - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
-                p.distance(a + ab * t)
-            })
-            .fold(f32::MAX, f32::min),
-    }
 }
 
 /// A small deterministic hash of a corner, in −1–1.

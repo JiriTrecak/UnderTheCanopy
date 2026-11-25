@@ -67,7 +67,7 @@ map-watch *args:
 check-package *args:
     cargo run -q -p canopy -- check --data "{{justfile_directory()}}" {{args}}
 
-# The map script reference (docs/scripting-reference.md) and the editor's Lua annotations (tools/lua/canopy.lua), from the API's spec
+# The map script reference (docs/scripting-reference.md) and the editor's Lua annotations (tools/lua/canopy.lua), from the API's spec; the content field reference (docs/content-reference.md), from the content schemas
 script-docs:
     cd "{{justfile_directory()}}" && cargo run -q -p canopy-sim --example script_docs
 

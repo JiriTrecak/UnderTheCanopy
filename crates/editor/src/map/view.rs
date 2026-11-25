@@ -1,13 +1,15 @@
-//! The map view: the tool panel, the viewport (the game renderer drawing the editor's
-//! scene of the map) with its camera, picking the ground under the pointer, the brush
-//! ring, and turning strokes and clicks into undo steps.
+//! The map viewport's camera and picking (the ground under the pointer, the nearest
+//! placement), the map's documents as the store holds them ([`Docs`]), and the undo steps
+//! the map tools share: a step on the map, a camp placed, what lies in an area removed.
+//! The block editor's tools and panel are `crate::world`'s.
 
-use super::tools::{self, Picked, Placement};
+use super::tools::{self, Picked};
 use super::{Camera, Session};
 use crate::document::{Command, Context};
 use crate::library::Kind;
 use crate::tabs::Edit;
 use canopy_content::Content;
+use canopy_content::map::package;
 use egui::{Pos2, Rect, pos2, vec2};
 use glam::{Mat4, Vec3, Vec4};
 use serde_json::Value;
@@ -196,7 +198,7 @@ pub(crate) fn delete_all(
                 .is_some_and(|id| has(Picked::Object, id))
         })
         .collect();
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let remove = |document: &str, array: &str, mut indices: Vec<usize>| {
         indices.sort_unstable_by(|a, b| b.cmp(a));
         indices
@@ -211,7 +213,7 @@ pub(crate) fn delete_all(
     commands.extend(remove(&map_doc, "entities", entity_indices));
     commands.extend(remove(&map_doc, "camps", gone_camps));
     commands.extend(remove(
-        &session.path("scenery.json"),
+        &session.path(canopy_content::map::package::SCENERY_FILE),
         "objects",
         gone_objects,
     ));
@@ -285,7 +287,7 @@ pub fn remove_area(
             .filter(|i| inside(&objects[*i], "/x", "/z"))
             .collect();
     }
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let remove = |document: &str, array: &str, mut indices: Vec<usize>| {
         indices.sort_unstable_by(|a, b| b.cmp(a));
         indices
@@ -307,7 +309,7 @@ pub fn remove_area(
     commands.extend(remove(&map_doc, "entities", entity_indices));
     commands.extend(remove(&map_doc, "camps", gone_camps));
     commands.extend(remove(
-        &session.path("scenery.json"),
+        &session.path(canopy_content::map::package::SCENERY_FILE),
         "objects",
         gone_objects,
     ));
@@ -343,12 +345,54 @@ pub struct Docs {
     pub script: Option<String>,
 }
 
+impl Docs {
+    /// The files the documents come from.
+    const FILES: [&str; 6] = [
+        package::MAP_FILE,
+        package::SCENERY_FILE,
+        "package.json",
+        package::DETAILS_FILE,
+        package::PATCHES_FILE,
+        package::MISSION_SCRIPT,
+    ];
+
+    /// What the documents of the map at `root` are as of now: each file's revision and
+    /// the store's structure (a view keeps its copy while it stays the same: scenery
+    /// holds tens of thousands of objects, and a clone a frame costs milliseconds).
+    pub fn key(store: &mut crate::document::Store, root: &str) -> Vec<u64> {
+        let mut key: Vec<u64> = Self::FILES
+            .iter()
+            .map(|file| {
+                let path = format!("{root}/{file}");
+                let _ = store.get(&path);
+                store.revision(&path)
+            })
+            .collect();
+        key.push(store.structure());
+        key
+    }
+
+    /// The documents of the map at `root` as `store` holds them; none without its map
+    /// and scenery.
+    pub fn read(store: &mut crate::document::Store, root: &str) -> Option<Docs> {
+        let mut get = |file: &str| store.value(&format!("{root}/{file}"));
+        Some(Docs {
+            map: get(package::MAP_FILE)?,
+            scenery: get(package::SCENERY_FILE)?,
+            package: get("package.json").unwrap_or_default(),
+            details: get(package::DETAILS_FILE).is_some(),
+            patches: get(package::PATCHES_FILE).is_some(),
+            script: get(package::MISSION_SCRIPT).and_then(|v| v.as_str().map(str::to_string)),
+        })
+    }
+}
+
 pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Edit {
     Edit {
         label: label.to_string(),
         context: Context {
             editor: Kind::Maps,
-            document: session.path("map.json"),
+            document: session.path(canopy_content::map::package::MAP_FILE),
             pointer: None,
         },
         commands,
@@ -356,20 +400,20 @@ pub(crate) fn step(session: &Session, label: &str, commands: Vec<Command>) -> Ed
     }
 }
 
-/// What a click of `tool` at world (`x`, `z`) places: a creep camp. Shared by the view
-/// and MCP. (Bases have their own: `crate::world::bases`.)
-pub fn place(
+/// A creep camp placed at world (`x`, `z`), as the view's click and MCP place it: the
+/// session's chosen composition, or one picked for the tier. (Bases have their own:
+/// `crate::world::bases`.)
+pub fn place_camp(
     session: &mut Session,
     content: &Content,
     docs: &Docs,
-    tool: Placement,
     x: f64,
     z: f64,
-) -> Result<Option<Edit>, String> {
+) -> Result<Edit, String> {
     let Some(map) = session.map.as_ref() else {
         return Err("the map is not loaded".into());
     };
-    let map_doc = session.path("map.json");
+    let map_doc = session.path(canopy_content::map::package::MAP_FILE);
     let entities = docs.map["entities"].as_array().map_or(0, Vec::len);
     let insert = |pointer: &str, index: usize, value: Value| Command::Insert {
         document: map_doc.clone(),
@@ -377,29 +421,25 @@ pub fn place(
         index,
         value,
     };
-    Ok(match tool {
-        Placement::Camp => {
-            let (members, camp) = match &session.tools.camp {
-                Some(c) => tools::camp_of(map, content, x, z, c.tier, &c.members()),
-                None => tools::camp(map, content, x, z, session.tools.tier),
-            };
-            if members.is_empty() {
-                return Err("the content has no creeps for camps".into());
-            }
-            let camps = docs.map["camps"].as_array().map_or(0, Vec::len);
-            let mut commands: Vec<Command> = members
-                .into_iter()
-                .enumerate()
-                .map(|(k, m)| insert("/entities", entities + k, m))
-                .collect();
-            commands.push(insert("/camps", camps, camp));
-            Some(step(
-                session,
-                &format!("Place a {} camp", session.tools.tier.name()),
-                commands,
-            ))
-        }
-    })
+    let (members, camp) = match &session.tools.camp {
+        Some(c) => tools::camp_of(map, content, x, z, c.tier, &c.members()),
+        None => tools::camp(map, content, x, z, session.tools.tier),
+    };
+    if members.is_empty() {
+        return Err("the content has no creeps for camps".into());
+    }
+    let camps = docs.map["camps"].as_array().map_or(0, Vec::len);
+    let mut commands: Vec<Command> = members
+        .into_iter()
+        .enumerate()
+        .map(|(k, m)| insert("/entities", entities + k, m))
+        .collect();
+    commands.push(insert("/camps", camps, camp));
+    Ok(step(
+        session,
+        &format!("Place a {} camp", session.tools.tier.name()),
+        commands,
+    ))
 }
 
 /// The viewport camera's controls: right or middle drag pans, Alt-drag turns, scroll

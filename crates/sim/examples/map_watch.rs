@@ -133,7 +133,8 @@ fn run() -> Result<(), String> {
         ..Default::default()
     };
     let mut world = World::new(content.clone(), &map, setup).map_err(|e| e.0)?;
-    let mut record = json!({"map": file.id, "seed": args.seed, "reports": [], "lines": []});
+    let mut record =
+        json!({"map": file.id, "seed": args.seed, "reports": [], "lines": [], "log": []});
     // MAP_WATCH_PATH=x0,z0,x1,z1 prints the walkable cells in that box (`.` open, `#` not).
     if let Ok(b) = std::env::var("MAP_WATCH_PATH") {
         let v: Vec<i64> = b.split(',').filter_map(|n| n.trim().parse().ok()).collect();
@@ -273,6 +274,7 @@ fn run() -> Result<(), String> {
                 }
             }
         }
+        script_log(&mut world, &args, &mut record);
         if let Some(d) = world
             .state()
             .mission
@@ -306,6 +308,7 @@ fn run() -> Result<(), String> {
         }
     }
     let persistent = support::end_match(&mut world);
+    script_log(&mut world, &args, &mut record);
     if let Some(error) = support::script_error(&world) {
         return stopped(&args, record, world.tick(), error);
     }
@@ -358,6 +361,22 @@ fn run() -> Result<(), String> {
         None => println!("no outcome after {}", clock(world.tick())),
     }
     Ok(())
+}
+
+/// The script's `Debug.Log` lines and warnings since the last call: printed, or kept in the
+/// `--json` record.
+fn script_log(world: &mut World, args: &Args, record: &mut Value) {
+    for line in world.take_script_log() {
+        let kind = if line.warning { "warning" } else { "log" };
+        if args.json {
+            record["log"]
+                .as_array_mut()
+                .expect("log")
+                .push(json!({"time": clock(line.tick), "kind": kind, "text": line.text}));
+        } else {
+            println!("[{}] script {kind}: {}", clock(line.tick), line.text);
+        }
+    }
 }
 
 /// The watch stopped at a script error: says so and fails.

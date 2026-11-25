@@ -50,53 +50,182 @@ const MISSION_MAPS: Collection = Collection {
     form: Form::Packages(MAP_EXTENSION),
 };
 
+/// Everything the shell needs of one rail editor.
+pub struct KindSpec {
+    /// The editor's name in its header.
+    pub name: &'static str,
+    /// The short label under its rail icon.
+    pub label: &'static str,
+    /// What its elements are called (the library's search hint).
+    pub plural: &'static str,
+    pub icon: crate::icons::Icon,
+    /// The collections it edits, each with its section title.
+    pub sections: &'static [(&'static str, Collection)],
+    /// Its workbench has a panel of its own in place of the inspector.
+    pub own_panel: bool,
+}
+
 impl Kind {
+    /// The editor's row of the table.
+    pub const fn spec(self) -> &'static KindSpec {
+        use crate::icons::Icon;
+        const fn spec(
+            name: &'static str,
+            label: &'static str,
+            plural: &'static str,
+            icon: Icon,
+            sections: &'static [(&'static str, Collection)],
+            own_panel: bool,
+        ) -> KindSpec {
+            KindSpec {
+                name,
+                label,
+                plural,
+                icon,
+                sections,
+                own_panel,
+            }
+        }
+        match self {
+            Kind::Maps => {
+                &const { spec("Maps", "Maps", "maps", Icon::Map, &[("Maps", MAPS)], true) }
+            }
+            Kind::Campaigns => {
+                &const {
+                    spec(
+                        "Campaigns",
+                        "Campaigns",
+                        "campaigns",
+                        Icon::Campaign,
+                        &[("Campaigns", CAMPAIGNS)],
+                        true,
+                    )
+                }
+            }
+            Kind::Units => {
+                &const {
+                    spec(
+                        "Units and heroes",
+                        "Units",
+                        "units",
+                        Icon::Units,
+                        &[("Units", UNITS)],
+                        false,
+                    )
+                }
+            }
+            Kind::Abilities => {
+                &const {
+                    spec(
+                        "Abilities",
+                        "Abilities",
+                        "abilities",
+                        Icon::Abilities,
+                        &[("Abilities", ABILITIES)],
+                        false,
+                    )
+                }
+            }
+            Kind::Effects => {
+                &const {
+                    spec(
+                        "Effects",
+                        "Effects",
+                        "effects",
+                        Icon::Effects,
+                        &[("Effects", EFFECTS)],
+                        false,
+                    )
+                }
+            }
+            Kind::Buildings => {
+                &const {
+                    spec(
+                        "Items and buildings",
+                        "Buildings",
+                        "items and buildings",
+                        Icon::Buildings,
+                        &[
+                            ("Buildings", BUILDINGS),
+                            ("Items", ITEMS),
+                            ("Loot pools", LOOT_POOLS),
+                        ],
+                        false,
+                    )
+                }
+            }
+            Kind::Races => {
+                &const {
+                    spec(
+                        "Races and rules",
+                        "Races",
+                        "races and rules",
+                        Icon::Races,
+                        &[
+                            ("Races", RACES),
+                            ("Research", RESEARCH),
+                            ("Resources", RESOURCES),
+                            ("Behaviours", BEHAVIORS),
+                            ("Rules", RULES),
+                        ],
+                        false,
+                    )
+                }
+            }
+            Kind::Assets => {
+                &const {
+                    spec(
+                        "Assets",
+                        "Assets",
+                        "assets",
+                        Icon::Assets,
+                        &[
+                            ("Assets", ASSETS),
+                            ("Sounds", SOUNDS),
+                            ("Scenery", SCENERY),
+                            ("Scatter sets", SCATTER),
+                            ("Patch recipes", PATCHES),
+                            ("Biomes", BIOMES),
+                            ("Water", WATER),
+                        ],
+                        false,
+                    )
+                }
+            }
+            Kind::Atmospheres => {
+                &const {
+                    spec(
+                        "Atmospheres",
+                        "Atmosphere",
+                        "atmospheres",
+                        Icon::Atmosphere,
+                        &[("Atmospheres", ATMOSPHERES)],
+                        true,
+                    )
+                }
+            }
+            Kind::Lab => &const { spec("Combat lab", "Lab", "scenarios", Icon::Lab, &[], true) },
+        }
+    }
+
     /// The editor's name in its header.
     pub fn name(self) -> &'static str {
-        match self {
-            Kind::Maps => "Maps",
-            Kind::Campaigns => "Campaigns",
-            Kind::Units => "Units and heroes",
-            Kind::Abilities => "Abilities",
-            Kind::Effects => "Effects",
-            Kind::Buildings => "Items and buildings",
-            Kind::Races => "Races and rules",
-            Kind::Assets => "Assets",
-            Kind::Atmospheres => "Atmospheres",
-            Kind::Lab => "Combat lab",
-        }
+        self.spec().name
     }
 
     /// The short label under its rail icon.
     pub fn label(self) -> &'static str {
-        match self {
-            Kind::Maps => "Maps",
-            Kind::Campaigns => "Campaigns",
-            Kind::Units => "Units",
-            Kind::Abilities => "Abilities",
-            Kind::Effects => "Effects",
-            Kind::Buildings => "Buildings",
-            Kind::Races => "Races",
-            Kind::Assets => "Assets",
-            Kind::Atmospheres => "Atmosphere",
-            Kind::Lab => "Lab",
-        }
+        self.spec().label
     }
 
-    /// What one element is called (the library's search hint).
+    /// What its elements are called (the library's search hint).
     pub fn plural(self) -> &'static str {
-        match self {
-            Kind::Maps => "maps",
-            Kind::Campaigns => "campaigns",
-            Kind::Units => "units",
-            Kind::Abilities => "abilities",
-            Kind::Effects => "effects",
-            Kind::Buildings => "items and buildings",
-            Kind::Races => "races and rules",
-            Kind::Assets => "assets",
-            Kind::Atmospheres => "atmospheres",
-            Kind::Lab => "scenarios",
-        }
+        self.spec().plural
+    }
+
+    /// The collections it edits, each with its section title.
+    pub fn sections(self) -> &'static [(&'static str, Collection)] {
+        self.spec().sections
     }
 
     /// The editor whose collections hold `document` (a path from the package root).
@@ -123,39 +252,70 @@ impl Kind {
                 .map(|(_, collection)| (kind, collection))
         })
     }
+}
 
-    /// The collections it edits, each with its section title.
-    pub fn sections(self) -> &'static [(&'static str, Collection)] {
-        match self {
-            Kind::Maps => &[("Maps", MAPS)],
-            Kind::Campaigns => &[("Campaigns", CAMPAIGNS)],
-            Kind::Units => &[("Units", UNITS)],
-            Kind::Abilities => &[("Abilities", ABILITIES)],
-            Kind::Effects => &[("Effects", EFFECTS)],
-            Kind::Buildings => &[
-                ("Buildings", BUILDINGS),
-                ("Items", ITEMS),
-                ("Loot pools", LOOT_POOLS),
-            ],
-            Kind::Races => &[
-                ("Races", RACES),
-                ("Research", RESEARCH),
-                ("Resources", RESOURCES),
-                ("Behaviours", BEHAVIORS),
-                ("Rules", RULES),
-            ],
-            Kind::Assets => &[
-                ("Assets", ASSETS),
-                ("Sounds", SOUNDS),
-                ("Scenery", SCENERY),
-                ("Scatter sets", SCATTER),
-                ("Patch recipes", PATCHES),
-                ("Biomes", BIOMES),
-                ("Water", WATER),
-            ],
-            Kind::Atmospheres => &[("Atmospheres", ATMOSPHERES)],
-            Kind::Lab => &[],
+/// What a document is, by where it lies in the package: the one test the views, the
+/// overviews and the save rules ask (from the content's collections, never literals).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocKind {
+    Unit,
+    Building,
+    Item,
+    Ability,
+    Effect,
+    Race,
+    /// An asset's `asset.json`.
+    Asset,
+    Atmosphere,
+    Biome,
+    /// A file of a text library (D96), the base's or a nested package's.
+    Text,
+    /// A campaign outline (`<campaign>.utcc/outlines/<step>.json`, D110).
+    Outline,
+    Other,
+}
+
+impl DocKind {
+    pub fn of(path: &str) -> DocKind {
+        const BY_COLLECTION: [(Collection, DocKind); 8] = [
+            (UNITS, DocKind::Unit),
+            (BUILDINGS, DocKind::Building),
+            (ITEMS, DocKind::Item),
+            (ABILITIES, DocKind::Ability),
+            (EFFECTS, DocKind::Effect),
+            (RACES, DocKind::Race),
+            (ATMOSPHERES, DocKind::Atmosphere),
+            (BIOMES, DocKind::Biome),
+        ];
+        if path.starts_with(&format!("{}/", canopy_content::kinds::TEXT_DIR))
+            || path.contains(&format!("/{}/", canopy_content::kinds::TEXT_DIR))
+        {
+            return DocKind::Text;
         }
+        if let Some((folder, file)) = path.rsplit_once('/')
+            && folder.ends_with(&format!(".{CAMPAIGN_EXTENSION}/outlines"))
+            && file.ends_with(".json")
+        {
+            return DocKind::Outline;
+        }
+        let Some((kind, rest)) = canopy_content::kinds::of_path(path) else {
+            return DocKind::Other;
+        };
+        if kind.collection == ASSETS {
+            let file = canopy_content::assets::package::ASSET_FILE;
+            return if rest == file || rest.ends_with(&format!("/{file}")) {
+                DocKind::Asset
+            } else {
+                DocKind::Other
+            };
+        }
+        if !path.ends_with(".json") {
+            return DocKind::Other;
+        }
+        BY_COLLECTION
+            .iter()
+            .find(|(collection, _)| *collection == kind.collection)
+            .map_or(DocKind::Other, |(_, doc)| *doc)
     }
 }
 
@@ -193,6 +353,13 @@ pub struct Library {
 }
 
 impl Library {
+    /// Every element, folder by folder in the library's order.
+    pub fn elements(&self) -> Vec<&Element> {
+        let mut out = Vec::new();
+        self.nodes.iter().for_each(|n| n.elements(&mut out));
+        out
+    }
+
     /// Reads `kind`'s collections from `package`. One collection lists its tree at the
     /// root; several list one folder per section. The lab's scenarios are in `data`'s
     /// `labs/` (the folder the store mounts), beside the package when it is not given.

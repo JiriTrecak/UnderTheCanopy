@@ -2,10 +2,10 @@
 //! state and commands, starting and stopping the server, its token and its setting.
 
 use super::*;
-use crate::mcp::{self, Call, Tool};
+use crate::mcp::{self, Call};
+use crate::tools::{self, Reply, Timing};
+use serde_json::json;
 
-/// The editor's settings file in the user folder.
-const SETTINGS: &str = "editor.json";
 /// The per-install token MCP clients must send.
 const TOKEN: &str = "editor-mcp-token";
 
@@ -41,65 +41,98 @@ pub(super) fn token(user: Option<&std::path::Path>) -> String {
 
 /// Whether the server starts with the editor (the setting).
 pub(super) fn autostart(user: Option<&std::path::Path>) -> bool {
-    user.and_then(|u| std::fs::read_to_string(u.join(SETTINGS)).ok())
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .and_then(|v| v.get("mcpAutostart").and_then(Value::as_bool))
-        .unwrap_or(false)
+    user.is_some_and(|user| crate::settings::read(user).mcp_autostart)
 }
 
-fn store_autostart(user: Option<&std::path::Path>, on: bool) {
-    let Some(user) = user else { return };
-    let file = user.join(SETTINGS);
-    let mut settings = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| serde_json::json!({}));
-    settings["mcpAutostart"] = Value::Bool(on);
-    if let Err(error) = std::fs::write(&file, crate::document::format(&settings)) {
-        tracing::warn!(%error, "editor: cannot keep its settings");
+/// The MCP side of the shell: the calls from the server's thread and the assistant's,
+/// those waiting, the server, its token, its setting and its panel.
+pub(super) struct Mcp {
+    pub(super) calls: (
+        std::sync::mpsc::Sender<Call>,
+        std::sync::mpsc::Receiver<Call>,
+    ),
+    /// Calls that arrived while the window slept ([`Shell::wants_frame`]), served first.
+    pub(super) queued: Vec<Call>,
+    /// Calls answered in the order they came: those at the front that depend on the
+    /// check wait for the check of the latest edits (`crate::tools::Timing`).
+    pub(super) after_check: Vec<Call>,
+    pub(super) server: Option<mcp::Server>,
+    pub(super) token: String,
+    /// The server starts with the editor (the setting).
+    pub(super) autostart: bool,
+    /// Why the server could not start.
+    pub(super) error: Option<String>,
+    /// The MCP panel is open.
+    pub(super) open: bool,
+}
+
+impl Mcp {
+    pub(super) fn new(user: Option<&std::path::Path>) -> Self {
+        Self {
+            calls: std::sync::mpsc::channel(),
+            queued: Vec::new(),
+            after_check: Vec::new(),
+            server: None,
+            token: token(user),
+            autostart: autostart(user),
+            error: None,
+            open: false,
+        }
     }
 }
 
 impl Shell {
     /// The port of the running server.
     pub fn mcp_port(&self) -> Option<u16> {
-        self.server.as_ref().map(|s| s.port)
+        self.mcp.server.as_ref().map(|s| s.port)
     }
 
+    /// Starts the server on the port (`CANOPY_MCP_PORT`, else 7431); a taken port is
+    /// shown in the MCP panel.
     pub fn start_mcp(&mut self) {
-        if self.server.is_some() || self.store.is_none() {
+        if self.mcp.server.is_some() || self.store.is_none() {
             return;
         }
-        match mcp::start(mcp::port(), self.token.clone(), self.calls.0.clone()) {
+        match mcp::start(
+            mcp::port(),
+            self.mcp.token.clone(),
+            self.mcp.calls.0.clone(),
+        ) {
             Ok(server) => {
-                self.server = Some(server);
-                self.mcp_error = None;
+                self.mcp.server = Some(server);
+                self.mcp.error = None;
             }
             Err(error) => {
                 tracing::warn!(%error, "editor: MCP server");
-                self.mcp_error = Some(format!("Port {} is taken: {error}", mcp::port()));
+                self.mcp.error = Some(format!("Port {} is taken: {error}", mcp::port()));
             }
         }
     }
 
+    /// Stops the server.
     pub fn stop_mcp(&mut self) {
-        self.server = None;
+        self.mcp.server = None;
     }
 
-    /// The command that adds the server to Claude Code.
-    pub fn claude_command(&self) -> String {
-        mcp::claude_command(mcp::port(), &self.token)
-    }
-
-    /// What the editor does each frame besides drawing: finished checks, files changed on
-    /// disk, libraries, the next check and MCP's calls. A headless editor runs only this.
-    pub fn tick(&mut self) {
+    /// Takes in what finished between frames: a check, a cook, files changed on disk.
+    pub(super) fn poll(&mut self) {
+        let _span = tracing::info_span!("shell_poll").entered();
         if let Some(checker) = &mut self.checker {
             checker.poll();
         }
         self.poll_cook();
         self.follow_disk();
+    }
+
+    /// The command that adds the server to Claude Code.
+    pub fn claude_command(&self) -> String {
+        mcp::claude_command(mcp::port(), &self.mcp.token)
+    }
+
+    /// What the editor does each frame besides drawing: finished checks, files changed on
+    /// disk, libraries, the next check and MCP's calls. A headless editor runs only this.
+    pub fn tick(&mut self) {
+        self.poll();
         if let Ok(package) = self.package.clone() {
             self.refresh_libraries(&package);
         }
@@ -107,101 +140,55 @@ impl Shell {
         self.serve_calls();
     }
 
-    /// Runs MCP's tool `name` with `args` at once, as an agent's call would (captures and
-    /// tests; tools that wait for a check, a cook or a thread are not offered here).
+    /// Runs tool `name` with `args` at once, as an agent's call would (captures and
+    /// tests). A tool that waits for the check waits here; one that answers later (a
+    /// cook, a sound, a picture, a lab run) is refused.
     pub fn run_tool(&mut self, name: &str, args: Value) -> Result<Value, String> {
-        let tool = mcp::parse(name, args)?;
-        if matches!(
-            tool,
-            Tool::Problems
-                | Tool::Encounter(_)
-                | Tool::Sound(_)
-                | Tool::Cook
-                | Tool::LabRun(_)
-                | Tool::Image(crate::images::Call::Generate(_))
-        ) {
-            return Err(format!("{name} answers later; it cannot run at once"));
+        let tool = tools::spec(name).ok_or_else(|| format!("No tool {name}."))?;
+        if tool.timing == Timing::AfterCheck {
+            self.wait_for_check();
         }
-        self.answer(tool)
+        let (reply, mut answer) = tokio::sync::oneshot::channel();
+        (tool.run)(self, args, reply);
+        answer
+            .try_recv()
+            .unwrap_or_else(|_| Err(format!("{name} answers later; it cannot run at once")))
     }
 
-    /// Answers the tool calls that arrived; `problems` waits for the current check.
-    pub fn serve_calls(&mut self) {
-        let mut arrived: Vec<Call> = std::mem::take(&mut self.queued_calls)
-            .into_iter()
-            .chain(self.calls.1.try_iter())
-            .collect();
-        // Until the package's first check lands nothing has its content to answer from
-        // (a headless server just started): the calls wait for it, as `problems` does.
-        if self.first_check_pending() {
-            self.queued_calls = std::mem::take(&mut arrived);
+    /// Blocks until the check of the latest edits has landed (captures and tests).
+    fn wait_for_check(&mut self) {
+        let until = Instant::now() + Duration::from_secs(60);
+        while self.checking() && Instant::now() < until {
+            self.check();
+            if let Some(checker) = &mut self.checker {
+                checker.poll();
+            }
+            std::thread::sleep(Duration::from_millis(2));
         }
-        for Call { tool, reply } in arrived {
-            if matches!(tool, Tool::Problems) {
-                self.waiting.push(reply);
-                continue;
+    }
+
+    /// Answers the tool calls that arrived. Until the package's first check lands
+    /// nothing has its content to answer from (a headless server just started), so every
+    /// call waits for it; a tool whose answer depends on the check waits for the check of
+    /// the latest edits, including those of calls answered just before it.
+    pub fn serve_calls(&mut self) {
+        let arrived: Vec<Call> = std::mem::take(&mut self.mcp.queued)
+            .into_iter()
+            .chain(self.mcp.calls.1.try_iter())
+            .collect();
+        if self.first_check_pending() {
+            self.mcp.queued = arrived;
+        } else {
+            self.mcp.after_check.extend(arrived);
+        }
+        while let Some(call) = self.mcp.after_check.first() {
+            if call.tool.timing == Timing::AfterCheck && self.checking() {
+                break;
             }
-            if let Tool::Encounter(args) = tool {
-                self.encounter_waiting.push((args, reply));
-                continue;
-            }
-            if let Tool::Sound(call) = tool {
-                match self.data.clone() {
-                    Some(data) => {
-                        std::thread::spawn(move || {
-                            let _ = reply.send(crate::sound::run(&data, call));
-                        });
-                    }
-                    None => {
-                        let _ = reply.send(Err("The editor has no data folder.".into()));
-                    }
-                }
-                continue;
-            }
-            if let Tool::Image(crate::images::Call::Generate(args)) = tool {
-                self.start_image(args, reply);
-                continue;
-            }
-            if matches!(tool, Tool::Cook) {
-                self.start_cook();
-                self.cook_waiting.push(reply);
-                continue;
-            }
-            if let Tool::LabRun(args) = tool {
-                // A run can take a second or more: off the editor's thread, on the content
-                // and scenario as they are now.
-                match self.lab_job(&args) {
-                    Ok((content, lab)) => {
-                        std::thread::spawn(move || {
-                            let _ = reply.send(run_lab(content, &lab, &args));
-                        });
-                    }
-                    Err(error) => {
-                        let _ = reply.send(Err(error));
-                    }
-                }
-                continue;
-            }
-            let answer = self.answer(tool);
-            let _ = reply.send(answer);
+            let Call { tool, args, reply } = self.mcp.after_check.remove(0);
+            (tool.run)(self, args, reply);
         }
         self.poll_images();
-        if !self.encounter_waiting.is_empty() && !self.checking() {
-            let content = self.checked_content();
-            for (args, reply) in std::mem::take(&mut self.encounter_waiting) {
-                let answer = match &content {
-                    Some(content) => crate::encounter::headless(content, &args),
-                    None => Err("No version of the package has passed the check yet.".into()),
-                };
-                let _ = reply.send(answer);
-            }
-        }
-        if !self.waiting.is_empty() && !self.checking() {
-            let answer = self.problems_value();
-            for reply in self.waiting.drain(..) {
-                let _ = reply.send(Ok(answer.clone()));
-            }
-        }
     }
 
     /// Whether the package has a checker whose first check has not finished yet.
@@ -209,7 +196,7 @@ impl Shell {
         self.store.is_some() && self.checker.as_ref().is_some_and(|c| c.report().is_none())
     }
 
-    fn problems_value(&self) -> Value {
+    pub(crate) fn problems_value(&self) -> Value {
         let problems: Vec<Value> = self
             .checker
             .as_ref()
@@ -218,7 +205,7 @@ impl Shell {
                 r.problems
                     .iter()
                     .map(|p| {
-                        serde_json::json!({
+                        json!({
                             "file": p.file,
                             "document": p.document,
                             "location": p.location,
@@ -228,7 +215,7 @@ impl Shell {
                     .collect()
             })
             .unwrap_or_default();
-        serde_json::json!({ "problems": problems })
+        json!({ "problems": problems })
     }
 
     /// Every use of `id` in the package.
@@ -245,285 +232,355 @@ impl Shell {
         uses
     }
 
-    fn answer(&mut self, tool: Tool) -> Result<Value, String> {
-        use serde_json::json;
-        if self.store.is_none() {
-            return Err("The base package could not be opened.".into());
+    /// The element of `kind` a tool's argument names, as its package path: the path
+    /// itself (with or without its `/file`), else the element whose id it is.
+    pub(super) fn resolve(&self, kind: Kind, name: &str, file: &str) -> Result<String, String> {
+        let name = name
+            .trim_end_matches('/')
+            .trim_end_matches(&format!("/{file}"));
+        let editor = kind.label().to_lowercase();
+        let elements = self
+            .workspaces
+            .get(&kind)
+            .map(|w| w.library.elements())
+            .unwrap_or_default();
+        elements
+            .iter()
+            .find(|e| e.path == name)
+            .or_else(|| elements.iter().find(|e| e.id == name))
+            .map(|e| e.path.clone())
+            .ok_or_else(|| {
+                format!("{name}: not in {editor}; list_elements with editor {editor} lists them")
+            })
+    }
+
+    /// The store, for an answer: none when the package did not open.
+    fn tool_store(&mut self) -> Result<&mut Store, String> {
+        self.store
+            .as_mut()
+            .ok_or_else(|| "The base package could not be opened.".to_string())
+    }
+
+    /// What `status` answers.
+    pub(crate) fn status(&mut self) -> Result<Value, String> {
+        let editor = self.current.label().to_lowercase();
+        let open = self.active_document();
+        let (problems, checking) = (self.problem_count(), self.checking());
+        let package = self
+            .package
+            .as_ref()
+            .map(|p| p.root.display().to_string())
+            .unwrap_or_default();
+        let store = self.tool_store()?;
+        Ok(json!({
+            "editor": editor,
+            "open": open,
+            "package": package,
+            "unsaved": store.dirty(),
+            "undo": store.undo_label(),
+            "redo": store.redo_label(),
+            "problems": problems,
+            "checking": checking,
+        }))
+    }
+
+    /// What `list_elements` answers: every element, or one editor's.
+    pub(crate) fn list_elements(&mut self, editor: Option<String>) -> Result<Value, String> {
+        let wanted = editor.map(|e| e.to_lowercase());
+        let mut out = Vec::new();
+        for kind in KINDS {
+            if let Some(wanted) = &wanted
+                && kind.label().to_lowercase() != *wanted
+                && kind.name().to_lowercase() != *wanted
+            {
+                continue;
+            }
+            let Some(workspace) = self.workspaces.get(&kind) else {
+                continue;
+            };
+            for e in workspace.library.elements() {
+                out.push(json!({
+                    "editor": kind.label().to_lowercase(),
+                    "id": e.id,
+                    "name": e.name,
+                    "document": e.document,
+                }));
+            }
         }
-        if matches!(
-            tool,
-            Tool::MapCreate(_)
-                | Tool::MapInfo { .. }
-                | Tool::MapPicture { .. }
-                | Tool::MapBlocks(_)
-                | Tool::MapRamps(_)
-                | Tool::MapOutlines(_)
-                | Tool::MapRivers(_)
-                | Tool::MapHills(_)
-                | Tool::MapShape(_)
-                | Tool::MapPaint(_)
-                | Tool::MapDetails(_)
-                | Tool::MapScatter(_)
-                | Tool::MapPatch(_)
-                | Tool::MapLights(_)
-                | Tool::MapPlace(_)
-                | Tool::MapConvertBases(_)
-                | Tool::MapRemove(_)
-                | Tool::MapAtmosphere(_)
-                | Tool::AtmosphereInfo { .. }
-                | Tool::MapPreview { .. }
-        ) {
-            return self.answer_map(tool);
+        if out.is_empty() && wanted.is_some() {
+            let names: Vec<String> = KINDS.iter().map(|k| k.label().to_lowercase()).collect();
+            return Err(format!("No such editor: {}.", names.join(", ")));
         }
-        if let Tool::Campaign(call) = tool {
-            return self.answer_campaign(call);
+        Ok(Value::Array(out))
+    }
+
+    /// What `read_document` answers.
+    pub(crate) fn read_document(&mut self, document: &str) -> Result<Value, String> {
+        let store = self.tool_store()?;
+        let value = store
+            .value(document)
+            .ok_or_else(|| format!("{document}: no such document"))?;
+        Ok(json!({
+            "document": document,
+            "unsaved": store.is_dirty(document),
+            "value": value,
+        }))
+    }
+
+    /// What `edit` answers: the commands as one undo step.
+    pub(crate) fn edit(&mut self, label: &str, commands: Vec<Command>) -> Result<Value, String> {
+        let document = commands
+            .first()
+            .map(|c| c.document().to_string())
+            .ok_or("No commands.")?;
+        let context = Context {
+            editor: Kind::of_document(&document).unwrap_or(self.current),
+            document,
+            pointer: None,
+        };
+        let store = self.tool_store()?;
+        store
+            .run(label, context, commands)
+            .map_err(|e| e.to_string())?;
+        Ok(json!({ "done": label, "unsaved": store.dirty().len() }))
+    }
+
+    /// What `undo` answers.
+    pub(crate) fn undo_step(&mut self) -> Result<Value, String> {
+        let label = self.tool_store()?.undo_label().map(str::to_string);
+        self.undo();
+        label
+            .map(|l| json!({ "undone": l }))
+            .ok_or("Nothing to undo.".into())
+    }
+
+    /// What `redo` answers.
+    pub(crate) fn redo_step(&mut self) -> Result<Value, String> {
+        let label = self.tool_store()?.redo_label().map(str::to_string);
+        self.redo();
+        label
+            .map(|l| json!({ "redone": l }))
+            .ok_or("Nothing to redo.".into())
+    }
+
+    /// What `save` answers, once the check of the latest edits has landed: refused while
+    /// it finds problems, unless `force`.
+    pub(crate) fn save_checked(&mut self, force: bool) -> Result<Value, String> {
+        let problems = self.problem_count().unwrap_or(0);
+        if problems > 0 && !force {
+            return Err(format!(
+                "The check finds {problems} problems (see problems); fix them or save with force."
+            ));
         }
-        match tool {
-            Tool::Status => {
-                let editor = self.current.label().to_lowercase();
-                let open = self.active_document();
-                let store = self.store.as_ref().expect("checked");
-                Ok(json!({
-                    "editor": editor,
-                    "open": open,
-                    "package": self.package.as_ref().map(|p| p.root.display().to_string()).unwrap_or_default(),
-                    "unsaved": store.dirty(),
-                    "undo": store.undo_label(),
-                    "redo": store.redo_label(),
-                    "problems": self.problem_count(),
-                    "checking": self.checking(),
-                }))
-            }
-            Tool::List { editor } => {
-                let wanted = editor.map(|e| e.to_lowercase());
-                let mut out = Vec::new();
-                for kind in KINDS {
-                    if let Some(wanted) = &wanted
-                        && kind.label().to_lowercase() != *wanted
-                        && kind.name().to_lowercase() != *wanted
-                    {
-                        continue;
-                    }
-                    let Some(workspace) = self.workspaces.get(&kind) else {
-                        continue;
-                    };
-                    let mut elements = Vec::new();
-                    workspace
-                        .library
-                        .nodes
-                        .iter()
-                        .for_each(|n| n.elements(&mut elements));
-                    for e in elements {
-                        out.push(json!({
-                            "editor": kind.label().to_lowercase(),
-                            "id": e.id,
-                            "name": e.name,
-                            "document": e.document,
-                        }));
-                    }
-                }
-                if out.is_empty() && wanted.is_some() {
-                    let names: Vec<String> =
-                        KINDS.iter().map(|k| k.label().to_lowercase()).collect();
-                    return Err(format!("No such editor: {}.", names.join(", ")));
-                }
-                Ok(Value::Array(out))
-            }
-            Tool::Read { document } => {
-                let store = self.store.as_mut().expect("checked");
-                let value = store
-                    .get(&document)
-                    .map_err(|e| e.to_string())?
-                    .cloned()
-                    .ok_or_else(|| format!("{document}: no such document"))?;
-                Ok(json!({
-                    "document": document,
-                    "unsaved": store.is_dirty(&document),
-                    "value": value,
-                }))
-            }
-            Tool::Schema { document } => {
-                Ok(canopy_content::schema::of_document(&document).unwrap_or(Value::Null))
-            }
-            Tool::Edit { label, commands } => {
-                let document = commands
-                    .first()
-                    .map(|c| c.document().to_string())
-                    .ok_or("No commands.")?;
-                let context = Context {
-                    editor: Kind::of_document(&document).unwrap_or(self.current),
-                    document,
-                    pointer: None,
-                };
-                let store = self.store.as_mut().expect("checked");
-                store
-                    .run(&label, context, commands)
-                    .map_err(|e| e.to_string())?;
-                Ok(json!({ "done": label, "unsaved": store.dirty().len() }))
-            }
-            Tool::Undo => {
-                let label = self
-                    .store
-                    .as_ref()
-                    .and_then(|s| s.undo_label().map(str::to_string));
-                self.undo();
-                label
-                    .map(|l| json!({ "undone": l }))
-                    .ok_or("Nothing to undo.".into())
-            }
-            Tool::Redo => {
-                let label = self
-                    .store
-                    .as_ref()
-                    .and_then(|s| s.redo_label().map(str::to_string));
-                self.redo();
-                label
-                    .map(|l| json!({ "redone": l }))
-                    .ok_or("Nothing to redo.".into())
-            }
-            Tool::Save { force } => {
-                let problems = self.problem_count().unwrap_or(0);
-                if problems > 0 && !force {
-                    return Err(format!(
-                        "The check finds {problems} problems (see problems); fix them or save with force."
-                    ));
-                }
-                let store = self.store.as_mut().expect("checked");
-                let written = store.save().map_err(|e| e.to_string())?;
-                Ok(json!({ "written": written }))
-            }
-            Tool::Problems => Ok(self.problems_value()),
-            Tool::UnusedAssets => Ok(json!({ "unused": self.unused_assets() })),
-            Tool::SoundEvents => match self.checked_content() {
-                Some(content) => Ok(crate::sound::events(&content)),
-                None => Err("No version of the package has passed the check yet.".into()),
-            },
-            Tool::Sound(_) => unreachable!("sound calls answer when they finish"),
-            Tool::Image(crate::images::Call::View(args)) => self.view_image(args),
-            Tool::Image(crate::images::Call::Generate(_)) => {
-                unreachable!("pictures answer when they are painted")
-            }
-            Tool::Cook => unreachable!("cooks answer when they finish"),
-            Tool::ImportStarcraft(args) => match (&args.source, &args.id) {
-                (Some(source), Some(id)) => {
-                    let report = self.import_starcraft(
-                        source,
-                        id,
-                        args.folder.as_deref().unwrap_or("skirmish"),
-                    )?;
-                    Ok(serde_json::to_value(report).unwrap_or_default())
-                }
-                _ => Ok(json!({
-                    "maps": crate::starcraft::find()
-                        .into_iter()
-                        .map(|m| json!({"name": m.name, "players": m.players, "file": m.file}))
-                        .collect::<Vec<_>>()
-                })),
-            },
-            Tool::Import(args) => {
-                let request = crate::assets::Import {
-                    source: args.source.into(),
-                    id: args.id,
-                    name: args.name.unwrap_or_default(),
-                    kind: args.kind,
-                    folder: args.folder,
-                };
-                let document = self.import_asset(&request)?;
-                Ok(
-                    json!({ "imported": document, "next": "cook, then the asset can be named by definitions and scenery" }),
-                )
-            }
-            Tool::Uses { id } => {
-                let uses: Vec<Value> = self
-                    .find_uses(&id)
-                    .into_iter()
-                    .map(|u| json!({ "document": u.document, "pointer": u.pointer, "key": u.key }))
-                    .collect();
-                Ok(Value::Array(uses))
-            }
-            Tool::Rename { document, new } => {
-                let exists = self
-                    .store
-                    .as_mut()
-                    .is_some_and(|s| matches!(s.get(&document), Ok(Some(_))));
-                if !exists {
-                    return Err(format!("{document}: no such document"));
-                }
-                let old = self.id_of(&document);
-                if old.is_empty() {
-                    return Err(format!("{document}: no element id"));
-                }
-                canopy_content::Id::new(&new)?;
-                if self.ids.binary_search(&new).is_ok() {
-                    return Err(format!("{new} is already an element's id."));
-                }
-                let uses = self.find_uses(&old);
-                let store = self.store.as_mut().expect("checked");
-                let commands =
-                    references::rename(&uses, &new, |d| store.get(d).ok().flatten().cloned());
-                let context = Context {
-                    editor: Kind::of_document(&document).unwrap_or(self.current),
-                    document,
-                    pointer: Some("/id".into()),
-                };
-                store
-                    .run(&format!("Rename {old} to {new}"), context, commands)
-                    .map_err(|e| e.to_string())?;
-                Ok(json!({ "renamed": old, "to": new, "uses": uses.len() }))
-            }
-            Tool::Open { document } => {
-                let exists = self
-                    .store
-                    .as_mut()
-                    .is_some_and(|s| matches!(s.get(&document), Ok(Some(_))));
-                if !exists {
-                    return Err(format!("{document}: no such document"));
-                }
-                if Kind::of_document(&document).is_none() {
-                    return Err(format!("{document}: no editor shows it"));
-                }
-                // An outline shows in its campaign's Outline view, at its step.
-                if let Some((root, step)) = document
-                    .strip_suffix(".json")
-                    .and_then(|d| d.rsplit_once("/outlines/"))
-                    .filter(|(root, _)| root.ends_with(".utcc"))
-                {
-                    let campaign = crate::campaign::document(root);
-                    let value = self.campaign_value(root)?;
-                    let index = crate::campaign::steps(&value)
-                        .iter()
-                        .position(|s| crate::campaign::text(s, "id") == step);
-                    self.select_campaign_step(&campaign, index);
-                    self.set_campaign_mode(&campaign, "outline");
-                    self.reveal_document(&campaign);
-                    return Ok(json!({ "opened": campaign, "view": "outline", "step": step }));
-                }
-                self.reveal_document(&document);
-                Ok(json!({ "opened": document, "editor": self.current.label().to_lowercase() }))
-            }
-            Tool::Skill { name } => {
-                let data = self
-                    .data
-                    .as_deref()
-                    .ok_or("The editor has no repository.")?;
-                skill(data, name.as_deref())
-            }
-            Tool::Doc { path } => {
-                let data = self
-                    .data
-                    .as_deref()
-                    .ok_or("The editor has no repository.")?;
-                doc(data, &path)
-            }
-            Tool::LabRun(_) => unreachable!("lab runs answer when they finish"),
-            _ => unreachable!("map tools answer above"),
+        let written = self.tool_store()?.save().map_err(|e| e.to_string())?;
+        Ok(json!({ "written": written }))
+    }
+
+    /// What `find_uses` answers.
+    pub(crate) fn uses_value(&mut self, id: &str) -> Value {
+        let uses: Vec<Value> = self
+            .find_uses(id)
+            .into_iter()
+            .map(|u| json!({ "document": u.document, "pointer": u.pointer, "key": u.key }))
+            .collect();
+        Value::Array(uses)
+    }
+
+    /// What `rename_id` answers: the rail's Rename, as one step.
+    pub(crate) fn rename_element(&mut self, document: &str, new: &str) -> Result<Value, String> {
+        if !self.tool_store()?.exists(document) {
+            return Err(format!("{document}: no such document"));
         }
+        let old = self.id_of(document);
+        if old.is_empty() {
+            return Err(format!("{document}: no element id"));
+        }
+        let uses = self.find_uses(&old);
+        let editor = Kind::of_document(document).unwrap_or(self.current);
+        let store = self
+            .store
+            .as_mut()
+            .ok_or("The base package could not be opened.")?;
+        let edit = crate::ops::rename(document, &old, new, &self.ids, &uses, editor, |d| {
+            store.value(d)
+        })?;
+        self.run_element_step(edit)?;
+        Ok(json!({ "renamed": old, "to": new, "uses": uses.len() }))
+    }
+
+    /// What `delete_element` answers: the rail's Delete, as one step.
+    pub(crate) fn delete_element(&mut self, document: &str) -> Result<Value, String> {
+        if !self.tool_store()?.exists(document) {
+            return Err(format!("{document}: no such document"));
+        }
+        let id = self.id_of(document);
+        if id.is_empty() {
+            return Err(format!("{document}: no element id"));
+        }
+        let uses = self.find_uses(&id);
+        let editor = Kind::of_document(document).unwrap_or(self.current);
+        let edit = crate::ops::delete(document, &id, &uses, editor)?;
+        self.run_element_step(edit)?;
+        Ok(json!({ "deleted": id, "document": document }))
+    }
+
+    /// Runs a step that changes which elements exist or their ids, so the libraries list
+    /// them again at once.
+    fn run_element_step(&mut self, edit: Edit) -> Result<(), String> {
+        self.tool_store()?
+            .run_merging(&edit.label, edit.context, edit.commands, None)
+            .map_err(|e| e.to_string())?;
+        if let Ok(package) = self.package.clone() {
+            self.refresh_libraries(&package);
+        }
+        Ok(())
+    }
+
+    /// What `open` answers: the document shown in its editor, an outline in its
+    /// campaign's Outline view at its step.
+    pub(crate) fn open_document(&mut self, document: &str) -> Result<Value, String> {
+        if !self.tool_store()?.exists(document) {
+            return Err(format!("{document}: no such document"));
+        }
+        if Kind::of_document(document).is_none() {
+            return Err(format!("{document}: no editor shows it"));
+        }
+        if let Some((root, step)) = document
+            .strip_suffix(".json")
+            .and_then(|d| d.rsplit_once("/outlines/"))
+            .filter(|(root, _)| root.ends_with(".utcc"))
+        {
+            let campaign = crate::campaign::document(root);
+            let value = self.campaign_value(root)?;
+            let index = crate::campaign::steps(&value)
+                .iter()
+                .position(|s| crate::campaign::text(s, "id") == step);
+            self.select_campaign_step(&campaign, index);
+            self.set_campaign_mode(&campaign, "outline");
+            self.reveal_document(&campaign);
+            return Ok(json!({ "opened": campaign, "view": "outline", "step": step }));
+        }
+        self.reveal_document(document);
+        Ok(json!({ "opened": document, "editor": self.current.label().to_lowercase() }))
+    }
+
+    /// What `sound_events` answers.
+    pub(crate) fn sound_events(&self) -> Result<Value, String> {
+        let content = self.content()?;
+        Ok(crate::sound::events(&content))
+    }
+
+    /// Starts a sound call on a thread of its own; it answers when ElevenLabs is done.
+    pub(crate) fn start_sound(&mut self, call: crate::sound::Call, reply: Reply) {
+        match self.data.clone() {
+            Some(data) => {
+                std::thread::spawn(move || {
+                    let _ = reply.send(crate::sound::run(&data, call));
+                });
+            }
+            None => {
+                let _ = reply.send(Err("The editor has no data folder.".into()));
+            }
+        }
+    }
+
+    /// Starts a cook; `cook` answers when it finishes.
+    pub(crate) fn start_cook_for(&mut self, reply: Reply) {
+        self.start_cook();
+        self.cook_waiting.push(reply);
+    }
+
+    /// Answers `import_starcraft`: imports a map at once, or lists the machine's melee
+    /// maps from a thread (it reads every candidate archive).
+    pub(crate) fn start_import_starcraft(
+        &mut self,
+        args: crate::starcraft::ImportStarcraftArgs,
+        reply: Reply,
+    ) {
+        if let (Some(source), Some(id)) = (&args.source, &args.id) {
+            let folder = args
+                .folder
+                .as_deref()
+                .unwrap_or(crate::map::DEFAULT_MAP_FOLDER);
+            let answer = self
+                .import_starcraft(source, id, folder)
+                .map(|report| serde_json::to_value(report).unwrap_or_default());
+            let _ = reply.send(answer);
+            return;
+        }
+        let folders = self.starcraft.clone();
+        std::thread::spawn(move || {
+            let maps: Vec<Value> = crate::starcraft::find(&folders)
+                .into_iter()
+                .map(|m| json!({"name": m.name, "players": m.players, "file": m.file}))
+                .collect();
+            let _ = reply.send(Ok(json!({ "maps": maps })));
+        });
+    }
+
+    /// What `import_asset` answers.
+    pub(crate) fn import_asset_tool(
+        &mut self,
+        args: crate::assets::ImportArgs,
+    ) -> Result<Value, String> {
+        let request = crate::assets::Import {
+            source: args.source.into(),
+            id: args.id,
+            name: args.name.unwrap_or_default(),
+            kind: args.kind,
+            folder: args.folder,
+        };
+        let document = self.import_asset(&request)?;
+        Ok(json!({
+            "imported": document,
+            "next": "cook, then the asset can be named by definitions and scenery",
+        }))
+    }
+
+    /// What `encounter` answers, on the content of the latest edits' check.
+    pub(crate) fn encounter(
+        &mut self,
+        args: &crate::encounter::EncounterArgs,
+    ) -> Result<Value, String> {
+        let content = self.content()?;
+        crate::encounter::headless(&content, args)
+    }
+
+    /// Starts a lab run on a thread of its own, on the content and scenario as they are
+    /// now; it answers with the measures when the run ends.
+    pub(crate) fn start_lab_run(&mut self, args: crate::lab::LabRunArgs, reply: Reply) {
+        match self.lab_job(&args) {
+            Ok((content, lab)) => {
+                std::thread::spawn(move || {
+                    let _ = reply.send(run_lab(content, &lab, &args));
+                });
+            }
+            Err(error) => {
+                let _ = reply.send(Err(error));
+            }
+        }
+    }
+
+    /// What `read_skill` answers.
+    pub(crate) fn read_skill(&self, name: Option<&str>) -> Result<Value, String> {
+        skill(self.repository()?, name)
+    }
+
+    /// What `read_doc` answers.
+    pub(crate) fn read_doc(&self, path: &str) -> Result<Value, String> {
+        doc(self.repository()?, path)
+    }
+
+    fn repository(&self) -> Result<&std::path::Path, String> {
+        self.data
+            .as_deref()
+            .ok_or_else(|| "The editor has no repository.".to_string())
     }
 
     /// What a lab run needs: the checked content and the scenario as the editor holds it.
     fn lab_job(
         &mut self,
-        args: &mcp::LabRunArgs,
+        args: &crate::lab::LabRunArgs,
     ) -> Result<
         (
             std::sync::Arc<canopy_content::Content>,
@@ -531,9 +588,7 @@ impl Shell {
         ),
         String,
     > {
-        let content = self
-            .checked_content()
-            .ok_or("No version of the package has passed the check yet.")?;
+        let content = self.content()?;
         let document = if args.scenario.starts_with(crate::lab::PREFIX) {
             args.scenario.clone()
         } else {
@@ -547,7 +602,7 @@ impl Shell {
         let value = self
             .store
             .as_mut()
-            .and_then(|s| s.get(&document).ok().flatten().cloned())
+            .and_then(|s| s.value(&document))
             .ok_or_else(|| {
                 format!("No scenario {document}; list_elements with editor lab lists them")
             })?;
@@ -565,7 +620,7 @@ impl Shell {
 fn run_lab(
     content: std::sync::Arc<canopy_content::Content>,
     lab: &canopy_content::lab::Lab,
-    args: &mcp::LabRunArgs,
+    args: &crate::lab::LabRunArgs,
 ) -> Result<Value, String> {
     use canopy_sim::movement::tuning::{Approach, Tuning};
     let mut tuning = Tuning::default();
@@ -695,12 +750,12 @@ impl Shell {
     /// The MCP panel: server state, start and stop, the setting, and the command for
     /// Claude Code.
     pub(super) fn mcp_dialog(&mut self, ctx: &egui::Context) {
-        if !self.mcp_open {
+        if !self.mcp.open {
             return;
         }
         let command = self.claude_command();
         let running = self.mcp_port();
-        let mut autostart = self.autostart;
+        let mut autostart = self.mcp.autostart;
         let mut toggle = false;
         let response = egui::Modal::new(Id::new("mcp"))
             .backdrop_color(egui::Color32::from_black_alpha(150))
@@ -715,7 +770,7 @@ impl Shell {
                 ui.set_width(480.0);
                 ui.label(RichText::new("MCP server for agents").size(14.0).color(TEXT));
                 ui.add_space(4.0);
-                let state = match (running, &self.mcp_error) {
+                let state = match (running, &self.mcp.error) {
                     (Some(port), _) => format!("Running on 127.0.0.1:{port}. Agents edit through the editor's commands: their steps undo like yours."),
                     (None, Some(error)) => error.clone(),
                     (None, None) => "Stopped.".into(),
@@ -746,16 +801,18 @@ impl Shell {
                 ui.add_space(8.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.button("Close").clicked() {
-                        self.mcp_open = false;
+                        self.mcp.open = false;
                     }
                 });
             });
         if response.should_close() {
-            self.mcp_open = false;
+            self.mcp.open = false;
         }
-        if autostart != self.autostart {
-            self.autostart = autostart;
-            store_autostart(self.user.as_deref(), autostart);
+        if autostart != self.mcp.autostart {
+            self.mcp.autostart = autostart;
+            if let Some(user) = &self.user {
+                crate::settings::update(user, |s| s.mcp_autostart = autostart);
+            }
         }
         if toggle {
             if running.is_some() {
@@ -770,6 +827,135 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A copy of the repository's base package to save into: its documents copied, its
+    /// big folders (art, maps, campaigns, pictures) linked, as `capture-screens` does.
+    fn base_copy(name: &str) -> std::path::PathBuf {
+        let base = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../base"));
+        let copy =
+            std::env::temp_dir().join(format!("canopy-editor-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&copy);
+        fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for entry in std::fs::read_dir(from).unwrap().flatten() {
+                let target = to.join(entry.file_name());
+                if entry.path().is_dir() {
+                    copy_dir(&entry.path(), &target);
+                } else {
+                    std::fs::copy(entry.path(), target).unwrap();
+                }
+            }
+        }
+        std::fs::create_dir_all(&copy).unwrap();
+        for entry in std::fs::read_dir(base).unwrap().flatten() {
+            let target = copy.join(entry.file_name());
+            let linked = ["assets", "maps", "campaigns", "previews"];
+            if linked.contains(&entry.file_name().to_string_lossy().as_ref()) {
+                #[cfg(unix)]
+                std::os::unix::fs::symlink(entry.path(), &target).unwrap();
+                #[cfg(windows)]
+                std::os::windows::fs::symlink_dir(entry.path(), &target).unwrap();
+            } else if entry.path().is_dir() {
+                copy_dir(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), target).unwrap();
+            }
+        }
+        copy
+    }
+
+    /// Sends tool `name`'s call as an agent would.
+    fn call(
+        shell: &Shell,
+        name: &str,
+        args: Value,
+    ) -> tokio::sync::oneshot::Receiver<Result<Value, String>> {
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        let tool = tools::spec(name).unwrap();
+        shell.mcp.calls.0.send(Call { tool, args, reply }).unwrap();
+        answer
+    }
+
+    /// Runs the editor's frames until `answer` arrives.
+    fn answered(
+        shell: &mut Shell,
+        answer: &mut tokio::sync::oneshot::Receiver<Result<Value, String>>,
+    ) -> Result<Value, String> {
+        let until = Instant::now() + Duration::from_secs(120);
+        loop {
+            shell.tick();
+            if let Ok(answer) = answer.try_recv() {
+                return answer;
+            }
+            assert!(Instant::now() < until, "no answer");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_save_sent_with_a_breaking_edit_is_judged_by_that_edits_check() {
+        let root = base_copy("save-waits-for-its-check");
+        let package = canopy_content::package::Package::open(&root).unwrap();
+        let mut shell = Shell::new(Ok(package), None, None);
+        let mut status = call(&shell, "status", json!({}));
+        let status = answered(&mut shell, &mut status).unwrap();
+        assert_eq!(status["problems"], 0, "the base package passes its check");
+        // Both arrive in one frame: the save must wait for the check of the edit.
+        let mut edit = call(
+            &shell,
+            "edit",
+            json!({"label": "Break it", "commands": [{
+                "op": "create",
+                "document": "units/test/broken.json",
+                "value": {"id": "unit.test.broken"},
+            }]}),
+        );
+        let mut save = call(&shell, "save", json!({}));
+        answered(&mut shell, &mut edit).unwrap();
+        let refused = answered(&mut shell, &mut save).unwrap_err();
+        assert!(refused.contains("problems"), "{refused}");
+        assert!(!root.join("units/test/broken.json").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_undone_new_map_leaves_nothing_to_check() {
+        let root = base_copy("undone-new-map");
+        let package = canopy_content::package::Package::open(&root).unwrap();
+        let data = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let mut shell = Shell::new(Ok(package), None, Some(data));
+        shell.wait_for_check();
+        let map = json!({"map": "undone-map"});
+        let made = json!({"id": "undone-map", "size": 128, "folder": "test"});
+        shell.run_tool("create_map", made).unwrap();
+        // Its session is open, as an agent's look at it opens it.
+        shell.run_tool("map_info", map).unwrap();
+        shell.run_tool("undo", json!({})).unwrap();
+        let problems = shell.run_tool("problems", json!({})).unwrap();
+        assert_eq!(problems["problems"], json!([]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_rename_reaches_the_content_of_map_packages() {
+        let root = base_copy("rename-into-maps");
+        let package = canopy_content::package::Package::open(&root).unwrap();
+        let mut shell = Shell::new(Ok(package), None, None);
+        shell.tick();
+        let child = "maps/test/test-match.utcm/units/child.json";
+        let made = json!({"label": "Units", "commands": [
+            {"op": "create", "document": "units/test/probe.json", "value": {"id": "unit.test.probe"}},
+            {"op": "create", "document": child, "value": {"id": "unit.test.child", "base": "unit.test.probe"}},
+        ]});
+        shell.run_tool("edit", made).unwrap();
+        let renamed = json!({"document": "units/test/probe.json", "new": "unit.test.renamed"});
+        shell.run_tool("rename_id", renamed).unwrap();
+        let read = shell
+            .run_tool("read_document", json!({"document": child}))
+            .unwrap();
+        assert_eq!(read["value"]["base"], "unit.test.renamed");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn tokens_are_long_and_differ() {

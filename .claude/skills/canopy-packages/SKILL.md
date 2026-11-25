@@ -48,7 +48,7 @@ base/
 
 ## Layering: how packages override
 
-Packages load in order: base, then mods (in the player's order), then the campaign, then the map, always last. A package loads after everything it depends on.
+Packages load in order: base, then the map's campaign (when the map is one of its missions), then the map, always last; each layers only when it holds documents, text or script libraries. Mods are not loaded yet. One function decides a match's load order for the game, the editor, the tools and tests (`canopy_content::kinds::match_packages`; docs/packages.md "Load order and layering"). A package loads after everything it depends on.
 
 - **The same id in a later package overrides it.** The later file holds only what it changes. It is merged in: objects merge field by field; everything else replaces whole, **lists included**; `null` removes a field.
 
@@ -65,6 +65,8 @@ Packages load in order: base, then mods (in the player's order), then the campai
   ```
 
   A new element needs its own name in the text library (`"unit.ants.elite-warrior.name"`); it never inherits its base's text.
+
+  **What `base` copies: every field.** A building based on a tower keeps its `upgrade`, `garrison`, `creation` and `command`; a hero based on another keeps its `behaviors.progression` level rows, whose level one must match its own `body`, `combat` and `abilities` (mana included). Override or `null` what the new element must not keep. A content error about a field the element inherits says where it came from: `upgrade (inherited from building.ants.tower) to …`.
 
 - No namespaces: two packages using one id resolve as an override, and the later one wins.
 
