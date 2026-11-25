@@ -387,6 +387,60 @@ fn the_log_changes_nothing_and_outlives_a_failed_run() {
 }
 
 #[test]
+fn names_the_match_lacks_are_warned_about_once() {
+    let mut world = world(
+        r#"
+        Event.On(Enum.Event.Tick, function()
+          FloatingText.Show(60, 60, "line.test.nowhere")
+          UI.Show(Enum.Audience.All, "nowhere")
+          UI.SetVisible(Enum.Audience.All, "hud/minimap", true)
+        end)
+    "#,
+    );
+    steps(&mut world, 12);
+    assert_eq!(error(&world), None);
+    let warnings: Vec<(bool, String)> = world
+        .take_script_log()
+        .into_iter()
+        .map(|l| (l.warning, l.text))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            (
+                true,
+                "FloatingText.Show: no text has the key line.test.nowhere".to_string()
+            ),
+            (
+                true,
+                "UI.Show: no layout nowhere (the map's: none; built-in: boss-bar, banner, countdown, scoreboard, hero-pick)"
+                    .to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn scripted_buildings_stand_where_the_maps_own_could() {
+    let world = on_start(r#"Store.Set("made", Unit.Create("building.stall", P1, 61.5, 61.5))"#);
+    assert!(variable(&world, "made").is_some());
+    assert_eq!(
+        fails(r#"Unit.Create("building.stall", P1, 62, 61.5)"#),
+        "Unit.Create: building.stall at 62, 61.5: Align the building footprint to the building grid (footprint edges at -0.5 + 2k, facing in 90-degree steps; the nearest place is 61.5, 61.5)"
+    );
+    assert_eq!(
+        fails(r#"Unit.Create("building.stall", P1, 43.5, 41.5)"#),
+        "Unit.Create: building.stall at 43.5, 41.5 overlaps hall"
+    );
+    assert_eq!(
+        fails(
+            r#"Unit.Create("building.stall", P1, 61.5, 61.5) Unit.Create("building.stall", P1, 63.5, 61.5)"#
+        ),
+        "Unit.Create: building.stall at 63.5, 61.5 overlaps created.1"
+    );
+}
+
+#[test]
 fn the_generated_reference_is_current() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (file, wanted) in [

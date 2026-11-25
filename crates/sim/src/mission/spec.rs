@@ -359,7 +359,7 @@ pub static FUNCTIONS: &[Function] = &[
         C,
         "definition: id, owner: Player, x: cell, y: cell, options?: {facing?: number(-360..360), camp?: string}",
         "Unit",
-        "A unit or complete building, from the next tick; a unit of nobody's may join a camp of the map's.",
+        "A unit or complete building, standing from the next tick; its handle takes orders at once, carried out when it stands. A building stands on the building grid (footprint edges at -0.5 + 2k, facing in 90-degree steps), on the map, over no building or resource, or is refused. A unit of nobody's may join a camp of the map's. Its name is created.<n>, n counting every creation of the match in order (keep the handle; never write the number).",
         units::create,
     ),
     f(
@@ -1258,7 +1258,7 @@ pub static FUNCTIONS: &[Function] = &[
         C,
         "id: string, players?: Audience",
         "",
-        "Starts an objective of the map, shown to an audience (everyone when absent).",
+        "Starts an objective of the map, shown to an audience (everyone when absent). One primary objective is active for a player at a time: complete or fail it before beginning the next; optional ones (`optional: true` in map.json) run beside it.",
         story::objective_begin,
     ),
     f(
@@ -1299,7 +1299,7 @@ pub static FUNCTIONS: &[Function] = &[
         P,
         "speaker: key(80), portrait: id, line: key, options?: {seconds?: number(1..60), cinematic?: boolean, actor?: Unit, players?: Audience}",
         "",
-        "A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing.",
+        "A line with a portrait to an audience (everyone when absent): the portrait is a definition's (a unit's or hero's id), the actor, when given, a living unit of that definition who speaks it. A cinematic line holds the game until it ends, so only one person may be playing.",
         story::talk_show,
     ),
     f(

@@ -432,7 +432,7 @@ Unit = {}
 ---@return Unit
 function Unit.Get(name) end
 
---- A unit or complete building, from the next tick; a unit of nobody's may join a camp of the map's.
+--- A unit or complete building, standing from the next tick; its handle takes orders at once, carried out when it stands. A building stands on the building grid (footprint edges at -0.5 + 2k, facing in 90-degree steps), on the map, over no building or resource, or is refused. A unit of nobody's may join a camp of the map's. Its name is created.<n>, n counting every creation of the match in order (keep the handle; never write the number).
 ---@param definition string
 ---@param owner Player
 ---@param x number
@@ -1078,7 +1078,7 @@ function Rng.Pick(list) end
 -- The map's objectives.
 Objective = {}
 
---- Starts an objective of the map, shown to an audience (everyone when absent).
+--- Starts an objective of the map, shown to an audience (everyone when absent). One primary objective is active for a player at a time: complete or fail it before beginning the next; optional ones (`optional: true` in map.json) run beside it.
 ---@param id string
 ---@param players? Enum.Audience|Player|Team|Player[]
 function Objective.Begin(id, players) end
@@ -1104,7 +1104,7 @@ function Objective.SetText(line, players) end
 -- Lines with portraits.
 Talk = {}
 
---- A line with a portrait to an audience (everyone when absent); a cinematic one holds the game until it ends, so only one person may be playing.
+--- A line with a portrait to an audience (everyone when absent): the portrait is a definition's (a unit's or hero's id), the actor, when given, a living unit of that definition who speaks it. A cinematic line holds the game until it ends, so only one person may be playing.
 ---@param speaker string
 ---@param portrait string
 ---@param line string

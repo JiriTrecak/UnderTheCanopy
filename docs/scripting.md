@@ -128,6 +128,18 @@ Defense of the Forest opens with its hero pick (`ui/pick.json`: each player choo
 
 A map may offer choices before the match (D204), declared in `map.json` under `mission.options`: each with an `id`, a `name` text key and its `choices` (each an `id` and a `name` key; the first is the default). The skirmish screen and the multiplayer lobby show them as dropdowns, the lobby's set by its host; the match server carries the choice to every player (protocol 3). The script reads `Match.GetOption("heroes")`; a choice the map does not offer plays the default. Defense of the Forest offers Heroes: Choose or Random.
 
+## Objectives
+
+A map declares its objectives in `map.json` (`mission.objectives`: each an `id`, a `title` and a `description` key, and `optional`); the script drives them with `Objective.Begin`, `Complete` and `Fail`. One primary objective is active for a player at a time: beginning another while one is active is refused (`Complete the current primary objective before starting another`), and stops the script like any refusal, so complete or fail the current one first. Optional objectives (`"optional": true`) run beside it and leave the objective line alone. Completing objectives wins nothing by itself: the script decides the mission with `Match.Win`.
+
+## Creating units
+
+`Unit.Create(definition, owner, x, y, {facing, camp})` makes a unit or a complete building, and `Item.Create` an item on the ground; each stands from the next tick. The handle it answers takes orders at once (`Unit.Create(…)` then `:IssueRoute(…)` in the same run, as Defense of the Forest's waves do): they are carried out once it stands.
+
+- **Buildings stand where the map's own could**, or the call is refused with the nearest place that works: on the building grid (the footprint's edges at -0.5 + 2k cells, so a 4 × 4 building's centre is at 1.5 + 2k; facing in 90-degree steps), its whole footprint on the map, over no building or resource (this run's new ones included). Units walk off each other, so they may stand anywhere on the map.
+- **Names.** A created unit is `created.<n>`, n counting every `Unit.Create` and `Item.Create` of the match in order. Keep the handle (in `Store` or a timer's data) or find it with a filter; never write the number into a script, since it moves whenever anything is created earlier.
+- **It is the script's to command** (D198): the campaign AI never takes what a script creates as one of its posts and never walks it home.
+
 ## Abilities, statuses and stats
 
 - `unit:IssueCast(binding, target)` orders one of the unit's abilities by its binding id, at a unit, a point or itself; the unit walks into range as a player's order would. `GetCooldown`/`ResetCooldown` and `GetAbilityRank`/`SetAbilityRank` take the binding too; statuses are named by ability, since a script may place any ability's.
@@ -174,6 +186,8 @@ The map's scenery objects are `Doodad` handles, by their id in `scenery.json`: `
 ## Debugging
 
 `Debug.Log(value)` writes one value to the script's log: text as it is, anything else as a literal (`Debug.Log({wave = n, who = grub})` writes `{wave = 3, who = Unit(created.12)}`). `just map-watch` and `just autoplay` print each line with its game time, and the game writes them to its log (target `canopy::script`). Players never see the log, and it changes nothing a match plays: it is no part of the state, saves, replays or fingerprints, costs none of the run's calls, and a run that fails keeps the lines it wrote before failing, which are what explain it. A run writes at most 100 lines of 1,000 characters. A scene runs from its top every run, so a line at a scene's top is written every run the scene plays.
+
+The same log carries the API's warnings, each once a match: a text key no text file of the match holds (`Unit.Say: no text has the key line.siege.start`; words with spaces are shown as they are and never looked up), a layout that is neither the map's nor a built-in one (`UI.Show: no layout sige`), and a node its layout does not hold (`UI.SetText: layout siege has no node siege/panel/lifes`; the nodes of the built-in layouts and of the game's HUD, `hud/…`, are the game's to know). A warning never changes the match: the call does what it would have done, and a missing key shows as itself. The mission check (below) finds the same before anything plays, in the script's and its libraries' literal arguments and in the layouts' `@key` texts.
 
 ## Checking
 
