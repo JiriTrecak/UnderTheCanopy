@@ -21,6 +21,10 @@ canopy [--data <folder>] [--no-vsync] [--map <id> [--autoplay] | --spectate <id>
 canopy edit [--data <folder>]  (opens the editor; docs/editor.md)
 canopy mcp [--data <folder>]   (the editor's MCP server without a window)
 canopy check <package> [--routes] [--data <folder>]  (checks a campaign or map package; `canopy check --help`)
+canopy autoplay <mission>… | --all | --campaign <id|path> [--verify] [--json] [--data <folder>]
+                (plays missions headless with their autoplay plans; `canopy autoplay --help`)
+canopy watch --map <id|path> [--minutes <n>] [--seats <n>] [--json] [--data <folder>]
+             (watches a map play itself headless, a computer in every seat; `canopy watch --help`)
 canopy replay <file.utcr> [--verify] [--data <folder>]  (watch a replay; --verify plays it headless and checks it)
 canopy replay <out.utcr> --record <map> [--ticks <n>]  (records a stand-in match: a computer player's commands sent as a human's)
 canopy capture-screens --out <folder> [--size <w>x<h>] [--scale <s>] [--only <group>] (the groups: `screens::capture`)
@@ -57,6 +61,8 @@ Examples:
   canopy edit                                       the editor (a repository checkout)
   canopy mcp                                        the editor's tools for an agent
   canopy check my-map.utcm                          check a map package
+  canopy autoplay --campaign my-campaign.utcc       play a campaign's missions headless
+  canopy watch --map my-map.utcm --minutes 10       watch a map play itself
   canopy replay last.utcr --verify                  play a replay headless and check it
   canopy capture-screens --out shots --only editor  the editor's screens as pictures
   canopy previews scenery --missing                 the map panel's missing pictures

@@ -1,0 +1,16 @@
+[package]
+name = "canopy-headless"
+description = "The headless tools a map or campaign maker runs: autoplay and watch, shipped as `canopy autoplay` and `canopy watch`"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+canopy-content = { path = "../content" }
+canopy-sim = { path = "../sim", features = ["check"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

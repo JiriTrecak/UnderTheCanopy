@@ -30,6 +30,7 @@ canopy-audio = { path = "../crates/audio" }
 canopy-colour = { path = "../crates/colour" }
 canopy-content = { path = "../crates/content" }
 canopy-editor = { path = "../crates/editor" }
+canopy-headless = { path = "../crates/headless" }
 canopy-net = { path = "../crates/net" }
 canopy-release = { path = "../crates/release" }
 canopy-render = { path = "../crates/render" }
