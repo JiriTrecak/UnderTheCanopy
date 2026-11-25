@@ -652,7 +652,7 @@
       "definition": "building.neutral.corrupted-root",
       "owner": "none",
       "position": {
-        "x": 113.5,
+        "x": 101.5,
         "y": 383.5
       },
       "rotation": 0.0,
@@ -691,7 +691,7 @@
       "definition": "building.neutral.corrupted-root",
       "owner": "none",
       "position": {
-        "x": 113.5,
+        "x": 121.5,
         "y": 95.5
       },
       "rotation": 0.0,
@@ -1193,7 +1193,7 @@
       "definition": "unit.neutral.dew-sprite",
       "owner": "none",
       "position": {
-        "x": 428,
+        "x": 424,
         "y": 439
       },
       "rotation": 284.2
