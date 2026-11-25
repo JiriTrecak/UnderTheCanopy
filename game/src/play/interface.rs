@@ -14,9 +14,7 @@ use canopy_sim::{
 use canopy_ui::{NodeId, Ui};
 use serde_json::Value;
 
-/// The layouts the base game offers every map (`config/ui/layouts`): shown and filled by
-/// a script like a map's own.
-pub const BUILT_IN: [&str; 5] = ["boss-bar", "banner", "countdown", "scoreboard", "hero-pick"];
+pub use canopy_sim::mission::ui::BUILT_IN;
 
 #[derive(Default)]
 pub struct MapInterface {

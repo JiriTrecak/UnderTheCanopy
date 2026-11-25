@@ -17,6 +17,7 @@ pub mod check;
 pub mod cinema;
 mod effect;
 pub mod log;
+pub mod names;
 pub mod sandbox;
 mod script;
 pub mod spec;

@@ -19,6 +19,10 @@ impl Args {
     pub fn get(&self, index: usize) -> Arg<'_> {
         Arg(self.0.get(index).unwrap_or(&Scalar::Nil))
     }
+
+    pub fn values(&self) -> &[Scalar] {
+        &self.0
+    }
 }
 
 /// Checks `values` against a signature's parameters; `size` is the map's side in cells.

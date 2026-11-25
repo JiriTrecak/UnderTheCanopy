@@ -165,6 +165,13 @@ impl<'a> Api<'a> {
     fn call(&mut self, name: &str, values: Vec<Scalar>) -> Reply {
         let entry = spec::entry(name).ok_or_else(|| format!("No function {name}"))?;
         let args = args::decode(&entry.params, values, self.script.size)?;
+        self.notes.extend(super::names::problems(
+            name,
+            &entry.params,
+            args.values(),
+            &self.catalog.content.text,
+            self.script.layouts(),
+        ));
         let function = entry.function;
         if function.query() || self.cursor.is_none() {
             if function.step == Step::Wait {
