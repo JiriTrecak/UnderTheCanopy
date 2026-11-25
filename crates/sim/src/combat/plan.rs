@@ -143,7 +143,7 @@ fn plan_unit(
         let escaped = !attack.released
             && victim.is_some_and(|v| {
                 weapon.is_some_and(|w| {
-                    let reach = super::swing_reach(senses.catalog, spatial, &w, e, v);
+                    let reach = super::swing_reach(senses.catalog, &w, v);
                     spatial.body_range(e, v) > reach * reach
                 })
             });
@@ -538,10 +538,10 @@ fn taunted(
     spatial.update_body(state.entities.get(id).expect("unit"));
 }
 
-/// Whether `t` lies past the [`super::reach`] of `e`'s weapon of `range`.
+/// Whether `t` lies past `range` of `e`, between body edges (a building's from its
+/// footprint), as StarCraft II, Warcraft III and Dota measure attack range.
 fn out_of_reach(spatial: &Spatial, range: f64, e: &Entity, t: &Entity) -> bool {
-    let reach = super::reach(spatial, range, e, t);
-    spatial.body_range(e, t) > reach * reach
+    spatial.body_range(e, t) > range * range
 }
 
 /// Records where `target` is seen now (old `rememberTarget`).
@@ -570,7 +570,7 @@ fn too_close(senses: &Senses, spatial: &Spatial, e: &Entity, t: &Entity) -> bool
 
 /// The nearest hostile body the unit's weapon can hit and that it perceives, by distance
 /// then id (old `closestTarget`). With `weapon_reach` distances are between body edges
-/// (in the weapon's [`super::reach`]), else from the unit's centre.
+/// (within the weapon's range), else from the unit's centre.
 #[allow(clippy::too_many_arguments)]
 fn closest(
     senses: &Senses,
@@ -584,9 +584,8 @@ fn closest(
 ) -> Option<EntityId> {
     let _span = tracing::trace_span!("target acquisition").entered();
     let actor = state.entities.get(id).expect("unit");
-    // Within a weapon's reach a building counts from the cells beside it, at most a cell.
     let radius = if weapon_reach {
-        spatial.body_of(actor).radius + (1.0 - range).max(0.0)
+        spatial.body_of(actor).radius
     } else {
         0.0
     };
@@ -601,13 +600,12 @@ fn closest(
         if !senses.hostile(actor, t) {
             continue;
         }
-        let (distance, limit) = if weapon_reach {
-            let reach = super::reach(spatial, range, actor, t);
-            (spatial.body_range(actor, t), reach * reach)
+        let distance = if weapon_reach {
+            spatial.body_range(actor, t)
         } else {
-            (spatial.point_range(x, y, t), range * range)
+            spatial.point_range(x, y, t)
         };
-        if distance > limit
+        if distance > range * range
             || best.is_some_and(|(d, b)| distance > d || (distance == d && candidate >= b))
         {
             continue;

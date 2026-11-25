@@ -160,10 +160,16 @@ fn attack_move_engages_on_the_way_and_carries_on() {
 }
 
 #[test]
-fn melee_units_of_every_body_strike_a_building_they_are_sent_at() {
-    // Bodies stop on cell centres, half a cell and whole cells past a footprint's edge: a
-    // grub's (radius 0.75) nearest leaves three quarters of a cell, its blade spans 0.4.
-    for unit in ["unit.grub", "unit.swordsman", "unit.knight", "unit.giant"] {
+fn melee_units_of_every_body_stand_against_a_building_they_strike() {
+    // Range counts from body edges, a building's from its footprint (StarCraft II's,
+    // Warcraft III's, Dota's): every body walks in from the cell beside the wall and
+    // strikes standing within its blade's span of it.
+    for (unit, radius, range) in [
+        ("unit.grub", 0.75, 0.4),
+        ("unit.swordsman", 0.4, 0.6),
+        ("unit.knight", 0.5, 0.6),
+        ("unit.giant", 4.0, 0.6),
+    ] {
         let map = map(vec![
             placed("b", "building.barracks", 101.5, 101.5, 1),
             placed("a", unit, 114.0, 112.0, 2),
@@ -175,8 +181,19 @@ fn melee_units_of_every_body_strike_a_building_they_are_sent_at() {
             2,
             json!({"type": "attack", "actors": [a], "target": b}),
         );
-        run(&mut world, 400);
-        assert!(hp(&world, "b") < 500, "{unit} strikes the barracks");
+        run_until(&mut world, 400, |w| hp(w, "b") < 500);
+        let p = entity(&world, "a").position;
+        // The barracks' footprint spans 99.5..103.5 both ways.
+        let (x, y) = (f64::from(p.x) / 1000.0, f64::from(p.y) / 1000.0);
+        let (dx, dy) = (
+            (x - x.clamp(99.5, 103.5)).abs(),
+            (y - y.clamp(99.5, 103.5)).abs(),
+        );
+        let gap = (dx * dx + dy * dy).sqrt() - radius;
+        assert!(
+            gap <= range,
+            "{unit} strikes {gap:.3} off the wall, its blade spans {range}"
+        );
     }
 }
 

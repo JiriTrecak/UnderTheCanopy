@@ -3,7 +3,10 @@
 //! reach (`direct`, StarCraft II's); buildings, and the lab's old mode, keep the old game's
 //! spot search (`attackApproach.ts`, `attackPositions.ts`: a free cell from which the
 //! weapon reaches, nearest first, cells an ally already heads to costing four cells more,
-//! preferring a straight clear approach, else one of the first eight valid cells).
+//! preferring a straight clear approach, else one of the first eight valid cells). Range
+//! is measured between body edges, a building's from its footprint (as StarCraft II,
+//! Warcraft III and Dota measure it), so a melee attacker walks in from the cell beside a
+//! wall to stand against it ([`stand`]).
 
 use super::senses::{Senses, half_extents};
 use crate::{
@@ -18,6 +21,10 @@ const LEAD_SECONDS: f64 = 0.75;
 const DETOURS: usize = 8;
 /// Penalty in cells for a cell an ally already heads to.
 const RESERVED_PENALTY: f64 = 2.0;
+/// How far off a building's wall the nearest cell centre a body fits on can leave it
+/// (cells): footprints end on cell edges, so centres stand half and whole cells past them.
+/// A melee attacker walks in from there to strike.
+const CLOSE_IN: f64 = 1.0;
 
 struct Candidate {
     score: f64,
@@ -123,11 +130,7 @@ pub fn stale_goal(
         return off || fought;
     }
     !spatial.free(goal, Some(actor), Some(&body), None)
-        || {
-            let reach = super::reach(spatial, weapon.range, e, t);
-            body_range_from(spatial, e, t, x, y) > reach * reach
-        }
-        || !senses.attack_clear(state, senses.eye_at(e, x, y, goal.deck), t, weapon.ranged())
+        || stand(senses, spatial, state, e, t, &weapon, goal).is_none()
 }
 
 /// Routes `actor` to where it can hit `target`, as the tuning's approach says (D101).
@@ -461,7 +464,134 @@ fn ring(
     true
 }
 
-/// Routes `actor` to a free cell from which it can hit `target` (old `routeToAttack`).
+/// The cells round a target an attacker might strike it from: a box about its footprint
+/// (or its body), each cell within `range` of it: the weapon's range past both bodies, or
+/// past a building's wall at least the cells beside it ([`CLOSE_IN`]), walked in from.
+struct Window {
+    x0: i64,
+    y0: i64,
+    x1: i64,
+    y1: i64,
+    centre: (f64, f64),
+    half: (f64, f64),
+    range: f64,
+}
+
+impl Window {
+    fn new(
+        senses: &Senses,
+        spatial: &Spatial,
+        e: &crate::entity::Entity,
+        t: &crate::entity::Entity,
+        weapon: &super::rules::Weapon,
+    ) -> Self {
+        let range = spatial.body_of(e).radius
+            + if t.unit.is_some() {
+                weapon.range + spatial.body_of(t).radius
+            } else {
+                weapon.range.max(CLOSE_IN)
+            };
+        let centre = (
+            f64::from(t.position.x) / 1000.0,
+            f64::from(t.position.y) / 1000.0,
+        );
+        let (hx, hy) = half_extents(senses.catalog, t);
+        let size = spatial.size() as i64;
+        Self {
+            x0: ((centre.0 - hx - range).ceil() as i64).max(0),
+            y0: ((centre.1 - hy - range).ceil() as i64).max(0),
+            x1: ((centre.0 + hx + range).floor() as i64).min(size - 1),
+            y1: ((centre.1 + hy + range).floor() as i64).min(size - 1),
+            centre,
+            half: (hx, hy),
+            range,
+        }
+    }
+
+    /// Calls `visit` with every spot of the window's cells within its range, row by row
+    /// (each floor of a cell on maps with decks), until it returns false.
+    fn spots(&self, spatial: &Spatial, mut visit: impl FnMut(Spot) -> bool) {
+        let surfaces = spatial.terrain().surfaces();
+        for y in self.y0..=self.y1 {
+            for x in self.x0..=self.x1 {
+                let dx = ((x as f64 - self.centre.0).abs() - self.half.0).max(0.0);
+                let dy = ((y as f64 - self.centre.1).abs() - self.half.1).max(0.0);
+                if dx * dx + dy * dy > self.range * self.range {
+                    continue;
+                }
+                let go = match surfaces {
+                    Some(surfaces) => surfaces.at(x, y).all(|node| visit(spatial.spot(node))),
+                    None => visit(Spot::new(x as i32, y as i32, None)),
+                };
+                if !go {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// Where `e` strikes `t` from when sent to the cell `spot`, the terrain allowing (bodies
+/// aside): the cell's centre when its weapon reaches from there; else, against a building,
+/// the point straight in towards the wall where it does (bodies stop on cell centres, which
+/// can leave more than a melee weapon spans to a wall: StarCraft II's, Warcraft III's and
+/// Dota's melee units stand against what they hit). `None` when neither.
+fn stand(
+    senses: &Senses,
+    spatial: &Spatial,
+    state: &State,
+    e: &crate::entity::Entity,
+    t: &crate::entity::Entity,
+    weapon: &super::rules::Weapon,
+    spot: Spot,
+) -> Option<Fixed> {
+    let (x, y) = (f64::from(spot.x), f64::from(spot.y));
+    let centre = spot.fixed();
+    let point = if body_range_from(spatial, e, t, x, y) <= weapon.range * weapon.range {
+        centre
+    } else if t.unit.is_some() {
+        return None;
+    } else {
+        let body = spatial.body_of(e);
+        let (hx, hy) = half_extents(senses.catalog, t);
+        let (cx, cy) = (
+            f64::from(t.position.x) / 1000.0,
+            f64::from(t.position.y) / 1000.0,
+        );
+        let (dx, dy) = (x.clamp(cx - hx, cx + hx) - x, y.clamp(cy - hy, cy + hy) - y);
+        let length = (dx * dx + dy * dy).sqrt();
+        // Half the weapon's range to spare: the plan stops the walk once it is in reach.
+        let walk = length - body.radius - weapon.range * 0.5;
+        if length <= 0.0 || walk <= 0.0 || walk > CLOSE_IN {
+            return None;
+        }
+        let milli = |v: f64| crate::terrain::round_half_up(v * 1000.0) as i32;
+        let point = Fixed::on(
+            milli(x + dx / length * walk),
+            milli(y + dy / length * walk),
+            spot.deck,
+        );
+        let (px, py) = (f64::from(point.x) / 1000.0, f64::from(point.y) / 1000.0);
+        if body_range_from(spatial, e, t, px, py) > weapon.range * weapon.range
+            || !spatial.clear_segment(centre, point, None, &body)
+        {
+            return None;
+        }
+        point
+    };
+    let eye = senses.eye_at(
+        e,
+        f64::from(point.x) / 1000.0,
+        f64::from(point.y) / 1000.0,
+        spot.deck,
+    );
+    senses
+        .attack_clear(state, eye, t, weapon.ranged())
+        .then_some(point)
+}
+
+/// Routes `actor` to a free cell from which it can hit `target` (old `routeToAttack`),
+/// and on to its stand there.
 fn route_to_spot(
     senses: &Senses,
     spatial: &mut Spatial,
@@ -475,22 +605,10 @@ fn route_to_spot(
     );
     let weapon = senses.weapon(e).expect("weapon");
     let body = spatial.body_of(e);
-    let range = super::reach(spatial, weapon.range, e, t)
-        + body.radius
-        + if t.unit.is_some() {
-            spatial.body_of(t).radius
-        } else {
-            0.0
-        };
     let (ox, oy) = (
         f64::from(e.position.x) / 1000.0,
         f64::from(e.position.y) / 1000.0,
     );
-    let (cx, cy) = (
-        f64::from(t.position.x) / 1000.0,
-        f64::from(t.position.y) / 1000.0,
-    );
-    let (hx, hy) = half_extents(senses.catalog, t);
     let tick = state.tick;
     // Cells allies of the same owner and locomotion already head to for this target.
     let ally = |o: &&crate::entity::Entity| {
@@ -519,17 +637,12 @@ fn route_to_spot(
     };
     reserved.sort_unstable();
     reserved.dedup();
-    let size = spatial.size() as i64;
-    let y0 = ((cy - hy - range).ceil() as i64).max(0);
-    let y1 = ((cy + hy + range).floor() as i64).min(size - 1);
-    let x0 = ((cx - hx - range).ceil() as i64).max(0);
-    let x1 = ((cx + hx + range).floor() as i64).min(size - 1);
+    let window = Window::new(senses, spatial, e, t, &weapon);
     let from = Fixed::on(e.position.x, e.position.y, spatial.deck_of(e));
-    let ranged = weapon.ranged();
     // The bodies round every candidate at once, and those touching the actor.
     let scan = spatial.spot_scan(
-        (x0 as i32, y0 as i32),
-        (x1 as i32, y1 as i32),
+        (window.x0 as i32, window.y0 as i32),
+        (window.x1 as i32, window.y1 as i32),
         Some(actor),
         &body,
     );
@@ -540,18 +653,18 @@ fn route_to_spot(
         Some(scan) => spatial.free_scanned(scan, spot, Some(actor), &body),
         None => true,
     };
-    // Whether the actor, if unclaimed at `spot`, may stop there and hit the target.
+    // Where the actor, if unclaimed at `spot`, may stop and hit the target from.
     let usable = |spatial: &Spatial, state: &State, spot: Spot| {
         let free = match &scan {
             Some(_) => spatial.unit_walkable(spot, &body),
             None => spatial.free(spot, Some(actor), Some(&body), None),
         };
-        free && {
-            let e = state.entities.get(actor).expect("actor");
-            let t = state.entities.get(target).expect("target");
-            let eye = senses.eye_at(e, f64::from(spot.x), f64::from(spot.y), spot.deck);
-            senses.attack_clear(state, eye, t, ranged)
+        if !free {
+            return None;
         }
+        let e = state.entities.get(actor).expect("actor");
+        let t = state.entities.get(target).expect("target");
+        stand(senses, spatial, state, e, t, &weapon, spot)
     };
     // Whether the actor walks straight to `spot` past bodies and terrain.
     let straight = |spatial: &Spatial, spot: Spot| {
@@ -560,86 +673,81 @@ fn route_to_spot(
             && spatial.unit_segment_clear(from, to, Some(actor), None, None, None)
             && spatial.clear_segment(from, to, None, &body)
     };
+    // Routes the actor to `spot` and on to `stand` there.
+    let go = |spatial: &mut Spatial, state: &mut State, spot: Spot, stand: Fixed| {
+        let e = state.entities.get_mut(actor).expect("actor");
+        if !spatial.route(e, spot, false) {
+            return false;
+        }
+        if !stand.same_place(spot.fixed()) {
+            let u = e.unit.as_mut().expect("unit");
+            u.stand = Some(crate::entity::Milli {
+                x: stand.x,
+                y: stand.y,
+            });
+            if u.route.is_empty() {
+                u.route = u.goal.into_iter().collect();
+            }
+        }
+        true
+    };
     // Candidates are tried in `Candidate::order` (the index keeps generation order among
     // spots of one cell). Every test before a route is a pure query of the terrain and
     // the other bodies (routing changes only the actor's own body, which no test sees), so
     // a spot another body claims is never generated, and the order of the tests is free.
-    let surfaces = spatial.terrain().surfaces();
-    let cells = ((x1 - x0 + 1).max(0) * (y1 - y0 + 1).max(0)) as usize;
-    let mut candidates = Vec::with_capacity(if surfaces.is_some() { 0 } else { cells });
+    let mut candidates = Vec::new();
     let mut index = 0;
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            let dx = ((x as f64 - cx).abs() - hx).max(0.0);
-            let dy = ((y as f64 - cy).abs() - hy).max(0.0);
-            if dx * dx + dy * dy > range * range {
-                continue;
-            }
-            let mut push = |spot: Spot| {
-                index += 1;
-                if !unclaimed(spatial, spot) {
-                    return;
-                }
-                let node = spatial.node(spot);
-                let penalty = node.is_some_and(|n| reserved.binary_search(&n).is_ok());
-                let (px, py) = (f64::from(spot.x) - ox, f64::from(spot.y) - oy);
-                let score =
-                    (px * px + py * py).sqrt() + if penalty { RESERVED_PENALTY } else { 0.0 };
-                candidates.push(Next(Candidate {
-                    score,
-                    spot,
-                    index: index - 1,
-                }));
-            };
-            match surfaces {
-                Some(surfaces) => {
-                    for node in surfaces.at(x, y) {
-                        push(spatial.spot(node));
-                    }
-                }
-                None => push(Spot::new(x as i32, y as i32, None)),
-            }
+    window.spots(spatial, |spot| {
+        index += 1;
+        if !unclaimed(spatial, spot) {
+            return true;
         }
-    }
+        let node = spatial.node(spot);
+        let penalty = node.is_some_and(|n| reserved.binary_search(&n).is_ok());
+        let (px, py) = (f64::from(spot.x) - ox, f64::from(spot.y) - oy);
+        let score = (px * px + py * py).sqrt() + if penalty { RESERVED_PENALTY } else { 0.0 };
+        candidates.push(Next(Candidate {
+            score,
+            spot,
+            index: index - 1,
+        }));
+        true
+    });
     // Until eight detours are collected each candidate is tried in turn (popped from a
     // heap: usually only a few are needed). After that a candidate only wins by a direct
     // approach: that test runs over the rest in any order, and only the few that pass are
     // sorted and routed in turn.
-    let mut detours: Vec<Spot> = Vec::new();
+    let mut detours: Vec<(Spot, Fixed)> = Vec::new();
     let mut heap = std::collections::BinaryHeap::from(candidates);
     while detours.len() < DETOURS {
         let Some(Next(c)) = heap.pop() else {
             break;
         };
-        if !usable(spatial, state, c.spot) {
+        let Some(stand) = usable(spatial, state, c.spot) else {
             continue;
+        };
+        if straight(spatial, c.spot) && go(spatial, state, c.spot, stand) {
+            return true;
         }
-        if straight(spatial, c.spot) {
-            let e = state.entities.get_mut(actor).expect("actor");
-            if spatial.route(e, c.spot, false) {
-                return true;
-            }
-        }
-        detours.push(c.spot);
+        detours.push((c.spot, stand));
     }
     // In a crowd most directions are blocked by a body touching the actor.
-    let mut direct: Vec<Candidate> = heap
+    let mut direct: Vec<(Candidate, Fixed)> = heap
         .into_vec()
         .into_iter()
         .map(|Next(c)| c)
         // Pure tests: the straight walk past the crowd fails most often, so it goes first.
-        .filter(|c| straight(spatial, c.spot) && usable(spatial, state, c.spot))
+        .filter(|c| straight(spatial, c.spot))
+        .filter_map(|c| usable(spatial, state, c.spot).map(|stand| (c, stand)))
         .collect();
-    direct.sort_unstable_by(Candidate::order);
-    for c in &direct {
-        let e = state.entities.get_mut(actor).expect("actor");
-        if spatial.route(e, c.spot, false) {
+    direct.sort_unstable_by(|a, b| a.0.order(&b.0));
+    for (c, stand) in &direct {
+        if go(spatial, state, c.spot, *stand) {
             return true;
         }
     }
-    for spot in detours {
-        let e = state.entities.get_mut(actor).expect("actor");
-        if spatial.route(e, spot, false) {
+    for (spot, stand) in detours {
+        if go(spatial, state, spot, stand) {
             return true;
         }
     }

@@ -172,40 +172,12 @@ pub struct CombatState {
 /// A target that walks out of it before the blow calls the swing off.
 pub const ATTACK_RANGE_BUFFER: f64 = 3.5;
 
-/// How far (cells, past body edges) a weapon of `range` reaches `target` from where
-/// `attacker` stands. A unit is reached at the range. A building is reached from the cells
-/// beside it, however short the weapon: bodies stop on cell centres, which stand half a
-/// cell and whole cells past a footprint's edges, so the nearest one a body fits on can
-/// leave more free space than a melee weapon spans (at half size, D183, a medium body stops
-/// three quarters of a cell off, its blade spans 0.4). Every reach test of the fight uses
-/// this, so the spot an attacker walks to is one it strikes from.
-pub fn reach(
-    spatial: &crate::spatial::Spatial,
-    range: f64,
-    attacker: &crate::entity::Entity,
-    target: &crate::entity::Entity,
-) -> f64 {
-    if target.unit.is_some() {
-        return range;
-    }
-    range.max(beside(spatial.body_of(attacker).radius))
-}
-
-/// The free space between a footprint and a body of `radius` on the nearest cell centre
-/// past its edge that the body fits on: centres lie at 0.5, 1.5, … cells, and the body's
-/// square must stay short of the edge.
-fn beside(radius: f64) -> f64 {
-    (radius + 0.5).floor() + 0.5 - radius
-}
-
 /// How far (cells, past body edges) a begun swing of `weapon` reaches `target`: its
-/// [`reach`] and [`ATTACK_RANGE_BUFFER`], or for a target that cannot move (a building)
-/// only the weapon's own buffer.
+/// range and [`ATTACK_RANGE_BUFFER`], or for a target that cannot move (a building) only
+/// the weapon's own buffer.
 pub fn swing_reach(
     catalog: &crate::catalog::Catalog,
-    spatial: &crate::spatial::Spatial,
     weapon: &rules::Weapon,
-    attacker: &crate::entity::Entity,
     target: &crate::entity::Entity,
 ) -> f64 {
     let moves =
@@ -215,7 +187,7 @@ pub fn swing_reach(
     } else {
         weapon.range_buffer
     };
-    reach(spatial, weapon.range, attacker, target) + buffer
+    weapon.range + buffer
 }
 
 /// Whether `b`, a unit of `a`'s own side, is still too healthy for `a` to attack: the

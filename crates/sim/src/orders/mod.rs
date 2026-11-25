@@ -191,6 +191,7 @@ impl Order {
 pub fn discard_navigation(u: &mut Unit) {
     u.route.clear();
     u.goal = None;
+    u.stand = None;
     u.segment = None;
     u.detour = None;
     u.settled = false;
