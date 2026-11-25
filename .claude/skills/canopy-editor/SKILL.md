@@ -253,7 +253,7 @@ The sidebar on the right of every editor: Claude (Anthropic, the default) or Ope
 - **An operation users and agents both perform** (rename, delete, add a campaign step, a mission's map, a map's players) lives once in `ops.rs` or `campaign/ops.rs`; the dialog or panel and the tool both call it.
 - **A new map tool** (a block-editor tool) is a row of `world::tool::TOOLS` and its hooks in its own module (docs/editor.md, Adding a map tool).
 - **Label new hand-drawn widgets** (`response.widget_info(...)`), so screen readers and the test can find them.
-- **Tabs and unsaved edits** (D175): closing a tab (its × or Cmd+W) with unsaved edits asks Save, Don't save or Cancel (`shell/prompts.rs`); Don't save gives that document's edits up (`Store::discard_where`). The Maps editor reopens the last map from the user folder's `editor/state.json`. A flow that leaves that file behind changes later captures: `editor-ui` removes it at the end of its last-map check.
+- **Tabs and unsaved edits** (D175): closing a tab (its × or Cmd+W) with unsaved edits asks Save, Don't save or Cancel (`shell/prompts.rs`); Don't save gives that document's edits up (`Store::discard_where`). The Maps editor reopens the last map from the user folder's `editor/settings.json`. A flow that leaves that file behind changes later captures: `editor-ui` removes it at the end of its last-map check.
 
 ## Previews (D176)
 
