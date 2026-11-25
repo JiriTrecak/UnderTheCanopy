@@ -719,15 +719,6 @@ impl EffectDirector {
         &self.table
     }
 
-    /// Recipes bound to abilities.
-    pub fn recipe_count(&self) -> usize {
-        self.recipes.len()
-    }
-
-    pub fn cue_count(&self) -> usize {
-        self.cues.len()
-    }
-
     /// Ends every cue.
     pub fn clear(&mut self) {
         self.cues.clear();

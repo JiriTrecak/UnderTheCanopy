@@ -566,24 +566,6 @@ impl Renderer {
         }
     }
 
-    /// Steps the effect graphs of the effects set since the last frame without drawing one.
-    /// A capture that simulates many ticks between its pictures sets each tick's effects
-    /// and steps them, as the window's frames would: steps left to wait for a frame are
-    /// clipped to one frame's budget and lost.
-    pub fn simulate_effects(&mut self, gpu: &Gpu) {
-        let graph = &mut self.effect_frame.graph;
-        if graph.steps.is_empty() && graph.clear_pool.is_empty() && graph.clear_parts.is_empty() {
-            return;
-        }
-        self.effects
-            .graphs
-            .simulate_now(&gpu.device, &gpu.queue, graph);
-        graph.steps.clear();
-        graph.clear_pool.clear();
-        graph.clear_parts.clear();
-        self.effect_frame_rendered = true;
-    }
-
     /// The effects of the next frame (particles, decals, ribbons, lights). Effect meshes
     /// are live models with a tint ([`Renderer::set_actors`]).
     pub fn set_effects(&mut self, frame: &mut EffectFrame) {
