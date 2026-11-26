@@ -646,7 +646,7 @@ BIG_STONES = ['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-02-v9', 'st
 FLOWERS = ['flower-01-01', 'flower-01-02', 'flower-02', 'flower-03', 'flower-04', 'flower-06-01',
            'flower-06-02', 'flower-07-01', 'flower-07-02', 'flower-07-03', 'flower-08']
 FERNS = ['plant-01-01', 'plant-01-02', 'plant-02-01', 'plant-04-01', 'plant-04-02', 'plant-09-01', 'plant-12-01']
-WITHERED = ['scenery.hollow-withered-fern', 'scenery.hollow-withered-fern-tall', 'scenery.giants-withered']
+WITHERED = ['scenery.giants-withered']
 PADS = ['lily-pad-a', 'lily-pad-b', 'lily-pad-c', 'lily-pad-d']
 SICKLY = '#c9b8e8'
 

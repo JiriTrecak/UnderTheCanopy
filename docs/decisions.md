@@ -2828,3 +2828,7 @@ As in StarCraft II, Warcraft III and Dota 2: melee range is measured between the
 ## D263. Founding and The Glass Road pass the map check (2026-11-25, Jiri: "Sounds good to me"; review: visible)
 
 The map check (`mapcheck::playable`) was right about two shipped missions: Founding's substance deposits sat on their bases' fruit and filled the lane to the hall spot, and a dew sprite stood inside a building; on The Glass Road a patch stone covered the edge of the briar base's pad, so no hall fit. Founding's bog deposit moved 12 cells west, its den deposit 8 east and the sprite 4 west; the briar base moved 2 cells north. The check's findings are errors again for scripted maps, and the editor test no longer saves past them. Campaign autoplay: Founding 19:52, The Glass Road 24:16 (its plan never used the briar pad).
+
+## D264. The PL Stylized Fantasy Foliage pack is removed (2026-11-26, Jiri: "delete the foliage pack"; review: visible, slightly)
+
+No decision recorded its licence as D194 records the Ancient Forest pack's, so it goes: its last eight models (clovers, daisy, bushy fern, blue flowers, lush grass) and their scenery, the two withered ferns `tools/props/hollow_props.py` made from its ferns (placed 30 times on The Hollow Brood, Founding and The Glass Road, now gone from them), the `lip-sprigs` and `meadow-flowers` scatter sets it alone filled, and its pieces in `lush-rim` and `puff-lip`. The ferns carried no blockers, so play is unchanged.

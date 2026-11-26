@@ -15,20 +15,8 @@
       "weight": 2
     },
     {
-      "scenery": "scenery.pl-fern-bushy",
-      "weight": 2
-    },
-    {
       "scenery": "scenery.doodads.moss-cushion",
       "weight": 2
-    },
-    {
-      "scenery": "scenery.pl-flowers-blue",
-      "weight": 1
-    },
-    {
-      "scenery": "scenery.pl-daisy",
-      "weight": 1
     }
   ]
 }

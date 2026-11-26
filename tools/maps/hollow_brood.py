@@ -643,7 +643,7 @@ def with_effect(extra, id_, **at):
     return extra
 SMALL_STONES = ['stone-03', 'stone-03-v11', 'stone-03-v16', 'stone-03-v20', 'stone-03-v5']
 BIG_STONES = ['stone-01', 'stone-02', 'stone-04', 'stone-06', 'stone-02-v9', 'stone-01-v13']
-WITHERED = ['scenery.hollow-withered-fern', 'scenery.hollow-withered-fern-tall', 'scenery.giants-withered']
+WITHERED = ['scenery.giants-withered']
 SICKLY = '#c9b8e8'
 
 
@@ -796,7 +796,7 @@ def places(c, ground):
     # -- The rim: the dead the picket left, bleached caps along the lip looking down.
     for k in range(10):
         x, z = polar(*H, RIM_IN + 4 + pr.uniform(0, 3), 120 - k * 16)
-        put(pr.choice(['scenery.hollow-bleached-mushrooms', 'scenery.hollow-withered-fern']), x, z,
+        put('scenery.hollow-bleached-mushrooms', x, z,
             scale=pr.uniform(0.8, 1.2))
     for at in (polar(*H, 57, 30), polar(*H, 60, 22)):
         put(pr.choice(['scenery.hollow-ant-corpse', 'scenery.hollow-ant-husk']), at[0], at[1], scale=1.0)
@@ -881,7 +881,7 @@ def places(c, ground):
         a, d = pr.uniform(0, TAU), pr.uniform(9, 16)
         x, z = RAMP_FOOT[0] + d * math.cos(a), RAMP_FOOT[1] + d * math.sin(a)
         if ground.depth(x, z) == 0 and not ground.wet(x, z) and not on_way(x, z, 5):
-            piece = pr.choice(['scenery.hollow-bleached-mushrooms', 'scenery.hollow-withered-fern', 'stone-02', 'stone-04'])
+            piece = pr.choice(['scenery.hollow-bleached-mushrooms', 'stone-02', 'stone-04'])
             put(piece, x, z, scale=pr.uniform(0.8, 1.2) if 'hollow' in piece else pr.uniform(1.6, 2.6))
     stream_banks(ground)
     road_furniture(c, ground)

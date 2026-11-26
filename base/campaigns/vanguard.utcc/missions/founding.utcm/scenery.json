@@ -91168,36 +91168,12 @@
       "scale": 0.948
     },
     {
-      "id": "dress.688",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 81.97,
-      "z": 78.2,
-      "yaw": 3.652,
-      "scale": 1.152
-    },
-    {
       "id": "dress.689",
       "asset": "scenery.hollow-toppled-mushrooms",
       "x": 121.27,
       "z": 93.99,
       "yaw": 1.82,
       "scale": 0.91
-    },
-    {
-      "id": "dress.690",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 109.71,
-      "z": 85.28,
-      "yaw": 2.402,
-      "scale": 1.021
-    },
-    {
-      "id": "dress.691",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 91.8,
-      "z": 134.93,
-      "yaw": 5.668,
-      "scale": 1.12
     },
     {
       "id": "dress.692",
@@ -91224,14 +91200,6 @@
       "scale": 1.054
     },
     {
-      "id": "dress.696",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 103.6,
-      "z": 86.93,
-      "yaw": 0.021,
-      "scale": 1.015
-    },
-    {
       "id": "dress.698",
       "asset": "scenery.giants-withered",
       "x": 117.67,
@@ -91246,30 +91214,6 @@
       "z": 113.78,
       "yaw": 3.763,
       "scale": 0.925
-    },
-    {
-      "id": "dress.700",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 54.63,
-      "z": 108.18,
-      "yaw": 1.712,
-      "scale": 1.186
-    },
-    {
-      "id": "dress.701",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 96.38,
-      "z": 78.65,
-      "yaw": 3.542,
-      "scale": 1.06
-    },
-    {
-      "id": "dress.702",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 115.1,
-      "z": 90.79,
-      "yaw": 0.528,
-      "scale": 1.078
     },
     {
       "id": "dress.703",
@@ -91312,14 +91256,6 @@
       "scale": 2.445,
       "elevation": -2.134,
       "tint": "#586a61"
-    },
-    {
-      "id": "dress.708",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 398.86,
-      "z": 118.96,
-      "yaw": 3.93,
-      "scale": 0.861
     },
     {
       "id": "dress.709",
@@ -91418,22 +91354,6 @@
       "tint": "#6c7c72"
     },
     {
-      "id": "dress.721",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 418.42,
-      "z": 81.96,
-      "yaw": 3.907,
-      "scale": 2.248
-    },
-    {
-      "id": "dress.722",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 341.74,
-      "z": 78.47,
-      "yaw": 1.372,
-      "scale": 2.592
-    },
-    {
       "id": "dress.723",
       "asset": "scenery.hollow-bleached-mushrooms",
       "x": 397.47,
@@ -91452,14 +91372,6 @@
       "tint": "#617269"
     },
     {
-      "id": "dress.725",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 327.67,
-      "z": 97.89,
-      "yaw": 1.123,
-      "scale": 1.022
-    },
-    {
       "id": "dress.726",
       "asset": "scenery.ancient.stone-04",
       "x": 347.34,
@@ -91468,14 +91380,6 @@
       "scale": 1.158,
       "elevation": -0.753,
       "tint": "#617269"
-    },
-    {
-      "id": "dress.727",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 336.84,
-      "z": 68.39,
-      "yaw": 4.048,
-      "scale": 2.487
     },
     {
       "id": "dress.728",
@@ -91496,14 +91400,6 @@
       "scale": 2.529,
       "elevation": -1.349,
       "tint": "#6c7c72"
-    },
-    {
-      "id": "dress.730",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 395.45,
-      "z": 112.58,
-      "yaw": 3.375,
-      "scale": 1.988
     },
     {
       "id": "dress.731",

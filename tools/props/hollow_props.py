@@ -85,15 +85,6 @@ def materials(objs):
     return {s.material for o in objs if o.type == 'MESH' for s in o.material_slots if s.material}
 
 
-def withered(rgb, a):
-    grey = rgb @ np.array([0.3, 0.55, 0.15], np.float32)
-    g = grey[..., None]
-    ash = np.array([0.62, 0.58, 0.52], np.float32)
-    ochre = np.array([0.72, 0.6, 0.4], np.float32)
-    # Darker parts to ash, lighter to dry ochre; a little of the old hue left.
-    tone = np.clip(g * 1.25, 0, 1)
-    out = (ash * (1 - tone) + ochre * tone) * (0.45 + 0.75 * g) * 1.05
-    return out * 0.92 + rgb * 0.08
 
 
 def bleached(rgb, a):
@@ -160,17 +151,6 @@ def export(name, title, kind='foliage', tags=(), wind=False):
     print('built', name)
 
 
-def withered_fern(name, source, title):
-    reset()
-    objs = load(source)
-    regrade(material_images(objs), withered)
-    regrade_factors(objs, withered)
-    bruise(materials(objs), 0.3)
-    for o in objs:
-        if o.parent is None:
-            o.scale = (o.scale.x * 1.15, o.scale.y * 1.15, o.scale.z * 0.62)
-    ground(objs)
-    export(name, title, tags=('hollow', 'withered'))
 
 
 def bleached_mushrooms(name, source, title, toppled=False):
@@ -213,8 +193,6 @@ def mushroom_ring(name, title, radius=5.5, count=17, seed=4):
     export(name, title, kind='foliage', tags=('glade',))
 
 
-withered_fern('hollow-withered-fern', 'pl-fern-bushy-b', 'Withered fern')
-withered_fern('hollow-withered-fern-tall', 'pl-fern-sword-b', 'Withered fern, tall')
 bleached_mushrooms('hollow-bleached-mushrooms', 'woodland-mushroom-cluster', 'Bleached mushrooms')
 bleached_mushrooms('hollow-toppled-mushrooms', 'canopy-mushrooms-ochre', 'Bleached mushrooms, toppled', toppled=True)
 mushroom_ring('glade-mushroom-ring', 'Mushroom ring')

@@ -49999,54 +49999,6 @@
       "scale": 1.112
     },
     {
-      "id": "dress.285",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 70.0,
-      "z": 159.75,
-      "yaw": 3.064,
-      "scale": 1.17
-    },
-    {
-      "id": "dress.286",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 56.65,
-      "z": 161.14,
-      "yaw": 5.687,
-      "scale": 1.011
-    },
-    {
-      "id": "dress.288",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 50.54,
-      "z": 181.98,
-      "yaw": 3.373,
-      "scale": 1.186
-    },
-    {
-      "id": "dress.289",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 67.18,
-      "z": 159.09,
-      "yaw": 6.201,
-      "scale": 1.011
-    },
-    {
-      "id": "dress.291",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 69.11,
-      "z": 165.18,
-      "yaw": 2.181,
-      "scale": 0.933
-    },
-    {
-      "id": "dress.294",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 57.28,
-      "z": 156.8,
-      "yaw": 3.965,
-      "scale": 1.18
-    },
-    {
       "id": "dress.295",
       "asset": "scenery.hollow-ant-husk",
       "x": 55,
@@ -50518,14 +50470,6 @@
       "scale": 1.115
     },
     {
-      "id": "dress.356",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 185.8,
-      "z": 153.17,
-      "yaw": 3.034,
-      "scale": 1.085
-    },
-    {
       "id": "dress.357",
       "asset": "scenery.hollow-toppled-mushrooms",
       "x": 168.25,
@@ -50540,14 +50484,6 @@
       "z": 130.62,
       "yaw": 3.447,
       "scale": 1.189
-    },
-    {
-      "id": "dress.359",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 179.53,
-      "z": 120.11,
-      "yaw": 0.146,
-      "scale": 0.934
     },
     {
       "id": "dress.360",
@@ -50580,14 +50516,6 @@
       "z": 120.33,
       "yaw": 2.754,
       "scale": 1.137
-    },
-    {
-      "id": "dress.364",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 191.83,
-      "z": 146.09,
-      "yaw": 5.842,
-      "scale": 0.892
     },
     {
       "id": "dress.365",
@@ -50725,22 +50653,6 @@
       "scale": 0.6
     },
     {
-      "id": "dress.381",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 235.23,
-      "z": 139.43,
-      "yaw": 1.269,
-      "scale": 0.908
-    },
-    {
-      "id": "dress.382",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 247.26,
-      "z": 143.08,
-      "yaw": 1.046,
-      "scale": 1.139
-    },
-    {
       "id": "dress.383",
       "asset": "scenery.hollow-bleached-mushrooms",
       "x": 259.56,
@@ -50763,14 +50675,6 @@
       "z": 138.53,
       "yaw": 4.206,
       "scale": 1.157
-    },
-    {
-      "id": "dress.386",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 293.64,
-      "z": 129.91,
-      "yaw": 0.215,
-      "scale": 1.159
     },
     {
       "id": "dress.387",
@@ -50899,14 +50803,6 @@
       "scale": 1.157
     },
     {
-      "id": "dress.402",
-      "asset": "scenery.hollow-withered-fern-tall",
-      "x": 251.09,
-      "z": 86.94,
-      "yaw": 1.811,
-      "scale": 1.255
-    },
-    {
       "id": "dress.403",
       "asset": "scenery.hollow-cocoon-standing",
       "x": 260.83,
@@ -50923,28 +50819,12 @@
       "scale": 1.291
     },
     {
-      "id": "dress.407",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 295.25,
-      "z": 95.99,
-      "yaw": 2.116,
-      "scale": 1.016
-    },
-    {
       "id": "dress.408",
       "asset": "scenery.hollow-cocoon-lying",
       "x": 236.41,
       "z": 129.52,
       "yaw": 2.061,
       "scale": 0.891
-    },
-    {
-      "id": "dress.409",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 240.46,
-      "z": 91.22,
-      "yaw": 5.957,
-      "scale": 1.176
     },
     {
       "id": "dress.410",
@@ -52442,14 +52322,6 @@
       "scale": 1.916,
       "elevation": -0.707,
       "tint": "#5d6e63"
-    },
-    {
-      "id": "dress.590",
-      "asset": "scenery.hollow-withered-fern",
-      "x": 184.26,
-      "z": 170.53,
-      "yaw": 3.176,
-      "scale": 0.982
     },
     {
       "id": "dress.591",
